@@ -4,6 +4,7 @@
   "assistant.tools_intro": "L'assistant n'a pas d'outils propres. Le serveur lit les données avec vos droits et les transmet avec votre question.",
   "assistant.ab.overview": "Aperçu : combien de projets, d'environnements et de services vous avez, leurs noms et ce qui demande de l'attention",
   "assistant.ab.mention": "Projets, environnements, services, bases de données et domaines choisis avec {at} : état et structure",
+  "assistant.ab.docs": "Chercher dans le manuel : le serveur trouve les sections de la documentation qui correspondent (les clients n'ont que le manuel client) et les transmet. Seules ces sections peuvent être citées ; si la réponse n'y est pas, l'assistant le dit.",
   "assistant.ab.status": "État, santé et derniers déploiements d'un service",
   "assistant.ab.logs": "Lire les dernières lignes de journal d'un service (identifiants masqués) et expliquer les états d'erreur",
   "assistant.ab.plan": "Proposer le redémarrage d'un service. Rien ne s'exécute sans votre confirmation.",

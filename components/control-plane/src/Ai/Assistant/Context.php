@@ -14,6 +14,8 @@ final class Context
     private array $lines = [];
     /** @var list<string> */
     private array $facts = [];
+    /** @var list<array{ref: string, label: string, link: string, text: string}> excerpts of the documentation the answer may cite */
+    private array $docs = [];
 
     public function fact(string $text): void
     {
@@ -27,9 +29,21 @@ final class Context
         return $id;
     }
 
+    /** @param list<array{ref: string, label: string, link: string, text: string}> $docs */
+    public function docs(array $docs): void
+    {
+        $this->docs = $docs;
+    }
+
+    /** @return list<array{ref: string, label: string, link: string, text: string}> */
+    public function docExcerpts(): array
+    {
+        return $this->docs;
+    }
+
     public function isEmpty(): bool
     {
-        return $this->lines === [] && $this->facts === [];
+        return $this->lines === [] && $this->facts === [] && $this->docs === [];
     }
 
     /** @return array{source: string, time: ?string, text: string}|null */
@@ -51,6 +65,13 @@ final class Context
             $out .= "\nLINES (cite them by their number):\n";
             foreach ($this->lines as $id => $line) {
                 $out .= '['.$id.'] '.($line['time'] !== null ? $line['time'].' ' : '').$line['text']."\n";
+            }
+        }
+
+        if ($this->docs !== []) {
+            $out .= "\nWissen aus der Dokumentation (DOCUMENTATION, cite as [D1], [D2]; only these):\n";
+            foreach ($this->docs as $d) {
+                $out .= '['.$d['ref'].'] '.$d['label']."\n".$d['text']."\n\n";
             }
         }
 

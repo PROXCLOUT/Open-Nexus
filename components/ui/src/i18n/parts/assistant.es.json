@@ -4,6 +4,7 @@
   "assistant.tools_intro": "El asistente no tiene herramientas propias. El servidor lee los datos con sus derechos y se los pasa junto con su pregunta.",
   "assistant.ab.overview": "Resumen: cuántos proyectos, entornos y servicios tiene, sus nombres y qué requiere atención",
   "assistant.ab.mention": "Proyectos, entornos, servicios, bases de datos y dominios elegidos con {at}: estado y estructura",
+  "assistant.ab.docs": "Buscar en el manual: el servidor busca las secciones de la documentación que encajan (los clientes solo reciben el manual de clientes) y las pasa. Solo se pueden citar estas; si la respuesta no está ahí, el asistente lo dice.",
   "assistant.ab.status": "Estado, salud y últimos despliegues de un servicio",
   "assistant.ab.logs": "Leer las últimas líneas de registro de un servicio (credenciales ocultas) y explicar estados de error",
   "assistant.ab.plan": "Proponer reiniciar un servicio. No se ejecuta nada sin su confirmación.",

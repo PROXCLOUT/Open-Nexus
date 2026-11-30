@@ -4,6 +4,7 @@
   "assistant.tools_intro": "The assistant has no tools of its own. The server reads the data with your rights and passes it along with your question.",
   "assistant.ab.overview": "Overview: how many projects, environments and services you have, their names and what needs attention",
   "assistant.ab.mention": "Projects, environments, services, databases and domains chosen with {at}: status and structure",
+  "assistant.ab.docs": "Search the handbook: the server looks up the matching sections of the documentation (customers get the customer handbook only) and passes them along. Only these can be cited; if the answer is not there, the assistant says so.",
   "assistant.ab.status": "Status, health and latest deployments of a service",
   "assistant.ab.logs": "Read the latest log lines of a service (credentials redacted) and explain error states",
   "assistant.ab.plan": "Suggest restarting a service. Nothing runs until you confirm.",

@@ -44,6 +44,8 @@ Sie können die Einwilligung jederzeit widerrufen. Danach nutzt Ihr Abonnement k
 
 Er hat keine eigenen Werkzeuge: Der Server liest die Daten mit Ihren Rechten und gibt sie ihm mit der Frage mit. Das sind: eine **Übersicht** (Anzahl und Namen Ihrer Projekte, Umgebungen, Services; was Aufmerksamkeit braucht), die mit **@** gewählten Dinge, auf der Seite eines **Services** zusätzlich Status, Gesundheit, letzte Deployments und die letzten Logzeilen (Zugangsdaten geschwärzt), und ein Neustart-Vorschlag. Messwerte, Verläufe und Ereignisse liest er nicht, Daten anderer Kunden sieht er nie.
 
+**Handbuch durchsuchen:** Zu Fragen wie „Wie richte ich eine Domain ein?“ sucht der Server die passenden Abschnitte im Kundenhandbuch (höchstens vier, gekürzt) und gibt sie dem Assistenten mit. Er zitiert sie als Link in der Antwort; die zitierten Abschnitte stehen auch unter **Belege** und führen zur Handbuchseite. Er zitiert nur, was er bekommen hat. Steht die Antwort nicht im Handbuch, sagt er das. Betreiberseiten des Handbuchs bekommen Kunden nie.
+
 Kleine lokale Modelle halten sich manchmal nicht an das Antwortformat. Die Plattform fordert strukturierte Ausgabe an, liest Antworten großzügig und fragt notfalls einmal in Klartext nach; rohes JSON sehen Sie nie.
 
 Eine schnelle Einschätzung bekommen Sie auch auf der Log-Seite eines Services (**Was ist hier los?**) und bei einem fehlgeschlagenen Auftrag (ebenfalls **Was ist hier los?**).

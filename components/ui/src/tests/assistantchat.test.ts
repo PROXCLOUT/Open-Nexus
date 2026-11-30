@@ -91,7 +91,7 @@ describe('suggestion chips', () => {
     expect(i18n.global.t('assistant.sugg.global_count')).toBe('Wie viele Projekte gibt es?')
   })
   it('the tools list only promises what the backend loads', () => {
-    expect(ABILITIES.map((a) => a.id)).toEqual(['overview', 'mention', 'status', 'logs', 'plan'])
+    expect(ABILITIES.map((a) => a.id)).toEqual(['overview', 'mention', 'docs', 'status', 'logs', 'plan'])
     expect(ABILITIES.find((a) => a.id === 'logs')?.needs).toBe('service') // logs come only with a service scope, not with an @-mention
   })
 })

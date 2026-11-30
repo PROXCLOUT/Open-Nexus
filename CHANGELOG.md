@@ -7,6 +7,14 @@ Versionierung geplant nach [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+### KI-Assistent: Wissen aus dem Handbuch (2026-11-30)
+
+- **Wissensbasis:** `docs/handbuch/**` plus Vertragsseiten (Fehlerzustände, Sicherheitsregeln, Ereignisse, Audit-Ereignisse; nur Betreiber). `nexus:ai:docs-index` (auch beim Cache-Aufwärmen) zerlegt sie nach Überschriften in Abschnitte mit Zielgruppe, Seite, Überschrift und Anker (gleicher Anker wie der Docs-Bau).
+- **Abruf:** BM25-ähnlicher Bewerter ohne externen Dienst (Umlaut-Faltung, Stoppwörter de/en/fr/es, Suffix-Kürzung, Teilwort-Treffer für Komposita), Zielgruppenfilter **vor** dem Bewerten (Kunden nur `kunden`, Betreiber alle), höchstens 4 Abschnitte, höchstens 4800 Zeichen. Im Prompt als „Wissen aus der Dokumentation“, nummeriert `[D1]`…; „Wenn die Doku es nicht beantwortet, sag das.“ Die Log-Diagnose nutzt es nicht.
+- **Zitate:** nur gegebene Abschnitte; `[D1]` und `/docs/…`-Links werden zu `[Titel › Abschnitt](/docs/<seite>#<anker>)`, alles Erfundene wird entfernt. Belege `{source: "docs", text, link}` für zitierte Abschnitte (Vertrag: `Evidence.link`, optional). Im Panel sind Zitate und Belege interne Links; „Tools“ nennt „Handbuch durchsuchen“.
+- **Skill/Wissensdateien:** `scripts/build-docs.mjs` schreibt die Zielgruppe (`[Zielgruppe: kunden|admin|betrieb|entwickler|alle|referenz]`) in `docs/llms.txt` und `docs/llms-full.txt`, erklärt sie im Kopf und im Skill (`SKILL.md`); beide neu erzeugt (`npm run docs:repo`), Stand des aktuellen Handbuchs.
+- Tests: `DocsSearchTest` (Zerlegung, Anker, Zielgruppenfilter, Treffer für „Freigabe-Passkey“ und „Umgebung zurücksetzen“, begrenzter Prompt, Zitate), `AiAssistantDocsTest`, `doccitations.test.ts`.
+
 ### KI-Assistent: robuste Antworten, Streaming, neues Chat-Fenster (2026-11-30)
 
 - **Fehler behoben:** das kleine Modell (llama3.2:1b) gab das Antwortschema zurück (`{"answer": "tools", …, "suggestion": "restart"|"none"}`). Jetzt: strukturierte Ausgabe wo der Anbieter sie kennt (`response_format: json_object` bei OpenAI und Ollama), ein konkretes Beispiel im Prompt, die Fähigkeiten des Assistenten stehen im Prompt (keine Werkzeuge, nur die Daten), großzügiges Lesen (`AnswerParser`: erstes gültiges JSON-Objekt, Codezaun, Fließtext; Schema-Echo, leere oder Ein-Wort-Antworten gleich einem Schemafeld gelten nicht als Antwort und lösen eine Nachfrage in Klartext aus; rohes JSON erreicht nie die Person). Evidenz/Findings/Plan bleiben wie im Vertrag.

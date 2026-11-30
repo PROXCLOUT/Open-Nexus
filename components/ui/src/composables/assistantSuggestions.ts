@@ -21,6 +21,7 @@ export interface AssistantAbility { id: string; needs: 'always' | 'service' | 'm
 export const ABILITIES: readonly AssistantAbility[] = [
   { id: 'overview', needs: 'always' },
   { id: 'mention', needs: 'mention' },
+  { id: 'docs', needs: 'always' },
   { id: 'status', needs: 'service' },
   { id: 'logs', needs: 'service' },
   { id: 'plan', needs: 'plan' },

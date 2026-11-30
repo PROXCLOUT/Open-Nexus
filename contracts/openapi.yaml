@@ -13101,9 +13101,10 @@ components:
       type: object
       required: [source, text]
       properties:
-        source: { type: string, example: 'service:logs', description: '`service:logs`, `service:status`, `deployment:<id>`, `job:<id>`, `metric:<name>`' }
+        source: { type: string, example: 'service:logs', description: '`service:logs`, `service:status`, `deployment:<id>`, `job:<id>`, `metric:<name>`, `docs` (Abschnitt des Handbuchs, den die Antwort zitiert)' }
         time: { type: [string, 'null'], format: date-time }
-        text: { type: string, description: 'Original-Zeile oder Messwert (geschwärzt)' }
+        text: { type: string, description: 'Original-Zeile oder Messwert (geschwärzt); bei `docs` „Seitentitel › Abschnitt“' }
+        link: { type: [string, 'null'], description: 'nur `docs`: Pfad im Panel, `/docs/<seite>#<anker>`; nur Abschnitte, die dem Modell mitgegeben wurden (Kunden: nur Kundenhandbuch)', example: '/docs/kunden/sicherheit#erneute-bestätigung' }
     AssistantPlan:
       allOf:
         - $ref: '#/components/schemas/Plan'

@@ -2,9 +2,9 @@
 
 > OpenNexus OS ist eine Hosting-Distribution mit Control Plane (PHP), Host-Agent nexusd (Go), Vue-Panel und öffentlicher REST-API. Das Modell lautet Kunde → Abonnement → Projekt → Umgebung → Services, Domains, Sicherungen; jedes Projekt läuft isoliert in einer eigenen Zelle. Gefährliche Aktionen folgen „Planen, dann bestätigen“, Geheimnisse werden nur einmal angezeigt. Das Handbuch ist deutsch; jede Seite beginnt mit einer Zusammenfassung und einer Stand-Zeile (verfügbar, in Umsetzung, geplant).
 
-Reihenfolge: Glossar, Konzepte, Anleitungen, Referenz. Jede Seite beginnt mit `# Titel`, danach folgt `[Stand: …]`. Querverweise stehen als „(siehe id)“.
+Reihenfolge: Glossar, Konzepte, Anleitungen, Referenz. Jede Seite beginnt mit `# Seite: id (Quelle, Zielgruppe)`, danach folgt der Titel und `[Stand: …]`. Querverweise stehen als „(siehe id)“.
 
-# Seite: glossar (Quelle: docs/handbuch/glossar.md)
+# Seite: glossar (Quelle: docs/handbuch/glossar.md; Zielgruppe: alle)
 
 ## Glossar
 
@@ -168,7 +168,7 @@ Die Begriffe in einfachen Worten. Wo ein Begriff technisch genauer festgelegt is
 
 **Drift**: Der Unterschied zwischen dem, was laut Datenbank laufen soll, und dem, was tatsächlich läuft. Der Abgleich meldet Drift.
 
-# Seite: faq (Quelle: docs/handbuch/faq.md)
+# Seite: faq (Quelle: docs/handbuch/faq.md; Zielgruppe: alle)
 
 ## Häufige Fragen (FAQ)
 
@@ -261,7 +261,7 @@ Die Entscheidung fiel für ein eigenes Image mit Incus als Virtualisierung (ADR-
 **Wo finde ich die Architekturentscheidungen?**
 Im Ordner Entscheidungen (siehe adr/README).
 
-# Seite: start (Quelle: docs/handbuch/README.md)
+# Seite: start (Quelle: docs/handbuch/README.md; Zielgruppe: alle)
 
 ## Handbuch OpenNexus OS
 
@@ -422,7 +422,7 @@ Die Produktbeschreibung stützt sich auf verbindliche Verträge. Wenn Sie ein De
 - Glossar (siehe glossar)
 - FAQ (siehe faq)
 
-# Seite: index (Quelle: docs/handbuch/index.md)
+# Seite: index (Quelle: docs/handbuch/index.md; Zielgruppe: alle)
 
 ## Handbuch: Seitenübersicht
 
@@ -515,7 +515,7 @@ Alle Seiten des Handbuchs nach Zielgruppe, jeweils mit einer Zeile Zusammenfassu
 - Glossar (siehe glossar): Die Begriffe in einfachen Worten. Wo ein Begriff technisch genauer festgelegt ist, steht der Verweis am Ende.
 - Häufige Fragen (FAQ) (siehe faq): Kurze Antworten auf die Fragen, die am häufigsten gestellt werden. Für Details folgen Sie dem Verweis.
 
-# Seite: betrieb/architektur (Quelle: docs/handbuch/betrieb/architektur.md)
+# Seite: betrieb/architektur (Quelle: docs/handbuch/betrieb/architektur.md; Zielgruppe: betrieb)
 
 ## Architektur
 
@@ -618,7 +618,7 @@ Die Datenbank beschreibt, was laufen soll. Der Reconciler läuft regelmäßig, f
 - Verträge (siehe contracts/README), insbesondere nexusd-Operationen (siehe contracts/nexusd-ops)
 - Komponenten und nexusd
 
-# Seite: betrieb/datensicherung-und-wiederherstellung (Quelle: docs/handbuch/betrieb/datensicherung-und-wiederherstellung.md)
+# Seite: betrieb/datensicherung-und-wiederherstellung (Quelle: docs/handbuch/betrieb/datensicherung-und-wiederherstellung.md; Zielgruppe: betrieb)
 
 ## Datensicherung und Wiederherstellung
 
@@ -699,7 +699,7 @@ Die Zeitreise soll einen früheren Stand zunächst unter einer temporären Adres
 
 Externe Ziele, Richtlinien, Läufe und Restore-Tests: Externe Sicherungen (siehe admin/externe-sicherungen).
 
-# Seite: betrieb/entwicklungsumgebung (Quelle: docs/handbuch/betrieb/entwicklungsumgebung.md)
+# Seite: betrieb/entwicklungsumgebung (Quelle: docs/handbuch/betrieb/entwicklungsumgebung.md; Zielgruppe: betrieb)
 
 ## Entwicklungsumgebung
 
@@ -802,7 +802,7 @@ Die Oberflächen-Tests prüfen unter anderem, dass alle Sprachen dieselben Schl�
 | `scripts/dev.sh` findet `php` nicht. | Prüfen Sie `PATH` und die Installation von PHP 8.4. |
 | Die Oberfläche lädt, aber Daten fehlen. | Prüfen Sie, ob die API auf Port 8080 läuft. |
 
-# Seite: betrieb/mehrere-server (Quelle: docs/handbuch/betrieb/mehrere-server.md)
+# Seite: betrieb/mehrere-server (Quelle: docs/handbuch/betrieb/mehrere-server.md; Zielgruppe: betrieb)
 
 ## Mehrere Server
 
@@ -880,7 +880,7 @@ Route umgeschaltet ──► Quelle wird danach entfernt
 | `node.role_missing` (422) | Die gewünschte Rolle fehlt. | Wählen Sie eine Rolle, die der Server trägt. |
 | `cell.drift` | Soll und Ist weichen ab. | Prüfen Sie die Zelle, der Abgleich korrigiert nicht selbst. |
 
-# Seite: betrieb/sicherheitsmodell (Quelle: docs/handbuch/betrieb/sicherheitsmodell.md)
+# Seite: betrieb/sicherheitsmodell (Quelle: docs/handbuch/betrieb/sicherheitsmodell.md; Zielgruppe: betrieb)
 
 ## Sicherheitsmodell
 
@@ -970,7 +970,7 @@ Break-Glass ist nur zeitlich begrenzt, von einer zweiten Person oder einem zweit
 - Festung, Build und Store
 - Feste Sicherheitsregeln (siehe contracts/security-rules)
 
-# Seite: adr/README (Quelle: docs/decisions/README.md)
+# Seite: adr/README (Quelle: docs/decisions/README.md; Zielgruppe: referenz)
 
 ## Architecture Decision Records (ADRs)
 
@@ -1010,7 +1010,7 @@ Kurz und verbindlich: Kontext → Entscheidung → Konsequenzen. Status: vorgesc
 
 Offene Produktfragen (noch keine ADR): open-decisions.md (siehe adr/open-decisions).
 
-# Seite: adr/adr-0001-distribution-not-panel (Quelle: docs/decisions/adr-0001-distribution-not-panel.md)
+# Seite: adr/adr-0001-distribution-not-panel (Quelle: docs/decisions/adr-0001-distribution-not-panel.md; Zielgruppe: referenz)
 
 ## ADR-0001: Distribution statt Panel
 
@@ -1040,7 +1040,7 @@ OpenNexus wird als **eigenes Betriebssystem-Image** ausgeliefert (unveränderlic
 − Aufwand Kernel/Treiber/Hardware-Vielfalt  
 − Rescue-Installer und Image-Pipeline sind Pflichtarbeit ab Stufe 0
 
-# Seite: adr/adr-0002-cell-per-project (Quelle: docs/decisions/adr-0002-cell-per-project.md)
+# Seite: adr/adr-0002-cell-per-project (Quelle: docs/decisions/adr-0002-cell-per-project.md; Zielgruppe: referenz)
 
 ## ADR-0002: Zelle pro Projekt inkl. eigener Container-Engine
 
@@ -1070,7 +1070,7 @@ Jedes Projekt ist eine **Incus-Zelle** (Systemcontainer oder VM) mit eigenem Dat
 + Staging/Snapshot/Migration über ZFS natürlich  
 − RAM-Grundlast pro Zelle (`[Geraten]` 30–80 MB) — Stufe 0 misst; leichte Zellen + Schlafmodus
 
-# Seite: adr/adr-0003-agent-not-ssh (Quelle: docs/decisions/adr-0003-agent-not-ssh.md)
+# Seite: adr/adr-0003-agent-not-ssh (Quelle: docs/decisions/adr-0003-agent-not-ssh.md; Zielgruppe: referenz)
 
 ## ADR-0003: Typisierter Agent statt SSH-Orchestrierung
 
@@ -1100,7 +1100,7 @@ Jedes Projekt ist eine **Incus-Zelle** (Systemcontainer oder VM) mit eigenem Dat
 + Eine Orchestrierungs-Semantik für Ein- und Mehr-Node  
 − Mehr Vorarbeit in Stufe 0 (Agent-Grundgerüst vor Panel-Features)
 
-# Seite: adr/adr-0004-tech-stack (Quelle: docs/decisions/adr-0004-tech-stack.md)
+# Seite: adr/adr-0004-tech-stack (Quelle: docs/decisions/adr-0004-tech-stack.md; Zielgruppe: referenz)
 
 ## ADR-0004: Technologie-Stack (Kern)
 
@@ -1130,7 +1130,7 @@ Jedes Projekt ist eine **Incus-Zelle** (Systemcontainer oder VM) mit eigenem Dat
 
 Schlanke Ein-Node-Defaults; schwere Bausteine (OpenBao, externes IdP, Multi-Node) erst wenn nötig. Frontend-Entscheidung vor Stufe-1-UI finalisieren — siehe open-decisions.md (siehe adr/open-decisions).
 
-# Seite: adr/adr-0005-template (Quelle: docs/decisions/adr-0005-template.md)
+# Seite: adr/adr-0005-template (Quelle: docs/decisions/adr-0005-template.md; Zielgruppe: referenz)
 
 ## ADR-XXXX: Titel
 
@@ -1157,7 +1157,7 @@ Welche Optionen wurden verworfen und warum?
 
 Vorteile, Nachteile, Folgearbeitsaufwand, Risiken.
 
-# Seite: adr/adr-0006-frontend-vue-i18n (Quelle: docs/decisions/adr-0006-frontend-vue-i18n.md)
+# Seite: adr/adr-0006-frontend-vue-i18n (Quelle: docs/decisions/adr-0006-frontend-vue-i18n.md; Zielgruppe: referenz)
 
 ## ADR-0006: Frontend Vue 3 + TypeScript, mehrsprachig per Schlüssel
 
@@ -1188,7 +1188,7 @@ Drei Sichten (Studio, Workbench, Operator) sollen ausschließlich über die öff
 - Zweite Build-Kette (Node), aber nur für die Entwicklung; ausgeliefert werden statische Dateien.
 - Für Sprachen gilt dieselbe Regel in Mail, CLI und MCP: Schlüssel + Parameter, Darstellung am Rand.
 
-# Seite: adr/adr-0007-panel-structure (Quelle: docs/decisions/adr-0007-panel-structure.md)
+# Seite: adr/adr-0007-panel-structure (Quelle: docs/decisions/adr-0007-panel-structure.md; Zielgruppe: referenz)
 
 ## ADR-0007: Panel-Struktur Kunden → Abonnements → Domains + Services
 
@@ -1266,7 +1266,7 @@ Server werden wie bei Coolify verbunden, aber **ohne SSH** (ADR-0003 (siehe adr/
 - Die Kundensicht bleibt einfach: dieselben Seiten mit Textvarianten und ausgeblendeten Fachreitern statt eines eigenen Produkts.
 - Konzeptdokumente (Studio/Workbench/Operator) beschreiben ab jetzt **Rollen-Modi** desselben Panels.
 
-# Seite: adr/adr-0008-automation-engine (Quelle: docs/decisions/adr-0008-automation-engine.md)
+# Seite: adr/adr-0008-automation-engine (Quelle: docs/decisions/adr-0008-automation-engine.md; Zielgruppe: referenz)
 
 ## ADR-0008: Eingebaute Automatisierungen (eigene Engine), n8n/Activepieces im Katalog
 
@@ -1313,7 +1313,7 @@ Automatisierung (gehört einem Abonnement oder der Plattform)
 - Neue API-Ressourcen `/automations` und `/automations/{id}/runs`, dazu Ereignistypen als öffentlicher Vertrag (contracts/ (siehe contracts/README)).
 - Der Funktionsumfang bleibt bewusst klein: keine Schleifen und keine Code-Schritte im Kern. Wer mehr braucht, nutzt den Katalog-Service.
 
-# Seite: adr/adr-0009-ai-adapter (Quelle: docs/decisions/adr-0009-ai-adapter.md)
+# Seite: adr/adr-0009-ai-adapter (Quelle: docs/decisions/adr-0009-ai-adapter.md; Zielgruppe: referenz)
 
 ## ADR-0009: KI-Anbieter, Modellzuweisung an Kunden, lokale Modelle
 
@@ -1370,7 +1370,13 @@ Nutzung                  pro Anfrage: Kunde, Abonnement, Modell, Tokens ein/aus,
 - Die Automatisierungs-Engine nutzt im Schritt `ai` die Zuweisung des Besitzers (ADR-0008 (siehe adr/adr-0008-automation-engine)).
 - platform/ai.md wird angepasst.
 
-# Seite: adr/adr-0010-project-layer-fortress (Quelle: docs/decisions/adr-0010-project-layer-fortress.md)
+## Nachtrag 2026-11-30: robuste Antworten, Stream, Erwähnungen
+
+- Der Assistent fordert strukturierte Ausgabe an (`response_format: json_object` bei `openai` und `ollama`; Anthropic und generische kompatible Server per Prompt) und liest Antworten großzügig (`AnswerParser`). Ein Schema-Echo gilt nicht als Antwort; es folgt eine Nachfrage in Klartext. Rohes JSON wird nie angezeigt.
+- `POST /assistant/ask/stream` streamt die Antwort als SSE aus `ProviderClient::stream()` (Klartext plus Nachspann `@@EVIDENCE`/`@@SUGGEST`, vom Server in Belege und Plan übersetzt). Rechte, Kontext und Modell werden vor dem Stromstart geprüft.
+- `mentions` (Projekt, Umgebung, Service, Datenbank, Domain) laden Daten nur mit Leserecht der Person; Unsichtbares wird übergangen. Der Assistent hat weiterhin keine Werkzeuge und handelt nie selbst.
+
+# Seite: adr/adr-0010-project-layer-fortress (Quelle: docs/decisions/adr-0010-project-layer-fortress.md; Zielgruppe: referenz)
 
 ## ADR-0010: Projekt-Ebene unter dem Abonnement; Festung vor KI und Automatisierungen
 
@@ -1408,7 +1414,7 @@ Das verbindliche Begleitdokument Festung, schlanker Build und Erweiterungs-Store
 
 Präzisierung und weitere Entscheidungen (Umgebung = Zelle, Store, Support-Zugriff): ADR-0011 (siehe adr/adr-0011-environments-security-contracts).
 
-# Seite: adr/adr-0011-environments-security-contracts (Quelle: docs/decisions/adr-0011-environments-security-contracts.md)
+# Seite: adr/adr-0011-environments-security-contracts (Quelle: docs/decisions/adr-0011-environments-security-contracts.md; Zielgruppe: referenz)
 
 ## ADR-0011: Umgebung = Zelle, Store-Form, Identitäts- und Zugriffsmodell der Festung
 
@@ -1435,7 +1441,7 @@ Präzisierung und weitere Entscheidungen (Umgebung = Zelle, Store, Support-Zugri
 - API-Vertrag wächst von 150 auf rund 240 Operationen; Code von Control Plane, UI und nexusd folgt in der Umsetzungsphase (bricht bis dahin: Services/Domains/Sicherungen hängen an Umgebungen, `Subscription.slug/nodeId` entfallen).
 - Pro Regel und Operation sind Tests Pflicht (Regel-Verstoß und Normalfall; nexusd allein; Fuzzing, N4).
 
-# Seite: adr/adr-0012-billing-stripe-connector (Quelle: docs/decisions/adr-0012-billing-stripe-connector.md)
+# Seite: adr/adr-0012-billing-stripe-connector (Quelle: docs/decisions/adr-0012-billing-stripe-connector.md; Zielgruppe: referenz)
 
 ## ADR-0012: Abrechnung als Connector (Stripe zuerst), generischer Billing-Vertrag
 
@@ -1477,7 +1483,7 @@ Neu gewünscht: Zahlungen über **Stripe**, inklusive Selbstregistrierung mit Be
 - Tests: Webhook-Matrix (Signatur falsch, alt, doppelt, außer Reihenfolge), Mahnablauf mit Zeitraffer, „kein Sperren bei Abweichung“, „keine Sperre bei Connector-Ausfall“, Schwärzungstest für `sk_`/`rk_`/`whsec_`.
 - Offen (nicht stillschweigend entschieden): Selbstregistrierung ohne Abrechnung (z. B. kostenlose Test-Pläne) ist vorerst **nicht** vorgesehen (`settings.signup_requires_billing`); Entscheidung in open-decisions.md (siehe adr/open-decisions) Nr. 10. Rechtliche Fragen (Widerrufsbelehrung, Rechnungsstellung, AV-Vertrag mit dem Anbieter) vor Produktivbetrieb klären.
 
-# Seite: adr/adr-0013-integrations (Quelle: docs/decisions/adr-0013-integrations.md)
+# Seite: adr/adr-0013-integrations (Quelle: docs/decisions/adr-0013-integrations.md; Zielgruppe: referenz)
 
 ## ADR-0013: Integrationen (Admin-definierte, codefreie Connectoren)
 
@@ -1521,7 +1527,7 @@ Die Bausteine existieren bereits: Connectoren als Store-Klasse (Kap. 10: liefert
 - Tests: Verifikationsmatrix (Signatur falsch, alt, doppelt, außer Reihenfolge, falsche IP, zu groß), SSRF und DNS-Rebinding, Schwärzungstest für Integrationsgeheimnisse, Karte bei Ausfall bricht keine Seite, `write`-Aktion ohne Freigabe wird abgelehnt, Dienstkonto kann nicht selbst bestätigen.
 - Offene Fragen: siehe integrations.md (siehe contracts/integrations), Abschnitt „Offen“.
 
-# Seite: adr/adr-0014-hosting-stack-dev-host (Quelle: docs/decisions/adr-0014-hosting-stack-dev-host.md)
+# Seite: adr/adr-0014-hosting-stack-dev-host (Quelle: docs/decisions/adr-0014-hosting-stack-dev-host.md; Zielgruppe: referenz)
 
 ## ADR-0014: Hosting-Stack (Mail, DNS, TLS, Ingress) und Entwicklungs-Host
 
@@ -1588,7 +1594,7 @@ Die erste echte Installation ist eine Debian-13-VM, auf der echte Websites (stat
 - Tests: Port-25-Matrix (nur Mail-Zelle ein- und ausgehend), keine Hosting-Software auf dem Host (`node.baseline`-Prüfung `host.no_hosting_software`), Zonenabgleich Primär/Sekundär mit TSIG (falsche Signatur wird abgelehnt), Zertifikatsausstellung gegen den Staging-Aussteller, Replikationsverzug wird gemeldet, Austausch des Mail-Adapters ändert keinen Vertrag.
 - Offene Fragen: siehe Ende von nexusd-ops.md (siehe contracts/nexusd-ops) („Plattform-Zellen“) und den Bericht zu dieser Änderung (Mailserver-Wechsel einer Domain, Failover, IP-Reputation einer neuen Mail-IP, PTR bei Hostern).
 
-# Seite: adr/adr-0015-extension-library (Quelle: docs/decisions/adr-0015-extension-library.md)
+# Seite: adr/adr-0015-extension-library (Quelle: docs/decisions/adr-0015-extension-library.md; Zielgruppe: referenz)
 
 ## ADR-0015: Erweiterungsbibliothek (Compose, npm, apt, sysext)
 
@@ -1633,7 +1639,7 @@ Betreiber und Entwickler wollen Software nachinstallieren können: npm-Pakete (z
 - Tests: Prüfsummenabweichung wird abgelehnt (`package.integrity_mismatch`); Paket mit `postinstall` läuft ohne Erlaubnis nicht; apt ohne Snapshot-Angabe abgelehnt; Zelle erreicht die öffentliche Registry nicht; Deaktivieren dann Löschen; Community-Paket bei `allowCommunity: false` abgelehnt.
 - Offene Fragen: Auswahl des Schwachstellenfeeds im Spiegel (OSV-Dump vs. API), Umgang mit npm-Paketen mit nativen Addons (Build-Werkzeuge in der Zelle), Lizenzrichtlinie als Standardvorgabe.
 
-# Seite: adr/adr-0016-security-ops-stack (Quelle: docs/decisions/adr-0016-security-ops-stack.md)
+# Seite: adr/adr-0016-security-ops-stack (Quelle: docs/decisions/adr-0016-security-ops-stack.md; Zielgruppe: referenz)
 
 ## ADR-0016: Sicherheits- und Betriebs-Stack (WAF, Einbruchsabwehr, Schadsoftware, WordPress, Sicherungen, Überwachung, Schwachstellen, Lagezentrum)
 
@@ -1702,7 +1708,7 @@ Betreiber erwarten von einer Hosting-Distribution den Funktionsumfang, den Plesk
 
 Das Incus-Backend führt `backup.restic.*` und `backup.target.test` mit dem **Host-restic** aus (`components/nexusd/internal/backend/incus/restic.go`), nicht in der im Vertrag beschriebenen Hilfszelle. Gründe: restic braucht Zugangsdaten in der Umgebung und einen veränderlichen Argumentvektor (Repository, Marken, Ausschlüsse), und die Quelle ist das Verzeichnis des schreibgeschützten Incus-Schnappschusses auf dem btrfs-/dir-Pool. Begrenzung: zweite, geprüfte Ausnahme der `hostexec`-Allowlist (nach `cloudflared`): `/usr/bin/restic` nur mit der Grammatik `CheckRestic` (`-r` und `--password-file` Pflicht, ein Verb aus einer festen Liste, jedes Argument nach Muster, kein `--files-from`, kein Programm außer dem von nexusd gebauten `sftp.command`), Umgebung nur aus einer Liste (`AWS_*`, `RESTIC_REST_*`, `RESTIC_CACHE_DIR`, `HOME`), `/usr/bin/ssh-keyscan` mit festem Vektor für die Host-Schlüssel-Prüfung. Härtung (Kundin kontrolliert alles in ihrer Zelle, ADR-0002/0003): Sicherung liest nur das schreibgeschützte Schnappschuss-Verzeichnis (Stamm kein Symlink, unterhalb des Pools); Wiederherstellung schreibt nur in ein root-privates Staging-Verzeichnis außerhalb der Zellen und schiebt von dort über die Incus-Datei-API in die Zelle (keine Host-Pfade der Zelle, keine Symlink-Verfolgung, setuid/setgid und Gerätedateien entfallen, Hardlinks werden eigene Dateien). Dadurch braucht nexusd **keinen** zusätzlichen Schreibzugriff auf den Pool. Zur Prüfung beim nächsten Sicherheits-Prüfpunkt vorgemerkt; Ziel bleibt die Hilfszelle ohne Zugang zu Kundendaten außer dem Schnappschuss.
 
-# Seite: adr/adr-0017-pruefpunkt-1-entscheidungen (Quelle: docs/decisions/adr-0017-pruefpunkt-1-entscheidungen.md)
+# Seite: adr/adr-0017-pruefpunkt-1-entscheidungen (Quelle: docs/decisions/adr-0017-pruefpunkt-1-entscheidungen.md; Zielgruppe: referenz)
 
 ## ADR-0017: Entscheidungen aus Prüfpunkt 1 (zweite Signatur, Unumkehrbares, nexusd-Ausfall)
 
@@ -1781,7 +1787,7 @@ Prüfbericht Prüfpunkt 2, Abschnitt 3. Geändert wurde:
 
 Betreiberwunsch: mehrere Services, Projekte, Abonnements auf einmal löschen, auch sofort endgültig. **Sicherheitsniveau unverändert:** Die Sammelfreigabe bleibt auf `cell.purge`/`cell.purge_now` beschränkt, ein Server je Signatur, höchstens 64 Zellen je Signatur (mehr werden in Gruppen zu 64 geteilt, mehrere Server: eine Signatur je Server, „Unterschrift n von m“). Die Signatur nennt die Zellen in der signierten Challenge; nexusd nimmt sie je Zelle genau einmal an. Neu ist nur die Control Plane: Sie fragt vor dem Start, ob alle Zellen der Auswahl von den mitgesandten Signaturen gedeckt sind (`403 approval.required`), und reicht eine Sammelsignatur innerhalb **einer** Anfrage an alle Einzelaktionen (je Eintrag ein Kind-Job) weiter (`Approvals::fromAssertion`, Merkliste je Anfrage, nach der Anfrage geleert; dieselbe Person, dieselbe Operation, nur Zellen aus der signierten Liste). Die Fähigkeit wird je Eintrag auf dem Server geprüft (die Einzelaktion läuft mit ihrer eigenen), ein fremder Eintrag antwortet wie ein fehlender. Für den **nächsten Fable-Prüfpunkt** vorgemerkt: Merkliste der Sammelsignatur in `Approvals` (Grenzen: Anfrage, Person, Operation, Zellenliste).
 
-# Seite: adr/adr-0018-store-editor-install-scripts (Quelle: docs/decisions/adr-0018-store-editor-install-scripts.md)
+# Seite: adr/adr-0018-store-editor-install-scripts (Quelle: docs/decisions/adr-0018-store-editor-install-scripts.md; Zielgruppe: referenz)
 
 ## ADR-0018: Bearbeitbarer Store mit Installationsskripten
 
@@ -1859,7 +1865,7 @@ Anlass (Betreiber): „Wie update ich einen bestehenden Service?“ Bis hierher 
 - **Grenzen/Offen:** Nie auf einem echten Host gelaufen (Fake-Backend, Incus-Mock). Beim Löschen mit `deleteMembers` löscht der Auftrag die Mitglieder vor dem Vorlagendienst; sein `uninstall` sieht dann die Datenbankverbindung nicht mehr (der Lauf wird dennoch versucht). Updates über Versionssprünge laufen als **ein** Lauf des `update`-Skripts der neuesten Version (kein Durchlaufen aller Zwischenversionen); die Änderungshinweise aller Zwischenversionen stehen im Plan.
 - Tests: `StoreUpdateTest` (Angebot, Plan, Erfolg mit getipptem Geheimnis, Geheimnis nirgends gespeichert, Fehlschlag mit Schnappschuss, Gesundheitsprüfung, Zustimmung, Stack geändert, kein Update-Skript, geführte Neuinstallation, `uninstall` beim Löschen und bei Fehlschlag, Rechte), Vitest `storeupdate.test.ts`.
 
-# Seite: adr/adr-0019-server-domains-temporary-addresses (Quelle: docs/decisions/adr-0019-server-domains-temporary-addresses.md)
+# Seite: adr/adr-0019-server-domains-temporary-addresses (Quelle: docs/decisions/adr-0019-server-domains-temporary-addresses.md; Zielgruppe: referenz)
 
 ## ADR-0019: Server-Domains und temporäre Adressen
 
@@ -1935,7 +1941,7 @@ Ein neuer Service bekommt automatisch eine temporäre Adresse auf der **Standard
 - Das nexusd-Backend (Go) implementiert die Edge-Operationen für das reine Platzhalter-Zertifikat noch nicht; die Control Plane ist gegen die Fake-Implementierung getestet. Der erste Lauf auf dem Entwicklungs-Host ist die Abnahme.
 - Die temporäre Adresse als Alias nach „In eigene Domain umwandeln“ fehlt.
 
-# Seite: adr/adr-0020-webmail-calendar (Quelle: docs/decisions/adr-0020-webmail-calendar.md)
+# Seite: adr/adr-0020-webmail-calendar (Quelle: docs/decisions/adr-0020-webmail-calendar.md; Zielgruppe: referenz)
 
 ## ADR-0020: Webmail, Kalender und Kontakte, Spam- und Virenprüfung in der Mail-Zelle
 
@@ -2053,7 +2059,7 @@ Wird der Spike nicht bestanden, greift der Rückfall SabreDAV, ohne den Vertrag 
 - Gruppenkalender (mehrere Postfächer teilen einen Kalender) über Radicale-Rechte: nach dem Spike entscheiden.
 - Automatische Aufbewahrung von Kalenderdaten im Sicherungskonzept (Restore-Test wie bei Postfächern) festlegen.
 
-# Seite: adr/adr-0021-operator-roles-content-access (Quelle: docs/decisions/adr-0021-operator-roles-content-access.md)
+# Seite: adr/adr-0021-operator-roles-content-access (Quelle: docs/decisions/adr-0021-operator-roles-content-access.md; Zielgruppe: referenz)
 
 ## ADR-0021: Betreiberrollen und Kundeninhalte ohne Support-Freigabe (`content.access`)
 
@@ -2147,7 +2153,7 @@ Prüfbericht Prüfpunkt 2, ST-03, ST-04, ST-19, ST-23.
 - **Bleibt (Entscheidung Betreiber, Risikoliste R-03):** Wer Dienste ändern und ausrollen darf, kann Code in der Zelle ausführen; Auftrags- und Build-Protokolle sind ohne Freigabe lesbar. „Kundeninhalte nur mit Freigabe“ gilt für die direkten Wege, nicht als harte Grenze gegen böswilliges Betriebspersonal mit Ausroll-Rechten.
 - Rollen-Eskalation: kein Weg gefunden. „Letzter Administrator“ ist ohne Sperre gezählt (ST-19, Wettlauf möglich).
 
-# Seite: adr/adr-0022-control-plane-production (Quelle: docs/decisions/adr-0022-control-plane-production.md)
+# Seite: adr/adr-0022-control-plane-production (Quelle: docs/decisions/adr-0022-control-plane-production.md; Zielgruppe: referenz)
 
 ## ADR-0022: Control Plane in Produktion — eigene Plattformzelle `p-panel`, PostgreSQL in derselben Zelle, signiertes Release
 
@@ -2275,7 +2281,7 @@ Geprüft und angepasst: die drei Dev-Stand-in-Routen (`/dbadmin`, `/webmail`, `/
 - **Was nur eine echte Installation beweist:** Paketnamen und -versionen von Debian 13 (PHP 8.4, PostgreSQL 17, Caddy 2.x: `resolve_root_symlink`, `trusted_proxies`, `flush_interval` im `php_fastcgi`-Block); der idmapped Mount des Schlüsselordners (`shift=true`, Besitzer uid 2000) und ob `nexus-cp` in der Zelle die Dateien liest; die Proxy-Geräte mit Unix-Socket (`bind=instance`) in beide Richtungen; dass die Edge-Route zu `10.77.0.7:80` bei Tunnel und bei direkter Anbindung funktioniert; das Zusammenspiel von Caddy-`trusted_proxies`, `REMOTE_ADDR` in FPM und Symfony-`trusted_proxies`; SSE hinter Caddy und Edge ohne Pufferung; Dauer der ersten Paketinstallation gegen das 140-s-Limit von nexusd; Migrationen auf echter PostgreSQL (nur auf SQLite ausgeführt, die Migrationen sind Schema-API); der Rückfall mit Dump; Speicherbedarf von PHP-FPM, Worker und PostgreSQL in 2 GB.
 - Weiter offen: Sicherung des Umfangs „System“ nach extern (Q22), Restore-Test der Panel-Datenbank, Aufteilung von Live-Metriken aus FPM, unabhängige Sicherheitsprüfung des Schlüsselwegs (Schlüsselordner, Proxy-Geräte, `route.set` für `p-panel`).
 
-# Seite: adr/adr-0023-ssh-gateway-reverse-proxy (Quelle: docs/decisions/adr-0023-ssh-gateway-reverse-proxy.md)
+# Seite: adr/adr-0023-ssh-gateway-reverse-proxy (Quelle: docs/decisions/adr-0023-ssh-gateway-reverse-proxy.md; Zielgruppe: referenz)
 
 ## ADR-0023: SSH/SFTP-Gateway als Reverse-Proxy — Anmeldung in `p-ssh`, Sitzung im sshd der Projektzelle
 
@@ -2378,7 +2384,7 @@ Der private Gateway-Schlüssel muss für das Konto lesbar sein, unter dem das Sk
 
 `p-ssh` darf neue Verbindungen in das Zellennetz nur noch auf **TCP 22** öffnen (nftables, `egress.go`: `nftPlatform` mit Port; die Edge bleibt ohne Begrenzung). Ein Ausbruch aus `ForceCommand` erreicht damit nur die sshd der Zellen. Entscheidung des Betreibers: so starten; `sshpiperd` (Schlüssel nie in Reichweite eines Kundenkontos) bleibt die spätere Option vor dem ersten nicht vertrauten Kunden mit Shell-Zugang. Host-Test: T-35 in host-tests-pruefpunkt-2.md.
 
-# Seite: adr/adr-0024-database-local-only-external-optin (Quelle: docs/decisions/adr-0024-database-local-only-external-optin.md)
+# Seite: adr/adr-0024-database-local-only-external-optin (Quelle: docs/decisions/adr-0024-database-local-only-external-optin.md; Zielgruppe: referenz)
 
 ## ADR-0024: Datenbanken nur lokal erreichbar — Fernzugriff nur auf ausdrückliche Freigabe des Betreibers je Abonnement
 
@@ -2447,7 +2453,7 @@ Schaltet ein Betreiber `externalDatabase` (oder einen Serviceplan, dem das Abonn
 - Bestehende Datenbanken behalten ihr Verhalten (Debian-Standard Loopback); sie bekommen die ausdrückliche Bindung beim ersten `database.access.set` oder einem neuen Anlegen.
 - Die Zugangsschalter-API (`AccessSwitches`, `AccessOverrides`) bekommt zwei additive Felder; ältere Clients ignorieren sie.
 
-# Seite: adr/adr-0025-dns-management-cloudflare (Quelle: docs/decisions/adr-0025-dns-management-cloudflare.md)
+# Seite: adr/adr-0025-dns-management-cloudflare (Quelle: docs/decisions/adr-0025-dns-management-cloudflare.md; Zielgruppe: referenz)
 
 ## ADR-0025: DNS-Management mit Cloudflare-Anbieter, Vorlagen und Tunnel-Hostnamen
 
@@ -2534,7 +2540,7 @@ Zeitlimit 10 s; höchstens 4 Versuche je Anfrage mit Backoff (0,5 s, 1 s, 2 s, b
 
 Siehe open-decisions.md (siehe adr/open-decisions) Nr. 11–14. Nur gegen einen nachgebauten Cloudflare-API-Server getestet: Seitenumbruch, Ratenbegrenzung, Fehlerformen des echten Dienstes und die Tunnel-Konfigurations-API sind auf einem echten Konto zu prüfen.
 
-# Seite: adr/adr-0026-lokale-ki-plattformzelle-p-ai (Quelle: docs/decisions/adr-0026-lokale-ki-plattformzelle-p-ai.md)
+# Seite: adr/adr-0026-lokale-ki-plattformzelle-p-ai (Quelle: docs/decisions/adr-0026-lokale-ki-plattformzelle-p-ai.md; Zielgruppe: referenz)
 
 ## ADR-0026: Lokale KI in der Plattformzelle p-ai — Ollama nie auf dem Host, nie über einen privilegierten Helfer
 
@@ -2602,7 +2608,7 @@ Aus dem ersten Entwurf bleiben: der Abschnitt **Einstellungen → Lokale KI** (a
 - **Prüfpunkt für Fable (Sicherheit):** (1) Modelle kommen aus dem Internet und werden von Ollama geparst: Isolation der Zelle (kein Zugang für Projektzellen, Egress zu), (2) Lieferkette: Prüfsumme der Release-Datei, Pflege der Tabelle, (3) die Cloudflare-R2-Adressen gehören mehreren Kunden, (4) Cell-Egress-Fenster während eines Pulls, (5) Modellnamen-Muster.
 - Die Tabelle der Prüfsummen ist Quelltext: ein neues Ollama-Release braucht eine Änderung an nexusd (bewusst).
 
-# Seite: adr/adr-0027-break-glass-system-terminal (Quelle: docs/decisions/adr-0027-break-glass-system-terminal.md)
+# Seite: adr/adr-0027-break-glass-system-terminal (Quelle: docs/decisions/adr-0027-break-glass-system-terminal.md; Zielgruppe: referenz)
 
 ## ADR-0027: Break-glass System-Terminal — eine Root-Shell auf dem Host, nur mit zweiter Signatur, aufgezeichnet und befristet
 
@@ -2690,7 +2696,7 @@ Restrisiken, die der Prüfpunkt ansehen soll: (a) die Kombination Administratork
 - Tests: Go (`hostshell`, `api/hostshell_test.go`, `nosh`, `incus` `asRoot`), PHPUnit `SystemShellTest`, Vitest `systemshell.test.ts`.
 - **Auf echtem Host ungetestet:** Terminalbetrieb unter systemd, Relay-Weg, Verhalten von `incus exec` aus der Shell. Beim nächsten Fable-Prüfpunkt prüfen (siehe `docs/versions/1.2.md`): Reihenfolge Schalter/Signatur in `execute`, Bindung der Signatur an Operation und Node (nicht an Grund und Dauer), Ein-Sitzung-Zustand und Ticket, Aufzeichnungsfehler → Ende, `asRoot`-Pfad (Berechtigung, Kundensichtbarkeit), die Socket-Einheit und der Peer-Check des Helfers (der Preis der abgeschalteten Härtung entfällt).
 
-# Seite: adr/open-decisions (Quelle: docs/decisions/open-decisions.md)
+# Seite: adr/open-decisions (Quelle: docs/decisions/open-decisions.md; Zielgruppe: referenz)
 
 ## Offene Entscheidungen
 
@@ -2715,7 +2721,7 @@ Quelle: Gesamtkonzept Kapitel 20.
 
 Status dieser Liste: **offen** — vor Stufe-1-Produktentscheidungen klären; technische Annahmen (4, 5) dürfen im Beweis (Stufe 0) vorläufig bleiben.
 
-# Seite: admin/abrechnung-stripe (Quelle: docs/handbuch/admin/abrechnung-stripe.md)
+# Seite: admin/abrechnung-stripe (Quelle: docs/handbuch/admin/abrechnung-stripe.md; Zielgruppe: admin)
 
 ## Abrechnung mit Stripe
 
@@ -2803,7 +2809,7 @@ Pausieren bedeutet: Dienste stoppen, Domains zeigen eine Sperrseite; **nichts wi
 
 Die Sicht des Kunden: Rechnungen und Zahlung (siehe kunden/rechnungen-und-zahlung).
 
-# Seite: admin/automatisierungen (Quelle: docs/handbuch/admin/automatisierungen.md)
+# Seite: admin/automatisierungen (Quelle: docs/handbuch/admin/automatisierungen.md; Zielgruppe: admin)
 
 ## Automatisierungen
 
@@ -2924,7 +2930,7 @@ Die Adresse einer Automatisierung mit Webhook-Auslöser sieht so aus: `/api/v1/h
 | `hook.signature_invalid` (401) | Die Signatur stimmt nicht. | Secret und Berechnung des Absenders prüfen. |
 | `hook.timestamp_stale` (401) | Der Zeitstempel ist zu alt. | Uhr des Absenders synchronisieren. |
 
-# Seite: admin/benachrichtigungen-und-webhooks (Quelle: docs/handbuch/admin/benachrichtigungen-und-webhooks.md)
+# Seite: admin/benachrichtigungen-und-webhooks (Quelle: docs/handbuch/admin/benachrichtigungen-und-webhooks.md; Zielgruppe: admin)
 
 ## Benachrichtigungen und Webhooks
 
@@ -3045,7 +3051,7 @@ Eingehende Webhooks starten Automatisierungen. Der Absender signiert mit einem Z
 | `timeout` | Der Empfänger antwortet nicht in 5 Sekunden. | Antworten Sie sofort und verarbeiten Sie im Hintergrund. |
 | Keine E-Mails | Worker läuft nicht, oder der Versandweg ist falsch. | Prüfen Sie den Worker und `MAILER_DSN`. |
 
-# Seite: admin/dns-cloudflare (Quelle: docs/handbuch/admin/dns-cloudflare.md)
+# Seite: admin/dns-cloudflare (Quelle: docs/handbuch/admin/dns-cloudflare.md; Zielgruppe: admin)
 
 ## DNS und Cloudflare verwalten
 
@@ -3106,7 +3112,7 @@ Cloudflare-Fehler erscheinen als Code (`dns.provider_auth_failed`, `dns.provider
 
 Alles ist gegen einen nachgebauten Cloudflare-Server getestet (Seiten, 429, 5xx, Doppelte). Beim ersten Lauf auf einem echten Konto prüfen: Seitenumbruch großer Zonen, Fehlerformen, TXT-Anführungszeichen, SRV/CAA, Tunnel-Konfiguration.
 
-# Seite: admin/einzelbetrieb (Quelle: docs/handbuch/admin/einzelbetrieb.md)
+# Seite: admin/einzelbetrieb (Quelle: docs/handbuch/admin/einzelbetrieb.md; Zielgruppe: admin)
 
 ## Einzelbetrieb (nur mein Server, keine Kunden)
 
@@ -3154,7 +3160,7 @@ Schalter aus, speichern, erneut anmelden. Alles ist wieder da. Der interne Kunde
 - Der Einzelbetrieb ist keine Sicherheitsgrenze zwischen Kunden: Es gibt keine. Wollen Sie später Kunden aufnehmen, schalten Sie ihn aus.
 - Siehe auch Globale Einstellungen (siehe admin/globale-einstellungen), Kunden und Abonnements (siehe admin/kunden-und-abonnements) und Abrechnung mit Stripe (siehe admin/abrechnung-stripe).
 
-# Seite: admin/endgueltig-loeschen (Quelle: docs/handbuch/admin/endgueltig-loeschen.md)
+# Seite: admin/endgueltig-loeschen (Quelle: docs/handbuch/admin/endgueltig-loeschen.md; Zielgruppe: admin)
 
 ## Endgültig löschen (ohne Wartezeit)
 
@@ -3240,7 +3246,7 @@ Wiederherstellbares Löschen mit Wartezeit gibt es heute nur für Umgebungen, Pr
 | `409 environment.production_protected` | Produktion nur über das Projekt |
 | `429 destructive.rate_limited` | Zu viele zerstörende Operationen in der Stunde auf diesem Node |
 
-# Seite: admin/externe-sicherungen (Quelle: docs/handbuch/admin/externe-sicherungen.md)
+# Seite: admin/externe-sicherungen (Quelle: docs/handbuch/admin/externe-sicherungen.md; Zielgruppe: admin)
 
 ## Externe Sicherungen: Ziele, Richtlinien und Wiederherstellung
 
@@ -3325,7 +3331,7 @@ Der Planer läuft über `bin/console nexus:backup:run` (jede Minute per Cron ode
 - Die tatsächliche Bereinigung alter Sicherungen (`restic forget`) braucht die zweite Signatur und läuft nicht automatisch; bis dahin gilt die Aufbewahrung des Ziels (Lebenszyklus-Regeln) oder die Vorschau dient als Richtwert.
 - Wiederherstellungstests laufen für Umgebungen, nicht für den Bereich „ganzer Server“.
 
-# Seite: admin/fehlerbehebung (Quelle: docs/handbuch/admin/fehlerbehebung.md)
+# Seite: admin/fehlerbehebung (Quelle: docs/handbuch/admin/fehlerbehebung.md; Zielgruppe: admin)
 
 ## Fehlerbehebung
 
@@ -3413,7 +3419,7 @@ Diese Codes erscheinen in der Oberfläche und im Fehler-Feld der Antwort (Katalo
 
 Schreiben Sie dem Team mit Kontext: Die Anfrage-ID (`request_id`) und der Zeitpunkt helfen am meisten. Das Panel legt bei einer Hilfeanfrage den Kontext automatisch bei. Ein Fehler, den das System nicht kennt, erscheint als `unknown` mit einem Hinweis auf die Hilfe. Jeder solche Fall wird ergänzt, sobald er einmal aufgetreten ist.
 
-# Seite: admin/freigaben-einrichten (Quelle: docs/handbuch/admin/freigaben-einrichten.md)
+# Seite: admin/freigaben-einrichten (Quelle: docs/handbuch/admin/freigaben-einrichten.md; Zielgruppe: admin)
 
 ## Freigaben einrichten
 
@@ -3501,7 +3507,7 @@ Wer sich **ohne Anmelde-Passkey** (nur mit Passwort) anmeldet, kann trotzdem fre
 - Endgültig löschen (siehe admin/endgueltig-loeschen)
 - Installation und Ersteinrichtung (siehe admin/installation-und-ersteinrichtung)
 
-# Seite: admin/globale-einstellungen (Quelle: docs/handbuch/admin/globale-einstellungen.md)
+# Seite: admin/globale-einstellungen (Quelle: docs/handbuch/admin/globale-einstellungen.md; Zielgruppe: admin)
 
 ## Globale Einstellungen
 
@@ -3557,7 +3563,7 @@ Eine Kopie des Protokolls außerhalb des Servers ist wichtig. Ohne sie kann ein 
 | Updates werden als ungültig gemeldet (`update.feed_invalid`). | Signatur, Frische oder Adresse des Feeds passen nicht. | Siehe Updates und Wartung (siehe admin/updates-und-wartung). |
 | E-Mails kommen nicht an. | `MAILER_DSN` ist ein Testwert. | Setzen Sie einen echten Versandweg. |
 
-# Seite: admin/installation-und-ersteinrichtung (Quelle: docs/handbuch/admin/installation-und-ersteinrichtung.md)
+# Seite: admin/installation-und-ersteinrichtung (Quelle: docs/handbuch/admin/installation-und-ersteinrichtung.md; Zielgruppe: admin)
 
 ## Installation und Ersteinrichtung
 
@@ -3749,7 +3755,7 @@ Die Control Plane startet selbst keine Prozesse und läuft nie als root.
 | Das Panel zeigt „Wartungsarbeiten“. | `update-panel.sh` läuft oder wurde abgebrochen. | Auf das Ende warten. Nach einem Abbruch das Journal lesen und `incus exec p-panel -- rm /var/lib/opennexus-panel/maintenance` ausführen, falls das Skript es nicht getan hat. |
 | `install-panel.sh` meldet, nexusd vertraue dem Schlüssel nicht. | `host-setup.sh` lief mit einem anderen `--trust-key`. | `host-setup.sh --trust-key /etc/opennexus-cp/nexusd-client.pub --replace-trust-key` erneut ausführen. |
 
-# Seite: admin/integrationen (Quelle: docs/handbuch/admin/integrationen.md)
+# Seite: admin/integrationen (Quelle: docs/handbuch/admin/integrationen.md; Zielgruppe: admin)
 
 ## Integrationen und Dienstkonten
 
@@ -3860,7 +3866,7 @@ Ein **Dienstkonto** ist ein Zugang für ein System statt für einen Menschen, zu
 - Karten haben in der Oberfläche noch keinen Editor (nur über die API und Vorlagen).
 - Kundendefinierte Integrationen, eine Bereichsgrenze für Integrationen und `externalRefs` an den Ressourcen-Antworten selbst folgen später.
 
-# Seite: admin/ki-verwalten (Quelle: docs/handbuch/admin/ki-verwalten.md)
+# Seite: admin/ki-verwalten (Quelle: docs/handbuch/admin/ki-verwalten.md; Zielgruppe: admin)
 
 ## KI verwalten
 
@@ -3979,6 +3985,10 @@ Kunden fragen den Assistenten über den Stern-Knopf in der Kopfzeile. Auf der Lo
 5. Der Assistent führt nie etwas aus. Er kann höchstens einen Plan „Service neu starten“ vorschlagen, den die Person über die normale Schnittstelle bestätigt, und nur, wenn sie das Recht dazu hat.
 6. Das Audit-Log enthält nur Modell, Zweck, Größen, Token-Zahlen und Kosten, nie Fragen, Antworten oder Logzeilen.
 
+### Wissen aus dem Handbuch
+
+Der Assistent kennt das Handbuch (`docs/handbuch/**`, dazu die Vertragsseiten Fehlerzustände, Sicherheitsregeln und Ereignisse). Beim Bauen und beim Cache-Aufwärmen zerlegt `bin/console nexus:ai:docs-index` es nach Überschriften in Abschnitte (etwa 400 bis 800 Token) und speichert Zielgruppe (`kunden`, `admin`, `betrieb`, `entwickler`), Seite, Überschrift und Anker im Cache-Verzeichnis. Bei einer Frage wählt ein lexikalischer Bewerter (BM25, deutsch/englisch, ohne externen Dienst) bis zu vier Abschnitte aus: für Kunden nur `kunden`, für Betreiber alle. Sie stehen unter „Wissen aus der Dokumentation“ im Prompt (höchstens etwa 4800 Zeichen) und sind als `[D1]`, `[D2]` nummeriert. Die Antwort darf nur diese zitieren: erfundene Nummern und Links werden entfernt, zitierte Abschnitte erscheinen als Beleg `docs` mit Link `/docs/<seite>#<anker>`. Die Log-Diagnose nutzt das Handbuch nicht. Liegt das Repository nicht neben der Control Plane, zeigt `NEXUS_DOCS_DIR` auf das `docs`-Verzeichnis; ohne Handbuch antwortet der Assistent wie zuvor, nur ohne Doku. Nach einer Handbuchänderung auf dem Host: `nexus-console nexus:ai:docs-index`. Dieselben Seiten bilden die Wissensdateien `docs/llms.txt`/`docs/llms-full.txt` und den Claude-Skill (`npm run docs:repo`).
+
 Hat der Kunde keine Zuweisung, antwortet der Assistent mit `ai.no_model`. Ohne Kundenbezug nutzen Betreiber das erste aktive Chat-Modell, lokale zuerst.
 
 ## Gut zu wissen
@@ -4002,7 +4012,7 @@ Hat der Kunde keine Zuweisung, antwortet der Assistent mit `ai.no_model`. Ohne K
 | `ai.model_assigned` | Das Modell oder ein Modell des Anbieters ist noch zugewiesen. | Entfernen Sie zuerst die Zuweisungen. |
 | `ai.location_invalid` | Standort und Anbietertyp passen nicht. | Claude und OpenAI sind extern, Ollama ohne eigene Adresse ist lokal. |
 
-# Seite: admin/kunden-und-abonnements (Quelle: docs/handbuch/admin/kunden-und-abonnements.md)
+# Seite: admin/kunden-und-abonnements (Quelle: docs/handbuch/admin/kunden-und-abonnements.md; Zielgruppe: admin)
 
 ## Kunden und Abonnements
 
@@ -4078,7 +4088,7 @@ Sie möchten mehrere Kunden oder Abonnements gleichzeitig sperren oder einem Pla
 | Kunde hat noch Abonnements | Ein Kunde mit Abonnements lässt sich nicht löschen. | Löschen Sie zuerst die Abonnements. |
 | Letzter Inhaber | Der letzte Inhaber kann nicht entfernt werden. | Benennen Sie zuerst einen zweiten Inhaber. |
 
-# Seite: admin/loeschen-und-bestaetigung (Quelle: docs/handbuch/admin/loeschen-und-bestaetigung.md)
+# Seite: admin/loeschen-und-bestaetigung (Quelle: docs/handbuch/admin/loeschen-und-bestaetigung.md; Zielgruppe: admin)
 
 ## Löschen und Bestätigung (Löschrichtlinie)
 
@@ -4113,7 +4123,7 @@ Für **unumkehrbare** Vorgänge verlangt nexusd (der einzige privilegierte Proze
 - Jede Änderung der Richtlinie steht als `settings.section.changed` (Abschnitt `deletion`, Feld, vorher, nachher) im Protokoll und verlangt die erneute Anmeldung.
 - Eine abgelehnte Passkey-Pflicht steht als `reauth.required` (verweigert, `required_method: passkey`).
 
-# Seite: admin/mail-betrieb (Quelle: docs/handbuch/admin/mail-betrieb.md)
+# Seite: admin/mail-betrieb (Quelle: docs/handbuch/admin/mail-betrieb.md; Zielgruppe: admin)
 
 ## Mail-Betrieb
 
@@ -4277,7 +4287,7 @@ Die Statistik hilft beim Einstellen des Spam-Filters: Steigt der Spam-Anteil deu
 - E-Mail (für Kunden) (siehe kunden/e-mail)
 - ADR-0014 (siehe adr/adr-0014-hosting-stack-dev-host), ADR-0020 (siehe adr/adr-0020-webmail-calendar)
 
-# Seite: admin/monitoring (Quelle: docs/handbuch/admin/monitoring.md)
+# Seite: admin/monitoring (Quelle: docs/handbuch/admin/monitoring.md; Zielgruppe: admin)
 
 ## Monitoring: Auslastung des ganzen Servers
 
@@ -4342,7 +4352,7 @@ nexusd meldet die belegte Plattengröße je Zelle jetzt als **Größe der Dateie
 - Schwellwerte für Warnung und Kritisch stellen Sie unter Einstellungen › Auslastung ein.
 - Technische Beschreibung: contracts/metrics.md (siehe contracts/metrics), Schnittstelle `GET /metrics/monitoring`.
 
-# Seite: admin/php-versionen-und-sicherheit (Quelle: docs/handbuch/admin/php-versionen-und-sicherheit.md)
+# Seite: admin/php-versionen-und-sicherheit (Quelle: docs/handbuch/admin/php-versionen-und-sicherheit.md; Zielgruppe: admin)
 
 ## PHP-Versionen, Einstellungen und Sicherheitsupdates
 
@@ -4420,7 +4430,7 @@ Jede Änderung wird im Audit-Protokoll geführt (`php.settings.changed`, `php.de
 
 Die Feed-Daten (Patchstände, Lücken) sind eingebettet, bis der signierte Store-Feed und der CVE-Abgleich angebunden sind. `php.config.set` ist im Incus-Backend umgesetzt und gegen den Incus-Mock getestet, **auf dem echten Host noch nicht**. Erweiterungen kommen als Debian-Pakete aus dem Debian-Archiv (`php-imagick` hängt auf Debian 13 von `php8.4-imagick` ab, das Modul wird für CLI und FPM aktiviert); ein Fremd-Repository (Sury) ist nicht nötig.
 
-# Seite: admin/protokoll-und-audit (Quelle: docs/handbuch/admin/protokoll-und-audit.md)
+# Seite: admin/protokoll-und-audit (Quelle: docs/handbuch/admin/protokoll-und-audit.md; Zielgruppe: admin)
 
 ## Protokoll und Audit
 
@@ -4503,7 +4513,7 @@ Kunden sehen nur Einträge ihres eigenen Abonnements. Nicht sichtbar sind Server
 | `audit.export_failed` | Die Kopie kann nicht geschrieben werden. | Prüfen Sie Ziel, Zugangsdaten und Netz. Nach drei Fehlschlägen erscheint die Meldung. |
 | `audit.export_not_delete_protected` | Das Ziel hat keinen Löschschutz. | Aktivieren Sie den Löschschutz am Ziel. |
 
-# Seite: admin/sammelaktionen (Quelle: docs/handbuch/admin/sammelaktionen.md)
+# Seite: admin/sammelaktionen (Quelle: docs/handbuch/admin/sammelaktionen.md; Zielgruppe: admin)
 
 ## Sammelaktionen
 
@@ -4540,7 +4550,7 @@ Noch nicht freigeschaltet (Antwort `bulk.action_not_allowed`): Abonnements auf a
 - Sammelaktionen setzen keine Schutzregeln außer Kraft; Elemente in Quarantäne werden übersprungen.
 - Ihre Sammelaktionen finden Sie unter **System → Protokoll → Sammelaktionen**; Betreiber sehen alle.
 
-# Seite: admin/schwachstellen-und-cve (Quelle: docs/handbuch/admin/schwachstellen-und-cve.md)
+# Seite: admin/schwachstellen-und-cve (Quelle: docs/handbuch/admin/schwachstellen-und-cve.md; Zielgruppe: admin)
 
 ## Schwachstellen (CVE) erkennen und beheben
 
@@ -4585,7 +4595,7 @@ Die Datei ist wie der Update-Feed **signiert**. Bei ungültiger Signatur, zu alt
 - Der Debian-Abgleich vergleicht die **Upstream-Nummer** (Epoche und Revision abgeschnitten). Ein Sicherheits-Backport der Distribution mit gleicher Nummer gilt bis zur Quelle „Debian Security Tracker“ noch als betroffen.
 - Ressourcen ohne Kunden (Server, Images) erscheinen erst mit dem nexusd-Inventar.
 
-# Seite: admin/server-domains (Quelle: docs/handbuch/admin/server-domains.md)
+# Seite: admin/server-domains (Quelle: docs/handbuch/admin/server-domains.md; Zielgruppe: admin)
 
 ## Domain mit dem Server verbinden
 
@@ -4635,7 +4645,7 @@ Wie Sie die Cloudflare-Domain Ihres Testservers als Server-Domain verbinden, ste
 - Server verbinden (siehe admin/server-verbinden)
 - ADR-0019 (siehe adr/adr-0019-server-domains-temporary-addresses)
 
-# Seite: admin/server-verbinden (Quelle: docs/handbuch/admin/server-verbinden.md)
+# Seite: admin/server-verbinden (Quelle: docs/handbuch/admin/server-verbinden.md; Zielgruppe: admin)
 
 ## Server verbinden
 
@@ -4725,7 +4735,7 @@ Auf der Seite eines Servers (**System → Server**, dann der Server) steht die K
 - **PTR:** Ihn setzt der Anbieter der IP-Adresse. Geht das nicht, nutzen Sie für ausgehende Mail ein Relay (siehe Mail-Betrieb (siehe admin/mail-betrieb)).
 - Ohne Eintrag gelten weiter die Umgebungsvariablen `NEXUS_PUBLIC_IPV4` und `NEXUS_PUBLIC_IPV6` (nur für den lokalen Server).
 
-# Seite: admin/serviceplaene-und-limits (Quelle: docs/handbuch/admin/serviceplaene-und-limits.md)
+# Seite: admin/serviceplaene-und-limits (Quelle: docs/handbuch/admin/serviceplaene-und-limits.md; Zielgruppe: admin)
 
 ## Servicepläne und Limits
 
@@ -4801,7 +4811,7 @@ Der Grundschutz (Isolation, sichere Standards, Sitzungsverwaltung, begrenzte Zug
 | Obergrenze überschritten | Ein Wert liegt über dem Server-Limit. | Senken Sie den Wert auf die Obergrenze. |
 | Kontingent erreicht | Ein Abonnement hat eine Grenze erreicht. | Wechseln Sie den Plan oder erhöhen Sie das Limit bewusst. |
 
-# Seite: admin/sicherheit (Quelle: docs/handbuch/admin/sicherheit.md)
+# Seite: admin/sicherheit (Quelle: docs/handbuch/admin/sicherheit.md; Zielgruppe: admin)
 
 ## Sicherheit
 
@@ -4932,7 +4942,7 @@ Jedes Ereignis ist mit dem vorherigen verkettet. Eine Lücke oder eine Änderung
 | `audit.chain_broken` (kritisch) | Eine Lücke oder Änderung in der Kette. | Sichern Sie die Beweise, prüfen Sie den Befund. Ziehen Sie den Vorgang nicht vorschnell zurück. |
 | `support.access_required` | Kein aktiver Support-Zugriff. | Beantragen Sie eine Freigabe beim Kunden. |
 
-# Seite: admin/software-update-center (Quelle: docs/handbuch/admin/software-update-center.md)
+# Seite: admin/software-update-center (Quelle: docs/handbuch/admin/software-update-center.md; Zielgruppe: admin)
 
 ## Software-Update-Center
 
@@ -4978,7 +4988,7 @@ Der Lauf `nexus:vulnerabilities:check` erledigt Ankündigung und Einspielen; ohn
 
 Siehe Sammelaktionen (siehe admin/sammelaktionen).
 
-# Seite: admin/standardseiten (Quelle: docs/handbuch/admin/standardseiten.md)
+# Seite: admin/standardseiten (Quelle: docs/handbuch/admin/standardseiten.md; Zielgruppe: admin)
 
 ## Standardseiten
 
@@ -5021,7 +5031,7 @@ Im Entwicklungsmodus zeigt `/__default-pages/<seite>?lang=de` (zum Beispiel `emp
 
 Quelle der Seiten: `components/default-pages` (eine Vorlage, `node scripts/build-default-pages.mjs` erzeugt je Seite und Sprache eine Datei; Test: `node --test` im Ordner). Vertrag: nexusd-ops.md (siehe contracts/nexusd-ops), Abschnitt „Standardseiten“.
 
-# Seite: admin/store-stack-vorlagen (Quelle: docs/handbuch/admin/store-stack-vorlagen.md)
+# Seite: admin/store-stack-vorlagen (Quelle: docs/handbuch/admin/store-stack-vorlagen.md; Zielgruppe: admin)
 
 ## Store-Vorlagen mit Stack
 
@@ -5103,7 +5113,7 @@ Beim Testlauf (Store verwalten, Reiter „Testlauf“) sehen Sie unter dem Forts
 
 Der Eintrag liegt als Entwurf bereit: `docs/superpowers/specs/store-scripts/kiwi/` (`store-item.json`, die vier Skripte, `seed.sh`). Vor dem Anlegen die Repository-Adresse eintragen, dann im Panel prüfen, einen Testlauf machen und veröffentlichen. Hinweise an das KIWI-Team: kiwi-entwickler-anleitung.md, Abschnitt 8.
 
-# Seite: admin/store-und-erweiterungen (Quelle: docs/handbuch/admin/store-und-erweiterungen.md)
+# Seite: admin/store-und-erweiterungen (Quelle: docs/handbuch/admin/store-und-erweiterungen.md; Zielgruppe: admin)
 
 ## Store und Erweiterungen
 
@@ -5194,7 +5204,7 @@ Ist die Abrechnung nicht aktiviert, hat der Kunde keine Zahlungsart oder ist das
 | `extension.permission_change_requires_consent` | Die neue Version braucht eine Zustimmung. | Der Kunde bestätigt die Änderung. |
 | `extension.revoked` | Die Erweiterung wurde gesperrt. | Schalten Sie sie ab und wählen Sie den letzten sicheren Stand. |
 
-# Seite: admin/system-terminal (Quelle: docs/handbuch/admin/system-terminal.md)
+# Seite: admin/system-terminal (Quelle: docs/handbuch/admin/system-terminal.md; Zielgruppe: admin)
 
 ## System-Terminal (Root-Shell auf dem Server)
 
@@ -5250,7 +5260,7 @@ Auf derselben Seite wählen Sie **Kunde → Abonnement → Projekt → Umgebung*
 | „Es ist noch kein Genehmiger-Passkey eingerichtet“ | Freigaben einrichten (siehe admin/freigaben-einrichten) |
 | Verbindung kommt nicht zustande | läuft der Stream-Relay (`nexus-relay`)? |
 
-# Seite: admin/updates-und-wartung (Quelle: docs/handbuch/admin/updates-und-wartung.md)
+# Seite: admin/updates-und-wartung (Quelle: docs/handbuch/admin/updates-und-wartung.md; Zielgruppe: admin)
 
 ## Updates und Wartung
 
@@ -5349,7 +5359,7 @@ Automatische Updates sollen vorhersehbar sein. Dafür gelten diese Regeln (Schwa
 | `update.version_changed` | Die verfügbare Version hat sich geändert. | Prüfen Sie die neue Version und bestätigen Sie erneut. |
 | `update.failed` | Das Einspielen ist fehlgeschlagen und zurückgesetzt worden. | Prüfen Sie das Protokoll und versuchen Sie es später erneut. |
 
-# Seite: admin/welt-uebersicht (Quelle: docs/handbuch/admin/welt-uebersicht.md)
+# Seite: admin/welt-uebersicht (Quelle: docs/handbuch/admin/welt-uebersicht.md; Zielgruppe: admin)
 
 ## Welt-Übersicht und Lagezentrum
 
@@ -5442,7 +5452,7 @@ Der Lagebericht fasst die Lage in wenigen Sätzen zusammen und nennt zu jeder Au
 - **„Live“ bleibt auf „Daten folgen“ oder verbindet nicht:** Mehr als 3 Verbindungen offen, oder ein Proxy puffert den Strom. Der Server sendet `X-Accel-Buffering: no`; schalten Sie die Pufferung Ihres Proxys für diese Adresse ab.
 - Abweichungen zwischen Soll und Ist erklärt Fehlerbehebung (siehe admin/fehlerbehebung) unter „Zelle weicht ab“.
 
-# Seite: entwickler/datenbanken (Quelle: docs/handbuch/entwickler/datenbanken.md)
+# Seite: entwickler/datenbanken (Quelle: docs/handbuch/entwickler/datenbanken.md; Zielgruppe: entwickler)
 
 ## Datenbanken
 
@@ -5527,7 +5537,7 @@ Eine Sicherung zählt erst als verlässlich, wenn ein Restore-Test bestanden hat
 | `service.not_running` | Die Datenbank ist gestoppt. | Starten Sie den Service. |
 | Restore-Test fehlgeschlagen | Die Datenbank antwortet nach der Wiederherstellung nicht. | Neue Sicherung anlegen und testen. |
 
-# Seite: entwickler/ki-gateway (Quelle: docs/handbuch/entwickler/ki-gateway.md)
+# Seite: entwickler/ki-gateway (Quelle: docs/handbuch/entwickler/ki-gateway.md; Zielgruppe: entwickler)
 
 ## KI-Gateway
 
@@ -5621,7 +5631,7 @@ Im Fehlerfeld steht der Teil nach `ai.`, also zum Beispiel `quota_exceeded`.
 | Modell nicht gefunden | Fragen Sie `/ai/v1/models` ab und nutzen Sie eine der dort genannten IDs. |
 | Keine Antwort, Zeitüberschreitung | Der Anbieter ist möglicherweise nicht erreichbar. Siehe KI verwalten (siehe admin/ki-verwalten). |
 
-# Seite: entwickler/logs-und-diagnose (Quelle: docs/handbuch/entwickler/logs-und-diagnose.md)
+# Seite: entwickler/logs-und-diagnose (Quelle: docs/handbuch/entwickler/logs-und-diagnose.md; Zielgruppe: entwickler)
 
 ## Logs und Diagnose
 
@@ -5698,7 +5708,7 @@ Für die Einrichtung der Modelle siehe KI-Gateway (siehe entwickler/ki-gateway) 
 | Die Diagnose nennt eine Ursache, die Sie nicht verstehen. | Melden Sie den Zustand über Hilfe anfordern (siehe kunden/hilfe-anfordern). |
 | Der Zustand `unknown` erscheint. | Das System kennt den Fehler noch nicht. Schreiben Sie mit der Fehlermeldung und der Zeit an den Betreiber. |
 
-# Seite: entwickler/projekte-und-umgebungen (Quelle: docs/handbuch/entwickler/projekte-und-umgebungen.md)
+# Seite: entwickler/projekte-und-umgebungen (Quelle: docs/handbuch/entwickler/projekte-und-umgebungen.md; Zielgruppe: entwickler)
 
 ## Projekte und Umgebungen
 
@@ -5762,7 +5772,7 @@ Vor dem Start prüft das System eine Compose-Datei gegen die Sicherheitsregeln, 
 
 Siehe auch: Staging und Vorschau (siehe entwickler/staging-und-vorschau), Services deployen (siehe entwickler/services-deployen).
 
-# Seite: entwickler/services-deployen (Quelle: docs/handbuch/entwickler/services-deployen.md)
+# Seite: entwickler/services-deployen (Quelle: docs/handbuch/entwickler/services-deployen.md; Zielgruppe: entwickler)
 
 ## Services deployen
 
@@ -5850,7 +5860,7 @@ Die Zustandsprüfung ruft einen Pfad Ihrer Anwendung auf und erwartet eine Erfol
 
 Vollständige Liste: Fehlerbehebung (siehe admin/fehlerbehebung).
 
-# Seite: entwickler/staging-und-vorschau (Quelle: docs/handbuch/entwickler/staging-und-vorschau.md)
+# Seite: entwickler/staging-und-vorschau (Quelle: docs/handbuch/entwickler/staging-und-vorschau.md; Zielgruppe: entwickler)
 
 ## Staging und Vorschau
 
@@ -5911,7 +5921,7 @@ Produktion (vorher gesichert)
 | Limit für Umgebungen erreicht | Ihr Plan erlaubt nicht mehr Umgebungen. | Entfernen Sie eine alte Vorschau oder wechseln Sie den Plan. |
 | Staging erreicht die Datenbank der Produktion nicht | Das ist beabsichtigt. | Richten Sie in Staging eine eigene Datenbank ein. |
 
-# Seite: entwickler/umgebungsvariablen-und-secrets (Quelle: docs/handbuch/entwickler/umgebungsvariablen-und-secrets.md)
+# Seite: entwickler/umgebungsvariablen-und-secrets (Quelle: docs/handbuch/entwickler/umgebungsvariablen-und-secrets.md; Zielgruppe: entwickler)
 
 ## Umgebungsvariablen und Secrets
 
@@ -5960,7 +5970,7 @@ Ein Datenbankpasswort erneuern Sie unter der Datenbank (Plan-und-Bestätigen). D
 
 Siehe auch Logs und Diagnose (siehe entwickler/logs-und-diagnose) und Sicherheit (siehe admin/sicherheit) für die Regel „Secrets nie in Protokollen“.
 
-# Seite: kunden/benachrichtigungen (Quelle: docs/handbuch/kunden/benachrichtigungen.md)
+# Seite: kunden/benachrichtigungen (Quelle: docs/handbuch/kunden/benachrichtigungen.md; Zielgruppe: kunden)
 
 ## Benachrichtigungen
 
@@ -6018,7 +6028,7 @@ Den vollständigen Katalog finden Sie im Ereigniskatalog (siehe contracts/events
 - Sie bekommen zu viele Meldungen: Erhöhen Sie die geringste Dringlichkeit oder richten Sie eine Ruhezeit ein.
 - Eine Meldung erscheint ohne Text: Melden Sie es über Hilfe anfordern (siehe kunden/hilfe-anfordern).
 
-# Seite: kunden/betreiberzugriff (Quelle: docs/handbuch/kunden/betreiberzugriff.md)
+# Seite: kunden/betreiberzugriff (Quelle: docs/handbuch/kunden/betreiberzugriff.md; Zielgruppe: kunden)
 
 ## Betreiberzugriff: Was der Betreiber sehen und tun kann
 
@@ -6067,7 +6077,7 @@ Ihr Hosting läuft auf einem Server, den ein Betreiber verwaltet. Wer einen Serv
 
 Die Oberfläche zeigt dort eine Kurzfassung dieses Textes. Beide stammen aus derselben Entscheidung; bei Abweichungen gilt dieses Dokument.
 
-# Seite: kunden/dns-verwalten (Quelle: docs/handbuch/kunden/dns-verwalten.md)
+# Seite: kunden/dns-verwalten (Quelle: docs/handbuch/kunden/dns-verwalten.md; Zielgruppe: kunden)
 
 ## DNS-Einträge Ihrer Domain verwalten
 
@@ -6100,7 +6110,7 @@ Unter *Domains › Ihre Domain › DNS* sehen Sie alle Einträge der Zone und ä
 
 Für E-Mail setzt die Plattform die Einträge selbst, wenn sie die DNS-Zone verwalten kann. Sonst zeigt die E-Mail-Seite die Werte zum Kopieren. Wenn Ihr Mail-Server Mail über einen Dienst wie Mailjet verschickt, bleibt dessen SPF-Eintrag erhalten und wird ergänzt, es gibt immer nur einen SPF-Eintrag.
 
-# Seite: kunden/domain-verbinden (Quelle: docs/handbuch/kunden/domain-verbinden.md)
+# Seite: kunden/domain-verbinden (Quelle: docs/handbuch/kunden/domain-verbinden.md; Zielgruppe: kunden)
 
 ## Domain verbinden
 
@@ -6175,7 +6185,7 @@ Sie setzen Ziel-Eintrag ──► Zertifikat wird ausgestellt ──► Domain i
 
 Die Begriffe TXT, A und CNAME finden Sie auch im Glossar (siehe glossar).
 
-# Seite: kunden/e-mail (Quelle: docs/handbuch/kunden/e-mail.md)
+# Seite: kunden/e-mail (Quelle: docs/handbuch/kunden/e-mail.md; Zielgruppe: kunden)
 
 ## E-Mail
 
@@ -6326,7 +6336,7 @@ Alle drei setzt das Panel für Sie, sobald Sie die Einträge übernehmen. Änder
 - Mail-Betrieb (siehe admin/mail-betrieb) (für Betreiber)
 - ADR-0020 (siehe adr/adr-0020-webmail-calendar)
 
-# Seite: kunden/erste-schritte (Quelle: docs/handbuch/kunden/erste-schritte.md)
+# Seite: kunden/erste-schritte (Quelle: docs/handbuch/kunden/erste-schritte.md; Zielgruppe: kunden)
 
 ## Erste Schritte
 
@@ -6366,7 +6376,7 @@ Sie haben eine Einladung erhalten, oder Sie haben ein Konto und ein Abonnement. 
 
 Weitere Hilfe: Hilfe anfordern (siehe kunden/hilfe-anfordern).
 
-# Seite: kunden/hilfe-anfordern (Quelle: docs/handbuch/kunden/hilfe-anfordern.md)
+# Seite: kunden/hilfe-anfordern (Quelle: docs/handbuch/kunden/hilfe-anfordern.md; Zielgruppe: kunden)
 
 ## Hilfe anfordern
 
@@ -6403,7 +6413,7 @@ Manchmal stimmt etwas nicht, und Sie wissen nicht warum. Eine Hilfeanfrage erkl�
 - Sie erhalten keine Antwort: Prüfen Sie, ob Sie Benachrichtigungen eingeschaltet haben. Siehe Benachrichtigungen (siehe kunden/benachrichtigungen).
 - Sie können die Anfrage nicht absenden: Eine Anfrage stellen dürfen nicht alle Rollen. Fragen Sie im Zweifel den Inhaber.
 
-# Seite: kunden/ki-nutzen (Quelle: docs/handbuch/kunden/ki-nutzen.md)
+# Seite: kunden/ki-nutzen (Quelle: docs/handbuch/kunden/ki-nutzen.md; Zielgruppe: kunden)
 
 ## KI nutzen
 
@@ -6441,10 +6451,19 @@ Sie können die Einwilligung jederzeit widerrufen. Danach nutzt Ihr Abonnement k
 
 ## Schritt für Schritt: Assistent fragen
 
-1. Öffnen Sie den Assistenten über den Stern-Knopf in der Kopfzeile. Auf der Seite eines Services oder Abonnements kennt er diesen Kontext.
-2. Stellen Sie Ihre Frage, zum Beispiel: „Warum startet meine Website neu?“
-3. Der Assistent antwortet und nennt die Belege, auf die er sich stützt, etwa Logzeilen. Die Belege sind echte Zeilen aus Ihren Logs, nicht vom Modell erfunden.
-4. Schlägt der Assistent eine Aktion vor (zum Beispiel „Service neu starten“), führt er sie nie selbst aus. Sie prüfen und bestätigen den Plan, wie bei jeder anderen Aktion.
+1. Öffnen Sie den Assistenten über den Stern-Knopf in der Kopfzeile. Auf der Seite eines Services, Projekts, einer Umgebung, Domain oder eines Abonnements kennt er diesen Kontext (steht unter den Fragevorschlägen).
+2. Wählen Sie einen **Fragevorschlag** über dem Eingabefeld (er hängt von der Seite ab, z. B. „Warum ist der Service langsam?“ auf einem Service, „Wie viele Projekte gibt es?“ überall) oder tippen Sie Ihre eigene Frage. **Enter** sendet, **Umschalt+Enter** macht eine neue Zeile, **Esc** schließt das Fenster.
+3. Mit **@** (oder dem @-Knopf) erwähnen Sie Projekte, Umgebungen, Services, Datenbanken und Domains, die Sie sehen dürfen: Die Liste lässt sich nach Art filtern und durchsuchen, Pfeiltasten und Enter wählen. Der Assistent bekommt dann deren Status und Aufbau mit. Fremde oder nicht sichtbare Einträge werden ignoriert.
+4. Die Antwort erscheint **Wort für Wort**, während das Modell schreibt; **Stopp** bricht ab. Lokale Modelle auf der CPU brauchen bis zu einer Minute, die Verbindung bleibt dabei offen. Danach folgen die **Belege** (einklappbar), das Modell mit der Kennzeichnung lokal/extern und ein Kopieren-Knopf. Schlägt etwas fehl, steht der echte Grund da, mit **Nochmal versuchen**.
+5. Schlägt der Assistent eine Aktion vor (zum Beispiel „Service neu starten“), führt er sie nie selbst aus. Sie prüfen und bestätigen den Plan, wie bei jeder anderen Aktion.
+
+### Was der Assistent kann (Knopf „Tools“)
+
+Er hat keine eigenen Werkzeuge: Der Server liest die Daten mit Ihren Rechten und gibt sie ihm mit der Frage mit. Das sind: eine **Übersicht** (Anzahl und Namen Ihrer Projekte, Umgebungen, Services; was Aufmerksamkeit braucht), die mit **@** gewählten Dinge, auf der Seite eines **Services** zusätzlich Status, Gesundheit, letzte Deployments und die letzten Logzeilen (Zugangsdaten geschwärzt), und ein Neustart-Vorschlag. Messwerte, Verläufe und Ereignisse liest er nicht, Daten anderer Kunden sieht er nie.
+
+**Handbuch durchsuchen:** Zu Fragen wie „Wie richte ich eine Domain ein?“ sucht der Server die passenden Abschnitte im Kundenhandbuch (höchstens vier, gekürzt) und gibt sie dem Assistenten mit. Er zitiert sie als Link in der Antwort; die zitierten Abschnitte stehen auch unter **Belege** und führen zur Handbuchseite. Er zitiert nur, was er bekommen hat. Steht die Antwort nicht im Handbuch, sagt er das. Betreiberseiten des Handbuchs bekommen Kunden nie.
+
+Kleine lokale Modelle halten sich manchmal nicht an das Antwortformat. Die Plattform fordert strukturierte Ausgabe an, liest Antworten großzügig und fragt notfalls einmal in Klartext nach; rohes JSON sehen Sie nie.
 
 Eine schnelle Einschätzung bekommen Sie auch auf der Log-Seite eines Services (**Was ist hier los?**) und bei einem fehlgeschlagenen Auftrag (ebenfalls **Was ist hier los?**).
 
@@ -6468,7 +6487,7 @@ Eine schnelle Einschätzung bekommen Sie auch auf der Log-Seite eines Services (
 
 Für Betreiber: KI verwalten (siehe admin/ki-verwalten).
 
-# Seite: kunden/rechnungen-und-zahlung (Quelle: docs/handbuch/kunden/rechnungen-und-zahlung.md)
+# Seite: kunden/rechnungen-und-zahlung (Quelle: docs/handbuch/kunden/rechnungen-und-zahlung.md; Zielgruppe: kunden)
 
 ## Rechnungen und Zahlung
 
@@ -6543,7 +6562,7 @@ Eine ausbleibende Zahlung führt nie zu Datenverlust. Eine Löschung braucht imm
 
 Für Betreiber: Abrechnung mit Stripe (siehe admin/abrechnung-stripe).
 
-# Seite: kunden/service-einstellungen (Quelle: docs/handbuch/kunden/service-einstellungen.md)
+# Seite: kunden/service-einstellungen (Quelle: docs/handbuch/kunden/service-einstellungen.md; Zielgruppe: kunden)
 
 ## Service-Einstellungen
 
@@ -6588,7 +6607,7 @@ Die Balken zeigen die Zelle der Umgebung im Vergleich zu Ihrem Abonnement. Die G
 
 Umgebungsvariablen (siehe kunden/umgebungsvariablen) · Website anlegen (siehe kunden/website-anlegen) · Temporäre Adresse (siehe kunden/temporaere-adresse)
 
-# Seite: kunden/sicherheit (Quelle: docs/handbuch/kunden/sicherheit.md)
+# Seite: kunden/sicherheit (Quelle: docs/handbuch/kunden/sicherheit.md; Zielgruppe: kunden)
 
 ## Sicherheit
 
@@ -6648,7 +6667,7 @@ Betreiber können im Störungsfall auch selbst eine Freigabe anlegen. Sie sehen 
 | Sie erkennen ein fremdes Gerät. | Beenden Sie die Sitzung und ändern Sie Ihr Passwort. |
 | Ein Support-Zugriff, den Sie nicht erteilt haben, ist aktiv. | Widerrufen Sie ihn sofort und melden Sie den Vorgang über Hilfe anfordern (siehe kunden/hilfe-anfordern). |
 
-# Seite: kunden/sicherungen-und-zeitreise (Quelle: docs/handbuch/kunden/sicherungen-und-zeitreise.md)
+# Seite: kunden/sicherungen-und-zeitreise (Quelle: docs/handbuch/kunden/sicherungen-und-zeitreise.md; Zielgruppe: kunden)
 
 ## Sicherungen und Zeitreise
 
@@ -6708,7 +6727,7 @@ Die Zeitreise erlaubt es, auf den Stand von gestern 14:00 Uhr zurückzugehen. Vo
 | Der Restore-Test ist fehlgeschlagen. | Die Sicherung ließ sich nicht sauber zurückspielen. | Legen Sie eine neue Sicherung an und testen Sie sie. Melden Sie den Fehler über Hilfe anfordern (siehe kunden/hilfe-anfordern). |
 | Die letzte Sicherung ist nicht getestet. | Der Test fehlt. | Starten Sie den Restore-Test. |
 
-# Seite: kunden/software-updates-und-sicherheitsluecken (Quelle: docs/handbuch/kunden/software-updates-und-sicherheitsluecken.md)
+# Seite: kunden/software-updates-und-sicherheitsluecken (Quelle: docs/handbuch/kunden/software-updates-und-sicherheitsluecken.md; Zielgruppe: kunden)
 
 ## Software-Updates und Sicherheitslücken
 
@@ -6737,7 +6756,7 @@ Sicherheitsupdates für PHP spielen wir im Wartungsfenster automatisch ein, **na
 
 Dann informieren wir Sie sofort per Nachricht. Bitte spielen Sie das Update zeitnah ein. Können Sie das nicht, melden Sie sich über **Hilfe anfordern**.
 
-# Seite: kunden/stack-anwendungen (Quelle: docs/handbuch/kunden/stack-anwendungen.md)
+# Seite: kunden/stack-anwendungen (Quelle: docs/handbuch/kunden/stack-anwendungen.md; Zielgruppe: kunden)
 
 ## Stack-Anwendungen (z. B. KIWI)
 
@@ -6783,7 +6802,7 @@ Eine vorhandene Datenbank, die Sie bei der Installation nur **ausgewählt** habe
 
 Eine ältere Installation hat keine eigene Website und keine Datenbank: Es gibt keinen PHP-Reiter. Einstellungen zeigt dann den Hinweis, dass die Vorlage keine eigene Website hat, mit einem Link zur neuen Version mit Stack. Installieren Sie diese Version, damit PHP, Startverzeichnis und Datenbank vorhanden sind.
 
-# Seite: kunden/store-vorlagen-aktualisieren (Quelle: docs/handbuch/kunden/store-vorlagen-aktualisieren.md)
+# Seite: kunden/store-vorlagen-aktualisieren (Quelle: docs/handbuch/kunden/store-vorlagen-aktualisieren.md; Zielgruppe: kunden)
 
 ## Einen Service aus dem Store aktualisieren
 
@@ -6829,7 +6848,7 @@ Zu jedem Zeitpunkt gibt es höchstens einen Nachfolger je altem Service.
 
 Löschen Sie einen Service aus einer Store-Vorlage, läuft zuerst das **Deinstallationsskript** der installierten Version (nach dem Schnappschuss). Scheitert es oder fehlt es, wird der Service **trotzdem** gelöscht; der Fehler steht im Protokoll des Auftrags.
 
-# Seite: kunden/team-einladen (Quelle: docs/handbuch/kunden/team-einladen.md)
+# Seite: kunden/team-einladen (Quelle: docs/handbuch/kunden/team-einladen.md; Zielgruppe: kunden)
 
 ## Team einladen
 
@@ -6886,7 +6905,7 @@ Beim Entfernen beendet das System die Zugänge der Person. Hat sie geteilte Zuga
 | Der Link ist ungültig. | Die Einladung ist abgelaufen oder wurde schon genutzt. | Senden Sie eine neue Einladung. |
 | Die Person ist bereits Mitglied. | Sie wurde schon eingeladen. | Ändern Sie stattdessen die Rolle. |
 
-# Seite: kunden/temporaere-adresse (Quelle: docs/handbuch/kunden/temporaere-adresse.md)
+# Seite: kunden/temporaere-adresse (Quelle: docs/handbuch/kunden/temporaere-adresse.md; Zielgruppe: kunden)
 
 ## Temporäre Adresse ausstellen
 
@@ -6924,7 +6943,7 @@ Wie viele temporäre Adressen Sie selbst ausstellen dürfen, steht in Ihrem Abon
 - Domain verbinden (siehe kunden/domain-verbinden) für eine eigene Adresse
 - Website anlegen (siehe kunden/website-anlegen)
 
-# Seite: kunden/uebersicht-verstehen (Quelle: docs/handbuch/kunden/uebersicht-verstehen.md)
+# Seite: kunden/uebersicht-verstehen (Quelle: docs/handbuch/kunden/uebersicht-verstehen.md; Zielgruppe: kunden)
 
 ## Übersicht verstehen
 
@@ -6967,7 +6986,7 @@ Die Übersicht fasst Ihren Zustand in ganzen Sätzen zusammen, zum Beispiel „I
 - Die Übersicht zeigt einen Hinweis, den Sie nicht verstehen: Öffnen Sie den Hinweis und wählen Sie **Hilfe**. Die Anfrage enthält den technischen Kontext automatisch. Siehe Hilfe anfordern (siehe kunden/hilfe-anfordern).
 - Die Übersicht lädt nicht: Aktualisieren Sie die Seite. Bleibt das Problem, prüfen Sie Ihre Verbindung und melden Sie sich neu an.
 
-# Seite: kunden/umgebung-zuruecksetzen-loeschen (Quelle: docs/handbuch/kunden/umgebung-zuruecksetzen-loeschen.md)
+# Seite: kunden/umgebung-zuruecksetzen-loeschen (Quelle: docs/handbuch/kunden/umgebung-zuruecksetzen-loeschen.md; Zielgruppe: kunden)
 
 ## Umgebung zurücksetzen und löschen
 
@@ -7027,7 +7046,7 @@ Das Löschen der Produktion erscheint im Audit-Protokoll als `environment.produc
 - Umgebungsvariablen (siehe kunden/umgebungsvariablen)
 - Sicherheit (siehe kunden/sicherheit) (erneute Bestätigung)
 
-# Seite: kunden/umgebungsvariablen (Quelle: docs/handbuch/kunden/umgebungsvariablen.md)
+# Seite: kunden/umgebungsvariablen (Quelle: docs/handbuch/kunden/umgebungsvariablen.md; Zielgruppe: kunden)
 
 ## Umgebungsvariablen
 
@@ -7065,7 +7084,7 @@ Jede Änderung zeigt zuerst einen Plan mit den **Services, die neu starten**. Na
 
 Beim Klonen einer Umgebung (Staging) werden gemeinsame Variablen kopiert; geheime Werte kommen **ohne Wert** an und müssen neu gesetzt werden.
 
-# Seite: kunden/website-anlegen (Quelle: docs/handbuch/kunden/website-anlegen.md)
+# Seite: kunden/website-anlegen (Quelle: docs/handbuch/kunden/website-anlegen.md; Zielgruppe: kunden)
 
 ## Website anlegen
 
@@ -7133,7 +7152,7 @@ Der Pfad gilt relativ zu `www`: ohne führenden Schrägstrich, ohne `..`, höchs
 
 Weitere Zustände erklärt die Fehlerbehebung (siehe admin/fehlerbehebung) für Betreiber in einfacher Form.
 
-# Seite: kunden/wordpress-verwalten (Quelle: docs/handbuch/kunden/wordpress-verwalten.md)
+# Seite: kunden/wordpress-verwalten (Quelle: docs/handbuch/kunden/wordpress-verwalten.md; Zielgruppe: kunden)
 
 ## WordPress verwalten
 
@@ -7226,7 +7245,7 @@ Der Befehl `nexus:wordpress:run` gehört in einen Zeitgeber (alle paar Minuten, 
 - Die Probe im Staging und „Nach Staging klonen“ fehlen noch (Roadmap).
 - Die Installation läuft als Dienst `kind: catalog`; ihr Auftrag heißt `service.create` (nicht `wordpress.install`).
 
-# Seite: entwickler/api (Quelle: docs/handbuch/entwickler/api.md)
+# Seite: entwickler/api (Quelle: docs/handbuch/entwickler/api.md; Zielgruppe: entwickler)
 
 ## API
 
@@ -7356,7 +7375,7 @@ Ein ausgehender Webhook ist signiert. Prüfen Sie den rohen Anfragetext mit dem 
 | `429` | Zu viele Anfragen. | Warten Sie den Wert `Retry-After`. |
 | `501 feature.not_available` | Die Funktion ist noch nicht umgesetzt. | Siehe den Stand auf der jeweiligen Seite. |
 
-# Seite: entwickler/cli (Quelle: docs/handbuch/entwickler/cli.md)
+# Seite: entwickler/cli (Quelle: docs/handbuch/entwickler/cli.md; Zielgruppe: entwickler)
 
 ## CLI `nexus`
 
@@ -7483,7 +7502,7 @@ Logs sind Daten. Die CLI entfernt Steuerzeichen, bevor sie den Text ausgibt.
 - Der vollständige Befehlsstand steht im Komponenten-README.
 - Die CLI kennt Deutsch, Englisch, Französisch und Spanisch. Mit `--lang` oder `NEXUS_LANG` wählen Sie die Sprache.
 
-# Seite: contracts/README (Quelle: contracts/README.md)
+# Seite: contracts/README (Quelle: contracts/README.md; Zielgruppe: referenz)
 
 ## Verträge (Contracts)
 
@@ -7529,7 +7548,7 @@ Verbindliche Schnittstellen zwischen den Komponenten. Änderungen hier **zuerst*
 | Control Plane | `127.0.0.1:8080` |
 | UI (Vite) | `127.0.0.1:5173`, leitet `/api` an `:8080` weiter |
 
-# Seite: contracts/audit-events (Quelle: contracts/audit-events.md)
+# Seite: contracts/audit-events (Quelle: contracts/audit-events.md; Zielgruppe: referenz)
 
 ## Vertrag: Audit und Ereignisformat
 
@@ -7661,7 +7680,7 @@ ADR-0016. `metadata` nur Kennungen, Namen, Zahlen, Modi; **nie**: SecLang-Text d
 - `operator.terminal_root` (Kategorie `support`, Schweregrad `warning`; Betreiber mit `content.access` öffnet das Zellen-Terminal als root **in der Zelle**; `metadata`: `operation`, `content`, `access_reason`, `as_root`, `name`; mit Kunden-, Abonnement-, Projekt- und Umgebungsbezug, für den Kunden im Zugriffsprotokoll sichtbar; `access_reason` und `as_root` stehen auf der Liste der kundentauglichen Metadaten).
 - Aufzeichnungen der Host-Shell (Eingabe und Ausgabe) liegen nur auf dem Host unter `<state-dir>/host-shell/` (0700/0600, 90 Tage) und sind **nie** Teil von Audit oder Export.
 
-# Seite: contracts/billing (Quelle: contracts/billing.md)
+# Seite: contracts/billing (Quelle: contracts/billing.md; Zielgruppe: referenz)
 
 ## Vertrag: Abrechnung (Billing-Connector)
 
@@ -7777,7 +7796,7 @@ Stand der Control Plane (`components/control-plane/src/Billing`), nur gegen simu
 - **Nicht umgesetzt:** nutzungsabhängige Positionen (der Vertrag definiert keine), Invoice Ninja (`422 billing.provider_unsupported`), Befund „fehlende Ereignisse über 1 h“, Rechnungsversand/Mahnschreiben (bleiben beim Anbieter). `nextInvoice` ist eine Näherung aus Periodenende und Preis (ohne Steuer).
 - **Zeitgeber:** `nexus:billing:run` (alle paar Minuten) führt den planmäßigen Abgleich (`reconcileIntervalMinutes`) und den Mahnlauf aus.
 
-# Seite: contracts/capacity (Quelle: contracts/capacity.md)
+# Seite: contracts/capacity (Quelle: contracts/capacity.md; Zielgruppe: referenz)
 
 ## Vertrag: Kapazitätszuteilung
 
@@ -7823,7 +7842,7 @@ Abschnitt `capacity` (`settings.read|manage`, Erneute Bestätigung bei Änderung
 
 `capacity.resource.<ressource>` (je `.simple`: „Rechenleistung“, „Arbeitsspeicher“, „Speicherplatz“, „Build-Leistung“, „Build-Speicher“), `capacity.segment.<system_reserved|others|selection|free|used>` (je `.simple`: „Reserviert für das System“, „Andere Projekte“, „Diese Auswahl“, „Frei“, „Aktuell genutzt“), `capacity.status.<ok|warning|critical>`, `capacity.warning.<code>` (je `.simple`), `capacity.unit.<cores|MB|GB|percent>`, `plan.capacity_warning` (`resource`, `pctAfter`, `status`), Einstellungsfelder `settings.capacity.<feldpfad>.label|hint|help|example`.
 
-# Seite: contracts/error-states (Quelle: contracts/error-states.md)
+# Seite: contracts/error-states (Quelle: contracts/error-states.md; Zielgruppe: referenz)
 
 ## Vertrag: Fehlerzustände (N13)
 
@@ -7951,7 +7970,7 @@ Regeln:
 | `security.situation_report_unavailable` | Der KI-Lagebericht ist nicht verfügbar (ausgeschaltet, kein Modell oder keine Einwilligung). | Grund (`disabled`, `not_assigned`, `consent_required`, `provider_unreachable`) | Modell zuweisen → `createAiAssignment`; Einwilligung erteilen; Regelbasierte Auffälligkeiten bleiben → `listSecurityAnomalies` |
 | `unknown` | Unbekannter Fehler. | Fehlercode, `requestId` | `createHelpRequest` (Kontext wird beigelegt) |
 
-# Seite: contracts/events (Quelle: contracts/events.md)
+# Seite: contracts/events (Quelle: contracts/events.md; Zielgruppe: referenz)
 
 ## Vertrag: Ereigniskatalog
 
@@ -8257,7 +8276,7 @@ ADR-0016. Neue `ids`: `domainId`, `scanId`, `scheduleId`, `installId` (WordPress
 
 Hinweise: `waf.blocked`, `waf.detected`, `ips.banned`, `ips.unbanned`, `login.failed_burst`, `cert.expiring` sind **Typen des Live-Stroms** (`GET /security/live`, Schema `LiveEvent`), keine Benachrichtigungen; Hochfrequenz-Ereignisse erzeugen weder Posteingang noch Webhooks, nur die oben genannten Spitzen-Ereignisse. `cert.expiring` im Strom entspricht dem bestehenden `certificate.expiring`.
 
-# Seite: contracts/i18n (Quelle: contracts/i18n.md)
+# Seite: contracts/i18n (Quelle: contracts/i18n.md; Zielgruppe: referenz)
 
 ## Vertrag: Mehrsprachigkeit
 
@@ -8380,7 +8399,7 @@ Neu oder umbenannt (ersetzt `project.*`, `site.*`, `snapshot.*`):
 | Nodes | `node.not_found` (404), `node.offline` (409), `node.not_empty` (409), `node.local` (409), `node.no_target` (409), `node.role_missing` (422), `jointoken.not_found` (404), `jointoken.invalid` (401), `jointoken.used` (401), `jointoken.expired` (401) |
 | Automatisierungen | `automation.not_found` (404), `automation.invalid` (422, `params.stepId`, `params.reason`; Gründe: `name_invalid`, `steps_count`, `step_id_invalid`, `step_id_duplicate`, `step_type_unsupported`, `trigger_invalid`, `trigger_unsupported`, `pattern_invalid`, `event_unknown`, `filter_invalid`, `schedule_invalid`, `schedule_too_frequent`, `timezone_invalid`, `operation_unknown`, `param_missing`, `param_unknown`, `body_field_unknown`, `method_invalid`, `url_not_https`, `url_forbidden`, `headers_invalid`, `header_forbidden`, `timeout_invalid`, `channel_invalid`, `recipient_invalid`, `operators_only_platform`, `severity_invalid`, `message_invalid`, `task_invalid`, `expression_invalid`, `branch_invalid`, `seconds_invalid`, `placeholder_unknown`, `secret_unsupported`, `limit_reached`), `automation.version_conflict` (409), `automation.trigger_invalid` (409), `automation.approval_required` (Laufdetail), `automation.http_url_forbidden` (Laufdetail), `automation.loop_detected` (Laufdetail), `automationrun.not_found` (404), `automationrun.not_retryable` (409), `automationrun.not_cancellable` (409), `automation.rate_limited` (409), `automation.operation_unknown`, `automation.target_invalid`, `automation.out_of_scope`, `automation.owner_unavailable`, `automation.max_steps`, `automation.expression_invalid`, `automation.step_unsupported`, `automation.http_status` (`params.status`), `automation.http_timeout`, `automation.http_unreachable`, `automation.http_response_too_large` (alle Laufdetail), `approval.not_found` (404), `approval.already_decided` (409), `approval.expired` (409), `approval.rejected` (Laufdetail) |
 | Eingehende Webhooks | `hook.not_found` (404), `hook.signature_invalid` (401), `hook.timestamp_stale` (401), `hook.payload_too_large` (413), `hook.rate_limited` (429) |
-| KI Verwaltung | `aiprovider.not_found`, `aimodel.not_found`, `aiassignment.not_found`, `aikey.not_found` (404), `ai.provider_url_forbidden` (422), `ai.location_invalid` (422), `ai.provider_not_ollama` (422), `ai.model_assigned` (409), `ai.assignment_exists` (409), `ai.provider_unreachable` (502), `ai.provider_auth_failed` (Prüfergebnis und Auftragsfehler), `ai.provider_exists` (409), `ai.model_exists` (409), `ai.runtime_disabled` (409), `ai.runtime_not_ready` (409), Auftragsfehler der lokalen KI: `ai.checksum_mismatch`, `ai.provision_failed`, `ai.version_unknown`, `ai.model_pull_failed`, `ai.runtime_nexusd_failed` |
+| KI Verwaltung | `aiprovider.not_found`, `aimodel.not_found`, `aiassignment.not_found`, `aikey.not_found` (404), `ai.provider_url_forbidden` (422), `ai.location_invalid` (422), `ai.provider_not_ollama` (422), `ai.model_assigned` (409), `ai.assignment_exists` (409), `ai.provider_unreachable`, `ai.provider_rejected` (nur Betreiber: Anbieter lehnt ab, Grund im Protokoll), `ai.provider_auth_failed` (nur Betreiber) (502), `ai.provider_auth_failed` (Prüfergebnis und Auftragsfehler), `ai.provider_exists` (409), `ai.model_exists` (409), `ai.runtime_disabled` (409), `ai.runtime_not_ready` (409), Auftragsfehler der lokalen KI: `ai.checksum_mismatch`, `ai.provision_failed`, `ai.version_unknown`, `ai.model_pull_failed`, `ai.runtime_nexusd_failed` |
 | KI Nutzung | `ai.no_model` (409, keine wirksame Zuweisung), `ai.no_model_operator` (409, Betreiber: kein aktives Chat-Modell), `ai.model_not_assigned` (403), `ai.purpose_not_allowed` (403), `ai.consent_required` (403), `ai.quota_exceeded` (429) |
 | Anmeldung und Identität | `auth.reauth_required` (403), `auth.passkey_required` (403, die Löschrichtlinie `settings.deletion.confirmMethod: passkey` verlangt einen Passkey als erneute Anmeldung), `auth.ip_not_allowed` (403), `auth.mfa_required` (403, MFA muss erst eingerichtet werden), `mfa.already_enabled` (409), `mfa.required` (409), `mfa.invalid_code` (401), `passkey.invalid` (422), `passkey.not_found` (404), `session.not_found` (404), `token.not_found` (404), `token.scope_invalid` (422), `approval.required` (403), `approval.invalid` (403), `approval.no_approver` (403) |
 | Projekte und Umgebungen | `project.not_found` (404), `project.exists` (409, `slug`), `project.not_ready` (409), `project.same_node` (409), `project.not_pending_deletion` (409), `project.grace_period_active` (409), `environment.not_found` (404), `environment.not_ready` (409), `environment.production_protected` (409; nur `purgeEnvironmentNow` der Produktion), `environment.production_only` (409; die Produktion ist die einzige Umgebung: Projekt löschen oder zurücksetzen), `environment.not_promotable` (409), `environment.grace_period_active` (409), `limit.exceeds_ceiling` (409, `params.limit`), `limit.exceeded` neu mit `maxProjects`, `maxEnvironmentsPerProject` |
@@ -8621,7 +8640,7 @@ Plan-Schritte:
 | `backup.restore` mit `mode` | `plan.backup_before`, `plan.impact`, `plan.restore_backup` (`at`), `plan.restore_new_environment` (`name`), `plan.restore_files` (`count`) | je Modus |
 | `vulnerability.accept_risk` | `plan.risk_accept` (`cve`, `scope`, `expiresAt`), `plan.risk_accept_kev` | nein |
 
-# Seite: contracts/integrations (Quelle: contracts/integrations.md)
+# Seite: contracts/integrations (Quelle: contracts/integrations.md; Zielgruppe: referenz)
 
 ## Vertrag: Integrationen und Dienstkonten
 
@@ -8993,7 +9012,7 @@ Die Zahlungsregeln bleiben unberührt: Zahlungsstatus kommt nur aus dem Abrechnu
 - Genehmigungen für Dienstkonten brauchen am `Approval` ein Herkunftsfeld (`source: service_account`); Änderung am Approval-Schema folgt bei der Umsetzung.
 - JSONPath-Bibliothek und exakter RFC-9535-Umfang (Filterausdrücke bleiben ausgeschlossen).
 
-# Seite: contracts/metrics (Quelle: contracts/metrics.md)
+# Seite: contracts/metrics (Quelle: contracts/metrics.md; Zielgruppe: referenz)
 
 ## Vertrag: Metriken (Verlaufsdiagramme)
 
@@ -9072,7 +9091,7 @@ Server-Sent Events für Übersichten: alle `intervalSeconds` (Standard 5) ein `s
 
 Fähigkeit `metrics.system.read` (nur Betreiber; Kunden `403`, Betreiberrollen ohne die Fähigkeit `403`). Eine Ebene der Hierarchie **Kunde → Abonnement → Projekt → Umgebung → Service** (`level`, `parentId` für das Eingrenzen auf ein Element der Ebene darüber): je Zeile CPU, Arbeitsspeicher, Platte, Netzwerk ein/aus und Requests (nur mit Edge-Messung, sonst `null`) mit aktuellem Wert, Durchschnitt, Spitze, Grenze, `pct` (an der Grenze der Zeile), **`pctOfServer`** (an der Kapazität aller Nodes) und LTTB-Mini-Verlauf. Summen bilden die Control Plane aus den Messwerten je Zelle (Umgebung); Services zählen aus den systemd-Einheiten der Zelle. `sort` + `top` liefern „Top n“. **Objekte in Löschung** (Zeile oder ein Elternelement `pending_deletion`/`deleting`) stehen getrennt in `pendingItems`, fehlen in den Summen ihrer Elternzeilen (`pendingEnvironments`) und in `totals`. Platte je Umgebung ist seit dem Nachtrag zu `metrics.sample` (nexusd-ops.md) die belegte Größe der Dateien (`du`), nicht mehr nur der exklusive btrfs-Anteil.
 
-# Seite: contracts/nexusd-ops (Quelle: contracts/nexusd-ops.md)
+# Seite: contracts/nexusd-ops (Quelle: contracts/nexusd-ops.md; Zielgruppe: referenz)
 
 ## Vertrag: nexusd-Operationen
 
@@ -9833,7 +9852,7 @@ Gegen den Incus-Mock getestet, **nie auf einem echten Host**. Die Operationen un
 
 Das Werkzeug läuft **in der Zelle der Umgebung** aus einem festgeschriebenen Image/Paket (Store, Prüfsumme), gebunden nur an die Zellenadresse. Die Edge leitet `/dbadmin/<token>/` an die Zelle weiter, nexusd legt die Route mit `dbadmin.start` im Edge-Caddy an (`@id nexus-session.dbadmin.<zelle>.<service>`, Pfad `/dbadmin/<token>/*` auf jeder Host-Adresse, Ziel `<zellenadresse>:<listenPort>`, **vor** den Kundenrouten und nach der Sperre für das Zellennetz) und entfernt sie mit `dbadmin.stop`, bei Ablauf oder Leerlauf. Die **Prüfung des Token-Hashes** macht der Router in der Zelle (er speichert nur den Hash und setzt ein Sitzungs-Cookie); die Edge versteckt das Werkzeug zusätzlich hinter dem nicht erratbaren Pfad. Der Pfad bleibt unverändert. Ohne laufende Edge-Zelle (Entwicklung) entfällt die Route. Dieselbe Mechanik (`/webmail/<token>/`, `@id nexus-session.webmail.…`) ist für die Roundcube-Sitzung der Mail-Zelle vorbereitet; es gibt noch **keine** Operation, die sie auslöst (Mail-Zelle: Arbeitsplan Q10). **Auf echtem Host ungetestet** (Admin-API-Mock). Weiterleitung für Terminal und Dateien: „Stream-Relay“. Die Anmeldung an der Datenbank setzt nexusd über die Konfiguration des Werkzeugs (`signon`/Login-Plugin) mit dem in der Zelle hinterlegten Dienstpasswort – das Passwort verlässt die Zelle nicht und steht nie im Op-Body. `readOnly` nutzt einen eigenen DB-Benutzer mit `SELECT`. Nach `idleSeconds` ohne Anfrage oder nach `ttlSeconds` beendet nexusd das Werkzeug selbst.
 
-# Seite: contracts/security-ops (Quelle: contracts/security-ops.md)
+# Seite: contracts/security-ops (Quelle: contracts/security-ops.md; Zielgruppe: referenz)
 
 ## Vertrag: Sicherheits-Betrieb (WAF, Einbruchsabwehr, Schadsoftware, WordPress, Sicherungen, Überwachung, Schwachstellen, Lagezentrum)
 
@@ -10026,7 +10045,7 @@ Der Abgleich findet **bekannte** Schwachstellen in **inventarisierten** Komponen
 
 WAF: Regel mit verbotener Direktive wird abgelehnt (Control Plane und nexusd); Aktivierung ohne Prüfung `409 waf.rule_not_validated`; Konfig-Fehler lässt vorige aktiv. IPS: zwei Engines nie gleichzeitig; Selbst-Sperre abgelehnt. Malware: Scan schreibt nie in die Zelle; EICAR-Testdatei wird gefunden, isoliert und zurückgeholt; Bericht-Schema stabil; CSV-Injection entschärft. WordPress: Argumentvektoren fest; Suchen/Ersetzen lehnt Zeichen außerhalb des Musters ab; Passwort nie in Audit/Log. Backup: Ziel mit Löschrecht wird `unverified`; Zugangsdaten nie in Antworten/Audit; Wiederherstellung `files` ohne `overwrite` überschreibt nichts. Überwachung: Ziel außerhalb des Bereichs abgelehnt; Agent-Token nur für die beiden Aufrufe. CVE: dpkg-Versionsvergleich, Alias-Zusammenführung, KEV → `exploited`; Digest ohne Neues entfällt; KEV immer sofort. Lagezentrum: Karten-Antwort enthält nie eine IP; Kunden sehen nur eigene Ziele; Live-Strom setzt mit `Last-Event-ID` fort; externes Modell erhält nie IPs.
 
-# Seite: contracts/security-rules (Quelle: contracts/security-rules.md)
+# Seite: contracts/security-rules (Quelle: contracts/security-rules.md; Zielgruppe: referenz)
 
 ## Vertrag: Feste Sicherheitsregeln
 
@@ -10098,7 +10117,7 @@ Spalten: Standardmodus (**D**), erlaubte Modi (**M**: o = observe, w = warn, e =
 
 Pro Regel mindestens ein Test, der **Verstoß erzeugt und Reaktion prüft** (Ablehnung bzw. Befund) und einer, der den **Normalfall grün** zeigt; für `preventive`-Regeln mit zwei Schichten zusätzlich ein Test gegen nexusd allein (`compose.check`, `cell.egress.set`).
 
-# Seite: contracts/software-and-bulk (Quelle: contracts/software-and-bulk.md)
+# Seite: contracts/software-and-bulk (Quelle: contracts/software-and-bulk.md; Zielgruppe: referenz)
 
 ## Vertrag: Software-Update-Center, Sammelaktionen, globale Einstellungen
 
@@ -10161,7 +10180,7 @@ Noch nicht umgesetzt: `trialInStaging` für PHP und Erweiterungen (Ziel `skipped
 
 Umgesetzte Aktionen: Abonnements `change_plan`, `suspend`, `resume`, `set_limit_overrides`, `set_update_policy`; Services `start`, `stop`, `restart`, `redeploy`, `update_software`; Domains `verify`; Kunden `suspend`, `resume`; Software `apply`. **Noch `422 bulk.action_not_allowed`:** Abonnements `move_node`, `set_security_tier`, `add_member`, `apply_settings`, `delete`; Kunden `set_default_plan`. Eltern-Jobs sind nur für den Auslöser und Betreiber sichtbar (nicht für andere Inhaber des Kunden).
 
-# Seite: contracts/support-access (Quelle: contracts/support-access.md)
+# Seite: contracts/support-access (Quelle: contracts/support-access.md; Zielgruppe: referenz)
 
 ## Vertrag: Support-Zugriff und „Als Kunde ansehen“
 
@@ -10241,7 +10260,7 @@ Je Feld i18n: `settings.security.impersonation.<feld>.label|hint|help|example`.
 
 **Nie mehr Rechte als der Zielbenutzer, nie unsichtbar:** Der Kunde sieht jede Impersonation (Zeit, Betreiber, Modus, Grund) in seiner Support-Liste und jeden Inhaltszugriff als Ereignis; ein Betreiber kann weder die Sichtbarkeit noch das Protokoll abschalten.
 
-# Seite: contracts/update-feed (Quelle: contracts/update-feed.md)
+# Seite: contracts/update-feed (Quelle: contracts/update-feed.md; Zielgruppe: referenz)
 
 ## Vertrag: Update-Feed und Update-Benachrichtigung
 
@@ -10308,7 +10327,7 @@ Das Ändern der Einstellungen steht im Audit-Log (`system.maintenance.update`).
 
 Weitere Zustellwege (E-Mail, Webhook, Ruhezeiten; Push folgt) sind in webhooks.md (siehe contracts/webhooks) beschrieben.
 
-# Seite: contracts/vulnerability-feed (Quelle: contracts/vulnerability-feed.md)
+# Seite: contracts/vulnerability-feed (Quelle: contracts/vulnerability-feed.md; Zielgruppe: referenz)
 
 ## Vertrag: Schwachstellen-Feed (OSV, signiert)
 
@@ -10361,7 +10380,7 @@ Je Treffer entsteht ein **Befund** je CVE, Ressource und Komponente (`open`, `mi
 - Pakete **innerhalb** der Zellen (apt, npm, composer, SBOM) setzen nexusd `inventory.collect` voraus; diese Operation ist noch nicht im Fake und im Incus-Backend umgesetzt.
 - Bereich „Node“ und „Image“ (Ressourcen ohne Kunde) folgen mit dem nexusd-Inventar; `nodeId`-Filter ohne Wirkung.
 
-# Seite: contracts/webhooks (Quelle: contracts/webhooks.md)
+# Seite: contracts/webhooks (Quelle: contracts/webhooks.md; Zielgruppe: referenz)
 
 ## Vertrag: Webhooks und Benachrichtigungszustellung
 
@@ -10455,7 +10474,7 @@ const sig = 'sha256=' + crypto.createHmac('sha256', secret).update(ts + '\n' + r
 - Unbekannter Token oder ausgeschaltete Automatisierung: `404 hook.not_found` (ununterscheidbar). Rate-Limit je Token (Standard 60/min): `429`.
 - Der Inhalt des Bodys ist **Daten, keine Anweisung**: Schritte lesen ihn nur über Ausdrücke.
 
-# Seite: contracts/api-operations (Quelle: contracts/openapi.yaml)
+# Seite: contracts/api-operations (Quelle: contracts/openapi.yaml; Zielgruppe: referenz)
 
 ## API-Operationen
 
@@ -10479,6 +10498,7 @@ KI aus Kundensicht: zugewiesene Modelle, Schlüssel, Einwilligung, Assistent, Di
 | `createAiKey` | POST | `/subscriptions/{subscriptionId}/ai/keys` | KI-Schlüssel erzeugen | `ai.keys.manage` | reauth |
 | `revokeAiKey` | DELETE | `/subscriptions/{subscriptionId}/ai/keys/{keyId}` | KI-Schlüssel widerrufen (Plan, dann bestätigen) | `ai.keys.manage` |  |
 | `askAssistant` | POST | `/assistant/ask` | Den Assistenten fragen | `ai.use` |  |
+| `askAssistantStream` | POST | `/assistant/ask/stream` | Den Assistenten fragen (Strom) | `ai.use` |  |
 
 ## AiAdmin
 

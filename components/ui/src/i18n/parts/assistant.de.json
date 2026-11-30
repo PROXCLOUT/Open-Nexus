@@ -4,6 +4,7 @@
   "assistant.tools_intro": "Der Assistent hat keine eigenen Werkzeuge. Der Server liest die Daten mit Ihren Rechten und gibt sie ihm mit Ihrer Frage mit.",
   "assistant.ab.overview": "Übersicht: wie viele Projekte, Umgebungen und Services Sie haben, ihre Namen und was Aufmerksamkeit braucht",
   "assistant.ab.mention": "Mit {at} gewählte Projekte, Umgebungen, Services, Datenbanken und Domains: Status und Aufbau",
+  "assistant.ab.docs": "Handbuch durchsuchen: Der Server sucht die passenden Abschnitte der Dokumentation (für Kunden nur das Kundenhandbuch) und gibt sie mit. Zitiert werden nur diese; steht die Antwort nicht dort, sagt der Assistent das.",
   "assistant.ab.status": "Status, Gesundheit und letzte Deployments eines Services",
   "assistant.ab.logs": "Letzte Logzeilen eines Services lesen (Zugangsdaten geschwärzt) und Fehlerzustände erklären",
   "assistant.ab.plan": "Neustart eines Services vorschlagen. Ausgeführt wird erst nach Ihrer Bestätigung.",

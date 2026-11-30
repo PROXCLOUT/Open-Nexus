@@ -12,6 +12,7 @@ import { contextOfRoute } from '@/navContext'
 import { streamAsk, type AskBody } from '@/composables/assistantStream'
 import { implicitMention, insertMention, mentionAt, searchMentions, stillMentioned, type Mention, type MentionType } from '@/composables/assistantMentions'
 import { suggestionKeys } from '@/composables/assistantSuggestions'
+import { splitCitations } from '@/composables/docCitations'
 import type { S } from '@/api/types'
 import Button from '@/components/ui/Button.vue'
 import IconButton from '@/components/ui/IconButton.vue'
@@ -214,7 +215,7 @@ defineExpose({ ask, turns })
           <span class="avatar" aria-hidden="true"><Sparkles :size="14" /></span>
           <div class="body">
             <p v-if="turn.pending && !turn.text" class="muted thinking" role="status">{{ t('assistant.thinking') }} <span class="small faint">{{ t('assistant.thinking_hint') }}</span></p>
-            <p v-if="turn.text" class="bubble txt" :class="{ live: turn.pending }">{{ turn.text }}</p>
+            <p v-if="turn.text" class="bubble txt" :class="{ live: turn.pending }"><template v-for="(part, i) in splitCitations(turn.text)" :key="i"><RouterLink v-if="'href' in part" class="cite" :to="part.href">{{ part.label }}</RouterLink><template v-else>{{ part.text }}</template></template></p>
             <p v-if="turn.stopped" class="small faint">{{ t('assistant.stopped') }}</p>
             <div v-if="turn.error" class="err" role="alert">
               <p>{{ turn.error }}</p>
@@ -290,6 +291,7 @@ defineExpose({ ask, turns })
 @keyframes blink { to { visibility: hidden; } }
 @media (prefers-reduced-motion: reduce) { .txt.live::after { animation: none; } }
 .thinking { margin: 0; }
+.cite { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
 .err { border: 1px solid color-mix(in srgb, var(--danger, #d44) 45%, transparent); border-radius: var(--radius); padding: var(--sp-2) var(--sp-3); display: grid; gap: var(--sp-2); justify-items: start; max-width: 100%; }
 .err p { margin: 0; overflow-wrap: anywhere; }
 .evidence { width: 100%; font-size: 0.9rem; }

@@ -115,6 +115,10 @@ Kunden fragen den Assistenten über den Stern-Knopf in der Kopfzeile. Auf der Lo
 5. Der Assistent führt nie etwas aus. Er kann höchstens einen Plan „Service neu starten“ vorschlagen, den die Person über die normale Schnittstelle bestätigt, und nur, wenn sie das Recht dazu hat.
 6. Das Audit-Log enthält nur Modell, Zweck, Größen, Token-Zahlen und Kosten, nie Fragen, Antworten oder Logzeilen.
 
+### Wissen aus dem Handbuch
+
+Der Assistent kennt das Handbuch (`docs/handbuch/**`, dazu die Vertragsseiten Fehlerzustände, Sicherheitsregeln und Ereignisse). Beim Bauen und beim Cache-Aufwärmen zerlegt `bin/console nexus:ai:docs-index` es nach Überschriften in Abschnitte (etwa 400 bis 800 Token) und speichert Zielgruppe (`kunden`, `admin`, `betrieb`, `entwickler`), Seite, Überschrift und Anker im Cache-Verzeichnis. Bei einer Frage wählt ein lexikalischer Bewerter (BM25, deutsch/englisch, ohne externen Dienst) bis zu vier Abschnitte aus: für Kunden nur `kunden`, für Betreiber alle. Sie stehen unter „Wissen aus der Dokumentation“ im Prompt (höchstens etwa 4800 Zeichen) und sind als `[D1]`, `[D2]` nummeriert. Die Antwort darf nur diese zitieren: erfundene Nummern und Links werden entfernt, zitierte Abschnitte erscheinen als Beleg `docs` mit Link `/docs/<seite>#<anker>`. Die Log-Diagnose nutzt das Handbuch nicht. Liegt das Repository nicht neben der Control Plane, zeigt `NEXUS_DOCS_DIR` auf das `docs`-Verzeichnis; ohne Handbuch antwortet der Assistent wie zuvor, nur ohne Doku. Nach einer Handbuchänderung auf dem Host: `nexus-console nexus:ai:docs-index`. Dieselben Seiten bilden die Wissensdateien `docs/llms.txt`/`docs/llms-full.txt` und den Claude-Skill (`npm run docs:repo`).
+
 Hat der Kunde keine Zuweisung, antwortet der Assistent mit `ai.no_model`. Ohne Kundenbezug nutzen Betreiber das erste aktive Chat-Modell, lokale zuerst.
 
 ## Gut zu wissen

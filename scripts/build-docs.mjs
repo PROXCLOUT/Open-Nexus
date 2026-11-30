@@ -264,13 +264,16 @@ const stripDecor = (md, pathToId, filePath) => md
 
 const SUMMARY = 'OpenNexus OS ist eine Hosting-Distribution mit Control Plane (PHP), Host-Agent nexusd (Go), Vue-Panel und öffentlicher REST-API. Das Modell lautet Kunde → Abonnement → Projekt → Umgebung → Services, Domains, Sicherungen; jedes Projekt läuft isoliert in einer eigenen Zelle. Gefährliche Aktionen folgen „Planen, dann bestätigen“, Geheimnisse werden nur einmal angezeigt. Das Handbuch ist deutsch; jede Seite beginnt mit einer Zusammenfassung und einer Stand-Zeile (verfügbar, in Umsetzung, geplant).'
 
+/** Zielgruppe einer Seite für llms.txt: kunden | admin | betrieb | entwickler; Start, Glossar und FAQ gelten für alle, Verträge und Entscheidungen sind Referenz. */
+const audienceTag = (p) => (['kunden', 'admin', 'betrieb', 'entwickler'].includes(p.section) ? p.section : ['start', 'index', 'glossar', 'faq'].includes(p.id) ? 'alle' : 'referenz')
+
 function buildLlms(pages, { mapBase }) {
-  const L = ['# OpenNexus OS', '', `> ${SUMMARY}`, '', 'Für Agenten: Zuerst das Glossar und die Konzepte lesen, dann die Anleitungen zur Zielgruppe. Den Stand einer Funktion immer der Stand-Zeile der Seite entnehmen. Der gesamte Inhalt in einer Datei: llms-full.txt. Als Claude-Skill: opennexus-skill.zip.', '']
+  const L = ['# OpenNexus OS', '', `> ${SUMMARY}`, '', 'Für Agenten: Zuerst das Glossar und die Konzepte lesen, dann die Anleitungen zur Zielgruppe. Den Stand einer Funktion immer der Stand-Zeile der Seite entnehmen. Jede Zeile nennt die Zielgruppe (kunden, admin, betrieb, entwickler; alle = Start, Glossar und FAQ; referenz = Verträge und Entscheidungen): Kunden dürfen nur kunden-Seiten bekommen. Der gesamte Inhalt in einer Datei: llms-full.txt. Als Claude-Skill: opennexus-skill.zip. Der KI-Assistent im Panel nutzt dieselben Handbuchseiten (Abschnitte, nach Zielgruppe gefiltert; `bin/console nexus:ai:docs-index`).', '']
   const group = (title, filter) => {
     const list = pages.filter(filter)
     if (!list.length) return
     L.push(`## ${title}`, '')
-    for (const p of list) L.push(`- [${p.title}](${mapBase(p)}): ${p.summary || p.title}${p.stand ? ` [Stand: ${p.stand.split('.')[0]}]` : ''}`)
+    for (const p of list) L.push(`- [${p.title}](${mapBase(p)}): ${p.summary || p.title} [Zielgruppe: ${audienceTag(p)}]${p.stand ? ` [Stand: ${p.stand.split('.')[0]}]` : ''}`)
     L.push('')
   }
   group('Start und Nachschlagen', (p) => ['start', 'index', 'glossar', 'faq'].includes(p.id))
@@ -289,8 +292,8 @@ function buildFull(pages) {
   const pathToId = (p) => pages.find((x) => x.path === p)?.id
   const rank = (p) => (p.id === 'glossar' ? 0 : p.id === 'faq' ? 1 : p.id === 'start' || p.id === 'index' ? 2 : 10 + KIND_ORDER[p.kind] * 10)
   const order = [...pages].sort((a, b) => rank(a) - rank(b) || pages.indexOf(a) - pages.indexOf(b))
-  const parts = ['# OpenNexus OS: Gesamte Dokumentation', '', `> ${SUMMARY}`, '', 'Reihenfolge: Glossar, Konzepte, Anleitungen, Referenz. Jede Seite beginnt mit `# Titel`, danach folgt `[Stand: …]`. Querverweise stehen als „(siehe id)“.', '']
-  for (const p of order) parts.push(`<!-- ${p.id} -->`.replace(/<!--|-->/g, '').trim() && `\n\n# Seite: ${p.id} (Quelle: ${p.path})\n\n${stripDecor(p.source, pathToId, p.path).replace(/^# .+$/m, `## ${p.title}`)}`)
+  const parts = ['# OpenNexus OS: Gesamte Dokumentation', '', `> ${SUMMARY}`, '', 'Reihenfolge: Glossar, Konzepte, Anleitungen, Referenz. Jede Seite beginnt mit `# Seite: id (Quelle, Zielgruppe)`, danach folgt der Titel und `[Stand: …]`. Querverweise stehen als „(siehe id)“.', '']
+  for (const p of order) parts.push(`<!-- ${p.id} -->`.replace(/<!--|-->/g, '').trim() && `\n\n# Seite: ${p.id} (Quelle: ${p.path}; Zielgruppe: ${audienceTag(p)})\n\n${stripDecor(p.source, pathToId, p.path).replace(/^# .+$/m, `## ${p.title}`)}`)
   return parts.join('\n').replace(/\n{3,}/g, '\n\n').trim() + '\n'
 }
 
@@ -337,7 +340,7 @@ Read only what you need from \`references/\`:
 | Architecture and operation | \`references/betrieb/*.md\` |
 | Other contracts (billing, integrations, webhooks, ...) | \`references/contracts/*.md\` |
 
-Start with \`references/index.md\` for a one-line summary of every page. For the full OpenAPI contract use the repository file \`contracts/openapi.yaml\` or \`GET /api/v1/openapi.json\` when available.
+Start with \`references/index.md\` for a one-line summary of every page. Each page belongs to an audience (\`kunden\`, \`admin\`, \`betrieb\`, \`entwickler\`); never show \`admin\`, \`betrieb\` or \`entwickler\` content to a customer. The panel's own AI assistant draws on exactly these pages (chunked by heading, filtered by audience, cited as \`/docs/<page>#<anchor>\`). For the full OpenAPI contract use the repository file \`contracts/openapi.yaml\` or \`GET /api/v1/openapi.json\` when available.
 
 ## Working method
 

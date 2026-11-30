@@ -13239,14 +13239,19 @@ export interface components {
         };
         Evidence: {
             /**
-             * @description `service:logs`, `service:status`, `deployment:<id>`, `job:<id>`, `metric:<name>`
+             * @description `service:logs`, `service:status`, `deployment:<id>`, `job:<id>`, `metric:<name>`, `docs` (Abschnitt des Handbuchs, den die Antwort zitiert)
              * @example service:logs
              */
             source: string;
             /** Format: date-time */
             time?: string | null;
-            /** @description Original-Zeile oder Messwert (geschwärzt) */
+            /** @description Original-Zeile oder Messwert (geschwärzt); bei `docs` „Seitentitel › Abschnitt“ */
             text: string;
+            /**
+             * @description nur `docs`: Pfad im Panel, `/docs/<seite>#<anker>`; nur Abschnitte, die dem Modell mitgegeben wurden (Kunden: nur Kundenhandbuch)
+             * @example /docs/kunden/sicherheit#erneute-bestätigung
+             */
+            link?: string | null;
         };
         AssistantPlan: components["schemas"]["Plan"] & {
             /** @description Die normale API-Anfrage, die nach Bestätigung mit `confirm: true` ausgeführt wird (mit den Rechten der Person) */
