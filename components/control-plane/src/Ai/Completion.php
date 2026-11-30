@@ -21,6 +21,12 @@ final readonly class Completion
     {
     }
 
+        /** Customers learn no provider details (only "unreachable"); the operator's own use gets the precise reason. */
+    private static function publicCode(AiCaller $caller, ProviderException $e): string
+    {
+        return $caller->isPlatform() && in_array($e->errorCode, ['ai.provider_rejected', 'ai.provider_auth_failed'], true) ? $e->errorCode : 'ai.provider_unreachable';
+    }
+
     /**
      * @param list<array{role: string, content: string}> $messages
      * @param array<string, mixed> $options
@@ -36,7 +42,7 @@ final readonly class Completion
             $result = $this->client->chat($model->getProvider(), $model->getModelId(), $messages, $options);
         } catch (ProviderException $e) {
             $this->failed($caller, $model, $purpose, $messages, $e);
-            throw new ProblemException(502, 'ai.provider_unreachable');
+            throw new ProblemException(502, self::publicCode($caller, $e));
         }
 
         return $result + ['costEur' => $this->done($caller, $model, $purpose, $messages, $result)];
@@ -65,7 +71,7 @@ final readonly class Completion
             }
         } catch (ProviderException $e) {
             $this->failed($caller, $model, $purpose, $messages, $e);
-            throw new ProblemException(502, 'ai.provider_unreachable');
+            throw new ProblemException(502, self::publicCode($caller, $e));
         }
     }
 

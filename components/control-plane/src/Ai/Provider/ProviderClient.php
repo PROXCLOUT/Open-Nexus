@@ -29,6 +29,7 @@ final class ProviderClient
         private readonly HttpClientInterface $http,
         private readonly AiTargetGuard $guard,
         private readonly Secrets $secrets,
+        private readonly ?\Psr\Log\LoggerInterface $logger = null,
     ) {
     }
 
@@ -211,7 +212,16 @@ final class ProviderClient
             throw new ProviderException('ai.provider_auth_failed');
         }
         if ($status < 200 || $status >= 300) {
-            throw new ProviderException('ai.provider_unreachable');
+            // the provider's own reason (e.g. Anthropic "invalid_request_error: …") – no secrets in it; found on the real host
+            // where every Claude call answered 400 and the panel only knew "unreachable"
+            $reason = '';
+            try {
+                $err = json_decode(mb_substr($response->getContent(false), 0, 4000), true);
+                $reason = is_array($err) ? trim(((string) ($err['error']['type'] ?? $err['type'] ?? '')).': '.((string) ($err['error']['message'] ?? $err['message'] ?? '')), ': ') : '';
+            } catch (\Throwable) {
+            }
+            $this->logger?->warning('AI provider refused the request', ['provider' => $provider->getType(), 'status' => $status, 'reason' => mb_substr($reason, 0, 500)]);
+            throw new ProviderException($status === 400 || $status === 404 || $status === 422 ? 'ai.provider_rejected' : 'ai.provider_unreachable');
         }
 
         return $response;

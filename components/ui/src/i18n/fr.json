@@ -124,6 +124,8 @@
   "ai.provider.url_hint_local": "Par exemple http://ollama:11434 dans la cellule IA.",
   "ai.provider_not_ollama": "Le téléchargement de modèles ne fonctionne qu’avec Ollama.",
   "ai.provider_unreachable": "Le fournisseur d’IA est injoignable.",
+  "ai.provider_rejected": "Le fournisseur d'IA a refusé la requête (p. ex. nom de modèle inconnu ou paramètre invalide). La raison exacte figure dans le journal ; vérifiez l'ID du modèle sous IA › Modèles.",
+  "ai.provider_auth_failed": "La connexion au fournisseur d'IA a échoué : vérifiez la clé API.",
   "ai.provider_url_forbidden": "Cette adresse de fournisseur n’est pas autorisée (https ou réseau WireGuard uniquement).",
   "ai.purpose.api": "Accès API",
   "ai.purpose.assistant": "Assistant",

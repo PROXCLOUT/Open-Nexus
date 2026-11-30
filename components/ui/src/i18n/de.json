@@ -124,6 +124,8 @@
   "ai.provider.url_hint_local": "Zum Beispiel http://ollama:11434 in der KI-Zelle.",
   "ai.provider_not_ollama": "Modelle laden geht nur bei Ollama.",
   "ai.provider_unreachable": "Der KI-Anbieter ist nicht erreichbar.",
+  "ai.provider_rejected": "Der KI-Anbieter hat die Anfrage abgelehnt (z. B. unbekannter Modellname oder ungültige Einstellung). Den genauen Grund steht im Protokoll; Modell-ID unter KI › Modelle prüfen.",
+  "ai.provider_auth_failed": "Die Anmeldung beim KI-Anbieter ist fehlgeschlagen: API-Schlüssel prüfen.",
   "ai.provider_url_forbidden": "Diese Anbieter-Adresse ist nicht erlaubt (nur https oder WireGuard-Netz).",
   "ai.purpose.api": "API-Zugang",
   "ai.purpose.assistant": "Assistent",

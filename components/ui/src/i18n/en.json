@@ -124,6 +124,8 @@
   "ai.provider.url_hint_local": "For example http://ollama:11434 in the AI cell.",
   "ai.provider_not_ollama": "Pulling models only works with Ollama.",
   "ai.provider_unreachable": "The AI provider is unreachable.",
+  "ai.provider_rejected": "The AI provider rejected the request (e.g. unknown model name or invalid setting). The exact reason is in the log; check the model ID under AI › Models.",
+  "ai.provider_auth_failed": "Sign-in at the AI provider failed: check the API key.",
   "ai.provider_url_forbidden": "This provider address is not allowed (https or WireGuard network only).",
   "ai.purpose.api": "API access",
   "ai.purpose.assistant": "Assistant",
