@@ -124,7 +124,7 @@ final class ProviderClient
                 }
                 if (!$checked) { // the status is checked lazily: a slow local model sends its headers only with the first token
                     $checked = true;
-                    $this->assertStatus($response->getStatusCode());
+                    $this->assertStatus($response->getStatusCode(), $response, $provider);
                 }
                 $buffer .= $chunk->getContent();
                 while (($pos = strpos($buffer, "\n")) !== false) {
@@ -219,13 +219,13 @@ final class ProviderClient
         } catch (\Throwable) {
             throw new ProviderException('ai.provider_unreachable');
         }
-        $this->assertStatus($status);
+        $this->assertStatus($status, $response, $provider);
 
         return $response;
     }
 
     /** @throws ProviderException */
-    private function assertStatus(int $status): void
+    private function assertStatus(int $status, ResponseInterface $response, AiProvider $provider): void
     {
         if ($status === 401 || $status === 403) {
             throw new ProviderException('ai.provider_auth_failed');
