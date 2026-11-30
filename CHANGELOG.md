@@ -7,6 +7,14 @@ Versionierung geplant nach [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+### KI-Assistent: robuste Antworten, Streaming, neues Chat-Fenster (2026-11-30)
+
+- **Fehler behoben:** das kleine Modell (llama3.2:1b) gab das Antwortschema zurück (`{"answer": "tools", …, "suggestion": "restart"|"none"}`). Jetzt: strukturierte Ausgabe wo der Anbieter sie kennt (`response_format: json_object` bei OpenAI und Ollama), ein konkretes Beispiel im Prompt, die Fähigkeiten des Assistenten stehen im Prompt (keine Werkzeuge, nur die Daten), großzügiges Lesen (`AnswerParser`: erstes gültiges JSON-Objekt, Codezaun, Fließtext; Schema-Echo, leere oder Ein-Wort-Antworten gleich einem Schemafeld gelten nicht als Antwort und lösen eine Nachfrage in Klartext aus; rohes JSON erreicht nie die Person). Evidenz/Findings/Plan bleiben wie im Vertrag.
+- **Streaming:** neu `POST /assistant/ask/stream` (`askAssistantStream`, Server-Sent Events: `delta`, `ping`, `done`, `error`). Die Antwort erscheint Wort für Wort, alle 10 s ein Lebenszeichen (Cloudflare-Tunnel trennt nach ~100 s ohne Daten), Belege und Plan kommen im letzten Ereignis. Anbieter ohne Stream: eine gewöhnliche Anfrage als ein Stück. Der Statuscode des Anbieters wird erst beim ersten Byte geprüft (ein langsames lokales Modell sendet seine Kopfzeilen erst mit dem ersten Token); auch das Kunden-Gateway sendet jetzt `: keep-alive`. Vertrag 693 Operationen.
+- **@-Erwähnungen:** `mentions: [{type, id}]` (Projekt, Umgebung, Service, Datenbank, Domain) in `askAssistant` und `askAssistantStream`; der Server lädt die Daten nur, wenn die Person sie lesen darf (fremde IDs werden übergangen). Ohne Kontext bekommt das Modell eine Übersicht des Aufrufers (Zahlen, Projektnamen, Services mit Fehlerzustand, begrenzt, nur Sichtbares).
+- **Chat-Fenster neu:** Fragevorschläge über dem Eingabefeld (je nach Seite), „Tools“-Popover (nur was das Backend wirklich liest, mit „braucht die Seite eines Services“), @-Auswahl mit Suche und Filter, Blasen für Person und Assistent, Modell-Kennzeichnung lokal/extern, einklappbare Belege, Kopieren, Stopp, Nochmal versuchen mit dem echten Fehlertext, Enter/Umschalt+Enter/Esc, Handy-Layout (de/en/fr/es). Handbuch: [KI nutzen](docs/handbuch/kunden/ki-nutzen.md).
+- Tests: `AnswerParserTest` (aufgezeichnete schlechte Ausgaben), `AiAssistantStreamTest` (Stream, Fehler, Fallback, Erwähnungen fremder IDs, Übersicht), `assistantchat.test.ts`.
+
 ### Keine erfundenen Daten im Produkt (2026-11-30)
 
 - **Audit** [dummy-daten-audit-2026-11-30.md](docs/qualitaet/dummy-daten-audit-2026-11-30.md): alle Stellen mit Demo-/Dummy-Daten, ob im Real-Modus erreichbar, und was daraus wurde.

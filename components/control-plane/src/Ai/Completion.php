@@ -62,6 +62,10 @@ final readonly class Completion
         $chars = 0;
         try {
             foreach ($this->client->stream($model->getProvider(), $model->getModelId(), $messages, $options) as $event) {
+                if (isset($event['ping'])) {
+                    yield $event;
+                    continue;
+                }
                 if (isset($event['delta'])) {
                     $chars += mb_strlen($event['delta']);
                     yield $event;

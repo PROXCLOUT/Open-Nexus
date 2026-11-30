@@ -3977,6 +3977,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/assistant/ask/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Den Assistenten fragen (Strom)
+         * @description Wie `askAssistant`, aber die Antwort kommt als Server-Sent Events (`text/event-stream`), Zeile für Zeile `data: {"type": …}`: `delta` (`text`: das nächste Stück Antwort), `ping` (Lebenszeichen alle ~10 s, solange das Modell rechnet; ein Tunnel wie Cloudflare trennt sonst nach ~100 s), am Ende `done` (`answer`: das vollständige `AssistantAnswer` mit Belegen und Plan; sein `answer` ersetzt den gestreamten Text) oder `error` (`status`, `code`, `params`: der echte Fehler, z. B. `ai.provider_unreachable`). Alles, was abgelehnt werden kann (Rechte, Kontext, Modell, Einwilligung, Kontingent), wird vor Beginn des Stroms als gewöhnliche Fehlerantwort abgelehnt. Anbieter ohne Streaming: eine gewöhnliche Anfrage, als ein einziges `delta`.
+         */
+        post: operations["askAssistantStream"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ai/v1/models": {
         parameters: {
             query?: never;
@@ -13255,8 +13275,30 @@ export interface components {
                     [key: string]: unknown;
                 } | null;
             };
+            /** @description Mit `@` genannte Dinge. Der Server lädt ihre Daten nur, wenn die Person sie lesen darf; fremde oder unbekannte IDs werden übergangen (keine Fehlerantwort, die ihre Existenz verriete). */
+            mentions?: components["schemas"]["AssistantMention"][];
             /** @description AiModel-ID */
             modelId?: string;
+        };
+        AssistantMention: {
+            /** @enum {string} */
+            type: "project" | "environment" | "service" | "database" | "domain";
+            id: string;
+        };
+        /** @description Ein Ereignis des Stroms von `askAssistantStream` */
+        AssistantStreamEvent: {
+            /** @enum {string} */
+            type: "delta" | "ping" | "done" | "error";
+            /** @description nur `delta` */
+            text?: string;
+            answer?: components["schemas"]["AssistantAnswer"];
+            /** @description nur `error`: HTTP-Status, den die gewöhnliche Antwort hätte */
+            status?: number;
+            /** @description nur `error` */
+            code?: string;
+            params?: {
+                [key: string]: unknown;
+            };
         };
         AssistantAnswer: {
             /** @description In der Sprache der Person; KI-Text, kein Schlüssel */
@@ -30092,6 +30134,36 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AssistantAnswer"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            502: components["responses"]["BadGateway"];
+        };
+    };
+    askAssistantStream: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantQuestion"];
+            };
+        };
+        responses: {
+            /** @description Strom von Ereignissen */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": string;
                 };
             };
             403: components["responses"]["Forbidden"];

@@ -1,6 +1,6 @@
 # Feature-Status OpenNexus OS
 
-> Erzeugt am 2026-11-29 aus dem Stand von `main` mit `node scripts/feature-status.mjs`. Nicht von Hand ändern: Die Tabellen kommen aus dem Code (Vertrag, Control-Plane-Routen, PHPUnit-Tests, nexusd-Backends, UI-Router, CLI-README). Nur die Testlauf-Zeilen werden nach einem Lauf im Skript nachgetragen.
+> Erzeugt am 2026-11-30 aus dem Stand von `main` mit `node scripts/feature-status.mjs`. Nicht von Hand ändern: Die Tabellen kommen aus dem Code (Vertrag, Control-Plane-Routen, PHPUnit-Tests, nexusd-Backends, UI-Router, CLI-README). Nur die Testlauf-Zeilen werden nach einem Lauf im Skript nachgetragen.
 
 ## Kurzfazit
 
@@ -12,9 +12,9 @@ Alles andere läuft weiterhin nur gegen das *Fake*-Backend von nexusd oder gegen
 
 | Kennzahl | Wert |
 |---|---|
-| Operationen im API-Vertrag (`contracts/openapi.yaml`) | **692** |
-| davon umgesetzt in der Control Plane (nicht 501) | **688** (99 %) |
-| davon getestet (PHPUnit fragt den Pfad an) | **680** (99 % der umgesetzten) |
+| Operationen im API-Vertrag (`contracts/openapi.yaml`) | **693** |
+| davon umgesetzt in der Control Plane (nicht 501) | **689** (99 %) |
+| davon getestet (PHPUnit fragt den Pfad an) | **681** (99 % der umgesetzten) |
 | davon mit echter nexusd getestet (`RealNexusdTest`, nexusd mit Fake-Backend als echter Prozess) | **17** |
 | im Vertrag geplant, antwortet 501 `feature.not_available` | **4** |
 | nexusd-Operationen im Vertrag / im Code | 146 / 143 |
@@ -30,7 +30,7 @@ Testläufe auf `main` (2026-11-25):
 | nexusd (Go) | `make test` | go vet ohne Befund, 16 Pakete mit Tests grün |
 | CLI (Go) | `make test` | go vet + 58 Go-Tests grün (inkl. Vertragsprüfung; Lauf 2026-11-24) |
 
-Statisch gezählte Testfälle im Quelltext: Control Plane 1006 Testmethoden, nexusd 687 Go-Tests/Fuzz-Ziele, UI 595 `it/test`-Blöcke, CLI 58 Go-Tests.
+Statisch gezählte Testfälle im Quelltext: Control Plane 1023 Testmethoden, nexusd 687 Go-Tests/Fuzz-Ziele, UI 615 `it/test`-Blöcke, CLI 58 Go-Tests.
 
 **Wie „getestet“ gezählt wird:** Eine Operation gilt als getestet, wenn ein PHPUnit-Test (außer `ContractTest`) ihren Pfad mit passender Methode anfragt. Tests, die nur die 501-Antwort prüfen, zählen nicht, weil 501-Operationen ohnehin nicht als umgesetzt gelten. Das Skript erkennt Pfade aus `api(...)`-Aufrufen inklusive zusammengesetzter Pfade; dynamisch aufgebaute Pfade können übersehen werden (dann wird eher zu wenig als zu viel gezählt). „Getestet“ heißt: der Pfad wird angesprochen und seine Antwort geprüft, nicht, dass jeder Fehlerfall abgedeckt ist.
 
@@ -80,7 +80,7 @@ Die Spalte „Ebenen“ nennt je Ebene den Stand: **API** = umgesetzte von allen
 | Webhooks (ausgehend/eingehend) | ✅ umgesetzt + getestet | API 7/7 · UI ✓ (6) · nexusd – · CLI – | 7 von 7 umgesetzten Operationen getestet |
 | Metriken (Verlauf, live) | 🧪 simuliert, teils auf echtem Host geprüft | API 5/5 · UI ✓ (1) · nexusd metrics.sample · CLI – | 5 von 5 umgesetzten Operationen getestet; auf echtem Host geprüft: metrics.sample |
 | Monitoring & Alarmierung | 🧪 nur simuliert (Fake-Backend) | API 23/23 · UI ✓ (1) · nexusd – · CLI – | 23 von 23 umgesetzten Operationen getestet |
-| KI & Assistent (Anbieter, Zuweisung, Gateway, Diagnose) | ✅ umgesetzt + getestet | API 31/31 · UI ✓ (13) · nexusd – · CLI – | 31 von 31 umgesetzten Operationen getestet |
+| KI & Assistent (Anbieter, Zuweisung, Gateway, Diagnose) | ✅ umgesetzt + getestet | API 32/32 · UI ✓ (13) · nexusd – · CLI – | 32 von 32 umgesetzten Operationen getestet |
 | Automatisierungen & Freigaben | ✅ umgesetzt + getestet | API 18/18 · UI ✓ (17) · nexusd – · CLI – | 18 von 18 umgesetzten Operationen getestet |
 | Store & Erweiterungen (App-Vorlagen) | 🧪 nur simuliert (Fake-Backend) | API 9/9 · UI ✓ (8) · nexusd workload.deploy (catalog) · CLI ✓ (3) | 9 von 9 umgesetzten Operationen getestet |
 | Erweiterungsbibliothek (Pakete npm/apt, Quellen) | 🧪 nur simuliert (Fake-Backend) | API 12/12 · UI – · nexusd package.* (nur Vertrag) · CLI – | 12 von 12 umgesetzten Operationen getestet |
@@ -101,12 +101,12 @@ Weitere Bereiche ohne eigene API-Operationen:
 Aus den Zahlen abgeleitet; Reihenfolge nach Gewicht für den Weg zum ersten echten Einsatz.
 
 1. Nur die im Kurzfazit genannten Pfade sind auf dem echten Host gelaufen. Im Incus-Backend sind 129 nexusd-Operationen umgesetzt, 10 Stub und 3 nur im Vertrag; der Rest ist nur gegen Fake oder Incus-Mock getestet.
-2. 4 von 692 API-Operationen (1 %) antworten noch 501 (Selbstregistrierung, Beta, Backlog B1).
+2. 4 von 693 API-Operationen (1 %) antworten noch 501 (Selbstregistrierung, Beta, Backlog B1).
 3. Bereiche ohne eine einzige umgesetzte Operation: keine.
 4. OS-Image (Debian 13, mkosi, A/B-Updates) ist im Repo, aber auf dem Host nicht als Update- und Rollback-Lauf dokumentiert; dm-verity ist nicht umgesetzt (Stufe 0 der Roadmap).
 5. Mail (Stufe 3): Postfächer, Queue und Spam sind nur im Vertrag bzw. gegen Fake getestet (52 von 52 umgesetzte Operationen getestet). DNS (43 von 43) und Zertifikate sind umgesetzt, auf dem Host nicht verifiziert.
 6. Sicherheitsstack: Einbruchsabwehr 14 von 14 Operationen getestet, WordPress 11 von 11. Auf dem Host nur das Signatur-Update in p-scan geprüft.
-7. KI (31 von 31 getestet) und Automatisierungen (18 von 18 getestet) sind umgesetzt; auf dem Host nicht geprüft.
+7. KI (32 von 32 getestet) und Automatisierungen (18 von 18 getestet) sind umgesetzt; auf dem Host nicht geprüft.
 8. Dateimanager, Web-Terminal und SSH sind umgesetzt und gegen Fake oder Incus-Mock getestet; Laufzeiten (`runtime.install`) und Paketverwaltung (`package.*`) nur im Vertrag.
 9. MCP-Server, Terraform-Provider und `nexus.yaml` fehlen (die CLI selbst passt zum aktuellen Vertrag).
 10. Plesk-Importer, Fachsystem-Connectoren, VMs/GPU, Multi-Node-Failover, KI Ebene C: nur Roadmap; 12 offene Grundsatzentscheidungen (z. B. Rechtsform, Name, Budget).
@@ -958,6 +958,7 @@ Achtung: 32 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 | `createAiKey` | POST `/api/v1/subscriptions/{subscriptionId}/ai/keys` | ai.keys.manage | ✓ | ✓ | – | ✓ | – | KI-Schlüssel erzeugen |
 | `revokeAiKey` | DELETE `/api/v1/subscriptions/{subscriptionId}/ai/keys/{keyId}` | ai.keys.manage | ✓ | ✓ | – | ✓ | – | KI-Schlüssel widerrufen (Plan, dann bestätigen) |
 | `askAssistant` | POST `/api/v1/assistant/ask` | ai.use | ✓ | ✓ | – | – | – | Den Assistenten fragen |
+| `askAssistantStream` | POST `/api/v1/assistant/ask/stream` | ai.use | ✓ | ✓ | – | – | – | Den Assistenten fragen (Strom) |
 | `gatewayListModels` | GET `/ai/v1/models` | ai-key | ✓ | ✓ | – | – | – | Zugewiesene Modelle (OpenAI-Format) |
 | `gatewayChatCompletions` | POST `/ai/v1/chat/completions` | ai-key | ✓ | ✓ | – | – | – | Chat-Completion (OpenAI-kompatible Teilmenge) |
 

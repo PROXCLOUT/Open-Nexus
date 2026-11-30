@@ -52,3 +52,9 @@ Nutzung                  pro Anfrage: Kunde, Abonnement, Modell, Tokens ein/aus,
 - Panel: Betreiber unter „KI“ (Anbieter, Modelle, Zuweisungen, Verbrauch); Kunden sehen „KI“ im Abonnement (Modelle, API-Schlüssel, Verbrauch) und den Assistenten als Seitenpanel.
 - Die Automatisierungs-Engine nutzt im Schritt `ai` die Zuweisung des Besitzers ([ADR-0008](adr-0008-automation-engine.md)).
 - [platform/ai.md](../platform/ai.md) wird angepasst.
+
+## Nachtrag 2026-11-30: robuste Antworten, Stream, Erwähnungen
+
+- Der Assistent fordert strukturierte Ausgabe an (`response_format: json_object` bei `openai` und `ollama`; Anthropic und generische kompatible Server per Prompt) und liest Antworten großzügig (`AnswerParser`). Ein Schema-Echo gilt nicht als Antwort; es folgt eine Nachfrage in Klartext. Rohes JSON wird nie angezeigt.
+- `POST /assistant/ask/stream` streamt die Antwort als SSE aus `ProviderClient::stream()` (Klartext plus Nachspann `@@EVIDENCE`/`@@SUGGEST`, vom Server in Belege und Plan übersetzt). Rechte, Kontext und Modell werden vor dem Stromstart geprüft.
+- `mentions` (Projekt, Umgebung, Service, Datenbank, Domain) laden Daten nur mit Leserecht der Person; Unsichtbares wird übergangen. Der Assistent hat weiterhin keine Werkzeuge und handelt nie selbst.
