@@ -28,7 +28,7 @@ Testläufe auf `main` (2026-11-29):
 | Control Plane (PHPUnit) | `bin/phpunit` | 1069 Tests (Lauf 2026-11-29, ca. 59 min; ein damals roter Test ist seither behoben) |
 | UI (Vitest) | `npx vitest run` | 655 Tests grün (Lauf 2026-11-29) |
 | nexusd (Go) | `make -C components/nexusd test` | go vet ohne Befund, Tests grün (Lauf 2026-11-29) |
-| CLI (Go) | `make test` | go vet + 58 Go-Tests grün (inkl. Vertragsprüfung; Lauf 2026-11-24) |
+| CLI (Go) | `make -C components/cli test` | go vet + 58 Go-Tests grün (inkl. Vertragsprüfung; Lauf 2026-11-24) |
 
 Statisch gezählte Testfälle im Quelltext: Control Plane 1062 Testmethoden, nexusd 687 Go-Tests/Fuzz-Ziele, UI 633 `it/test`-Blöcke, CLI 58 Go-Tests.
 
@@ -182,6 +182,7 @@ Aus den Zahlen abgeleitet; Reihenfolge nach Gewicht für den Weg zum ersten echt
 | 0006 | Frontend Vue 3, Mehrsprachigkeit per Schlüssel | angenommen |
 | 0007 | Panel-Struktur: Kunden → Abonnements → Domains + Services | angenommen |
 | 0008 | Eingebaute Automatisierungen, n8n/Activepieces im Katalog | angenommen |
+| 0009 | KI-Anbieter (Claude, OpenAI, Ollama lokal/extern), Modellzuweisung an Kunden | angenommen |
 | 0010 | Projekt-Ebene (Zelle pro Projekt) unter dem Abonnement; Festung vor KI/Automatisierung; Fable-Prüfer | angenommen |
 | 0011 | Umgebung = Zelle, Store-Form, Support-Zugriff, Reauth und zweite Signatur | angenommen |
 | 0012 | Abrechnung als Connector (Stripe zuerst), generischer Billing-Vertrag; Zahlungsstatus nur aus Webhook/Abgleich | angenommen |
@@ -192,15 +193,14 @@ Aus den Zahlen abgeleitet; Reihenfolge nach Gewicht für den Weg zum ersten echt
 | 0017 | Prüfpunkt 1: eigene Genehmiger-Passkeys je Node, Auto-Snapshot vor Datenvernichtung, Firewall unabhängig von nexusd | angenommen |
 | 0018 | Bearbeitbarer Store mit Installationsskripten (inkl. Nachtrag Updates) | angenommen |
 | 0019 | Server-Domains und temporäre Adressen: einstufig `<name>.<Server-Domain>`, Platzhalter-Eintrag und -Zertifikat, Zufallsnamen, Ablauf | angenommen |
-| 0021 | Betreiberrollen (Administrator, Support, Techniker, Nur lesen, eigene) und `content.access`: Kundeninhalte ohne Support-Freigabe, jeder Zugriff protokolliert und für den Kunden sichtbar | angenommen, Prüfpunkt ausstehend |
 | 0020 | Webmail (Roundcube, nur in `p-mail`, Anmeldung per Einmal-Token ohne Passwort), Kalender und Kontakte (Radicale), Spam- und Virenprüfung (Rspamd + ClamAV) | angenommen |
+| 0021 | Betreiberrollen (Administrator, Support, Techniker, Nur lesen, eigene) und `content.access`: Kundeninhalte ohne Support-Freigabe, jeder Zugriff protokolliert und für den Kunden sichtbar | angenommen, Prüfpunkt ausstehend |
 | 0022 | Control Plane in Produktion: eigene Plattformzelle `p-panel` (Caddy, PHP-FPM, Worker, Timer), PostgreSQL in derselben Zelle (Unix-Socket, Peer), signiertes Release, Installation und Update mit Rückfall | angenommen, auf echtem Host ungetestet |
 | 0023 | SSH/SFTP-Gateway als Reverse-Proxy: Anmeldung (Schlüssel/Passwort) in `p-ssh`, Sitzung in einem sshd der Projektzelle (nur `project`, nur Gateway-Schlüssel); kein Dateizugriff zwischen Zellen, kein chroot | angenommen, auf echtem Host ungetestet |
 | 0024 | Datenbanken nur lokal erreichbar; Fernzugriff nur mit ausdrücklicher Freigabe je Abonnement | angenommen, auf echtem Host nicht erprobt |
 | 0025 | DNS-Management mit Cloudflare-Anbieter, Vorlagen und Tunnel-Hostnamen | angenommen (Phasen 1–4 umgesetzt) |
 | 0026 | Lokale KI in der Plattformzelle `p-ai` (Ollama nie auf dem Host) | angenommen, auf echtem Host nicht erprobt |
 | 0027 | Break-glass System-Terminal: Root-Shell auf dem Host nur mit zweiter Signatur, aufgezeichnet und befristet | angenommen, auf echtem Host nicht erprobt |
-| 0009 | KI-Anbieter (Claude, OpenAI, Ollama lokal/extern), Modellzuweisung an Kunden | angenommen |
 
 Alle ADRs sind Entscheidungen, keine Umsetzungsnachweise. Welche Teile umgesetzt sind, zeigt die Bereichstabelle.
 

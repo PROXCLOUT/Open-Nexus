@@ -21,7 +21,7 @@ const TEST_RUNS = {
     { name: 'Control Plane (PHPUnit)', cmd: 'bin/phpunit', result: '1069 Tests (Lauf 2026-11-29, ca. 59 min; ein damals roter Test ist seither behoben)' },
     { name: 'UI (Vitest)', cmd: 'npx vitest run', result: '655 Tests grün (Lauf 2026-11-29)' },
     { name: 'nexusd (Go)', cmd: 'make -C components/nexusd test', result: 'go vet ohne Befund, Tests grün (Lauf 2026-11-29)' },
-    { name: 'CLI (Go)', cmd: 'make test', result: 'go vet + 58 Go-Tests grün (inkl. Vertragsprüfung; Lauf 2026-11-24)' },
+    { name: 'CLI (Go)', cmd: 'make -C components/cli test', result: 'go vet + 58 Go-Tests grün (inkl. Vertragsprüfung; Lauf 2026-11-24)' },
   ],
 }
 
