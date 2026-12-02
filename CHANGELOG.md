@@ -7,6 +7,11 @@ Versionierung geplant nach [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+### Fehler behoben: deaktivierter Inhaber schützte den letzten aktiven Inhaber (2026-12-02)
+
+- Beim Herabstufen oder Entfernen eines Inhabers zählte ein **deaktivierter** Inhaber als „weiterer Inhaber“; der einzige aktive Inhaber ließ sich so entfernen oder herabstufen, und der Kunde stand ohne Zugang da. Jetzt braucht ein aktiver Inhaber einen anderen **aktiven** Inhaber (`409 customer.last_owner`); ein deaktivierter darf gehen, solange ein anderer Inhaber bleibt. Test `CustomerPeopleTest::testADeactivatedOwnerDoesNotProtectTheLastActiveOwner`.
+- Test behoben: `OperatorRolesTest` baute den Team-Controller noch mit dem alten Konstruktor (seit den Passwort-Links rot).
+
 ### UX-Audit-Reste: ein Hauptknopf je Karte, Beispiele (2026-12-02)
 
 - **Ein Hauptknopf je Karte:** Abo-Einstellungen („Jetzt endgültig löschen“ ist nicht mehr zweiter roter Knopf neben „Löschen“) und Automatisierung (Freigabe: „Freigeben“ primär, „Ablehnen“ gleichrangig sekundär statt rot; leerer Editor: „Schritt hinzufügen“ sekundär, der Hauptknopf bleibt „Speichern“ oben rechts).

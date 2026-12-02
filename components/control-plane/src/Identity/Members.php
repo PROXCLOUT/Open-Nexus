@@ -221,8 +221,17 @@ final readonly class Members
         $others !== [] || throw ProblemException::conflict('customer.last_owner');
     }
 
+    /**
+     * Demoting or removing an owner: an active one needs another *active* owner (a deactivated owner is no owner who stays), a deactivated or
+     * invited one only needs any other owner so the customer is never left without.
+     */
     private function assertNotLastOwner(Membership $membership): void
     {
+        if ($membership->isActive()) {
+            $this->assertAnotherActiveOwner($membership);
+
+            return;
+        }
         $owners = $this->em->getRepository(Membership::class)->count(['customer' => $membership->getCustomer(), 'role' => Role::Owner, 'subscription' => null]);
         $owners > 1 || throw ProblemException::conflict('customer.last_owner');
     }
