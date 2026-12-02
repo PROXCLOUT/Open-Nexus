@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Plus, Pencil, Trash2, Eye, ShieldCheck, Lock, KeyRound } from 'lucide-vue-next'
+import { Plus, Pencil, Trash2, Eye, ShieldCheck, Lock, KeyRound, UserX } from 'lucide-vue-next'
 import { api, unwrap, errorMessage, useLoad, query } from '@/composables/useApi'
 import { useAuth } from '@/composables/useAuth'
 import { useToasts } from '@/composables/useToasts'
+import { useSelection } from '@/composables/useSelection'
+import { operatorGuard, planOperatorBulk } from '@/utils/people'
 import PageHeader from '@/components/domain/PageHeader.vue'
 import LoadState from '@/components/domain/LoadState.vue'
 import Card from '@/components/ui/Card.vue'
@@ -16,6 +18,7 @@ import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
 import SelectField from '@/components/ui/SelectField.vue'
 import TextField from '@/components/ui/TextField.vue'
 import PasswordLinkDialog from '@/components/domain/PasswordLinkDialog.vue'
+import OperatorDrawer from '@/components/domain/OperatorDrawer.vue'
 import { areaState, assignable, escalation, groupCatalog, roleDiff, toggleArea, toggleCap, CONTENT_ACCESS, type Cap } from '@/utils/operatorRoles'
 import type { components } from '@/api/schema'
 
@@ -45,9 +48,40 @@ const opColumns = computed<Column[]>(() => [
   ...(canManage.value ? [{ key: 'actions', label: t('common.actions'), align: 'end' as const }] : []),
 ])
 
+const rows = computed(() => operators.data.value?.items ?? [])
+const selection = useSelection<Operator>((o) => o.id, rows, computed(() => rows.value.length))
+const guardOf = (o: Operator) => operatorGuard(o, me.value?.id, rows.value)
+const opened = ref<Operator | null>(null)
+const removingOperator = ref<Operator | null>(null)
 const linking = ref<Operator | null>(null)
 const requestLink = (op: Operator) => (options: { sendEmail: boolean; returnLink: boolean; expiresInHours: number }) =>
   unwrap(api.POST('/system/operators/{userId}/password-link', { params: { path: { userId: op.id } }, body: options }))
+
+// Bulk: deactivate or remove the ticked operators one after the other; oneself and the last active administrator are skipped, a server refusal stops with its message
+const bulkBusy = ref(false)
+const bulkRemoving = ref(false)
+const picked = computed(() => rows.value.filter((o) => selection.isSelected(o)))
+async function bulk(action: 'disabled' | 'remove') {
+  const plan = planOperatorBulk(picked.value, rows.value, me.value?.id, action)
+  bulkBusy.value = true
+  failure.value = ''
+  let done = 0
+  try {
+    for (const op of plan.run) {
+      if (action === 'remove') await unwrap(api.DELETE('/system/operators/{userId}', { params: { path: { userId: op.id } } }))
+      else await unwrap(api.PATCH('/system/operators/{userId}', { params: { path: { userId: op.id } }, body: { status: 'disabled' } }))
+      done++
+    }
+    push(`${t('members.bulk_done', { count: done })}${plan.skipped.length ? ` ${t('team.bulk_skipped', { count: plan.skipped.length })}` : ''}`)
+    selection.clear()
+  } catch (e) { failure.value = `${t('members.bulk_done', { count: done })} ${errorMessage(e)}` } finally { bulkBusy.value = false; await Promise.all([operators.reload(), roles.reload()]) }
+}
+const reloadAll = () => Promise.all([operators.reload(), roles.reload()])
+const removeOperator = (op: Operator) => async () => {
+  await unwrap(api.DELETE('/system/operators/{userId}', { params: { path: { userId: op.id } } }))
+  push(t('team.removed', { name: op.name }))
+  await Promise.all([operators.reload(), roles.reload()])
+}
 
 const failure = ref('')
 const assigning = ref('')
@@ -120,7 +154,16 @@ const remove = async () => {
       <p v-if="failure" class="err" role="alert">{{ failure }}</p>
 
       <Card :title="t('team.operators.title')">
-        <DataTable :rows="operators.data.value?.items ?? []" :columns="opColumns" :row-key="(o: Operator) => o.id" :caption="t('team.operators.caption')">
+        <div v-if="canManage && selection.count.value > 0" class="bulk" role="region" :aria-label="t('members.bulk')">
+          <strong>{{ t('members.bulk_selected', { count: selection.count.value }) }}</strong>
+          <Button size="s" :icon="UserX" :busy="bulkBusy" @click="bulk('disabled')">{{ t('members.deactivate') }}</Button>
+          <Button size="s" variant="danger" :icon="Trash2" :busy="bulkBusy" @click="bulkRemoving = true">{{ t('common.remove') }}</Button>
+          <Button size="s" variant="ghost" @click="selection.clear()">{{ t('common.cancel') }}</Button>
+        </div>
+        <DataTable
+          :rows="rows" :columns="opColumns" :row-key="(o: Operator) => o.id" :caption="t('team.operators.caption')"
+          :selection="canManage ? selection : undefined" :row-click="(o: Operator) => (opened = o)"
+        >
           <template #cell-name="{ row }">
             {{ row.name }} <Badge v-if="row.id === me?.id" tone="info">{{ t('team.you') }}</Badge>
           </template>
@@ -132,7 +175,7 @@ const remove = async () => {
               @update:model-value="(v: string) => assign(row, v)"
             />
           </template>
-          <template #cell-status="{ row }"><Badge :tone="row.status === 'active' ? 'ok' : 'neutral'">{{ t(`team.status.${row.status}`) }}</Badge></template>
+          <template #cell-status="{ row }"><Badge :tone="row.status === 'active' ? 'ok' : 'neutral'" dot>{{ t(`team.status.${row.status}`) }}</Badge></template>
           <template #cell-actions="{ row }"><Button size="s" variant="ghost" :icon="KeyRound" @click="linking = row">{{ t('pwlink.action') }}</Button></template>
         </DataTable>
         <p v-if="(operators.data.value?.items ?? []).length === 0" class="muted">{{ t('team.operators.empty') }}</p>
@@ -194,6 +237,12 @@ const remove = async () => {
     </FormDialog>
 
     <PasswordLinkDialog v-if="linking" :name="linking.name" :request="requestLink(linking)" @close="linking = null" />
+    <OperatorDrawer
+      v-if="opened" :row="opened" :can-manage="canManage" :role-options="roleOptions(opened.role.id)" :guard="guardOf(opened)"
+      @close="opened = null" @changed="reloadAll" @link="(o) => { opened = null; linking = o }" @remove="(o) => { opened = null; removingOperator = o }"
+    />
+    <ConfirmDialog v-if="removingOperator" :title="t('team.remove.title', { name: removingOperator.name })" :text="t('team.remove.text')" :confirm-label="t('common.remove')" danger :action="removeOperator(removingOperator)" @close="removingOperator = null" />
+    <ConfirmDialog v-if="bulkRemoving" :title="t('team.bulk_remove_title', { count: selection.count.value })" :text="t('team.bulk_remove_text')" :confirm-label="t('common.remove')" danger :action="() => bulk('remove')" @close="bulkRemoving = false" />
 
     <ConfirmDialog
       v-if="removing" :title="t('team.delete.title', { name: removing.name })" :text="t('team.delete.text')" :confirm-label="t('team.delete.confirm')" danger
@@ -208,6 +257,7 @@ const remove = async () => {
 .err { color: var(--danger-text, var(--danger)); margin: 0; }
 .muted { color: var(--text-muted); }
 .small { font-size: 0.85em; }
+.bulk { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); margin-bottom: var(--sp-2); background: var(--accent-soft); border-radius: var(--radius); }
 .roles { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-3); grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); }
 .role { border: 1px solid var(--border); border-radius: var(--radius); padding: var(--sp-3); display: grid; gap: var(--sp-2); align-content: start; }
 .role .head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }

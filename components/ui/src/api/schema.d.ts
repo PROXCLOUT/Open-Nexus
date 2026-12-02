@@ -1114,7 +1114,11 @@ export interface paths {
             };
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Ein Teammitglied ansehen (Rolle, Status, zweiter Faktor, letzte Anmeldung)
+         * @description Wie `getCustomerUser`, für ein Mitglied des Abonnements: Rolle, Status und `security`. Fremdes Abonnement oder Mitglied: `404`.
+         */
+        get: operations["getSubscriptionMember"];
         put?: never;
         post?: never;
         /**
@@ -1124,7 +1128,10 @@ export interface paths {
         delete: operations["removeSubscriptionMember"];
         options?: never;
         head?: never;
-        /** Rolle eines Mitglieds ändern */
+        /**
+         * Teammitglied ändern: Rolle, deaktivieren / reaktivieren
+         * @description Jedes Feld ist optional (mindestens eines). `status: disabled` schaltet den Zugang zu diesem Abonnement ab (Rolle und Konto bleiben), `active` schaltet ihn wieder ein; eine offene Einladung bleibt unberührt. Gleiche Regeln wie `updateCustomerUser`. Audit: `member.updated`.
+         */
         patch: operations["updateSubscriptionMember"];
         trace?: never;
     };
@@ -11479,6 +11486,36 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/system/operators/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: components["parameters"]["userId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Einen Betreiber ansehen (Rolle, Status, zweiter Faktor, letzte Anmeldung)
+         * @description Für das Seitenfenster der Teamliste: Rolle, Status und `security` (TOTP, Anzahl Passkeys, letzte erfolgreiche Anmeldung). Unbekannter Betreiber (auch ein Kundenbenutzer): `404 operator.not_found`.
+         */
+        get: operations["getOperator"];
+        put?: never;
+        post?: never;
+        /**
+         * Betreiber aus dem Team entfernen (nur Administratoren)
+         * @description Entfernt die Betreiberrolle; das Konto bleibt bestehen (mit eventuellen Kundenrollen), verliert aber jeden Betreiberzugriff. Der letzte aktive Administrator kann nicht entfernt werden (`409 operator.last_administrator`), niemand entfernt sich selbst (`409 operator.self`). `x-reauth`. Audit: `operator.removed`.
+         */
+        delete: operations["removeOperator"];
+        options?: never;
+        head?: never;
+        /**
+         * Betreiber deaktivieren oder reaktivieren (nur Administratoren)
+         * @description `status: disabled` schaltet den Zugang des Betreibers ab (Rolle und Konto bleiben, nichts wird gelöscht), `active` schaltet ihn wieder ein; eine offene Einladung bleibt unberührt. Der letzte aktive Administrator kann nicht deaktiviert werden (`409 operator.last_administrator`), und niemand deaktiviert sich selbst (`409 operator.self`). Die Rolle ändert `assignOperatorRole`. `x-reauth`. Audit: `operator.status.changed`.
+         */
+        patch: operations["updateOperator"];
+        trace?: never;
+    };
     "/system/operators/{userId}/password-link": {
         parameters: {
             query?: never;
@@ -11818,12 +11855,20 @@ export interface components {
             email: string;
             name: string;
             /** @enum {string} */
-            status: "active" | "invited";
+            status: "active" | "invited" | "disabled";
             role: {
                 id: string;
                 name: string;
                 builtin: boolean;
                 grantsContentAccess?: boolean;
+            };
+        };
+        OperatorDetail: components["schemas"]["Operator"] & {
+            security: {
+                totp: boolean;
+                passkeys: number;
+                /** Format: date-time */
+                lastLoginAt: string | null;
             };
         };
         OperatorList: components["schemas"]["PageMeta"] & {
@@ -12221,11 +12266,19 @@ export interface components {
             name: string | null;
             role: components["schemas"]["SubscriptionRole"];
             /** @enum {string} */
-            status: "active" | "invited";
+            status: "active" | "invited" | "disabled";
             /** Format: date-time */
             createdAt: string;
             /** @description Nur in der Antwort auf das Einladen */
             passwordLink?: components["schemas"]["PasswordLinkResult"];
+        };
+        SubscriptionMemberDetail: components["schemas"]["SubscriptionMember"] & {
+            security: {
+                totp: boolean;
+                passkeys: number;
+                /** Format: date-time */
+                lastLoginAt: string | null;
+            };
         };
         /** @enum {string} */
         ServiceKind: "website" | "app" | "database" | "catalog";
@@ -25616,6 +25669,31 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    getSubscriptionMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subscriptionId: components["parameters"]["subscriptionId"];
+                userId: components["parameters"]["userId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Mitglied */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubscriptionMemberDetail"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
     removeSubscriptionMember: {
         parameters: {
             query?: never;
@@ -25654,7 +25732,9 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    role: components["schemas"]["SubscriptionRole"];
+                    role?: components["schemas"]["SubscriptionRole"];
+                    /** @enum {string} */
+                    status?: "active" | "disabled";
                 };
             };
         };
@@ -42881,6 +42961,92 @@ export interface operations {
                 };
             };
             403: components["responses"]["Forbidden"];
+        };
+    };
+    getOperator: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: components["parameters"]["userId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Betreiber */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorDetail"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    removeOperator: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path: {
+                userId: components["parameters"]["userId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Entfernt */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    updateOperator: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path: {
+                userId: components["parameters"]["userId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    status: "active" | "disabled";
+                };
+            };
+        };
+        responses: {
+            /** @description Aktualisiert */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Operator"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     createOperatorPasswordLink: {

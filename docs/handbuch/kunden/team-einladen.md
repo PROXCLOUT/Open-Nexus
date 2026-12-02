@@ -46,6 +46,8 @@ Vergessenes Passwort, neues Gerät, Einladung verloren: Öffnen Sie die **Person
 
 Klicken Sie eine Zeile an, sehen Sie die Person im Seitenfenster: Rolle, Status, zweiter Faktor (Authenticator-App, Passkeys), letzte Anmeldung. Dort ändern Sie Namen und Rolle, **deaktivieren** und reaktivieren die Person (sie verliert den Zugang sofort, nichts wird gelöscht), senden einen Passwort-Link oder entfernen sie. Mit den Häkchen wählen Sie mehrere Personen und deaktivieren, aktivieren oder entfernen sie gemeinsam. Der letzte aktive Inhaber kann weder deaktiviert noch herabgestuft noch entfernt werden.
 
+Das Team eines Abonnements (Entwickler, Redakteur, Nur lesen) funktioniert genauso: Die Zeile öffnet die Person mit Rolle, Status, zweitem Faktor und letzter Anmeldung; **Deaktivieren** sperrt den Zugang zu diesem Abonnement sofort, **Wieder aktivieren** stellt ihn zurück (Rolle und Konto bleiben). Die Änderung steht im Protokoll des Abonnements (`member.updated`).
+
 ## Passwort vergessen
 
 Auf der Anmeldeseite genügt **Passwort vergessen?**. Das Panel antwortet immer gleich, ob die Adresse bekannt ist oder nicht, und sendet bei einem Konto einen Link, der 1 Stunde gilt.
