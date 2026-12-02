@@ -156,4 +156,43 @@ final class NexusdClientTest extends TestCase
         self::assertGreaterThanOrEqual(600, $timeouts['database.create']);
         self::assertSame(120, (int) $timeouts['cell.list']);
     }
+
+    /** Real host 2026-11-29 (KIWI): a store script longer than nexusd's 140 s ended as a generic `backend.error` (HTTP 500 after 140 s) */
+    public function testAnOperationThatRanIntoNexusdsTimeLimitIsToldApart(): void
+    {
+        $now = 0;
+        $http = new MockHttpClient(function (string $method, string $url, array $options) use (&$now) {
+            if (json_decode((string) $options['body'], true)['op'] === 'node.info') {
+                return new MockResponse(json_encode(['ok' => true, 'result' => ['nodeId' => 'n1']]), ['http_code' => 200]);
+            }
+            $now += 140_000_000_000; // the operation ran for 140 s
+
+            return new MockResponse(json_encode(['ok' => false, 'error' => ['code' => 'backend.error', 'message' => 'backend failure']]), ['http_code' => 500]);
+        }, 'http://localhost');
+        $client = new NexusdClient($http, new Signer($this->dir.'/key.pem', $this->dir), new Actor($this->createStub(Security::class), new RequestStack()), static function () use (&$now): int {
+            return $now;
+        });
+        try {
+            $client->call('store.script.run', []);
+            self::fail('must throw');
+        } catch (NexusdException $e) {
+            self::assertSame('nexusd.op_timeout', $e->errorCode, 'after 140 s: a clear error');
+            self::assertSame(500, $e->httpStatus);
+        }
+    }
+
+    public function testAQuickBackendErrorStaysABackendError(): void
+    {
+        $answers = [['ok' => true, 'result' => ['nodeId' => 'n1']], ['ok' => false, 'error' => ['code' => 'backend.error', 'message' => 'backend failure']]];
+        $http = new MockHttpClient(function () use (&$answers) {
+            return new MockResponse(json_encode(array_shift($answers)), ['http_code' => 500]);
+        }, 'http://localhost');
+        $client = new NexusdClient($http, new Signer($this->dir.'/key.pem', $this->dir), new Actor($this->createStub(Security::class), new RequestStack()));
+        try {
+            $client->call('cell.list', []);
+            self::fail('must throw');
+        } catch (NexusdException $e) {
+            self::assertSame('backend.error', $e->errorCode);
+        }
+    }
 }

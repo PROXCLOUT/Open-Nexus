@@ -83,6 +83,7 @@ type Backend struct {
 	streamsOnce sync.Once
 	// scriptRuns records store.script.run calls (memory only, no env values).
 	scriptRuns    []ScriptRun
+	storeRuns     map[string]*fakeRun       // store.script.start: "<cell>\x00<runId>" (memory only)
 	dbadmin       map[string]dbAdminSession // "<cell>/<service>" -> running database administration (memory only)
 	restic        resticState               // simulated restic repositories (memory only, no credentials)
 	sshUsers      map[string]sshUserRec

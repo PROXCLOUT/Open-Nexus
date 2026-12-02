@@ -79,6 +79,7 @@ final class FakeHosting
             $op === 'terminal.open' => $this->terminal($args),
             str_starts_with($op, 'cron.') => $this->cronOp($op, $args),
             $op === 'store.script.run' => $this->storeScript($args),
+            str_starts_with($op, 'store.script.') => $this->storeRun($op, $args),
             str_starts_with($op, 'dbadmin.') => $this->dbadmin($op, $args),
             str_starts_with($op, 'ingress.') || $op === 'node.ports.set' => $this->ingress($op, $args),
             str_starts_with($op, 'package.') => $this->packages($op, $args),
@@ -136,6 +137,66 @@ final class FakeHosting
 
         return ['exitCode' => $failed ? 1 : 0, 'stdout' => $stdout, 'stderr' => $stderr, 'truncated' => false, 'timedOut' => false, 'durationMs' => 5, 'scriptPath' => "/opt/opennexus/store/{$args['itemId']}/{$args['version']}/{$args['phase']}.sh"];
     }
+
+    /**
+     * Detached runs (`store.script.start|status|cancel`, as nexusd answers them): the run id makes a start idempotent (the same id attaches, the script
+     * is recorded ONCE in `$scriptRuns`), a run takes `$scriptRunningPolls[$phase]` (default `$runningPolls`) polls and 30 s per poll to end, and
+     * `$loseRuns` makes the next run end without an exit code (`store.script_lost`).
+     *
+     * @param array<string, mixed> $args
+     *
+     * @return array<string, mixed>
+     */
+    private function storeRun(string $op, array $args): array
+    {
+        $key = $args['cell'].'|'.$args['runId'];
+        if ($op === 'store.script.start') {
+            if (isset($this->storeRuns[$key])) {
+                $run = &$this->storeRuns[$key];
+                $run['sha'] === $args['scriptSha256'] || throw new \App\Nexusd\NexusdException('store.run_conflict', 409);
+                ++$run['attached'];
+
+                return ['runId' => $args['runId'], 'state' => $run['polls'] <= 0 ? 'finished' : 'running', 'attached' => true, 'scriptPath' => $run['result']['scriptPath']];
+            }
+            $result = $this->storeScript($args);
+            $this->storeRuns[$key] = ['sha' => $args['scriptSha256'], 'result' => $result, 'polls' => $this->scriptRunningPolls[$args['phase']] ?? $this->runningPolls, 'elapsed' => 0, 'attached' => 0, 'lost' => $this->loseRuns, 'cancelled' => false];
+            $this->loseRuns = false;
+
+            return ['runId' => $args['runId'], 'state' => $this->storeRuns[$key]['polls'] <= 0 ? 'finished' : 'running', 'attached' => false, 'scriptPath' => $result['scriptPath']];
+        }
+        isset($this->storeRuns[$key]) || throw new \App\Nexusd\NexusdException('store.run_not_found', 404);
+        $run = &$this->storeRuns[$key];
+        if ($op === 'store.script.cancel') {
+            $cancelled = $run['polls'] > 0 && !$run['cancelled'];
+            $run['cancelled'] = $run['cancelled'] || $cancelled;
+
+            return ['runId' => $args['runId'], 'cancelled' => $cancelled];
+        }
+        ++$this->statusCalls;
+        $base = ['runId' => $args['runId'], 'scriptPath' => $run['result']['scriptPath']];
+        if ($run['cancelled']) {
+            return $base + ['state' => 'finished', 'exitCode' => 143, 'stdout' => '', 'stderr' => '', 'truncated' => false, 'timedOut' => false, 'durationMs' => $run['elapsed'], 'error' => 'store.script_cancelled'];
+        }
+        if ($run['polls'] > 0) {
+            --$run['polls'];
+            $run['elapsed'] += 30_000;
+
+            return $base + ['state' => 'running', 'exitCode' => 0, 'stdout' => '[fake] still running'."\n", 'stderr' => '', 'truncated' => false, 'timedOut' => false, 'durationMs' => $run['elapsed']];
+        }
+        if ($run['lost']) {
+            return $base + ['state' => 'finished', 'exitCode' => -1, 'stdout' => '', 'stderr' => '', 'truncated' => false, 'timedOut' => false, 'durationMs' => $run['elapsed'], 'error' => 'store.script_lost'];
+        }
+
+        return $base + ['state' => 'finished'] + array_diff_key($run['result'], ['scriptPath' => 1]) + ['error' => ''];
+    }
+
+    /** @var array<string, array<string, mixed>> "cell|runId" => simulated detached run */
+    public array $storeRuns = [];
+    /** @var array<string, int> phase => polls a run of that phase answers "running" */
+    public array $scriptRunningPolls = [];
+    public int $runningPolls = 0;
+    public bool $loseRuns = false;
+    public int $statusCalls = 0;
 
     /** @return array<string, mixed> */
     private function platform(string $op, array $args): array

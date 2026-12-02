@@ -23,6 +23,12 @@ const (
 	fs = `"` + testSvc + `"`
 )
 
+// storeStartSeed is a valid store.script.start argument (store.script.run plus the run id).
+func storeStartSeed(phase, script, service string) string {
+	s := storeSeed(phase, script, service)
+	return s[:len(s)-1] + `,"runId":"job-12345678"}`
+}
+
 // storeSeed builds a valid store.script.run argument (the hash must match the script).
 func storeSeed(phase, script, service string) string {
 	sum := sha256.Sum256([]byte(script))
@@ -102,6 +108,9 @@ var seedArgs = map[string][]string{
 	"database.rotate_password": {`{"cell":` + fc + `,"service":` + fs + `}`},
 	"database.access.set":      {`{"cell":` + fc + `,"service":` + fs + `,"external":true}`, `{"cell":` + fc + `,"service":` + fs + `,"external":false}`},
 	"store.script.run":         {storeSeed("install", "echo hi\n", "null"), storeSeed("uninstall", "exit 0\n", `"s-01h00000000000000000000001"`)},
+	"store.script.start":       {storeStartSeed("install", "echo hi\n", "null"), storeStartSeed("uninstall", "exit 0\n", `"s-01h00000000000000000000001"`)},
+	"store.script.status":      {`{"cell":` + fc + `,"runId":"job-12345678","env":{"APP_TOKEN":"secret-value"},"secretKeys":["APP_TOKEN"]}`, `{"cell":` + fc + `,"runId":"job-12345678"}`},
+	"store.script.cancel":      {`{"cell":` + fc + `,"runId":"job-12345678"}`},
 	"platform.cell.ensure":     {`{"role":"edge","version":"1.0.0","image":{"digest":"sha256:` + strings.Repeat("a", 64) + `"},"limits":null}`},
 	"ai.runtime.set":           {`{"enabled":true,"version":"","limits":{"memoryMB":2560,"diskGB":12,"cpus":2,"keepAliveMinutes":5},"allowCells":[]}`, `{"enabled":false,"limits":{"memoryMB":2560,"diskGB":12,"cpus":2,"keepAliveMinutes":5}}`},
 	"ai.runtime.status":        {`{}`},

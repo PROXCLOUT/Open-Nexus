@@ -42,8 +42,8 @@ final class NexusdRegistryTest extends TestCase
                 continue;
             }
             $source = (string) file_get_contents($file->getPathname());
-            // ->call('op', ...)  ->call($resource, 'op', ...)  ->cell($resource, 'op', ...)  ->idempotent($resource, 'op', ...)
-            preg_match_all('/->(?:call|cell|idempotent)\(\s*(?:[^\'",()]+(?:\([^()]*\))?\s*,\s*)?\'([a-z_]+(?:\.[a-z_]+)+)\'/', $source, $m);
+            // $call('op', ...) (StoreScriptRuns)  ->call('op', ...)  ->call($resource, 'op', ...)  ->cell($resource, 'op', ...)  ->idempotent($resource, 'op', ...)
+            preg_match_all('/(?:->(?:call|cell|idempotent)|\$call)\(\s*(?:[^\'",()]+(?:\([^()]*\))?\s*,\s*)?\'([a-z_]+(?:\.[a-z_]+)+)\'/', $source, $m);
             foreach ($m[1] as $op) {
                 $called[$op] ??= substr($file->getPathname(), strlen(dirname(__DIR__, 2)) + 1);
             }
@@ -74,7 +74,7 @@ final class NexusdRegistryTest extends TestCase
     public function testTheRegexFindsTheKnownCallShapes(): void
     {
         $called = $this->called();
-        foreach (['runtime.install', 'workload.deploy', 'store.script.run', 'cell.clone', 'cell.egress.set', 'database.create'] as $op) {
+        foreach (['runtime.install', 'workload.deploy', 'store.script.start', 'store.script.status', 'store.script.cancel', 'cell.clone', 'cell.egress.set', 'database.create'] as $op) {
             self::assertArrayHasKey($op, $called, "{$op} is called in src/ and must be found");
         }
     }

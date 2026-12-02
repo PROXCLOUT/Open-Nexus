@@ -377,6 +377,63 @@ final class StackInstallTest extends ApiTestCase
         self::assertSame(['cell.delete'], array_values(array_intersect($this->nexusd->log, ['cell.delete'])), 'the clone is deleted once, after the successful attempt');
     }
 
+    /** Real host 2026-11-29 (KIWI): composer + npm build need longer than the 140 s one nexusd operation may last. The script runs detached, the job polls. */
+    public function testALongScriptIsPolledUntilItEndsAndStartedOnce(): void
+    {
+        $this->template();
+        $this->nexusd->hosting->scriptRunningPolls = ['install' => 5]; // 5 polls at 30 s of simulated run time each: 2.5 min
+        $job = $this->install();
+        self::assertSame('succeeded', $job['status'], json_encode($job));
+        self::assertSame(['install', 'healthcheck'], array_column($this->nexusd->hosting->scriptRuns, 'phase'), 'every script is started exactly once');
+        self::assertContains('store.script.start', $this->nexusd->log);
+        self::assertNotContains('store.script.run', $this->nexusd->log, 'no operation has to outlive the 140 s of nexusd');
+        self::assertSame(7, $this->nexusd->hosting->statusCalls, '6 polls for install (5 running, 1 finished), 1 for the healthcheck');
+        $step = null;
+        foreach ($this->em->getRepository(Job::class)->findBy(['parentJobId' => $job['id']]) as $child) {
+            foreach ($child->getLog()['entries'] ?? [] as $entry) {
+                $entry['step'] === 'script_install' && $step = $entry;
+            }
+        }
+        self::assertNotNull($step, 'the step keeps its name');
+        self::assertSame('ok', $step['status']);
+        self::assertStringContainsString('läuft seit 2 min', (string) $step['detail'], 'the log shows how long the script has been running');
+        self::assertStringContainsString('timeout 1800 s', (string) $step['detail']);
+        self::assertSame(0, $step['run']['exitCode']);
+    }
+
+    /** A retried job step attaches to the run that exists: the installer must not run twice */
+    public function testARetriedTestRunAttachesToTheRunningScript(): void
+    {
+        $item = $this->template();
+        $this->nexusd->hosting->scriptRunningPolls = ['install' => 2];
+        $this->nexusd->failures['store.script.status'] = new \App\Nexusd\NexusdException('nexusd.unavailable'); // nexusd restarts and stays away longer than the job waits
+        $this->api('POST', "/system/store/items/{$item['id']}/versions/1.0.0/test-run", $this->operator, ['environmentId' => $this->environment->getId(), 'inputs' => ['GITHUB_TOKEN' => 'github_pat_TESTRUN']]);
+        self::assertSame(500, $this->statusCode(), 'the test transport raises the retry (production: Messenger redelivers)');
+        $job = $this->em->getRepository(Job::class)->findOneBy(['type' => 'store.item_test_run']);
+        self::assertSame('queued', $job->getStatus());
+        self::assertCount(1, $this->nexusd->hosting->scriptRuns, 'started once so far');
+        self::assertSame([], array_filter($this->nexusd->hosting->storeRuns, static fn (array $r) => $r['attached'] > 0));
+
+        unset($this->nexusd->failures['store.script.status']);
+        static::getContainer()->get(\App\Job\RunJobHandler::class)(new \App\Job\RunJob($job->getId())); // the retry
+        $this->em->refresh($job);
+        self::assertSame(['succeeded', true], [$job->getStatus(), $job->getResult()['passed'] ?? null], json_encode([$job->getErrorCode(), $job->getErrorParams()]));
+        self::assertSame(['install', 'healthcheck'], array_column($this->nexusd->hosting->scriptRuns, 'phase'), 'the retry attached: the script did not start a second time');
+        $attached = array_sum(array_column($this->nexusd->hosting->storeRuns, 'attached'));
+        self::assertGreaterThanOrEqual(1, $attached, 'the retry attached to the run of the first attempt');
+    }
+
+    /** nexusd lost the process (cell restarted): a clear error, not a script that "succeeded" or a generic failure */
+    public function testALostScriptRunFailsTheInstallWithAClearError(): void
+    {
+        $this->template();
+        $this->nexusd->hosting->loseRuns = true;
+        $job = $this->install();
+        self::assertSame('failed', $job['status'], json_encode($job));
+        self::assertSame('store.script_lost', $job['error']['code'] ?? null);
+        self::assertSame([], $this->services(), 'the created services are removed again');
+    }
+
     public function testTheConnectionStringIsUrlEncoded(): void
     {
         $require = self::stack()['requires'][0];

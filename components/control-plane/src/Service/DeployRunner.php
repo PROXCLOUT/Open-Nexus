@@ -44,6 +44,7 @@ final readonly class DeployRunner
         private LocalStore $local,
         private StackEnv $stack,
         private JobLog $log,
+        private \App\Store\StoreScriptRuns $scriptRuns,
     ) {
     }
 
@@ -291,10 +292,12 @@ final readonly class DeployRunner
         $secretKeys = [...$secretKeys, ...$linked['secretKeys']];
         $secretValues = [...$secretValues, ...$linked['secretValues']];
         $run = function (string $phase, string $body) use ($service, $job, $content, $script, $env, $secretKeys, $secretValues): array {
-            return $this->log->step($job, 'script_'.$phase, 'store.script.run', $script['item'].' '.$script['version'].' · timeout '.(int) $content['timeoutSeconds'].' s', fn () => $this->cells->call($service->getEnvironment(), 'store.script.run', [
+            $args = [
                 'service' => null, 'itemId' => $script['item'], 'version' => $script['version'], 'phase' => $phase, 'script' => $body, 'scriptSha256' => hash('sha256', $body),
                 'env' => $env === [] ? new \stdClass() : $env, 'secretKeys' => $secretKeys, 'timeoutSeconds' => (int) $content['timeoutSeconds'],
-            ], $job->step('script:'.$phase)), $secretValues, static fn (array $r) => ['phase' => $phase, 'exitCode' => (int) ($r['exitCode'] ?? 1)] + $r);
+            ];
+
+            return $this->log->step($job, 'script_'.$phase, 'store.script.run', $script['item'].' '.$script['version'].' · timeout '.(int) $content['timeoutSeconds'].' s', fn () => $this->scriptRuns->execute($job, 'script:'.$phase, $args, $this->scriptRuns->via($service->getEnvironment())), $secretValues, static fn (array $r) => ['phase' => $phase, 'exitCode' => (int) ($r['exitCode'] ?? 1)] + $r);
         };
         $clean = static function (string $text) use ($secretValues): string {
             foreach ($secretValues as $secret) {

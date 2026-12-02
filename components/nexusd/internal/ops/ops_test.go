@@ -130,7 +130,7 @@ func TestEveryOpHasASpec(t *testing.T) {
 		"platform.cell.ensure", "platform.cell.status", "ingress.tunnel.set", "ingress.tunnel.status", "files.list", "files.stat",
 		"files.read", "files.write", "files.mkdir", "files.delete", "files.move", "files.copy", "files.chmod", "files.extract", "files.compress",
 		// ADR-0018
-		"store.script.run"}
+		"store.script.run", "store.script.start", "store.script.status", "store.script.cancel"}
 	want = append(want, "cron.set", "cron.run")
 	want = append(want, "dbadmin.start", "dbadmin.stop") // database administration in the browser
 	want = append(want, "waf.config.set", "ips.config.set", "ips.decisions.list", "ips.ban", "ips.unban", "malware.scan.start", "malware.scan.status",

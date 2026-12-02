@@ -16,9 +16,12 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
 final class NexusdClient implements NexusdClientInterface
 {
     private ?string $nodeId = null;
+    /** @var \Closure(): int nanoseconds, monotonic (tests move it) */
+    private readonly \Closure $clock;
 
-    public function __construct(private readonly HttpClientInterface $http, private readonly Signer $signer, private readonly Actor $actor)
+    public function __construct(private readonly HttpClientInterface $http, private readonly Signer $signer, private readonly Actor $actor, ?\Closure $clock = null)
     {
+        $this->clock = $clock ?? static fn (): int => hrtime(true);
     }
 
     public function call(string $op, array $args = [], ?string $requestId = null, ?array $approval = null): array
@@ -81,6 +84,15 @@ final class NexusdClient implements NexusdClientInterface
     /** Provisioning ops that install packages (apt, Node tarball) and answer when done: real host 2026-11-28, workload.deploy with php + node died at exactly 120 s (nexusd.unavailable) */
     private const LONG_OPS = ['workload.deploy' => 900, 'runtime.install' => 900, 'database.create' => 600, 'cell.clone' => 600];
 
+    /** nexusd ends every operation after 140 s (`opTimeout`): what runs into it is told apart from a plain backend error. */
+    public const OP_TIMEOUT = 'nexusd.op_timeout';
+    private const OP_LIMIT_SECONDS = 138;
+
+    private function tooLong(int $begun): bool
+    {
+        return (($this->clock)() - $begun) / 1e9 >= self::OP_LIMIT_SECONDS;
+    }
+
     private function send(string $op, array $args, string $requestId, ?array $approval, ?string $nodeId): array
     {
         $body = json_encode(
@@ -93,18 +105,23 @@ final class NexusdClient implements NexusdClientInterface
         $headers = ['Content-Type' => 'application/json', 'X-Nexus-Timestamp' => $timestamp, 'X-Nexus-Actor' => $actor, 'X-Nexus-Signature' => $signature];
         $nodeId === null || $headers['X-Nexus-Node'] = $nodeId;
 
+        $begun = ($this->clock)();
         try {
             // nexusd answers when the work is done: ops with a run time of their own (store scripts) wait that long, the client default is 120 s (Host E2E 2026-11-25: Contao/Composer)
-            $wait = max(self::LONG_OPS[$op] ?? 120, (int) ($args['timeoutSeconds'] ?? 0) + 30);
+            $wait = max(self::LONG_OPS[$op] ?? 120, $op === 'store.script.start' ? 0 : (int) ($args['timeoutSeconds'] ?? 0) + 30); // start returns at once: the script runs detached
             $response = $this->http->request('POST', '/v1/ops', ['body' => $body, 'headers' => $headers, 'timeout' => $wait]);
             $status = $response->getStatusCode(false);
             $data = json_decode($response->getContent(false), true, flags: JSON_THROW_ON_ERROR);
         } catch (\Throwable) {
-            throw new NexusdException('nexusd.unavailable');
+            throw $this->tooLong($begun) ? new NexusdException(self::OP_TIMEOUT, 0, 'the operation ran into the time limit of nexusd') : new NexusdException('nexusd.unavailable');
         }
 
         if (($data['ok'] ?? false) !== true) {
-            throw new NexusdException($data['error']['code'] ?? 'nexusd.unavailable', $status, $data['error']['message'] ?? '');
+            $code = (string) ($data['error']['code'] ?? 'nexusd.unavailable');
+            // nexusd cuts every operation at 140 s (server write timeout 150 s) and answers a generic backend.error: a clear error of its own
+            $code === 'backend.error' && $this->tooLong($begun) && $code = self::OP_TIMEOUT;
+
+            throw new NexusdException($code, $status, $data['error']['message'] ?? '');
         }
 
         return $data['result'] ?? [];

@@ -23,7 +23,7 @@ Open-Source-Hosting-Distribution: Panel wie Plesk (Kunden, Abos, Servicepläne, 
 | API-Operationen im Vertrag (`contracts/openapi.yaml`, `ContractTest` zählt 709) | 709 (neu 2026-12-02: `getOperator`, `updateOperator`, `removeOperator`, `getSubscriptionMember`) |
 | davon umgesetzt (nicht 501) | 705 (4 offen: Selbstregistrierung, Backlog B1 – bewusst noch nicht gebaut) |
 | davon durch PHPUnit abgedeckt | 692 von 701; Mandantentrennung zusätzlich generiert über alle Pfad-IDs (`TenantIsolationContractTest`) |
-| nexusd-Operationen Vertrag / Code | 146 / 143 |
+| nexusd-Operationen Vertrag / Code | 149 / 146 |
 | UI-Routen / mit echten Daten | 47 / 41 |
 
 Die Operationen je Bereich stehen in `docs/feature-status.md`; neue Operationen kommen mit dem Vertrag und werden dort und in `ContractTest` gezählt.

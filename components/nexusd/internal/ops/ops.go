@@ -81,7 +81,7 @@ func (e *Error) Status() int {
 		CodePlatformRoleInvalid, CodeIngressOrigin, CodeFilesPathInvalid, CodeFilesArchiveUnsafe, CodeFilesModeInvalid, CodeSshKeyInvalid,
 		CodeBackupTargetInvalid, CodeRuntimeExtensionForbidden:
 		return 400
-	case CodeBackupRepoNotFound, CodeBackupPathNotFound, CodeRuntimeVersionUnavailable:
+	case CodeBackupRepoNotFound, CodeBackupPathNotFound, CodeRuntimeVersionUnavailable, CodeStoreRunNotFound:
 		return 404
 	case CodeBackupWrongPassphrase:
 		return 403
@@ -103,7 +103,7 @@ func (e *Error) Status() int {
 		CodeCellQuarantined, CodeCellNotQuarantined, CodeCellPendingDeletion, CodeCellNotPending,
 		CodeGracePeriodActive, CodeBuildQueueFull, CodeNodeBaselineFailed, CodeNodeIsolated, CodeEvidenceProtected,
 		CodePlatformCellProtected, CodeFilesConflict, CodeFilesExists, CodeSshLoginExists,
-		CodeBackupRepoExists, CodeBackupHostKeyMismatch, CodeBackupObjectLocked, CodeHostShellBusy:
+		CodeBackupRepoExists, CodeBackupHostKeyMismatch, CodeBackupObjectLocked, CodeHostShellBusy, CodeStoreRunConflict:
 		return 409
 	}
 	switch {

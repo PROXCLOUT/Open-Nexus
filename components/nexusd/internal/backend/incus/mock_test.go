@@ -58,6 +58,8 @@ type mockIncus struct {
 	exec func(argv []string) (int, string)
 	// ws serves the exec websockets (/1.0/operations/<id>/websocket); it runs without the mock lock
 	ws func(w http.ResponseWriter, r *http.Request)
+	// sock and caddySock let a test start a second Backend against the same mock (a restart of nexusd)
+	sock, caddySock string
 }
 
 func newMock(t *testing.T) (*mockIncus, *Backend) {
@@ -78,6 +80,7 @@ func newMock(t *testing.T) (*mockIncus, *Backend) {
 	go srv.Serve(ln)
 	t.Cleanup(func() { srv.Close() })
 
+	m.sock, m.caddySock = sock, "unix:"+filepath.Join(dir, "caddy.sock")
 	b := New(sock, "unix:"+filepath.Join(dir, "caddy.sock"))
 	b.NodeDir = dir
 	b.CloudflaredDir = filepath.Join(dir, "cloudflared")

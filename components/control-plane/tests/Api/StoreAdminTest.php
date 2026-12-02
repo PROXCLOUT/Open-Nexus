@@ -509,7 +509,7 @@ final class StoreAdminTest extends ApiTestCase
     public function testTheLogOfAFailedNexusdCallInTheScriptStepShowsTheMessage(): void
     {
         $id = $this->create()['id'];
-        $this->nexusd->failures['store.script.run'] = new \App\Nexusd\NexusdException('backend.error', 400, 'cell has no network');
+        $this->nexusd->failures['store.script.start'] = new \App\Nexusd\NexusdException('backend.error', 400, 'cell has no network');
         $job = $this->api('POST', "/system/store/items/{$id}/versions/1.0.0/test-run", $this->operator, ['environmentId' => $this->environment->getId(), 'inputs' => ['SITE_TITLE' => 'Test', 'ADMIN_PASSWORD' => self::SECRET]]);
         self::assertSame('store.test_run_failed', $job['error']['code']);
         $log = $this->api('GET', "/jobs/{$job['id']}/log", $this->operator);

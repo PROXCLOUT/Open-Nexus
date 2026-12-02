@@ -7,6 +7,15 @@ Versionierung geplant nach [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+### Fehler behoben: lange Store-Skripte laufen abgelöst, Klon ohne Daten wartet auf die Datenbank (2026-12-02)
+
+Echter Host (KIWI, `timeoutSeconds` 1800): `store.script.run` endete nach 140 s mit einem allgemeinen `backend.error` (nexusd beendet jede Operation nach `opTimeout` 140 s), das Skript lief beim Wiederholen des Auftrags von vorn, und währenddessen kam `cell.list` nicht durch. Zweiter Fehler im selben Lauf: `cell.clone` „ohne Daten“ rief `mysql` auf, bevor MariaDB im Klon lauschte (`ERROR 2002`).
+
+- **Neue Operationen (Vertrag `nexusd-ops.md`, 149 / 146):** `store.script.start` (startet das Skript in der Zelle abgelöst, Rückgabe sofort), `store.script.status` (läuft/fertig, `exitCode`, Ausgabeenden, `durationMs`, `timedOut`), `store.script.cancel`. Gleicher fester Argumentvektor, gleicher Projektbenutzer, gleiche Schwärzung und Kürzung, `timeout -k 10 <timeoutSeconds>` wie bei `run`. Der Zustand liegt im Laufverzeichnis der Zelle (übersteht einen nexusd-Neustart); ein Lauf ohne Prozess und ohne Exit-Datei ist `finished` mit `store.script_lost`. **Idempotent über `runId`:** ein wiederholtes `start` hängt sich an den laufenden oder fertigen Lauf an, das Skript startet nicht noch einmal. Keine der drei Operationen hält die globale Sperre. `store.script.run` bleibt für kurze Skripte.
+- **Control Plane:** `StoreScriptRuns` (Installation, Update, Entfernen, Testlauf, Stack-Installation über `DeployRunner`) startet und fragt alle 4 s (nach einer Minute alle 12 s) ab, hält `timeoutSeconds` + 90 s Reserve ein; die Schritte heißen unverändert `script_install` / `testscript:install` …, das Auftragsprotokoll zeigt „läuft seit 2 min“. Ein Neuversuch des Auftrags hängt sich an den Lauf an (Lauf-ID aus Auftrag und Schritt). Verschwundener Lauf: `store.script_lost`. Läuft eine Operation doch in die 140 s, meldet die Control Plane `nexusd.op_timeout` (de/en/fr/es) statt `backend.error`.
+- **`cell.clone` ohne Daten:** wartet je Datenbankdienst höchstens 30 s, bis die Engine antwortet (`mysqladmin ping` / `pg_isready`), bevor sie ihn entfernt.
+- Tests: Go (Lebenslauf, Anhängen, nexusd-Neustart, Zeitüberschreitung, verlorener Lauf, Abbruch, Sperre frei, Klon-Wartezeit, `nosh`-Prüfung des Läufers), PHPUnit (`StackInstallTest`: langes Skript, Neuversuch ohne zweiten Start, verlorener Lauf; `NexusdClientTest`: `nexusd.op_timeout`). **Neues nexusd einspielen:** `cd ~/opennexus-os && make nexusd-install NEXUSD_INSTALL=1`.
+
 ### Fehler behoben: deaktivierter Inhaber schützte den letzten aktiven Inhaber (2026-12-02)
 
 - Beim Herabstufen oder Entfernen eines Inhabers zählte ein **deaktivierter** Inhaber als „weiterer Inhaber“; der einzige aktive Inhaber ließ sich so entfernen oder herabstufen, und der Kunde stand ohne Zugang da. Jetzt braucht ein aktiver Inhaber einen anderen **aktiven** Inhaber (`409 customer.last_owner`); ein deaktivierter darf gehen, solange ein anderer Inhaber bleibt. Test `CustomerPeopleTest::testADeactivatedOwnerDoesNotProtectTheLastActiveOwner`.

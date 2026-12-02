@@ -569,7 +569,10 @@ func (b *Backend) CellClone(ctx context.Context, a ops.CellCloneArgs) (ops.Cell,
 			if !ok {
 				continue
 			}
-			if _, isDB := b.loadDbMeta(in, svc); isDB {
+			if dm, isDB := b.loadDbMeta(in, svc); isDB {
+				// the copy has just booted: the engine (a systemd unit) is often not listening yet, and the drop would die with
+				// "ERROR 2002 Can't connect to local server through socket" (real host, KIWI clone)
+				b.waitDbReady(ctx, a.Name, dm.Engine)
 				if _, err := b.DatabaseDelete(ctx, ops.ServiceRef{Cell: a.Name, Service: svc}); err != nil {
 					return fail(err)
 				}
@@ -581,4 +584,20 @@ func (b *Backend) CellClone(ctx context.Context, a ops.CellCloneArgs) (ops.Cell,
 		return ops.Cell{}, err
 	}
 	return in.cell(), nil
+}
+
+// dbReadyMax bounds the wait for a database engine to accept connections after a cell has been (re)started.
+const dbReadyMax = 30 * time.Second
+
+// waitDbReady polls until the engine of the cell answers (mariadb: mysqladmin ping, postgres: pg_isready) or dbReadyMax
+// has passed. It never fails: when the engine does not come up, the following statement reports the real error.
+func (b *Backend) waitDbReady(ctx context.Context, cell, engine string) bool {
+	argv := []string{"/usr/bin/mysqladmin", "ping"}
+	if engine == "postgres" {
+		argv = []string{"/usr/bin/pg_isready", "-q"}
+	}
+	return waitFor(ctx, dbReadyMax, b.poll, func() bool {
+		r, err := b.exec(ctx, cell, argv, execOpts{})
+		return err == nil && r.Code == 0
+	})
 }

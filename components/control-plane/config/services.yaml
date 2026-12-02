@@ -29,6 +29,8 @@ parameters:
     env(NEXUS_WG_PUBLIC_KEY): ''
     env(NEXUS_WG_ENDPOINT): ''
     # GET /metrics/live: 0 = no pause between ticks (tests), ticks to stop after (0 = never), longest stream in seconds (the client reconnects)
+    # Store scripts run detached in the cell; the job asks nexusd every N seconds (tests: 0)
+    env(NEXUS_STORE_POLL_SECONDS): '4'
     env(NEXUS_LIVE_SLEEP): '1'
     env(NEXUS_LIVE_MAX_TICKS): '0'
     env(NEXUS_LIVE_MAX_SECONDS): '900'

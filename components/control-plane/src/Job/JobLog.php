@@ -83,6 +83,27 @@ final readonly class JobLog
         }
     }
 
+    /**
+     * Progress of the step that is running now (a script that takes minutes): `$note` is appended to its detail, replacing an earlier note
+     * ("… · läuft seit 2 min"). The log is saved, so a second request sees it while the job runs.
+     *
+     * @param list<string> $secrets
+     */
+    public function progress(Job $job, string $note, array $secrets = []): void
+    {
+        $log = $job->getLog();
+        foreach (array_reverse(array_keys($log['entries'] ?? [])) as $i) {
+            if (($log['entries'][$i]['status'] ?? null) !== 'running') {
+                continue;
+            }
+            $base = preg_replace('/(?: · |^)läuft seit \d+ (?:s|min)$/u', '', (string) ($log['entries'][$i]['detail'] ?? '')) ?? '';
+            $log['entries'][$i]['detail'] = self::scrub(($base === '' ? '' : $base.' · ').$note, $secrets, 300);
+            $this->save($job, $log);
+
+            return;
+        }
+    }
+
     /** A step that did not happen (nothing to do, or an earlier step ended the run). */
     public function skip(Job $job, string $step, ?string $detail = null): void
     {

@@ -94,6 +94,9 @@ final class FakeNexusd implements NexusdClientInterface
             throw new NexusdException('node.not_joined', 409);
         }
 
+        if ($op === 'database.create' && $requestId !== null && isset($this->replays[$requestId])) {
+            return $this->replays[$requestId]; // nexusd answers a retried requestId from its replay cache (10 min): the password is given out once
+        }
         $result = match ($op) {
             'host.info' => ['hostname' => 'fake', 'version' => $this->version, 'channel' => 'stable', 'uptimeSeconds' => 1, 'cpuCount' => 16, 'memoryTotalMB' => 65536, 'memoryUsedMB' => 100, 'backend' => 'fake'],
             'node.info' => ['nodeId' => 'node_'.substr(hash('sha256', $this->address), 0, 16), 'hostname' => 'fake', 'version' => $this->version, 'channel' => 'stable', 'backend' => 'fake', 'publicKey' => $this->publicKey, 'wireguardPublicKey' => '', 'mode' => 'standalone', 'joined' => $this->joined, 'cpuCount' => 16, 'memoryTotalMB' => 65536, 'uptimeSeconds' => 1],
@@ -140,10 +143,14 @@ final class FakeNexusd implements NexusdClientInterface
             'backup.target.test', 'backup.restic.init', 'backup.restic.backup', 'backup.restic.status', 'backup.restic.check', 'backup.restic.restore', 'backup.restic.snapshots', 'backup.restic.ls', 'backup.restic.verify', 'backup.restic.forget' => $this->restic($op, $args),
             default => $this->hosting->handle($op, $args), // the hosting stack (FakeHosting); operations nobody tests yet answer an empty result
         };
+        $op === 'database.create' && $requestId !== null && $this->replays[$requestId] = $result;
         $this->emit($op, $args, $requestId, $approval);
 
         return $result;
     }
+
+    /** @var array<string, array<string, mixed>> requestId => result of `database.create` (replay cache of nexusd) */
+    private array $replays = [];
 
     /** Makes `events()` fail (an unreachable node, or `events.after_invalid` after the node's log was cut) */
     public ?\Throwable $eventsFailure = null;

@@ -260,6 +260,12 @@ func FuzzArgs_ssh_user_set(f *testing.F) { fuzzOp(f, "ssh.user.set") }
 
 func FuzzArgs_store_script_run(f *testing.F) { fuzzOp(f, "store.script.run") }
 
+func FuzzArgs_store_script_start(f *testing.F) { fuzzOp(f, "store.script.start") }
+
+func FuzzArgs_store_script_status(f *testing.F) { fuzzOp(f, "store.script.status") }
+
+func FuzzArgs_store_script_cancel(f *testing.F) { fuzzOp(f, "store.script.cancel") }
+
 func FuzzArgs_system_update_apply(f *testing.F) { fuzzOp(f, "system.update.apply") }
 
 func FuzzArgs_terminal_open(f *testing.F) { fuzzOp(f, "terminal.open") }

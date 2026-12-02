@@ -114,6 +114,7 @@ type Backend struct {
 	sleep      func(time.Duration)
 	wait, poll time.Duration
 
+	storeMu   sync.Mutex // store.script.start: check-and-launch of one run id is atomic
 	dbadminMu sync.Mutex
 	dbadmin   map[string]context.CancelFunc // "<cell>/<service>" -> session timer cancel
 

@@ -24,6 +24,8 @@ const (
 	MaxStoreEnvValue     = 8 << 10
 	MaxStoreTimeoutSecs  = 1800
 	StoreScriptDirPrefix = "/opt/opennexus/store"
+	// StoreRunsDir holds the run directories of store.script.start (state of detached runs, inside the cell).
+	StoreRunsDir = "/var/lib/opennexus/store-runs"
 )
 
 // StorePhases are the only phases a script can run in.
@@ -84,10 +86,15 @@ func (a StoreScriptRunArgs) Validate() error {
 	if a.TimeoutSeconds < 1 || a.TimeoutSeconds > MaxStoreTimeoutSecs {
 		return invalid("timeoutSeconds must be 1-%d", MaxStoreTimeoutSecs)
 	}
-	if len(a.Env) > MaxStoreEnvEntries {
+	return validateStoreEnv(a.Env, a.SecretKeys)
+}
+
+// validateStoreEnv checks the environment of a script and the names of its secrets.
+func validateStoreEnv(env map[string]string, secretKeys []string) error {
+	if len(env) > MaxStoreEnvEntries {
 		return invalid("at most %d env entries", MaxStoreEnvEntries)
 	}
-	for k, v := range a.Env {
+	for k, v := range env {
 		if !storeEnvRe.MatchString(k) || storeEnvReserved[k] || strings.HasPrefix(k, "LD_") || strings.HasPrefix(k, "NEXUS_") {
 			return invalid("invalid or reserved env name")
 		}
@@ -95,11 +102,11 @@ func (a StoreScriptRunArgs) Validate() error {
 			return invalid("invalid env value")
 		}
 	}
-	if len(a.SecretKeys) > MaxStoreEnvEntries {
+	if len(secretKeys) > MaxStoreEnvEntries {
 		return invalid("too many secretKeys")
 	}
-	for _, k := range a.SecretKeys {
-		if _, ok := a.Env[k]; !ok {
+	for _, k := range secretKeys {
+		if _, ok := env[k]; !ok {
 			return invalid("secretKeys must name env entries")
 		}
 	}

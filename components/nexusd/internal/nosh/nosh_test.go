@@ -189,6 +189,41 @@ func TestStoreScriptIsNarrow(t *testing.T) {
 	}
 }
 
+// TestStoreScriptStartIsNarrow: the detached form (store.script.start) launches the embedded runner with a fixed argv,
+// as the project user, once; the runner is a fixed file that names the enforced timeout and never evaluates input.
+func TestStoreScriptStartIsNarrow(t *testing.T) {
+	src, err := os.ReadFile(filepath.Join("..", "..", "internal", "backend", "incus", "storerun.go"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(src)
+	for _, must := range []string{
+		`argv := []string{"/usr/bin/setsid", "-f", scriptShell, "-c", storeRunner, "sh", dir, strconv.Itoa(a.TimeoutSeconds), scriptShell, path}`,
+		`execOpts{User: projectUID, Group: projectUID, Cwd: cwd, Env: a.Env}`,
+		`//go:embed storerun.sh`,
+	} {
+		if !strings.Contains(s, must) {
+			t.Errorf("storerun.go lost a pinned line: %s", must)
+		}
+	}
+	if strings.Count(s, "b.exec(ctx, a.Cell, argv, execOpts{User: projectUID") != 1 || strings.Contains(s, "hostexec") || strings.Contains(s, `"/bin/sh"`) {
+		t.Error("the script starts once, inside the cell, never through hostexec; the interpreter is named in storescript.go only")
+	}
+	sh, err := os.ReadFile(filepath.Join("..", "..", "internal", "backend", "incus", "storerun.sh"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := string(sh)
+	if !strings.Contains(r, `/usr/bin/timeout -k 10 "$t" "$interp" -eu "$p"`) {
+		t.Error("storerun.sh lost the enforced timeout")
+	}
+	for _, bad := range []string{"eval", "source ", "$(" + "$", "sh -c", "bash -c", "`"} {
+		if strings.Contains(r, bad) {
+			t.Errorf("storerun.sh must not contain %q", bad)
+		}
+	}
+}
+
 // TestTerminalIsNarrow: the web terminal names the login shell exactly once, with the fixed argv `-l`, the project
 // user (never root) and a fixed environment; nothing of the caller reaches the vector, user or environment.
 func TestTerminalIsNarrow(t *testing.T) {
