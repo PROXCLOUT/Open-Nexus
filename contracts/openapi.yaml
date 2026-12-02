@@ -1135,15 +1135,28 @@ paths:
         '422': { $ref: '#/components/responses/Unprocessable' }
   /subscriptions/{subscriptionId}/members/{userId}:
     parameters: [ { $ref: '#/components/parameters/subscriptionId' }, { $ref: '#/components/parameters/userId' } ]
+    get:
+      tags: [Subscriptions]
+      summary: 'Ein Teammitglied ansehen (Rolle, Status, zweiter Faktor, letzte Anmeldung)'
+      description: 'Wie `getCustomerUser`, für ein Mitglied des Abonnements: Rolle, Status und `security`. Fremdes Abonnement oder Mitglied: `404`.'
+      operationId: getSubscriptionMember
+      x-capability: subscription.members.manage
+      responses:
+        '200': { description: Mitglied, content: { application/json: { schema: { $ref: '#/components/schemas/SubscriptionMemberDetail' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
     patch:
       tags: [Subscriptions]
-      summary: Rolle eines Mitglieds ändern
+      summary: 'Teammitglied ändern: Rolle, deaktivieren / reaktivieren'
+      description: >
+        Jedes Feld ist optional (mindestens eines). `status: disabled` schaltet den Zugang zu diesem Abonnement ab (Rolle und Konto bleiben), `active` schaltet ihn wieder ein;
+        eine offene Einladung bleibt unberührt. Gleiche Regeln wie `updateCustomerUser`. Audit: `member.updated`.
       operationId: updateSubscriptionMember
       x-capability: subscription.members.manage
       x-reauth: true
       parameters:
         - { $ref: '#/components/parameters/reauth' }
-      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [role], properties: { role: { $ref: '#/components/schemas/SubscriptionRole' } } } } } }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { role: { $ref: '#/components/schemas/SubscriptionRole' }, status: { type: string, enum: [active, disabled] } } } } } }
       responses:
         '200': { description: Aktualisiert, content: { application/json: { schema: { $ref: '#/components/schemas/SubscriptionMember' } } } }
         '403': { $ref: '#/components/responses/Forbidden' }
@@ -11635,6 +11648,53 @@ paths:
       responses:
         '200': { description: 'Betreiber', content: { application/json: { schema: { $ref: '#/components/schemas/OperatorList' } } } }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /system/operators/{userId}:
+    parameters: [ { $ref: '#/components/parameters/userId' } ]
+    get:
+      tags: [Team]
+      summary: 'Einen Betreiber ansehen (Rolle, Status, zweiter Faktor, letzte Anmeldung)'
+      description: 'Für das Seitenfenster der Teamliste: Rolle, Status und `security` (TOTP, Anzahl Passkeys, letzte erfolgreiche Anmeldung). Unbekannter Betreiber (auch ein Kundenbenutzer): `404 operator.not_found`.'
+      operationId: getOperator
+      x-capability: operator.team.read
+      responses:
+        '200': { description: Betreiber, content: { application/json: { schema: { $ref: '#/components/schemas/OperatorDetail' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Team]
+      summary: 'Betreiber deaktivieren oder reaktivieren (nur Administratoren)'
+      description: >
+        `status: disabled` schaltet den Zugang des Betreibers ab (Rolle und Konto bleiben, nichts wird gelöscht), `active` schaltet ihn wieder ein; eine offene Einladung bleibt unberührt.
+        Der letzte aktive Administrator kann nicht deaktiviert werden (`409 operator.last_administrator`), und niemand deaktiviert sich selbst (`409 operator.self`).
+        Die Rolle ändert `assignOperatorRole`. `x-reauth`. Audit: `operator.status.changed`.
+      operationId: updateOperator
+      x-capability: operator.team.manage
+      x-reauth: true
+      parameters:
+        - { $ref: '#/components/parameters/reauth' }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [status], properties: { status: { type: string, enum: [active, disabled] } } } } } }
+      responses:
+        '200': { description: Aktualisiert, content: { application/json: { schema: { $ref: '#/components/schemas/Operator' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    delete:
+      tags: [Team]
+      summary: 'Betreiber aus dem Team entfernen (nur Administratoren)'
+      description: >
+        Entfernt die Betreiberrolle; das Konto bleibt bestehen (mit eventuellen Kundenrollen), verliert aber jeden Betreiberzugriff. Der letzte aktive Administrator kann nicht entfernt werden
+        (`409 operator.last_administrator`), niemand entfernt sich selbst (`409 operator.self`). `x-reauth`. Audit: `operator.removed`.
+      operationId: removeOperator
+      x-capability: operator.team.manage
+      x-reauth: true
+      parameters:
+        - { $ref: '#/components/parameters/reauth' }
+      responses:
+        '204': { description: Entfernt }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
   /system/operators/{userId}/password-link:
     parameters: [ { $ref: '#/components/parameters/userId' } ]
     post:
@@ -12055,8 +12115,21 @@ components:
         id: { type: string }
         email: { type: string }
         name: { type: string }
-        status: { type: string, enum: [active, invited] }
+        status: { type: string, enum: [active, invited, disabled] }
         role: { type: object, required: [id, name, builtin], properties: { id: { type: string }, name: { type: string }, builtin: { type: boolean }, grantsContentAccess: { type: boolean } } }
+    OperatorDetail:
+      allOf:
+        - $ref: '#/components/schemas/Operator'
+        - type: object
+          required: [security]
+          properties:
+            security:
+              type: object
+              required: [totp, passkeys, lastLoginAt]
+              properties:
+                totp: { type: boolean }
+                passkeys: { type: integer }
+                lastLoginAt: { type: [string, 'null'], format: date-time }
     OperatorList:
       allOf: [ { $ref: '#/components/schemas/PageMeta' }, { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/Operator' } } } } ]
 
@@ -12396,9 +12469,22 @@ components:
         email: { type: string }
         name: { type: [string, 'null'] }
         role: { $ref: '#/components/schemas/SubscriptionRole' }
-        status: { type: string, enum: [active, invited] }
+        status: { type: string, enum: [active, invited, disabled] }
         createdAt: { type: string, format: date-time }
         passwordLink: { $ref: '#/components/schemas/PasswordLinkResult', description: 'Nur in der Antwort auf das Einladen' }
+    SubscriptionMemberDetail:
+      allOf:
+        - $ref: '#/components/schemas/SubscriptionMember'
+        - type: object
+          required: [security]
+          properties:
+            security:
+              type: object
+              required: [totp, passkeys, lastLoginAt]
+              properties:
+                totp: { type: boolean }
+                passkeys: { type: integer }
+                lastLoginAt: { type: [string, 'null'], format: date-time }
 
     # ───────── Services ─────────
     ServiceKind: { type: string, enum: [website, app, database, catalog] }

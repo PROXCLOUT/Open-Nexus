@@ -11,6 +11,7 @@ use App\Api\Page;
 use App\Api\ProblemException;
 use App\Audit\Audit;
 use App\Entity\Membership;
+use App\Identity\Members;
 use App\Identity\PasswordLinks;
 use App\Entity\OperatorRole;
 use App\Entity\User;
@@ -29,7 +30,7 @@ use Symfony\Component\Security\Http\Attribute\CurrentUser;
  */
 final class OperatorTeamController extends ApiController
 {
-    public function __construct(private readonly EntityManagerInterface $em, private readonly Audit $audit, private readonly PasswordLinks $links)
+    public function __construct(private readonly EntityManagerInterface $em, private readonly Audit $audit, private readonly PasswordLinks $links, private readonly Members $members)
     {
     }
 
@@ -106,6 +107,55 @@ final class OperatorTeamController extends ApiController
         return $this->json($page->query($qb, 'm', ['u.email', 'u.name'], ['name' => 'u.name', 'email' => 'u.email'], 'name', fn (Membership $m) => $this->operatorView($m)));
     }
 
+    #[Op('GET', '/system/operators/{userId}', 'getOperator', 'operator.team.read')]
+    public function show(string $userId): JsonResponse
+    {
+        $membership = $this->operator($userId);
+
+        return $this->json($this->operatorView($membership) + ['security' => $this->members->security($membership->getUser())]);
+    }
+
+    /** Deactivate / reactivate an operator: the role and the account stay, the access goes. Never the last active administrator, never oneself. */
+    #[Op('PATCH', '/system/operators/{userId}', 'updateOperator', 'operator.team.manage')]
+    public function updateOperator(string $userId, Request $request, #[CurrentUser] User $user): JsonResponse
+    {
+        $this->administrator($user);
+        $status = Body::from($request)->string('status', 1, 10);
+        in_array($status, ['active', 'disabled'], true) || throw ProblemException::invalid('status', 'active or disabled');
+        $membership = $this->operator($userId);
+        if ($status !== $membership->getStatus() && $membership->getStatus() !== 'invited') {
+            if ($status === 'disabled') {
+                $this->assertRemovable($membership, $user);
+                $membership->disable();
+            } else {
+                $membership->activate();
+            }
+            $membership->getUser()->overrideGrants(null);
+            $this->em->flush();
+            $this->audit->log('operator.status.changed', ['actor' => ['type' => 'user', 'id' => $user->getId()], 'resource' => ['type' => 'user', 'id' => $userId], 'metadata' => ['status' => $status, 'role' => self::roleOf($membership)['id']]]);
+        }
+
+        return $this->json($this->operatorView($membership));
+    }
+
+    /** Takes the operator role away (the account and any customer roles stay). Never the last active administrator, never oneself. */
+    #[Op('DELETE', '/system/operators/{userId}', 'removeOperator', 'operator.team.manage')]
+    public function removeOperator(string $userId, #[CurrentUser] User $user): Response
+    {
+        $this->administrator($user);
+        $membership = $this->operator($userId);
+        $this->assertRemovable($membership, $user);
+        $role = self::roleOf($membership)['id'];
+        $target = $membership->getUser();
+        $target->getMemberships()->removeElement($membership);
+        $this->em->remove($membership);
+        $this->em->flush();
+        $target->overrideGrants(null);
+        $this->audit->log('operator.removed', ['actor' => ['type' => 'user', 'id' => $user->getId()], 'resource' => ['type' => 'user', 'id' => $userId], 'metadata' => ['role' => $role]]);
+
+        return new Response(null, 204);
+    }
+
     #[Op('PUT', '/system/operators/{userId}/role', 'assignOperatorRole', 'operator.team.manage')]
     public function assign(string $userId, Request $request, #[CurrentUser] User $user): JsonResponse
     {
@@ -138,6 +188,19 @@ final class OperatorTeamController extends ApiController
         $options = $this->links->options(Body::from($request), $target);
 
         return $this->json($this->links->deliver($target, $user, $options, null, null, ['inviter' => $user->getName()]), 201);
+    }
+
+    /** @throws ProblemException 404 operator.not_found (also for a user that is only a customer user) */
+    private function operator(string $userId): Membership
+    {
+        return $this->em->getRepository(Membership::class)->findOneBy(['user' => $userId, 'role' => Role::Operator]) ?? throw ProblemException::notFound('operator.not_found');
+    }
+
+    /** @throws ProblemException 409 operator.self, 409 operator.last_administrator */
+    private function assertRemovable(Membership $membership, User $actor): void
+    {
+        $membership->getUser()->getId() !== $actor->getId() || throw ProblemException::conflict('operator.self');
+        $membership->isActive() && $membership->getOperatorRole() === 'administrator' && $this->administrators() <= 1 && throw ProblemException::conflict('operator.last_administrator');
     }
 
     /** Roles, assignments and their audit are for administrators of the platform (the full role) */

@@ -142,7 +142,7 @@ final class OperatorRolesTest extends ApiTestCase
 
         // an editor can never hand out what he does not hold himself (guard of the controller, reached by a restricted operator)
         $limited = $this->operatorWith('limited@example.test', $this->api('POST', '/system/operator-roles', $this->admin, ['name' => 'Eng', 'capabilities' => ['customer.read']])['id']);
-        $controller = new \App\Team\OperatorTeamController($this->em, static::getContainer()->get(\App\Audit\Audit::class));
+        $controller = static::getContainer()->get(\App\Team\OperatorTeamController::class);
         $guard = new \ReflectionMethod($controller, 'assertHeld');
         $limited = $this->em->find(User::class, $limited->getId());
         $guard->invoke($controller, $limited, ['customer.read']);
