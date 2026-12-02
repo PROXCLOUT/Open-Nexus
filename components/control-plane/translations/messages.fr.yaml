@@ -33,6 +33,8 @@
 "operator.not_found": "Opérateur introuvable."
 "operator.last_administrator": "Le dernier administrateur actif ne peut pas être supprimé, désactivé ni rétrogradé."
 "operator.self": "Vous ne pouvez pas vous désactiver ni vous supprimer vous-même."
+"customer.vat_invalid": "Le numéro de TVA n’a pas un format valide. Exemple : {example}."
+"customer.vat_country_mismatch": "Le numéro de TVA commence par {vatPrefix}, mais l’adresse se trouve dans un pays dont le préfixe est {expected}."
 "user.not_found": "Utilisateur introuvable."
 "user.exists": "Cet utilisateur a déjà accès."
 "invitation.invalid": "L'invitation n'est pas valide ou a expiré."

@@ -33,6 +33,8 @@
 "operator.not_found": "Operator not found."
 "operator.last_administrator": "The last active administrator cannot be removed, deactivated or demoted."
 "operator.self": "You cannot deactivate or remove yourself."
+"customer.vat_invalid": "The VAT ID is not in a valid format. Example: {example}."
+"customer.vat_country_mismatch": "The VAT ID starts with {vatPrefix}, but the address is in a country with the prefix {expected}."
 "user.not_found": "User not found."
 "user.exists": "This user already has access."
 "invitation.invalid": "The invitation is invalid or has expired."

@@ -695,7 +695,7 @@ export interface paths {
         head?: never;
         /**
          * Kunden ändern
-         * @description Name, Art, Kontakt, Sprache, Notizen. `notes` sind nur für Betreiber les- und schreibbar. Der Status ändert sich nur über suspend/resume.
+         * @description Name, Art, Kontakt, Sprache, Rechnungsadresse und USt-IdNr. (`companyName`, `addressLine1|2`, `postalCode`, `city`, `region`, `country`, `vatId`, `billingEmail`; `null` oder leer löscht), Notizen. Inhaber und Admins des Kunden dürfen die Adressfelder selbst pflegen (`customer.update`). Mit Abrechnungs-Connector und verknüpftem Anbieter-Kunden werden Adresse und USt-IdNr. per Job `billing.sync_customer` übertragen; ein Fehler dort blockiert das Speichern nicht (`CustomerBilling.profileSync`). `notes` sind nur für Betreiber les- und schreibbar. Der Status ändert sich nur über suspend/resume.
          */
         patch: operations["updateCustomer"];
         trace?: never;
@@ -11669,7 +11669,7 @@ export interface components {
         JobStatus: "queued" | "running" | "succeeded" | "failed";
         /** @description Siehe `Job`; Liste der Typen im Beschreibungstext */
         JobType: string;
-        /** @description Typen (`type`, Schema `JobType`): `customer.suspend|resume|delete|user_remove`, `subscription.provision|delete|suspend|resume|change_plan|apply_limits|member_remove`, `project.create|delete|undelete|purge|move`, `environment.create|delete|undelete|purge|promote|env_apply`, `service.create|deploy|rollback|start|stop|restart|delete|document_root|web_settings|maintenance`, `database.rotate_password|external_access`, `subscription.close_external_databases`, `backup.create|restore|delete|restore_test|download`, `domain.verify|route|delete`, `node.drain|remove|quarantine|release`, `quarantine.start|release`, `security.remediate`, `extension.install|update|remove|purge`, `system.update`, `ai.model_pull|model_purge|provider_delete|assignment_delete|key_revoke`, `automation.run|delete`, `webhook.delete`, `software.update|update_item`, `bulk.run|item` (Sammelaktionen: Eltern-Job `bulk.run`, Kind-Jobs tragen die Art der Einzelaktion mit `parentJobId`), `billing.sync_prices|reconcile`, `dns.zone_create|zone_delete|zone_update|record_change|sync|import`, `certificate.issue|renew|delete`, `mail.server_create|replication_set|domain_enable|domain_disable|mailbox_create|mailbox_delete|password_set|dkim_rotate`, `runtime.install`, `php.apply|upgrade_bulk`, `package.install|remove|disable`, `ssh.user_set`, `store.source_sync`, `store.item_publish|disable|enable|delete|test_run` (ADR-0018; Installation, Update und Entfernen lokaler Einträge führen ihre Skripte im Job `extension.install|update|remove` aus und tragen das Ergebnis unter `result.scriptRuns`), `ingress.apply`, `platform_cell.ensure`, `waf.apply`, `malware.scan|quarantine_restore|quarantine_delete|signatures_update`, `wordpress.scan|install|update|clone|reset_password|search_replace|hardening|maintenance`, `backup_policy.run`, `backup_target.check`, `vulnerability.sync`. Schlägt ein Job fehl, nennt `diagnosis` Ursache, Beleg und nächsten Schritt (N13). */
+        /** @description Typen (`type`, Schema `JobType`): `customer.suspend|resume|delete|user_remove`, `subscription.provision|delete|suspend|resume|change_plan|apply_limits|member_remove`, `project.create|delete|undelete|purge|move`, `environment.create|delete|undelete|purge|promote|env_apply`, `service.create|deploy|rollback|start|stop|restart|delete|document_root|web_settings|maintenance`, `database.rotate_password|external_access`, `subscription.close_external_databases`, `backup.create|restore|delete|restore_test|download`, `domain.verify|route|delete`, `node.drain|remove|quarantine|release`, `quarantine.start|release`, `security.remediate`, `extension.install|update|remove|purge`, `system.update`, `ai.model_pull|model_purge|provider_delete|assignment_delete|key_revoke`, `automation.run|delete`, `webhook.delete`, `software.update|update_item`, `bulk.run|item` (Sammelaktionen: Eltern-Job `bulk.run`, Kind-Jobs tragen die Art der Einzelaktion mit `parentJobId`), `billing.sync_prices|reconcile|sync_customer`, `dns.zone_create|zone_delete|zone_update|record_change|sync|import`, `certificate.issue|renew|delete`, `mail.server_create|replication_set|domain_enable|domain_disable|mailbox_create|mailbox_delete|password_set|dkim_rotate`, `runtime.install`, `php.apply|upgrade_bulk`, `package.install|remove|disable`, `ssh.user_set`, `store.source_sync`, `store.item_publish|disable|enable|delete|test_run` (ADR-0018; Installation, Update und Entfernen lokaler Einträge führen ihre Skripte im Job `extension.install|update|remove` aus und tragen das Ergebnis unter `result.scriptRuns`), `ingress.apply`, `platform_cell.ensure`, `waf.apply`, `malware.scan|quarantine_restore|quarantine_delete|signatures_update`, `wordpress.scan|install|update|clone|reset_password|search_replace|hardening|maintenance`, `backup_policy.run`, `backup_target.check`, `vulnerability.sync`. Schlägt ein Job fehl, nennt `diagnosis` Ursache, Beleg und nächsten Schritt (N13). */
         Job: {
             id: string;
             type: components["schemas"]["JobType"];
@@ -11955,6 +11955,36 @@ export interface components {
             locale?: components["schemas"]["Locale"];
             /** @description Nur Betreiber */
             notes?: string | null;
+            /**
+             * @description Firmenname für Rechnungen, wenn er vom Namen abweicht; nur bei `kind: company`
+             * @example Muster GmbH
+             */
+            companyName?: string | null;
+            /** @example Musterstraße 1 */
+            addressLine1?: string | null;
+            /** @example Hinterhaus */
+            addressLine2?: string | null;
+            /** @example 1010 */
+            postalCode?: string | null;
+            /** @example Wien */
+            city?: string | null;
+            /** @description Bundesland, Kanton, Provinz oder Bundesstaat */
+            region?: string | null;
+            /**
+             * @description ISO 3166-1 alpha-2 (Großschreibung wird normalisiert); unbekannte Codes → `422 validation.failed`
+             * @example AT
+             */
+            country?: string | null;
+            /**
+             * @description USt-IdNr. Wird normalisiert (Großbuchstaben, ohne Leerzeichen, Punkte, Bindestriche). EU-Staaten und `XI`: Format je Land geprüft (Griechenland `EL`), Präfix muss zum Land der Adresse passen, sonst `422 customer.vat_invalid` / `customer.vat_country_mismatch`. Sonst Freitext bis 32 Zeichen. Nur Syntax, keine VIES-Abfrage.
+             * @example ATU12345678
+             */
+            vatId?: string | null;
+            /**
+             * Format: email
+             * @description Rechnungsempfänger, falls abweichend von `contactEmail`
+             */
+            billingEmail?: string | null;
             /** @description Optional beim Anlegen: lädt den ersten Inhaber ein */
             owner?: {
                 /** Format: email */
@@ -11969,6 +11999,36 @@ export interface components {
             contactEmail?: string;
             locale?: components["schemas"]["Locale"];
             notes?: string | null;
+            /**
+             * @description Firmenname für Rechnungen, wenn er vom Namen abweicht; nur bei `kind: company`
+             * @example Muster GmbH
+             */
+            companyName?: string | null;
+            /** @example Musterstraße 1 */
+            addressLine1?: string | null;
+            /** @example Hinterhaus */
+            addressLine2?: string | null;
+            /** @example 1010 */
+            postalCode?: string | null;
+            /** @example Wien */
+            city?: string | null;
+            /** @description Bundesland, Kanton, Provinz oder Bundesstaat */
+            region?: string | null;
+            /**
+             * @description ISO 3166-1 alpha-2 (Großschreibung wird normalisiert); unbekannte Codes → `422 validation.failed`
+             * @example AT
+             */
+            country?: string | null;
+            /**
+             * @description USt-IdNr. Wird normalisiert (Großbuchstaben, ohne Leerzeichen, Punkte, Bindestriche). EU-Staaten und `XI`: Format je Land geprüft (Griechenland `EL`), Präfix muss zum Land der Adresse passen, sonst `422 customer.vat_invalid` / `customer.vat_country_mismatch`. Sonst Freitext bis 32 Zeichen. Nur Syntax, keine VIES-Abfrage.
+             * @example ATU12345678
+             */
+            vatId?: string | null;
+            /**
+             * Format: email
+             * @description Rechnungsempfänger, falls abweichend von `contactEmail`
+             */
+            billingEmail?: string | null;
             /** @description Vorauswahl bei neuen Abonnements dieses Kunden (wirkt nur auf Neues) */
             defaultPlanId?: string | null;
         };
@@ -11982,6 +12042,33 @@ export interface components {
             status: components["schemas"]["CustomerStatus"];
             /** @description Nur für Betreiber gefüllt */
             notes?: string | null;
+            /**
+             * @description Firmenname für Rechnungen, wenn er vom Namen abweicht; nur bei `kind: company`
+             * @example Muster GmbH
+             */
+            companyName?: string | null;
+            /** @example Musterstraße 1 */
+            addressLine1?: string | null;
+            /** @example Hinterhaus */
+            addressLine2?: string | null;
+            /** @example 1010 */
+            postalCode?: string | null;
+            /** @example Wien */
+            city?: string | null;
+            /** @description Bundesland, Kanton, Provinz oder Bundesstaat */
+            region?: string | null;
+            /**
+             * @description ISO 3166-1 alpha-2 (Großschreibung wird normalisiert); unbekannte Codes → `422 validation.failed`
+             * @example AT
+             */
+            country?: string | null;
+            /**
+             * @description USt-IdNr. Wird normalisiert (Großbuchstaben, ohne Leerzeichen, Punkte, Bindestriche). EU-Staaten und `XI`: Format je Land geprüft (Griechenland `EL`), Präfix muss zum Land der Adresse passen, sonst `422 customer.vat_invalid` / `customer.vat_country_mismatch`. Sonst Freitext bis 32 Zeichen. Nur Syntax, keine VIES-Abfrage.
+             * @example ATU12345678
+             */
+            vatId?: string | null;
+            /** @description Rechnungsempfänger, falls abweichend von `contactEmail` */
+            billingEmail?: string | null;
             /** @description Nur in der Antwort auf das Anlegen mit `owner` */
             ownerPasswordLink?: components["schemas"]["PasswordLinkResult"];
             defaultPlanId?: string | null;
@@ -16895,6 +16982,15 @@ export interface components {
             customerId: string;
             /** @description Ein Anbieter-Kunde ist verknüpft (Referenz, keine Kopie) */
             providerLinked: boolean;
+            /** @description Letzte Übertragung von Adresse und USt-IdNr. an den Anbieter (`null`: noch nie) */
+            profileSync?: {
+                /** @enum {string} */
+                state: "pending" | "ok" | "failed";
+                /** @description Problem-Code des Fehlers, z. B. `billing.provider_unreachable` */
+                errorCode?: string | null;
+                /** Format: date-time */
+                syncedAt?: string | null;
+            } | null;
             subscriptions: components["schemas"]["BillingSubscription"][];
             paymentMethod?: null | components["schemas"]["PaymentMethodSummary"];
             pendingCheckout?: {

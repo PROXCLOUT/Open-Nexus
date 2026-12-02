@@ -33,6 +33,8 @@
 "operator.not_found": "Operador no encontrado."
 "operator.last_administrator": "No se puede eliminar, desactivar ni degradar al último administrador activo."
 "operator.self": "No puede desactivarse ni eliminarse a sí mismo."
+"customer.vat_invalid": "El NIF-IVA no tiene un formato válido. Ejemplo: {example}."
+"customer.vat_country_mismatch": "El NIF-IVA empieza por {vatPrefix}, pero la dirección está en un país con el prefijo {expected}."
 "user.not_found": "Usuario no encontrado."
 "user.exists": "Este usuario ya tiene acceso."
 "invitation.invalid": "La invitación no es válida o ha caducado."

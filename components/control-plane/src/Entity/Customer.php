@@ -13,6 +13,9 @@ class Customer implements Scoped
 {
     public const KINDS = ['company', 'person'];
 
+    /** Billing profile fields (all optional) with their maximum length; the wire names are the same as the property names */
+    public const PROFILE = ['companyName' => 160, 'addressLine1' => 160, 'addressLine2' => 160, 'postalCode' => 20, 'city' => 100, 'region' => 100, 'country' => 2, 'vatId' => 32, 'billingEmail' => 255];
+
     #[ORM\Id, ORM\Column(length: 26)]
     private string $id;
 
@@ -22,6 +25,38 @@ class Customer implements Scoped
 
     #[ORM\Column]
     private \DateTimeImmutable $createdAt;
+
+    /** Legal name for invoices when it differs from the display name (companies only) */
+    #[ORM\Column(length: 160, nullable: true)]
+    private ?string $companyName = null;
+
+    #[ORM\Column(length: 160, nullable: true)]
+    private ?string $addressLine1 = null;
+
+    #[ORM\Column(length: 160, nullable: true)]
+    private ?string $addressLine2 = null;
+
+    #[ORM\Column(length: 20, nullable: true)]
+    private ?string $postalCode = null;
+
+    #[ORM\Column(length: 100, nullable: true)]
+    private ?string $city = null;
+
+    /** State, province or county */
+    #[ORM\Column(length: 100, nullable: true)]
+    private ?string $region = null;
+
+    /** ISO 3166-1 alpha-2, upper case */
+    #[ORM\Column(length: 2, nullable: true)]
+    private ?string $country = null;
+
+    /** Normalized (upper case, no spaces, dots or hyphens), see App\Customer\TaxProfile */
+    #[ORM\Column(length: 32, nullable: true)]
+    private ?string $vatId = null;
+
+    /** Invoice recipient when it differs from the contact e-mail */
+    #[ORM\Column(length: 255, nullable: true)]
+    private ?string $billingEmail = null;
 
     public function __construct(
         #[ORM\Column(length: 120)]
@@ -90,6 +125,34 @@ class Customer implements Scoped
         $this->locale = $changes['locale'] ?? $this->locale;
     }
 
+    public function getKind(): string
+    {
+        return $this->kind;
+    }
+
+    /** @return array<string, string|null> the billing profile, keyed by wire name */
+    public function profile(): array
+    {
+        $out = [];
+        foreach (array_keys(self::PROFILE) as $field) {
+            $out[$field] = $this->{$field};
+        }
+
+        return $out;
+    }
+
+    /**
+     * Sets exactly the given profile fields (`null` clears one); other fields stay. Values are already validated and normalized.
+     *
+     * @param array<string, string|null> $changes keys of {@see self::PROFILE}
+     */
+    public function setProfile(array $changes): void
+    {
+        foreach (array_intersect_key($changes, self::PROFILE) as $field => $value) {
+            $this->{$field} = $value;
+        }
+    }
+
     public function setNotes(?string $notes): void
     {
         $this->notes = $notes;
@@ -107,6 +170,7 @@ class Customer implements Scoped
             'kind' => $this->kind,
             'contactEmail' => $this->contactEmail,
             'locale' => $this->locale,
+            ...$this->profile(),
             'status' => $this->status,
             'notes' => $operator ? $this->notes : null,
             'defaultPlanId' => null, // preselection of new subscriptions, comes with the settings area

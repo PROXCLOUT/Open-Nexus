@@ -17,6 +17,25 @@ Ein **Kunde** ist eine Firma oder eine Person. Ein Kunde hat ein oder mehrere **
 
 Interne Notizen sehen nur Betreiber. Der Kunde sieht sie nicht.
 
+## Adresse und USt-IdNr. pflegen
+
+Zu jedem Kunden können Sie eine **Rechnungsadresse** und die **USt-IdNr.** hinterlegen. Alles ist freiwillig.
+
+1. Öffnen Sie den Kunden und wählen Sie **Bearbeiten**. Der Abschnitt **Adresse & Steuer** steht unter den Stammdaten (beim Anlegen ebenfalls).
+2. Tragen Sie Straße (z. B. „Musterstraße 1“), Postleitzahl („1010“), Ort („Wien“), gegebenenfalls Region und das **Land** ein. Bei Firmen gibt es zusätzlich einen **Firmennamen für Rechnungen**, falls er vom Namen abweicht. Eine abweichende **Rechnungs-E-Mail** ersetzt die Kontakt-E-Mail nur für Rechnungen.
+3. Tragen Sie die **USt-IdNr.** ein, z. B. `ATU12345678`. Leerzeichen, Punkte und Bindestriche entfernt das Panel, Kleinbuchstaben werden groß.
+4. Speichern Sie. Die Adresse steht danach auf der Seite des Kunden in der Karte **Rechnungsadresse**. In der Kundenliste können Sie über **Land und USt-IdNr. anzeigen** zwei weitere Spalten einblenden (standardmäßig aus).
+
+So wird die USt-IdNr. geprüft:
+
+- Für die 27 EU-Staaten und Nordirland (`XI`) prüft das Panel das **Format** des jeweiligen Landes (Beispiele: `ATU12345678`, `DE123456789`; **Griechenland beginnt mit `EL`**, nicht `GR`). Es fragt **nicht online** bei der EU (VIES) nach, ob die Nummer wirklich vergeben ist; das wäre später als Option denkbar.
+- Liegt die Adresse in einem EU-Staat, muss das Länderkürzel der Nummer dazu passen. Eine deutsche Nummer bei einer österreichischen Adresse wird abgelehnt (`customer.vat_country_mismatch`). Auch wer nur das Land ändert, wird erneut geprüft.
+- Außerhalb der EU nimmt das Panel freien Text bis 32 Zeichen an.
+
+Wer darf das ändern: Betreiber mit dem Recht „Kunden ändern“ und der **Inhaber** und **Administratoren des Kunden** selbst (siehe [Rechnungen und Zahlung](../kunden/rechnungen-und-zahlung.md)). Fremde Kunden sind nicht erreichbar (404), Mitglieder nur eines Abonnements dürfen es nicht. Im Protokoll steht `customer.updated` mit den geänderten Feldnamen, nicht mit den Werten.
+
+**Abrechnung mit Stripe:** Ist die Abrechnung aktiv und der Kunde schon beim Zahlungsdienst angelegt, überträgt das Panel Name, Rechnungs-E-Mail, Adresse und USt-IdNr. (Steuer-ID-Art `eu_vat`) im Hintergrund (Auftrag `billing.sync_customer`). Eine geänderte Nummer ersetzt die alte, eine gelöschte entfernt sie dort; andere Steuer-IDs, die der Kunde selbst im Portal eintrug, bleiben. Ein Fehler beim Zahlungsdienst verhindert das Speichern nicht: auf der Kundenseite und unter **Abrechnung** steht „Nicht übertragen“ mit dem Grund; erneutes Speichern versucht es noch einmal. Freitext-Nummern außerhalb der EU bleiben im Panel. Rechnungen stellt der Zahlungsdienst aus und druckt dabei die dort hinterlegte Adresse und Nummer; das Panel erzeugt selbst keine Rechnungen. Im Einzelbetrieb sind die Felder bearbeitbar, es gibt aber keine Übertragung.
+
 ## Abonnement buchen
 
 1. Öffnen Sie **Abonnements** und wählen Sie **neu anlegen** (die Beschriftung kann abweichen).

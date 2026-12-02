@@ -33,6 +33,8 @@
 "operator.not_found": "Betreiber nicht gefunden."
 "operator.last_administrator": "Der letzte aktive Administrator kann nicht entfernt, deaktiviert oder herabgestuft werden."
 "operator.self": "Sie können sich nicht selbst deaktivieren oder entfernen."
+"customer.vat_invalid": "Die USt-IdNr. hat kein gültiges Format. Beispiel: {example}."
+"customer.vat_country_mismatch": "Die USt-IdNr. beginnt mit {vatPrefix}, die Adresse liegt aber in einem Land mit dem Präfix {expected}."
 "user.not_found": "Benutzer nicht gefunden."
 "user.exists": "Dieser Benutzer hat bereits Zugriff."
 "invitation.invalid": "Die Einladung ist ungültig oder abgelaufen."

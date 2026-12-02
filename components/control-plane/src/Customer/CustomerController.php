@@ -38,6 +38,7 @@ final class CustomerController extends ApiController
         private readonly \App\Support\ContentAccess $content,
         private readonly \App\System\SingleOwner $singleOwner,
         private readonly \App\Audit\Audit $audit,
+        private readonly \App\Billing\BillingCustomerSync $billingSync,
     ) {
     }
 
@@ -64,6 +65,7 @@ final class CustomerController extends ApiController
             $this->locale($body) ?? 'de',
             $body->optionalString('notes', 0, 5000),
         );
+        $customer->setProfile($this->profile($body, $customer));
         $this->em->persist($customer);
         $this->em->flush();
         $ownerLink = null;
@@ -89,13 +91,25 @@ final class CustomerController extends ApiController
             $user->operatorCan('customer.notes.manage') || throw new ProblemException(403, 'auth.forbidden', ['capability' => 'customer.notes.manage']); // notes are operator-only
             $customer->setNotes($body->optionalString('notes', 0, 5000));
         }
-        $customer->update(array_filter([
+        $before = $this->billingFields($customer);
+        $changes = array_filter([
             'name' => $body->optionalString('name', 2, 120),
             'kind' => $this->kind($body),
             'contactEmail' => $body->has('contactEmail') ? $body->email('contactEmail') : null,
             'locale' => $this->locale($body),
-        ]));
+        ]);
+        $profile = $this->profile($body, $customer, $changes['kind'] ?? null); // validated before anything is written
+        $customer->update($changes);
+        $customer->setProfile($profile);
+        $changed = array_keys(array_diff_assoc($this->billingFields($customer), $before));
         $this->em->flush();
+        if ($changed !== []) {
+            $this->audit->log('customer.updated', [
+                'actor' => ['type' => 'user', 'id' => $user->getId()], 'resource' => ['type' => 'customer', 'id' => $customer->getId()],
+                'customer_id' => $customer->getId(), 'metadata' => ['changed' => $changed],
+            ]);
+            $this->billingSync->schedule($customer, $user->getId()); // the provider is told in a job; a failure there never fails this save
+        }
 
         return $this->json($this->view($customer));
     }
@@ -205,6 +219,50 @@ final class CustomerController extends ApiController
         ];
 
         return $customer->toArray($summary, $this->access->permissions($customer, ['customer.', 'subscription.create', 'ai.']), $this->access->user()->isOperator());
+    }
+
+    /**
+     * The billing profile of a request, validated and normalized. Only keys that are present are returned (`null` or an empty string clears).
+     * The VAT ID is checked against the address country that results from the request and the stored value, so changing only the country
+     * re-checks the stored VAT ID.
+     *
+     * @return array<string, string|null>
+     */
+    private function profile(Body $body, Customer $current, ?string $kind = null): array
+    {
+        $out = [];
+        foreach (Customer::PROFILE as $field => $max) {
+            if (!$body->has($field)) {
+                continue;
+            }
+            $raw = $body->all()[$field];
+            if ($raw === null || (is_string($raw) && trim($raw) === '')) {
+                $out[$field] = null;
+                continue;
+            }
+            $out[$field] = match ($field) {
+                'billingEmail' => $body->email($field),
+                'country' => TaxProfile::isCountry($country = mb_strtoupper($body->string($field, 2, 2))) ? $country : throw ProblemException::invalid($field, 'ISO 3166-1 alpha-2'),
+                default => $body->string($field, 1, $max),
+            };
+        }
+        $country = array_key_exists('country', $out) ? $out['country'] : $current->profile()['country'];
+        $vat = array_key_exists('vatId', $out) ? $out['vatId'] : $current->profile()['vatId'];
+        if ($vat !== null && (array_key_exists('vatId', $out) || array_key_exists('country', $out))) {
+            $out['vatId'] = TaxProfile::vatId($vat, $country);
+        }
+        if (($kind ?? $current->getKind()) === 'person') { // a legal name belongs to companies only
+            ($out['companyName'] ?? null) === null || throw ProblemException::invalid('companyName', 'only for companies');
+            $current->profile()['companyName'] === null || $out['companyName'] = null;
+        }
+
+        return $out;
+    }
+
+    /** @return array<string, string|null> everything of the customer that the provider or the audit trail cares about */
+    private function billingFields(Customer $customer): array
+    {
+        return $customer->profile() + ['name' => $customer->getName(), 'kind' => $customer->getKind(), 'contactEmail' => $customer->getContactEmail(), 'locale' => $customer->getLocale()];
     }
 
     private function kind(Body $body): ?string

@@ -24,6 +24,14 @@ Versionierung geplant nach [Semantic Versioning](https://semver.org/lang/de/).
 - **Schutz:** der letzte aktive Administrator kann nicht deaktiviert, entfernt oder herabgestuft werden (`409 operator.last_administrator`), niemand deaktiviert oder entfernt sich selbst (`409 operator.self`); nur Administratoren ändern. Die Oberfläche begründet gesperrte Knöpfe, Sammelaktionen überspringen geschützte Zeilen. Audit: `operator.status.changed`, `operator.removed`.
 - **Abo-Team (`MembersPanel`):** das Seitenfenster zeigt auch hier zweiten Faktor und letzte Anmeldung (`getSubscriptionMember`), Deaktivieren/Reaktivieren (`updateSubscriptionMember` mit `status`, `role` jetzt optional, gleiche Logik wie bei Kundenbenutzern), Sammelaktionen; Audit `member.updated` mit Abonnement.
 - Vertrag 709 Operationen (neu: `getOperator`, `updateOperator`, `removeOperator`, `getSubscriptionMember`). Tests: `OperatorTeamTest`, `SubscriptionMemberStatusTest`, `operatorteam.test.ts`; `OperatorRolesTest` an den neuen Konstruktor angepasst. Handbuch: [Kunden und Abonnements](docs/handbuch/admin/kunden-und-abonnements.md), [Team einladen](docs/handbuch/kunden/team-einladen.md).
+### Kunden: Adresse und USt-IdNr. (2026-12-02)
+
+- **Kunde:** neue optionale Felder `companyName`, `addressLine1|2`, `postalCode`, `city`, `region`, `country` (ISO 3166-1 alpha-2), `vatId`, `billingEmail` in `Customer`, `CustomerInput` und `CustomerUpdate` (`createCustomer`, `updateCustomer`; `null` oder leer löscht). Keine neue Operation. Migration `Version20261202000100` (nur nullbare Spalten, SQLite und PostgreSQL).
+- **USt-IdNr.:** wird normalisiert (Großbuchstaben, ohne Leerzeichen, Punkte, Bindestriche) und für die 27 EU-Staaten und `XI` je Land auf das Format geprüft (Griechenland `EL`); bei EU-Adresse muss das Präfix zum Land passen. Fehler `422 customer.vat_invalid` und `customer.vat_country_mismatch` (de/en/fr/es). Außerhalb der EU Freitext bis 32 Zeichen. Nur Syntax, keine VIES-Abfrage (später optional).
+- **Rechte:** wie bisher `customer.update` (Betreiber, Inhaber und Administrator des Kunden); damit pflegen Kunden ihre Adresse selbst, unter **Abrechnung** als Karte **Rechnungsadresse**. Audit `customer.updated` mit den geänderten Feldnamen.
+- **Stripe:** Job `billing.sync_customer` überträgt Name, E-Mail, Adresse und `eu_vat`-Steuer-ID (ersetzen/entfernen); Fehler blockieren nicht und stehen in `CustomerBilling.profileSync`. Im Einzelbetrieb keine Übertragung.
+- **Oberfläche:** Abschnitt „Adresse & Steuer“ im Kundendialog, Adresskarte auf der Kundenseite, wählbare Spalten Land und USt-IdNr. in der Kundenliste (aus).
+- Tests: `TaxProfileTest`, `CustomerProfileTest` (Validierung, Rechte, Audit, Stripe-Übertragung mit Fake-Client), `customerprofile.test.ts`.
 
 ### KI-Assistent: Chat-Reiter und strenge Rechte (2026-11-30)
 
