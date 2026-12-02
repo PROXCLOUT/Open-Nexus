@@ -130,7 +130,7 @@ async function createFromTemplate() {
           <p v-else class="row small muted"><StatusBadge kind="approval" :value="a.status" /> {{ t('automations.decided_by', { who: a.decidedBy ?? '–', date: formatDate(a.decidedAt ?? a.expiresAt) }) }}<template v-if="a.comment"> · {{ a.comment }}</template></p>
           <div v-if="can('approval.decide') && a.status === 'pending'" class="row">
             <Button variant="primary" :icon="Check" @click="deciding = { a, approve: true }">{{ t('automations.approve') }}</Button>
-            <Button variant="danger" :icon="X" @click="deciding = { a, approve: false }">{{ t('automations.reject') }}</Button>
+            <Button :icon="X" @click="deciding = { a, approve: false }">{{ t('automations.reject') }}</Button>
             <Button variant="ghost" :to="`/automations/${a.automationId}/runs/${a.runId}`">{{ t('automations.show_run') }}</Button>
           </div>
         </Card>
@@ -153,10 +153,10 @@ async function createFromTemplate() {
 
   <FormDialog v-if="deciding" :title="deciding.approve ? t('automations.approve') : t('automations.reject')" :busy="decideBusy" :error="decideError" :submit-label="deciding.approve ? t('automations.approve') : t('automations.reject')" size="s" @close="deciding = null" @submit="decide">
     <p>{{ deciding.a.message }}</p>
-    <TextField v-model="comment" :label="t('automations.comment')" multiline :rows="3" />
+    <TextField v-model="comment" :label="t('automations.comment')" :example="t('automations.comment_example')" multiline :rows="3" />
   </FormDialog>
   <FormDialog v-if="using" :title="t('automations.use_template')" :error="createError" :submit-label="t('automations.create')" size="s" :disabled="!scopeOptions.length" @close="using = null" @submit="createFromTemplate">
-    <TextField v-model="tplName" :label="t('automations.name')" required />
+    <TextField v-model="tplName" :label="t('automations.name')" :example="t('automations.name_example')" required />
     <SelectField v-model="scope" :label="t('automations.scope')" :options="scopeOptions" required />
     <p v-if="!scopeOptions.length" class="muted small">{{ t('automations.no_scope') }}</p>
     <p class="small muted">{{ t('automations.template_disabled_note') }}</p>

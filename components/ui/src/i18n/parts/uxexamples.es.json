@@ -1,0 +1,14 @@
+{
+  "subscriptions.name_example": "Tienda web Miller",
+  "automations.description_example": "Avisa al equipo cuando falla un despliegue",
+  "automations.step_name_example": "Avisar al equipo",
+  "automations.cfg.subject_example": "Servicio no disponible",
+  "automations.cfg.lines_example": "200",
+  "automations.cfg.service_id_example": "01J8ZQ3K7M2N4P5R6S7T8V9W0X",
+  "automations.cfg.instruction_example": "Presta especial atención a los errores de la base de datos.",
+  "automations.cfg.model_id_example": "llama3.2:1b",
+  "automations.cfg.approval_message_example": "¿Debe reiniciarse el servicio?",
+  "automations.cfg.timeout_example": "10",
+  "automations.cfg.timeout_minutes_example": "60",
+  "automations.comment_example": "Revisado, ejecútese."
+}

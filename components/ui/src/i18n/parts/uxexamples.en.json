@@ -1,0 +1,14 @@
+{
+  "subscriptions.name_example": "Miller web shop",
+  "automations.description_example": "Tells the team when a deployment fails",
+  "automations.step_name_example": "Notify the team",
+  "automations.cfg.subject_example": "Service not reachable",
+  "automations.cfg.lines_example": "200",
+  "automations.cfg.service_id_example": "01J8ZQ3K7M2N4P5R6S7T8V9W0X",
+  "automations.cfg.instruction_example": "Pay particular attention to database errors.",
+  "automations.cfg.model_id_example": "llama3.2:1b",
+  "automations.cfg.approval_message_example": "Should the service be restarted?",
+  "automations.cfg.timeout_example": "10",
+  "automations.cfg.timeout_minutes_example": "60",
+  "automations.comment_example": "Checked, please run."
+}

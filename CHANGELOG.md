@@ -7,6 +7,12 @@ Versionierung geplant nach [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+### UX-Audit-Reste: ein Hauptknopf je Karte, Beispiele (2026-12-02)
+
+- **Ein Hauptknopf je Karte:** Abo-Einstellungen („Jetzt endgültig löschen“ ist nicht mehr zweiter roter Knopf neben „Löschen“) und Automatisierung (Freigabe: „Freigeben“ primär, „Ablehnen“ gleichrangig sekundär statt rot; leerer Editor: „Schritt hinzufügen“ sekundär, der Hauptknopf bleibt „Speichern“ oben rechts).
+- **Beispiele in Feldern:** Abo-Name (Einstellungen und Anlegen), Beschreibung und Schritt-Felder der Automatisierung (Bezeichnung, Betreff, Logzeilen, Service-ID, Anweisung, Modell, Freigabefrage, Zeitlimits), Kommentar und Name beim Freigeben/Vorlagenanlegen; als Platzhalter (`TextField`), de/en/fr/es.
+- Test `uxaudit.test.ts` liest die Quellen: höchstens ein primärer und ein roter Knopf je Karte, jedes Textfeld mit Beispiel oder Platzhalter.
+
 ### Team: Betreiber- und Abo-Teamliste mit Seitenfenster (2026-12-02)
 
 - **Betreiberliste (Einstellungen › Team und Rollen):** Zeile anklicken öffnet den Betreiber im Seitenfenster (`OperatorDrawer`: Rolle, Status, Authenticator/Passkeys, letzte Anmeldung; `getOperator`). Rolle ändern, **deaktivieren/reaktivieren** (`updateOperator`, `status`), Passwort-Link, **entfernen** (`removeOperator`, nimmt nur die Betreiberrolle, das Konto bleibt); Häkchen für Sammelaktionen (Deaktivieren, Entfernen).

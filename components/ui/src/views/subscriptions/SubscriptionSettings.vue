@@ -117,7 +117,7 @@ function remove() {
   <div class="stack">
     <Card v-if="can('subscription.update')" :title="t('subscriptions.rename')">
       <form class="form row-form" @submit.prevent="rename">
-        <TextField v-model="name" :label="t('subscriptions.name')" :hint="t('subscriptions.name_hint')" required class="grow" />
+        <TextField v-model="name" :label="t('subscriptions.name')" :example="t('subscriptions.name_example')" :hint="t('subscriptions.name_hint')" required class="grow" />
         <Button type="submit" variant="primary" :busy="savingName" :disabled="name === subscription.name || name.length < 2">{{ t('common.save') }}</Button>
       </form>
     </Card>
@@ -178,7 +178,7 @@ function remove() {
       <p class="muted">{{ t('subscriptions.delete_hint') }}</p>
       <div class="row">
         <Button variant="danger" :icon="Trash2" @click="remove">{{ t('subscriptions.delete') }}</Button>
-        <Button v-if="can('system.purge')" variant="danger" :icon="Skull" @click="openPurgeNow(purgeSpec())">{{ t('purge.now') }}</Button>
+        <Button v-if="can('system.purge')" :icon="Skull" @click="openPurgeNow(purgeSpec())">{{ t('purge.now') }}</Button>
       </div>
       <p v-if="can('system.purge')" class="muted small">{{ t('purge.now_hint') }}</p>
     </Card>
