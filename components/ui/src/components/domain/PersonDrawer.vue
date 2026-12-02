@@ -21,7 +21,7 @@ const { push } = useToasts()
 
 const detail = useLoad(async () => props.scope === 'customer'
   ? unwrap(api.GET('/customers/{customerId}/users/{userId}', { params: { path: { customerId: props.scopeId, userId: props.row.userId } } }))
-  : null)
+  : unwrap(api.GET('/subscriptions/{subscriptionId}/members/{userId}', { params: { path: { subscriptionId: props.scopeId, userId: props.row.userId } } })))
 const current = ref<PersonRow>({ ...props.row })
 const name = ref(props.row.name ?? '')
 const role = ref(props.row.role)
@@ -38,7 +38,7 @@ async function save(body: { role?: string; status?: string; name?: string }, don
   try {
     const updated = props.scope === 'customer'
       ? await unwrap(api.PATCH('/customers/{customerId}/users/{userId}', { params: { path: { customerId: props.scopeId, userId: props.row.userId } }, body: body as never }))
-      : await unwrap(api.PATCH('/subscriptions/{subscriptionId}/members/{userId}', { params: { path: { subscriptionId: props.scopeId, userId: props.row.userId } }, body: { role: body.role } as never }))
+      : await unwrap(api.PATCH('/subscriptions/{subscriptionId}/members/{userId}', { params: { path: { subscriptionId: props.scopeId, userId: props.row.userId } }, body: { role: body.role, status: body.status } as never }))
     current.value = { ...current.value, ...(updated as Partial<PersonRow>) }
     push(done)
     emit('changed')
@@ -80,11 +80,11 @@ const toggle = () => save({ status: current.value.status === 'disabled' ? 'activ
 
       <div v-if="canManage" class="acts">
         <Button :icon="KeyRound" @click="emit('link', current)">{{ t('pwlink.action') }}</Button>
-        <Button v-if="scope === 'customer' && canToggle(current)" :icon="current.status === 'disabled' ? UserCheck : UserX" :busy="busy" @click="toggle">{{ current.status === 'disabled' ? t('members.reactivate') : t('members.deactivate') }}</Button>
+        <Button v-if="canToggle(current)" :icon="current.status === 'disabled' ? UserCheck : UserX" :busy="busy" @click="toggle">{{ current.status === 'disabled' ? t('members.reactivate') : t('members.deactivate') }}</Button>
         <ImpersonateButton v-if="scope === 'customer' && current.status === 'active'" :customer-id="scopeId" :user-id="row.userId" />
         <Button variant="danger" :icon="Trash2" @click="emit('remove', current)">{{ t('common.remove') }}</Button>
       </div>
-      <p v-if="canManage && scope === 'customer'" class="muted small">{{ t('members.person.deactivate_help') }}</p>
+      <p v-if="canManage" class="muted small">{{ t(`members.person.deactivate_help_${scope}`) }}</p>
     </div>
   </Drawer>
 </template>

@@ -85,6 +85,7 @@
   "members.person.never": "Jamais",
   "members.person.name_hint": "Le nom appartient au compte de la personne.",
   "members.person.name_help": "Si la personne appartient aussi à d'autres clients, seule elle peut changer le nom.",
-  "members.person.deactivate_help": "Désactiver bloque immédiatement l'accès à ce client sans rien supprimer. Le rôle et le compte restent ; « Réactiver » rétablit tout.",
+  "members.person.deactivate_help_customer": "Désactiver bloque immédiatement l'accès à ce client sans rien supprimer. Le rôle et le compte restent ; « Réactiver » rétablit tout.",
+  "members.person.deactivate_help_subscription": "Désactiver bloque immédiatement l'accès à cet abonnement sans rien supprimer. Le rôle et le compte restent ; « Réactiver » rétablit tout.",
   "pwlink.hour1": "1 heure"
 }

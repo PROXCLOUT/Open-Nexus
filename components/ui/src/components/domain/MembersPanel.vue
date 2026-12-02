@@ -82,7 +82,7 @@ async function changeRole(row: Row, role: string) {
 
 async function patch(row: Row, body: { role?: string; status?: string; name?: string }) {
   if (props.scope === 'customer') return unwrap(api.PATCH('/customers/{customerId}/users/{userId}', { params: { path: { customerId: props.id, userId: row.userId } }, body: body as never }))
-  return unwrap(api.PATCH('/subscriptions/{subscriptionId}/members/{userId}', { params: { path: { subscriptionId: props.id, userId: row.userId } }, body: { role: body.role } as never }))
+  return unwrap(api.PATCH('/subscriptions/{subscriptionId}/members/{userId}', { params: { path: { subscriptionId: props.id, userId: row.userId } }, body: { role: body.role, status: body.status } as never }))
 }
 
 async function doRemove(row: Row) {
@@ -121,10 +121,8 @@ async function bulk(action: 'disabled' | 'active' | 'remove') {
 <template>
   <div v-if="canManage && selection.count.value > 0" class="bulk" role="region" :aria-label="t('members.bulk')">
     <strong>{{ t('members.bulk_selected', { count: selection.count.value }) }}</strong>
-    <template v-if="scope === 'customer'">
-      <Button size="s" :icon="UserX" :busy="bulkBusy" @click="bulk('disabled')">{{ t('members.deactivate') }}</Button>
-      <Button size="s" :icon="UserCheck" :busy="bulkBusy" @click="bulk('active')">{{ t('members.reactivate') }}</Button>
-    </template>
+    <Button size="s" :icon="UserX" :busy="bulkBusy" @click="bulk('disabled')">{{ t('members.deactivate') }}</Button>
+    <Button size="s" :icon="UserCheck" :busy="bulkBusy" @click="bulk('active')">{{ t('members.reactivate') }}</Button>
     <Button size="s" variant="danger" :icon="Trash2" :busy="bulkBusy" @click="bulkRemoving = true">{{ t('common.remove') }}</Button>
     <Button size="s" variant="ghost" @click="selection.clear()">{{ t('common.cancel') }}</Button>
   </div>
