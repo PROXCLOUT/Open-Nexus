@@ -20,6 +20,7 @@ import ImpersonateButton from '@/components/domain/ImpersonateButton.vue'
 import TextField from '@/components/ui/TextField.vue'
 import SubscriptionTable from '@/views/subscriptions/SubscriptionTable.vue'
 import AiAssignmentsPanel from '@/views/ai/AiAssignmentsPanel.vue'
+import CustomerAddressCard from '@/components/domain/CustomerAddressCard.vue'
 import CustomerFormDialog from './CustomerFormDialog.vue'
 
 const props = defineProps<{ id: string }>()
@@ -38,6 +39,10 @@ useObjectContext(computed(() => customer.value ? {
 const allowed = computed(() => ['overview', 'subscriptions', 'users', ...(can('ai.assign') ? ['ai'] : []), 'notes'])
 const tab = useTabQuery(allowed)
 const editing = ref(false)
+// State of the last transfer of address and VAT ID to the billing provider; without the connector there is nothing to show
+const { data: billing } = useLoad(async () => {
+  try { return await unwrap(api.GET('/customers/{customerId}/billing', { params: { path: { customerId: props.id } } })) } catch { return undefined }
+})
 
 const notes = ref<string | null>(null)
 const savingNotes = ref(false)
@@ -94,6 +99,7 @@ function toggle() {
             <dt>{{ t('common.created') }}</dt><dd>{{ formatDate(customer.createdAt) }}</dd>
           </dl>
         </Card>
+        <CustomerAddressCard :customer="customer" :can-edit="customer.permissions.includes('customer.update')" :sync="billing?.profileSync" @edit="editing = true" />
       </div>
       <SubscriptionTable v-else-if="tab === 'subscriptions'" :customer-id="customer.id" />
       <MembersPanel v-else-if="tab === 'users'" scope="customer" :id="customer.id" :can-manage="can('customer.users.manage')" />

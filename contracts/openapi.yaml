@@ -680,7 +680,7 @@ paths:
     patch:
       tags: [Customers]
       summary: Kunden ändern
-      description: 'Name, Art, Kontakt, Sprache, Notizen. `notes` sind nur für Betreiber les- und schreibbar. Der Status ändert sich nur über suspend/resume.'
+      description: 'Name, Art, Kontakt, Sprache, Rechnungsadresse und USt-IdNr. (`companyName`, `addressLine1|2`, `postalCode`, `city`, `region`, `country`, `vatId`, `billingEmail`; `null` oder leer löscht), Notizen. Inhaber und Admins des Kunden dürfen die Adressfelder selbst pflegen (`customer.update`). Mit Abrechnungs-Connector und verknüpftem Anbieter-Kunden werden Adresse und USt-IdNr. per Job `billing.sync_customer` übertragen; ein Fehler dort blockiert das Speichern nicht (`CustomerBilling.profileSync`). `notes` sind nur für Betreiber les- und schreibbar. Der Status ändert sich nur über suspend/resume.'
       operationId: updateCustomer
       x-capability: customer.update
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CustomerUpdate' } } } }
@@ -11902,7 +11902,7 @@ components:
         `service.create|deploy|rollback|start|stop|restart|delete|document_root|web_settings|maintenance`, `database.rotate_password|external_access`, `subscription.close_external_databases`, `backup.create|restore|delete|restore_test|download`,
         `domain.verify|route|delete`, `node.drain|remove|quarantine|release`, `quarantine.start|release`, `security.remediate`,
         `extension.install|update|remove|purge`, `system.update`, `ai.model_pull|model_purge|provider_delete|assignment_delete|key_revoke`,
-        `automation.run|delete`, `webhook.delete`, `software.update|update_item`, `bulk.run|item` (Sammelaktionen: Eltern-Job `bulk.run`, Kind-Jobs tragen die Art der Einzelaktion mit `parentJobId`), `billing.sync_prices|reconcile`, `dns.zone_create|zone_delete|zone_update|record_change|sync|import`, `certificate.issue|renew|delete`, `mail.server_create|replication_set|domain_enable|domain_disable|mailbox_create|mailbox_delete|password_set|dkim_rotate`, `runtime.install`, `php.apply|upgrade_bulk`, `package.install|remove|disable`, `ssh.user_set`, `store.source_sync`, `store.item_publish|disable|enable|delete|test_run` (ADR-0018; Installation, Update und Entfernen lokaler Einträge führen ihre Skripte im Job `extension.install|update|remove` aus und tragen das Ergebnis unter `result.scriptRuns`), `ingress.apply`, `platform_cell.ensure`, `waf.apply`, `malware.scan|quarantine_restore|quarantine_delete|signatures_update`, `wordpress.scan|install|update|clone|reset_password|search_replace|hardening|maintenance`, `backup_policy.run`, `backup_target.check`, `vulnerability.sync`. Schlägt ein Job fehl, nennt `diagnosis` Ursache, Beleg und nächsten Schritt (N13).
+        `automation.run|delete`, `webhook.delete`, `software.update|update_item`, `bulk.run|item` (Sammelaktionen: Eltern-Job `bulk.run`, Kind-Jobs tragen die Art der Einzelaktion mit `parentJobId`), `billing.sync_prices|reconcile|sync_customer`, `dns.zone_create|zone_delete|zone_update|record_change|sync|import`, `certificate.issue|renew|delete`, `mail.server_create|replication_set|domain_enable|domain_disable|mailbox_create|mailbox_delete|password_set|dkim_rotate`, `runtime.install`, `php.apply|upgrade_bulk`, `package.install|remove|disable`, `ssh.user_set`, `store.source_sync`, `store.item_publish|disable|enable|delete|test_run` (ADR-0018; Installation, Update und Entfernen lokaler Einträge führen ihre Skripte im Job `extension.install|update|remove` aus und tragen das Ergebnis unter `result.scriptRuns`), `ingress.apply`, `platform_cell.ensure`, `waf.apply`, `malware.scan|quarantine_restore|quarantine_delete|signatures_update`, `wordpress.scan|install|update|clone|reset_password|search_replace|hardening|maintenance`, `backup_policy.run`, `backup_target.check`, `vulnerability.sync`. Schlägt ein Job fehl, nennt `diagnosis` Ursache, Beleg und nächsten Schritt (N13).
       required: [id, type, status, createdAt]
       properties:
         id: { type: string }
@@ -12135,6 +12135,15 @@ components:
         contactEmail: { type: string, format: email }
         locale: { $ref: '#/components/schemas/Locale' }
         notes: { type: [string, 'null'], maxLength: 5000, description: 'Nur Betreiber' }
+        companyName: { type: [string, 'null'], maxLength: 160, description: 'Firmenname für Rechnungen, wenn er vom Namen abweicht; nur bei `kind: company`', example: Muster GmbH }
+        addressLine1: { type: [string, 'null'], maxLength: 160, example: Musterstraße 1 }
+        addressLine2: { type: [string, 'null'], maxLength: 160, example: Hinterhaus }
+        postalCode: { type: [string, 'null'], maxLength: 20, example: '1010' }
+        city: { type: [string, 'null'], maxLength: 100, example: Wien }
+        region: { type: [string, 'null'], maxLength: 100, description: 'Bundesland, Kanton, Provinz oder Bundesstaat' }
+        country: { type: [string, 'null'], pattern: '^[A-Za-z]{2}$', description: 'ISO 3166-1 alpha-2 (Großschreibung wird normalisiert); unbekannte Codes → `422 validation.failed`', example: AT }
+        vatId: { type: [string, 'null'], maxLength: 40, description: 'USt-IdNr. Wird normalisiert (Großbuchstaben, ohne Leerzeichen, Punkte, Bindestriche). EU-Staaten und `XI`: Format je Land geprüft (Griechenland `EL`), Präfix muss zum Land der Adresse passen, sonst `422 customer.vat_invalid` / `customer.vat_country_mismatch`. Sonst Freitext bis 32 Zeichen. Nur Syntax, keine VIES-Abfrage.', example: ATU12345678 }
+        billingEmail: { type: [string, 'null'], format: email, description: 'Rechnungsempfänger, falls abweichend von `contactEmail`' }
         owner:
           type: object
           description: 'Optional beim Anlegen: lädt den ersten Inhaber ein'
@@ -12149,6 +12158,15 @@ components:
         contactEmail: { type: string, format: email }
         locale: { $ref: '#/components/schemas/Locale' }
         notes: { type: [string, 'null'], maxLength: 5000 }
+        companyName: { type: [string, 'null'], maxLength: 160, description: 'Firmenname für Rechnungen, wenn er vom Namen abweicht; nur bei `kind: company`', example: Muster GmbH }
+        addressLine1: { type: [string, 'null'], maxLength: 160, example: Musterstraße 1 }
+        addressLine2: { type: [string, 'null'], maxLength: 160, example: Hinterhaus }
+        postalCode: { type: [string, 'null'], maxLength: 20, example: '1010' }
+        city: { type: [string, 'null'], maxLength: 100, example: Wien }
+        region: { type: [string, 'null'], maxLength: 100, description: 'Bundesland, Kanton, Provinz oder Bundesstaat' }
+        country: { type: [string, 'null'], pattern: '^[A-Za-z]{2}$', description: 'ISO 3166-1 alpha-2 (Großschreibung wird normalisiert); unbekannte Codes → `422 validation.failed`', example: AT }
+        vatId: { type: [string, 'null'], maxLength: 40, description: 'USt-IdNr. Wird normalisiert (Großbuchstaben, ohne Leerzeichen, Punkte, Bindestriche). EU-Staaten und `XI`: Format je Land geprüft (Griechenland `EL`), Präfix muss zum Land der Adresse passen, sonst `422 customer.vat_invalid` / `customer.vat_country_mismatch`. Sonst Freitext bis 32 Zeichen. Nur Syntax, keine VIES-Abfrage.', example: ATU12345678 }
+        billingEmail: { type: [string, 'null'], format: email, description: 'Rechnungsempfänger, falls abweichend von `contactEmail`' }
         defaultPlanId: { type: [string, 'null'], description: 'Vorauswahl bei neuen Abonnements dieses Kunden (wirkt nur auf Neues)' }
     Customer:
       type: object
@@ -12162,6 +12180,15 @@ components:
         locale: { $ref: '#/components/schemas/Locale' }
         status: { $ref: '#/components/schemas/CustomerStatus' }
         notes: { type: [string, 'null'], description: 'Nur für Betreiber gefüllt' }
+        companyName: { type: [string, 'null'], description: 'Firmenname für Rechnungen, wenn er vom Namen abweicht; nur bei `kind: company`', example: Muster GmbH }
+        addressLine1: { type: [string, 'null'], example: Musterstraße 1 }
+        addressLine2: { type: [string, 'null'], example: Hinterhaus }
+        postalCode: { type: [string, 'null'], example: '1010' }
+        city: { type: [string, 'null'], example: Wien }
+        region: { type: [string, 'null'], description: 'Bundesland, Kanton, Provinz oder Bundesstaat' }
+        country: { type: [string, 'null'], description: 'ISO 3166-1 alpha-2 (Großschreibung wird normalisiert); unbekannte Codes → `422 validation.failed`', example: AT }
+        vatId: { type: [string, 'null'], description: 'USt-IdNr. Wird normalisiert (Großbuchstaben, ohne Leerzeichen, Punkte, Bindestriche). EU-Staaten und `XI`: Format je Land geprüft (Griechenland `EL`), Präfix muss zum Land der Adresse passen, sonst `422 customer.vat_invalid` / `customer.vat_country_mismatch`. Sonst Freitext bis 32 Zeichen. Nur Syntax, keine VIES-Abfrage.', example: ATU12345678 }
+        billingEmail: { type: [string, 'null'], description: 'Rechnungsempfänger, falls abweichend von `contactEmail`' }
         ownerPasswordLink: { $ref: '#/components/schemas/PasswordLinkResult', description: 'Nur in der Antwort auf das Anlegen mit `owner`' }
         defaultPlanId: { type: [string, 'null'] }
         summary:
@@ -15934,6 +15961,14 @@ components:
       properties:
         customerId: { type: string }
         providerLinked: { type: boolean, description: 'Ein Anbieter-Kunde ist verknüpft (Referenz, keine Kopie)' }
+        profileSync:
+          type: [object, 'null']
+          description: 'Letzte Übertragung von Adresse und USt-IdNr. an den Anbieter (`null`: noch nie)'
+          required: [state]
+          properties:
+            state: { type: string, enum: [pending, ok, failed] }
+            errorCode: { type: [string, 'null'], description: 'Problem-Code des Fehlers, z. B. `billing.provider_unreachable`' }
+            syncedAt: { type: [string, 'null'], format: date-time }
         subscriptions: { type: array, items: { $ref: '#/components/schemas/BillingSubscription' } }
         paymentMethod: { oneOf: [ { type: 'null' }, { $ref: '#/components/schemas/PaymentMethodSummary' } ] }
         pendingCheckout: { type: [object, 'null'], properties: { checkoutId: { type: string }, planId: { type: string }, status: { type: string, enum: [open, awaiting_confirmation, completed, expired] }, expiresAt: { type: string, format: date-time } } }

@@ -4059,6 +4059,25 @@ Ein **Kunde** ist eine Firma oder eine Person. Ein Kunde hat ein oder mehrere **
 
 Interne Notizen sehen nur Betreiber. Der Kunde sieht sie nicht.
 
+## Adresse und USt-IdNr. pflegen
+
+Zu jedem Kunden können Sie eine **Rechnungsadresse** und die **USt-IdNr.** hinterlegen. Alles ist freiwillig.
+
+1. Öffnen Sie den Kunden und wählen Sie **Bearbeiten**. Der Abschnitt **Adresse & Steuer** steht unter den Stammdaten (beim Anlegen ebenfalls).
+2. Tragen Sie Straße (z. B. „Musterstraße 1“), Postleitzahl („1010“), Ort („Wien“), gegebenenfalls Region und das **Land** ein. Bei Firmen gibt es zusätzlich einen **Firmennamen für Rechnungen**, falls er vom Namen abweicht. Eine abweichende **Rechnungs-E-Mail** ersetzt die Kontakt-E-Mail nur für Rechnungen.
+3. Tragen Sie die **USt-IdNr.** ein, z. B. `ATU12345678`. Leerzeichen, Punkte und Bindestriche entfernt das Panel, Kleinbuchstaben werden groß.
+4. Speichern Sie. Die Adresse steht danach auf der Seite des Kunden in der Karte **Rechnungsadresse**. In der Kundenliste können Sie über **Land und USt-IdNr. anzeigen** zwei weitere Spalten einblenden (standardmäßig aus).
+
+So wird die USt-IdNr. geprüft:
+
+- Für die 27 EU-Staaten und Nordirland (`XI`) prüft das Panel das **Format** des jeweiligen Landes (Beispiele: `ATU12345678`, `DE123456789`; **Griechenland beginnt mit `EL`**, nicht `GR`). Es fragt **nicht online** bei der EU (VIES) nach, ob die Nummer wirklich vergeben ist; das wäre später als Option denkbar.
+- Liegt die Adresse in einem EU-Staat, muss das Länderkürzel der Nummer dazu passen. Eine deutsche Nummer bei einer österreichischen Adresse wird abgelehnt (`customer.vat_country_mismatch`). Auch wer nur das Land ändert, wird erneut geprüft.
+- Außerhalb der EU nimmt das Panel freien Text bis 32 Zeichen an.
+
+Wer darf das ändern: Betreiber mit dem Recht „Kunden ändern“ und der **Inhaber** und **Administratoren des Kunden** selbst (siehe Rechnungen und Zahlung (siehe kunden/rechnungen-und-zahlung)). Fremde Kunden sind nicht erreichbar (404), Mitglieder nur eines Abonnements dürfen es nicht. Im Protokoll steht `customer.updated` mit den geänderten Feldnamen, nicht mit den Werten.
+
+**Abrechnung mit Stripe:** Ist die Abrechnung aktiv und der Kunde schon beim Zahlungsdienst angelegt, überträgt das Panel Name, Rechnungs-E-Mail, Adresse und USt-IdNr. (Steuer-ID-Art `eu_vat`) im Hintergrund (Auftrag `billing.sync_customer`). Eine geänderte Nummer ersetzt die alte, eine gelöschte entfernt sie dort; andere Steuer-IDs, die der Kunde selbst im Portal eintrug, bleiben. Ein Fehler beim Zahlungsdienst verhindert das Speichern nicht: auf der Kundenseite und unter **Abrechnung** steht „Nicht übertragen“ mit dem Grund; erneutes Speichern versucht es noch einmal. Freitext-Nummern außerhalb der EU bleiben im Panel. Rechnungen stellt der Zahlungsdienst aus und druckt dabei die dort hinterlegte Adresse und Nummer; das Panel erzeugt selbst keine Rechnungen. Im Einzelbetrieb sind die Felder bearbeitbar, es gibt aber keine Übertragung.
+
 ## Abonnement buchen
 
 1. Öffnen Sie **Abonnements** und wählen Sie **neu anlegen** (die Beschriftung kann abweichen).
@@ -6601,6 +6620,16 @@ Ihr Abonnement kostet einen festen Betrag je Monat oder Jahr. Bezahlt wird über
 - Eine Zusammenfassung Ihrer **Zahlungsart** (Marke, letzte vier Ziffern, Ablauf). Mehr speichert das Panel nie.
 - Den Hinweis, ob der Stand frisch ist. Antwortet der Zahlungsdienst gerade nicht, sehen Sie den zuletzt gespeicherten Stand mit einem Hinweis; Ihre Websites laufen weiter.
 
+## Rechnungsadresse und USt-IdNr.
+
+Auf Ihrer Rechnung stehen Ihre Anschrift und, wenn Sie eine haben, Ihre USt-IdNr. Unter **Abrechnung** sehen Sie die Karte **Rechnungsadresse**; mit **Bearbeiten** ändern Sie sie selbst, als Inhaber oder Administrator Ihres Kontos.
+
+1. Tragen Sie Straße, Postleitzahl, Ort und Land ein, zum Beispiel „Musterstraße 1“, „1010“, „Wien“, Österreich.
+2. Tragen Sie die USt-IdNr. mit Länderkürzel ein, zum Beispiel `ATU12345678`. Leerzeichen und Punkte sind egal. Das Kürzel muss zum Land der Adresse passen (Griechenland: `EL`).
+3. Speichern Sie. Das Panel prüft das Format, fragt aber nicht online bei der EU nach.
+
+Das Panel gibt die Angaben an den Zahlungsdienst weiter. Neue Rechnungen zeigen sie; bereits gestellte Rechnungen ändern sich nicht. Klappt die Übertragung nicht, steht neben der Karte „Nicht übertragen“; Ihre Angaben sind trotzdem gespeichert, und beim nächsten Speichern wird es erneut versucht.
+
 ## Schritt für Schritt: Plan kaufen oder wechseln
 
 1. Öffnen Sie **Abrechnung** und wählen Sie **Plan kaufen oder wechseln**.
@@ -7859,6 +7888,7 @@ Abbildung von Stripe: `trialing` → `trial`; `active`, `paused` → `active`; `
 3. **Reihenfolge egal:** Zustand wird aus dem Objekt im Ereignis abgeleitet und nur übernommen, wenn es **neuer** ist als der gespeicherte Stand (`created` bzw. Objekt-Version); ältere Ereignisse werden als `out_of_order` protokolliert und ändern nichts. Ereignisse für noch unbekannte Abonnements werden zurückgestellt (bis 24 h) bzw. per Abgleich nachgeholt.
 4. **Antwort schnell:** Webhook speichert und quittiert (`200`), Wirkung läuft im Messenger (Wiederholung mit Backoff); unbekannte Ereignisarten `200`/`ignored`. Nur Signatur-/Größenfehler und „nicht aktiviert“ liefern Fehler.
 5. **Abgleich bei verpassten Ereignissen:** `billing.reconcile` (planmäßig und manuell) vergleicht alle verknüpften Abonnements mit dem Anbieter, holt `events` seit dem letzten verarbeiteten Stand nach und korrigiert. Fehlende Ereignisse > 1 h trotz erreichbarem Anbieter → Befund.
+6a. **Rechnungsprofil des Kunden:** Das Panel ist die Quelle für Name, Rechnungs-E-Mail, Adresse und USt-IdNr. Nach jeder Änderung (und beim Anlegen des Anbieter-Kunden) überträgt der Job `billing.sync_customer` sie: `POST /v1/customers/{id}` mit `address`, dazu `eu_vat`-Steuer-IDs (nur gültige EU-/`XI`-Nummern; geänderte ersetzen die alte, gelöschte werden entfernt, andere Typen bleiben unberührt). Ein Fehler blockiert das Speichern nie; `CustomerBilling.profileSync` (`pending|ok|failed`, `errorCode`, `syncedAt`) zeigt ihn, erneutes Speichern wiederholt. Rückrichtung gibt es nicht (`customer.updated` liest nur die Zahlungsart). Keine VIES-Abfrage.
 6. **Abonnierte Ereignisse (Stripe):** `checkout.session.completed`, `customer.subscription.created|updated|deleted`, `invoice.paid`, `invoice.payment_failed`, `invoice.finalized`, `customer.updated`. Mehr nicht.
 7. **Schutz:** 120 Anfragen/Minute je Quell-IP, fehlerhafte Signaturen höchstens 20/Minute je IP (danach `429`); Größe ≤ 256 KiB (`413 billing.webhook_payload_too_large`); Rohkörper wird nie protokolliert (nur ID, Art, Ergebnis); der Endpunkt ist nur erreichbar, wenn der Connector aktiv ist.
 
@@ -8501,7 +8531,7 @@ Neu oder umbenannt (ersetzt `project.*`, `site.*`, `snapshot.*`):
 
 | Bereich | Codes |
 |---|---|
-| Kunden | `customer.not_found` (404), `customer.not_empty` (409, hat Abonnements), `customer.suspended` (409), `customer.not_suspended` (409), `customer.last_owner` (409) |
+| Kunden | `customer.not_found` (404), `customer.not_empty` (409, hat Abonnements), `customer.suspended` (409), `customer.not_suspended` (409), `customer.last_owner` (409), `customer.vat_invalid` (422, `params.field: vatId`, `params.example`; Format der USt-IdNr. je EU-Land), `customer.vat_country_mismatch` (422, `params.vatPrefix`, `params.country`, `params.expected`; Länderkürzel passt nicht zum Land der Adresse, Griechenland `EL`) |
 | Benutzer und Einladung | `user.not_found` (404), `user.exists` (409), `invitation.invalid` (404, abgelaufen oder unbekannt), `password_link.invalid` (404, Link unbekannt, abgelaufen, ersetzt oder verwendet), `password_link.operator_target` (403), `password_link.owner_only` (403), `password_link.shared_user` (403) |
 | Servicepläne | `serviceplan.not_found` (404), `serviceplan.exists` (409), `serviceplan.in_use` (409) |
 | Abonnements | `subscription.not_found` (404), `subscription.exists` (409, `slug` vergeben), `subscription.not_ready` (409, nicht `active`), `subscription.suspended` (409), `subscription.limits_below_usage` (409, `params.resource`), `subscription.same_node` (409) |

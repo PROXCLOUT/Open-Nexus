@@ -30,6 +30,8 @@
 "customer.suspended": "El cliente está suspendido."
 "customer.not_suspended": "El cliente no está suspendido."
 "customer.last_owner": "No se puede eliminar ni degradar al último propietario."
+"customer.vat_invalid": "El NIF-IVA no tiene un formato válido. Ejemplo: {example}."
+"customer.vat_country_mismatch": "El NIF-IVA empieza por {vatPrefix}, pero la dirección está en un país con el prefijo {expected}."
 "user.not_found": "Usuario no encontrado."
 "user.exists": "Este usuario ya tiene acceso."
 "invitation.invalid": "La invitación no es válida o ha caducado."

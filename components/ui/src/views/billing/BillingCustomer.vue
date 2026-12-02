@@ -20,6 +20,8 @@ import FormDialog from '@/components/ui/FormDialog.vue'
 import SelectField from '@/components/ui/SelectField.vue'
 import TextField from '@/components/ui/TextField.vue'
 import StepIntro from '@/components/ui/StepIntro.vue'
+import CustomerAddressCard from '@/components/domain/CustomerAddressCard.vue'
+import CustomerAddressDialog from '@/views/customers/CustomerAddressDialog.vue'
 import type { S } from '@/api/types'
 
 /** "Rechnungen und Zahlung" for customers: status in plain words, next invoice, hosted pages for paying, invoices. */
@@ -32,6 +34,11 @@ const { busy, error: hostedError, openPortal, openCheckout } = useHostedSession(
 const { data, loading, error, reload } = useLoad(() => (customerId.value && enabled.value
   ? unwrap(api.GET('/customers/{customerId}/billing', { params: { path: { customerId: customerId.value } } }))
   : Promise.resolve(undefined)))
+// Own billing address and VAT ID (self-service): shown with the invoices, they print on them
+const { data: profile, reload: reloadProfile } = useLoad(() => (customerId.value && enabled.value
+  ? unwrap(api.GET('/customers/{customerId}', { params: { path: { customerId: customerId.value } } }))
+  : Promise.resolve(undefined)))
+const editingAddress = ref(false)
 const table = useTable<S['Invoice']>((p) => (customerId.value && enabled.value ? unwrap(api.GET('/customers/{customerId}/invoices', { params: { path: { customerId: customerId.value }, query: query(p) } })) : Promise.resolve({ items: [], total: 0, page: 1, perPage: p.perPage })), { sort: '-issuedAt', perPage: 12 })
 
 const TONES: Record<string, Tone> = { none: 'neutral', trial: 'info', active: 'ok', past_due: 'warn', unpaid: 'danger', canceled: 'neutral' }
@@ -100,6 +107,7 @@ const existing = computed(() => (data.value?.subscriptions ?? []).map((s) => ({ 
             <p v-if="data.paymentMethod.expMonth" class="muted small">{{ t('billing.card_expires', { month: data.paymentMethod.expMonth, year: data.paymentMethod.expYear ?? '' }) }}</p>
             <p class="muted small">{{ t('billing.card_hosted') }}</p>
           </Card>
+          <CustomerAddressCard v-if="profile" :customer="profile" :can-edit="profile.permissions.includes('customer.update')" :sync="data.profileSync" @edit="editingAddress = true" />
           <Card v-if="data.pendingCheckout && data.pendingCheckout.status !== 'completed'" :title="t('billing.pending.title')">
             <p class="lead"><Hourglass :size="16" aria-hidden="true" /> {{ t('billing.pending.text') }}</p>
             <Button :to="`/billing/return?customerId=${customerId}`">{{ t('billing.pending.check') }}</Button>
@@ -129,6 +137,7 @@ const existing = computed(() => (data.value?.subscriptions ?? []).map((s) => ({ 
     </LoadState>
   </div>
 
+  <CustomerAddressDialog v-if="editingAddress && profile" :customer="profile" @close="editingAddress = false" @saved="reloadProfile(); reload()" />
   <FormDialog v-if="buying" :title="t('billing.buy_title')" :submit-label="t('billing.buy_go')" :error="formError || hostedError" :busy="busy" :disabled="!form.planId" @close="buying = false" @submit="submitBuy">
     <StepIntro :what="simple ? t('billing.buy_intro.simple') : t('billing.buy_intro')" :next="t('billing.buy_next')" />
     <SelectField

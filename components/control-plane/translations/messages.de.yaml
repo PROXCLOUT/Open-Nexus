@@ -30,6 +30,8 @@
 "customer.suspended": "Der Kunde ist gesperrt."
 "customer.not_suspended": "Der Kunde ist nicht gesperrt."
 "customer.last_owner": "Der letzte Inhaber kann nicht entfernt oder herabgestuft werden."
+"customer.vat_invalid": "Die USt-IdNr. hat kein gültiges Format. Beispiel: {example}."
+"customer.vat_country_mismatch": "Die USt-IdNr. beginnt mit {vatPrefix}, die Adresse liegt aber in einem Land mit dem Präfix {expected}."
 "user.not_found": "Benutzer nicht gefunden."
 "user.exists": "Dieser Benutzer hat bereits Zugriff."
 "invitation.invalid": "Die Einladung ist ungültig oder abgelaufen."

@@ -60,6 +60,10 @@ final readonly class BillingService
         return [
             'customerId' => $customer->getId(),
             'providerLinked' => $link !== null,
+            'profileSync' => $link === null || $link->profileSyncState === null ? null : [
+                'state' => $link->profileSyncState, 'errorCode' => $link->profileSyncError,
+                'syncedAt' => $link->profileSyncedAt === null ? null : $link->profileSyncedAt->format('Y-m-d\TH:i:s\Z'),
+            ],
             'subscriptions' => $rows,
             'storeItems' => array_map(static fn (StoreCharge $c) => [
                 'chargeId' => $c->id, 'itemId' => $c->itemId, 'name' => $c->itemName, 'subscriptionId' => $c->subscriptionId, 'kind' => $c->subjectType,
@@ -289,10 +293,10 @@ final readonly class BillingService
         if ($existing !== null) {
             return $existing;
         }
-        $created = $this->stripe->post('/v1/customers', [
-            'email' => $customer->getContactEmail(), 'name' => $customer->getName(), 'preferred_locales' => [$customer->getLocale()],
+        $taxId = BillingCustomerSync::taxValue($customer);
+        $created = $this->stripe->post('/v1/customers', BillingCustomerSync::fields($customer) + [
             'metadata' => ['nexus_customer_id' => $customer->getId()],
-        ] + ($this->config->get('invoicePrefix') === null ? [] : ['invoice_prefix' => $this->config->get('invoicePrefix').strtoupper(substr($customer->getId(), -4))]), 'nexus-customer-'.$customer->getId().'-'.$this->config->get('mode'));
+        ] + ($taxId === null ? [] : ['tax_id_data' => [['type' => 'eu_vat', 'value' => $taxId]]]) + ($this->config->get('invoicePrefix') === null ? [] : ['invoice_prefix' => $this->config->get('invoicePrefix').strtoupper(substr($customer->getId(), -4))]), 'nexus-customer-'.$customer->getId().'-'.$this->config->get('mode'));
         $link = new BillingCustomer($customer->getId(), (string) $created['id']);
         $this->em->persist($link);
         $this->em->flush();

@@ -30,6 +30,8 @@
 "customer.suspended": "The customer is suspended."
 "customer.not_suspended": "The customer is not suspended."
 "customer.last_owner": "The last owner cannot be removed or demoted."
+"customer.vat_invalid": "The VAT ID is not in a valid format. Example: {example}."
+"customer.vat_country_mismatch": "The VAT ID starts with {vatPrefix}, but the address is in a country with the prefix {expected}."
 "user.not_found": "User not found."
 "user.exists": "This user already has access."
 "invitation.invalid": "The invitation is invalid or has expired."

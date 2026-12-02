@@ -7,6 +7,15 @@ Versionierung geplant nach [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+### Kunden: Adresse und USt-IdNr. (2026-12-02)
+
+- **Kunde:** neue optionale Felder `companyName`, `addressLine1|2`, `postalCode`, `city`, `region`, `country` (ISO 3166-1 alpha-2), `vatId`, `billingEmail` in `Customer`, `CustomerInput` und `CustomerUpdate` (`createCustomer`, `updateCustomer`; `null` oder leer löscht). Keine neue Operation. Migration `Version20261202000100` (nur nullbare Spalten, SQLite und PostgreSQL).
+- **USt-IdNr.:** wird normalisiert (Großbuchstaben, ohne Leerzeichen, Punkte, Bindestriche) und für die 27 EU-Staaten und `XI` je Land auf das Format geprüft (Griechenland `EL`); bei EU-Adresse muss das Präfix zum Land passen. Fehler `422 customer.vat_invalid` und `customer.vat_country_mismatch` (de/en/fr/es). Außerhalb der EU Freitext bis 32 Zeichen. Nur Syntax, keine VIES-Abfrage (später optional).
+- **Rechte:** wie bisher `customer.update` (Betreiber, Inhaber und Administrator des Kunden); damit pflegen Kunden ihre Adresse selbst, unter **Abrechnung** als Karte **Rechnungsadresse**. Audit `customer.updated` mit den geänderten Feldnamen.
+- **Stripe:** Job `billing.sync_customer` überträgt Name, E-Mail, Adresse und `eu_vat`-Steuer-ID (ersetzen/entfernen); Fehler blockieren nicht und stehen in `CustomerBilling.profileSync`. Im Einzelbetrieb keine Übertragung.
+- **Oberfläche:** Abschnitt „Adresse & Steuer“ im Kundendialog, Adresskarte auf der Kundenseite, wählbare Spalten Land und USt-IdNr. in der Kundenliste (aus).
+- Tests: `TaxProfileTest`, `CustomerProfileTest` (Validierung, Rechte, Audit, Stripe-Übertragung mit Fake-Client), `customerprofile.test.ts`.
+
 ### KI-Assistent: Chat-Reiter und strenge Rechte (2026-11-30)
 
 - **Chat-Reiter** oben im Assistenten: neu (+, höchstens 10), umbenennen, schließen, jeder Reiter mit eigenem Verlauf, Entwurf, Kontext und Erwähnungen. Auf dem Server je Benutzer gespeichert (`AssistantConversation`, 30 Tage, höchstens 50 Nachrichten), nur für den Besitzer lesbar, fremde ID = 404 (auch für Betreiber). Vertrag: 5 neue Operationen (698), `conversationId` in `AssistantQuestion`, `label` in `AssistantMention`.

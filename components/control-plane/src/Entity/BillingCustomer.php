@@ -18,6 +18,17 @@ class BillingCustomer
     #[ORM\Column(nullable: true)]
     public ?\DateTimeImmutable $paymentSyncedAt = null;
 
+    /** Last sync of address and tax ID to the provider: `pending`, `ok` or `failed` (`null`: never sent) */
+    #[ORM\Column(length: 10, nullable: true)]
+    public ?string $profileSyncState = null;
+
+    /** Problem code of the failed sync (`billing.provider_unreachable`, …); never text of the provider */
+    #[ORM\Column(length: 60, nullable: true)]
+    public ?string $profileSyncError = null;
+
+    #[ORM\Column(nullable: true)]
+    public ?\DateTimeImmutable $profileSyncedAt = null;
+
     public function __construct(
         #[ORM\Id, ORM\Column(length: 26)]
         public string $customerId,

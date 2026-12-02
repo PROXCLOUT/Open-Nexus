@@ -15,6 +15,16 @@ Ihr Abonnement kostet einen festen Betrag je Monat oder Jahr. Bezahlt wird über
 - Eine Zusammenfassung Ihrer **Zahlungsart** (Marke, letzte vier Ziffern, Ablauf). Mehr speichert das Panel nie.
 - Den Hinweis, ob der Stand frisch ist. Antwortet der Zahlungsdienst gerade nicht, sehen Sie den zuletzt gespeicherten Stand mit einem Hinweis; Ihre Websites laufen weiter.
 
+## Rechnungsadresse und USt-IdNr.
+
+Auf Ihrer Rechnung stehen Ihre Anschrift und, wenn Sie eine haben, Ihre USt-IdNr. Unter **Abrechnung** sehen Sie die Karte **Rechnungsadresse**; mit **Bearbeiten** ändern Sie sie selbst, als Inhaber oder Administrator Ihres Kontos.
+
+1. Tragen Sie Straße, Postleitzahl, Ort und Land ein, zum Beispiel „Musterstraße 1“, „1010“, „Wien“, Österreich.
+2. Tragen Sie die USt-IdNr. mit Länderkürzel ein, zum Beispiel `ATU12345678`. Leerzeichen und Punkte sind egal. Das Kürzel muss zum Land der Adresse passen (Griechenland: `EL`).
+3. Speichern Sie. Das Panel prüft das Format, fragt aber nicht online bei der EU nach.
+
+Das Panel gibt die Angaben an den Zahlungsdienst weiter. Neue Rechnungen zeigen sie; bereits gestellte Rechnungen ändern sich nicht. Klappt die Übertragung nicht, steht neben der Karte „Nicht übertragen“; Ihre Angaben sind trotzdem gespeichert, und beim nächsten Speichern wird es erneut versucht.
+
 ## Schritt für Schritt: Plan kaufen oder wechseln
 
 1. Öffnen Sie **Abrechnung** und wählen Sie **Plan kaufen oder wechseln**.
