@@ -13,7 +13,7 @@ Eine Sicherung ist nur so viel wert wie ihre Wiederherstellung. Deshalb gilt der
 | Art | Auslöser | Zweck |
 |---|---|---|
 | `manual` | Ein Benutzer legt sie an. | Vor einer größeren Änderung. |
-| `scheduled` | Ein Zeitplan. Noch nicht aktiv. | Regelmäßige Sicherung. |
+| `scheduled` | Ein Zeitplan aus einer Sicherungsrichtlinie. | Regelmäßige Sicherung. |
 | `pre-deploy` | Automatisch vor einem Deployment, bezogen auf den Service. | Rückfallposition für einen Rollback. |
 | `pre-restore` | Automatisch vor einer Wiederherstellung. | Der jetzige Stand bleibt erhalten. |
 

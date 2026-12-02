@@ -2,7 +2,7 @@
 
 Wie Sie die Ihrem Abonnement zugewiesenen KI-Modelle aus eigenen Programmen nutzen, über eine Schnittstelle im OpenAI-Format.
 
-> Stand: in Umsetzung. Die Endpunkte sind im Vertrag festgelegt und im Code als Platzhalter angelegt, die noch `501 feature.not_available` antworten. Die Beispiele zeigen das Ziel.
+> Stand: verfügbar (Entwicklungsstand). `GET /ai/v1/models` und `POST /ai/v1/chat/completions` sind umgesetzt, als OpenAI-kompatible Teilmenge (keine Werkzeugaufrufe, keine Bilder, `n > 1` nicht unterstützt). Die Anbieteranbindung ist mit gespielten Antworten getestet, noch nicht gegen einen echten Anbieter.
 
 ## Worum geht es?
 

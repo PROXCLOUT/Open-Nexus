@@ -32,7 +32,7 @@ Die Begriffe in einfachen Worten. Wo ein Begriff technisch genauer festgelegt is
 
 **Umgebung**: Eine Ausprägung eines Projekts: Produktion (immer vorhanden), Staging (Testkopie) oder Vorschau (zu einem Branch gehörend). Jede Umgebung läuft in einer eigenen Zelle.
 
-**Zelle**: Der abgeschottete Raum, in dem Services einer Umgebung laufen. Eigenes Dateisystem, eigenes Netz, eigene Limits. Ein Fehler in einer Zelle trifft nicht die Nachbarn. Stand der Umsetzung: geplant (Stufe 0) mit Incus. Heute simuliert ein Fake-Backend die Zellen. ([ADR-0002](../decisions/adr-0002-cell-per-project.md))
+**Zelle**: Der abgeschottete Raum, in dem Services einer Umgebung laufen. Eigenes Dateisystem, eigenes Netz, eigene Limits. Ein Fehler in einer Zelle trifft nicht die Nachbarn. Stand der Umsetzung: auf der Test-VM mit Incus erprobt. Auf dem Entwicklungsstack simuliert ein Fake-Backend die Zellen. ([ADR-0002](../decisions/adr-0002-cell-per-project.md))
 
 **Service**: Eine laufende Einheit in einer Zelle. Arten: **Website** (statisch, PHP oder PHP-Legacy), **App** (aus Git, Dockerfile, Compose oder Image), **Datenbank** (MariaDB oder PostgreSQL) und **Katalog** (fertiger Dienst wie WordPress oder Nextcloud).
 

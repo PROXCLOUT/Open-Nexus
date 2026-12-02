@@ -40,7 +40,7 @@ Die Begriffe in einfachen Worten. Wo ein Begriff technisch genauer festgelegt is
 
 **Umgebung**: Eine Ausprägung eines Projekts: Produktion (immer vorhanden), Staging (Testkopie) oder Vorschau (zu einem Branch gehörend). Jede Umgebung läuft in einer eigenen Zelle.
 
-**Zelle**: Der abgeschottete Raum, in dem Services einer Umgebung laufen. Eigenes Dateisystem, eigenes Netz, eigene Limits. Ein Fehler in einer Zelle trifft nicht die Nachbarn. Stand der Umsetzung: geplant (Stufe 0) mit Incus. Heute simuliert ein Fake-Backend die Zellen. (ADR-0002 (siehe adr/adr-0002-cell-per-project))
+**Zelle**: Der abgeschottete Raum, in dem Services einer Umgebung laufen. Eigenes Dateisystem, eigenes Netz, eigene Limits. Ein Fehler in einer Zelle trifft nicht die Nachbarn. Stand der Umsetzung: auf der Test-VM mit Incus erprobt. Auf dem Entwicklungsstack simuliert ein Fake-Backend die Zellen. (ADR-0002 (siehe adr/adr-0002-cell-per-project))
 
 **Service**: Eine laufende Einheit in einer Zelle. Arten: **Website** (statisch, PHP oder PHP-Legacy), **App** (aus Git, Dockerfile, Compose oder Image), **Datenbank** (MariaDB oder PostgreSQL) und **Katalog** (fertiger Dienst wie WordPress oder Nextcloud).
 
@@ -182,7 +182,7 @@ Kurze Antworten auf die Fragen, die am häufigsten gestellt werden. Für Details
 Ein offenes Betriebssystem-Image für Hosting. Es vereint eine Hosting-Verwaltung für Kunden und Abonnements, Git- und Container-Dienste, Automatisierungen und KI in einem Panel. Siehe Glossar (siehe glossar).
 
 **Ist es fertig?**
-Nein. Der Entwicklungsstand zeigt den Kern: Kunden, Abonnements, Services, Domains, Sicherungen und Server. Das installierbare Image, echte Zellen und viele Schutzfunktionen sind in Arbeit oder geplant. Der Stand auf der Startseite (siehe start) listet alles.
+Nein. Der Entwicklungsstand zeigt den Kern: Kunden, Abonnements, Services, Domains, Sicherungen und Server. Das installierbare Image ist geplant. Echte Zellen laufen auf der Test-VM, viele Schutzfunktionen sind in Arbeit oder nur gegen simulierte Dienste getestet. Der Stand auf der Startseite (siehe start) listet alles.
 
 **Kann ich es produktiv einsetzen?**
 Nicht heute. Der Entwicklungsstack nutzt ein Fake-Backend für Zellen. Für den produktiven Einsatz fehlen Image, Zellen und Teile der Festung.
@@ -292,18 +292,19 @@ Die Stufen 0 bis 5 stammen aus dem Gesamtkonzept, Kapitel 17.
 | Domains mit Eigentumsnachweis, Sicherungen und Restore-Test | verfügbar (Entwicklungsstand) |
 | Server (Nodes) verbinden, Leeren, Umzug zwischen Nodes | verfügbar (Entwicklungsstand), nur mit dem Fake-Backend |
 | Benachrichtigungen per E-Mail und Webhook, Ruhezeiten | verfügbar (Entwicklungsstand) |
-| Anmeldung mit Passwort, API-Tokens, CLI | verfügbar (Entwicklungsstand) |
-| Projekte und Umgebungen (Produktion, Staging, Vorschau) | in Umsetzung |
+| Anmeldung mit Passwort, Passwort-Links und „Passwort vergessen“, API-Tokens, CLI | verfügbar (Entwicklungsstand) |
+| Projekte und Umgebungen (Produktion, Staging, Vorschau) | verfügbar (Entwicklungsstand), teils auf der Test-VM geprüft |
 | Sicherheitszentrale, Befunde, Quarantäne, Support-Zugriff | in Umsetzung |
 | MFA, Passkeys, Sitzungsverwaltung | in Umsetzung |
-| KI (Anbieter, Modelle, Gateway, Assistent) | in Umsetzung |
+| KI (Anbieter, Modelle, Gateway, Assistent mit Chats und @-Erwähnungen) | verfügbar (Entwicklungsstand); Anbieteranbindung nur mit gespielten Antworten getestet |
+| Einzelbetrieb, System-Terminal, Löschrichtlinie, Monitoring, Sammelaktionen | verfügbar (Entwicklungsstand, gegen das Fake-Backend) |
 | Automatisierungen und Freigaben | in Umsetzung |
 | Store und Erweiterungen | in Umsetzung |
 | Software-Updates im Panel, Wartungsfenster | in Umsetzung |
-| Abrechnung mit Stripe | in Umsetzung |
+| Abrechnung mit Stripe | umgesetzt, bisher nur gegen simuliertes Stripe getestet |
 | Installierbares Basis-Image (ISO, Cloud-Image, Rescue-Installer) | geplant (Stufe 0) |
-| Echte Zellen mit Incus und ZFS | geplant (Stufe 0) |
-| Mail und DNS | geplant (Stufe 3) |
+| Echte Zellen mit Incus und ZFS | auf der Test-VM erprobt; ZFS geplant (Stufe 0) |
+| Mail und DNS | in Umsetzung (Stufe 3): Mail mit Smarthost und Webmail auf der Test-VM geprüft, Cloudflare-DNS noch nicht auf dem Server verifiziert |
 | Connectoren (Clientportal, Invoice Ninja, Nextcloud, Plane) | geplant (Stufe 4) |
 | Multi-Node-Betrieb mit Replikation und Failover | geplant (Stufe 5) |
 
@@ -440,6 +441,7 @@ Alle Seiten des Handbuchs nach Zielgruppe, jeweils mit einer Zeile Zusammenfassu
 - Erste Schritte (siehe kunden/erste-schritte) [Stand: verfügbar (Entwicklungsstand)]: So melden Sie sich zum ersten Mal an, finden sich im Panel zurecht und legen Ihre erste Website an.
 - Hilfe anfordern (siehe kunden/hilfe-anfordern) [Stand: verfügbar (Entwicklungsstand)]: So schicken Sie eine Anfrage an den Betreiber, die den technischen Kontext gleich mitliefert.
 - KI nutzen (siehe kunden/ki-nutzen) [Stand: verfügbar (Entwicklungsstand)]: So nutzen Sie die KI-Modelle, die Ihnen zugewiesen sind, und verstehen, wo Ihre Daten bleiben.
+- Passwort zurücksetzen und Passwort-Links (siehe kunden/passwort-zuruecksetzen) [Stand: verfügbar (Entwicklungsstand)]: So setzen Sie ein neues Passwort, wenn Sie das alte vergessen haben, oder wie Sie es über einen Einmal-Link einrichten, den ein Inhaber oder der Betreiber schickt.
 - Rechnungen und Zahlung (siehe kunden/rechnungen-und-zahlung) [Stand: umgesetzt, bisher nur gegen simulierte Antworten des Zahlungsdienstes getestet (Entwicklungsstand 2026-11)]: Wie Ihr Abonnement bezahlt wird, wo Sie Rechnungen finden und was bei einer ausbleibenden Zahlung passiert.
 - Service-Einstellungen (siehe kunden/service-einstellungen) [Stand: verfügbar (Entwicklungsstand)]: Hier stellen Sie Startverzeichnis, PHP, Webserver, Adressen und Ressourcen eines Services ein: Service › Einstellungen.
 - Sicherheit (siehe kunden/sicherheit) [Stand: in Umsetzung]: So schützen Sie Ihr Konto, sehen Ihre Anmeldungen und beenden Zugriffe, die Sie nicht mehr wollen.
@@ -495,7 +497,7 @@ Alle Seiten des Handbuchs nach Zielgruppe, jeweils mit einer Zeile Zusammenfassu
 - API (siehe entwickler/api) [Stand: verfügbar (Entwicklungsstand) für Anmeldung, Tokens, Listen, Aufträge, Benachrichtigungen und Webhooks]: So sprechen Sie die öffentliche REST-API an: Anmeldung, Tokens, Plan-und-Bestätigen, Listen, Fehler und Webhooks prüfen.
 - CLI `nexus` (siehe entwickler/cli) [Stand: verfügbar]: Die Kommandozeile für OpenNexus OS: anmelden, Services deployen, Logs verfolgen, Sicherungen anlegen und wiederherstellen.
 - Datenbanken (siehe entwickler/datenbanken) [Stand: verfügbar (Entwicklungsstand) für MariaDB und PostgreSQL als Service, Passwort-Erneuerung und Sicherungen mit Konsistenz]: Wie Sie eine Datenbank als eigenen Service anlegen, sie mit Ihrer Anwendung verbinden und Passwörter erneuern.
-- KI-Gateway (siehe entwickler/ki-gateway) [Stand: in Umsetzung]: Wie Sie die Ihrem Abonnement zugewiesenen KI-Modelle aus eigenen Programmen nutzen, über eine Schnittstelle im OpenAI-Format.
+- KI-Gateway (siehe entwickler/ki-gateway) [Stand: verfügbar (Entwicklungsstand)]: Wie Sie die Ihrem Abonnement zugewiesenen KI-Modelle aus eigenen Programmen nutzen, über eine Schnittstelle im OpenAI-Format.
 - Logs und Diagnose (siehe entwickler/logs-und-diagnose) [Stand: verfügbar (Entwicklungsstand) für Logs, Gesundheit und Fehlerzustände mit nächstem Schritt]: Wie Sie Logzeilen lesen, den Zustand eines Services prüfen und die Diagnose durch die KI nutzen.
 - Projekte und Umgebungen (siehe entwickler/projekte-und-umgebungen) [Stand: in Umsetzung]: Wie Ihre Anwendungen im Panel organisiert sind: Abonnement, Projekt, Umgebung und die Dienste darin.
 - Services deployen (siehe entwickler/services-deployen) [Stand: verfügbar (Entwicklungsstand) für Deployments aus Git und Images, Verlauf, Logs, Start, Stopp, Neustart und Rollback]: Wie Sie Ihre Anwendung aus Git, aus einem Dockerfile, aus Compose oder aus einem Image ausrollen, prüfen lassen und bei Bedarf zurücksetzen.
@@ -521,7 +523,7 @@ Alle Seiten des Handbuchs nach Zielgruppe, jeweils mit einer Zeile Zusammenfassu
 
 Wie die Teile von OpenNexus OS zusammenspielen: Oberfläche, API, Verwaltung, Agent, Zellen und Ereignisse.
 
-[Stand: verfügbar (Entwicklungsstand) für Control Plane, API, Agent mit Fake-Backend und die Oberfläche. Stand: geplant (Stufe 0) für Incus-Zellen, Caddy-Edge und das Basis-Image.]
+[Stand: verfügbar (Entwicklungsstand) für Control Plane, API, Agent mit Fake-Backend und die Oberfläche. Stand: auf der Test-VM erprobt für Incus-Zellen und die Caddy-Edge; das Basis-Image ist geplant (Stufe 0).]
 
 ## Worum geht es?
 
@@ -549,7 +551,7 @@ Dieser Abschnitt richtet sich an technische Admins. Er erklärt, welche Schicht 
 ┌──────────────────────────────────────────────────────────────────┐
 │  nexusd (Go) – je Node eine Instanz, einziger privilegierter     │
 │  Prozess. Keine Shell, keine freien Befehle, feste Operationen.  │
-│  Backends: fake (Entwicklung), incus und caddy (geplant)         │
+│  Backends: fake (Entwicklung), incus (Test-VM)                   │
 └───────────────┬──────────────────────────────────────────────────┘
                 │
                 ▼
@@ -635,7 +637,7 @@ Eine Sicherung ist nur so viel wert wie ihre Wiederherstellung. Deshalb gilt der
 | Art | Auslöser | Zweck |
 |---|---|---|
 | `manual` | Ein Benutzer legt sie an. | Vor einer größeren Änderung. |
-| `scheduled` | Ein Zeitplan. Noch nicht aktiv. | Regelmäßige Sicherung. |
+| `scheduled` | Ein Zeitplan aus einer Sicherungsrichtlinie. | Regelmäßige Sicherung. |
 | `pre-deploy` | Automatisch vor einem Deployment, bezogen auf den Service. | Rückfallposition für einen Rollback. |
 | `pre-restore` | Automatisch vor einer Wiederherstellung. | Der jetzige Stand bleibt erhalten. |
 
@@ -808,7 +810,7 @@ Die Oberflächen-Tests prüfen unter anderem, dass alle Sprachen dieselben Schl�
 
 Wie mehrere Server zu einem Verbund werden, wie Rollen, Platzierung und Umzug funktionieren und was Multi-Node im Ziel bedeutet.
 
-[Stand: verfügbar (Entwicklungsstand) für Beitritt, Rollen, Platzierung, Leeren und Umzug über das Fake-Backend. Replikation und automatischer Failover sind geplant (Stufe 5). Echte Zellen auf Incus sind geplant (Stufe 0).]
+[Stand: verfügbar (Entwicklungsstand) für Beitritt, Rollen, Platzierung, Leeren und Umzug über das Fake-Backend. Replikation und automatischer Failover sind geplant (Stufe 5). Echte Zellen auf Incus laufen auf der Test-VM (ein einzelner Server).]
 
 ## Worum geht es?
 
@@ -988,6 +990,7 @@ Kurz und verbindlich: Kontext → Entscheidung → Konsequenzen. Status: vorgesc
 | 0006 (siehe adr/adr-0006-frontend-vue-i18n) | Frontend Vue 3, Mehrsprachigkeit per Schlüssel | angenommen |
 | 0007 (siehe adr/adr-0007-panel-structure) | Panel-Struktur: Kunden → Abonnements → Domains + Services | angenommen |
 | 0008 (siehe adr/adr-0008-automation-engine) | Eingebaute Automatisierungen, n8n/Activepieces im Katalog | angenommen |
+| 0009 (siehe adr/adr-0009-ai-adapter) | KI-Anbieter (Claude, OpenAI, Ollama lokal/extern), Modellzuweisung an Kunden | angenommen |
 | 0010 (siehe adr/adr-0010-project-layer-fortress) | Projekt-Ebene (Zelle pro Projekt) unter dem Abonnement; Festung vor KI/Automatisierung; Fable-Prüfer | angenommen |
 | 0011 (siehe adr/adr-0011-environments-security-contracts) | Umgebung = Zelle, Store-Form, Support-Zugriff, Reauth und zweite Signatur | angenommen |
 | 0012 (siehe adr/adr-0012-billing-stripe-connector) | Abrechnung als Connector (Stripe zuerst), generischer Billing-Vertrag; Zahlungsstatus nur aus Webhook/Abgleich | angenommen |
@@ -998,15 +1001,14 @@ Kurz und verbindlich: Kontext → Entscheidung → Konsequenzen. Status: vorgesc
 | 0017 (siehe adr/adr-0017-pruefpunkt-1-entscheidungen) | Prüfpunkt 1: eigene Genehmiger-Passkeys je Node, Auto-Snapshot vor Datenvernichtung, Firewall unabhängig von nexusd | angenommen |
 | 0018 (siehe adr/adr-0018-store-editor-install-scripts) | Bearbeitbarer Store mit Installationsskripten (inkl. Nachtrag Updates) | angenommen |
 | 0019 (siehe adr/adr-0019-server-domains-temporary-addresses) | Server-Domains und temporäre Adressen: einstufig `<name>.<Server-Domain>`, Platzhalter-Eintrag und -Zertifikat, Zufallsnamen, Ablauf | angenommen |
-| 0021 (siehe adr/adr-0021-operator-roles-content-access) | Betreiberrollen (Administrator, Support, Techniker, Nur lesen, eigene) und `content.access`: Kundeninhalte ohne Support-Freigabe, jeder Zugriff protokolliert und für den Kunden sichtbar | angenommen, Prüfpunkt ausstehend |
 | 0020 (siehe adr/adr-0020-webmail-calendar) | Webmail (Roundcube, nur in `p-mail`, Anmeldung per Einmal-Token ohne Passwort), Kalender und Kontakte (Radicale), Spam- und Virenprüfung (Rspamd + ClamAV) | angenommen |
+| 0021 (siehe adr/adr-0021-operator-roles-content-access) | Betreiberrollen (Administrator, Support, Techniker, Nur lesen, eigene) und `content.access`: Kundeninhalte ohne Support-Freigabe, jeder Zugriff protokolliert und für den Kunden sichtbar | angenommen, Prüfpunkt ausstehend |
 | 0022 (siehe adr/adr-0022-control-plane-production) | Control Plane in Produktion: eigene Plattformzelle `p-panel` (Caddy, PHP-FPM, Worker, Timer), PostgreSQL in derselben Zelle (Unix-Socket, Peer), signiertes Release, Installation und Update mit Rückfall | angenommen, auf echtem Host ungetestet |
 | 0023 (siehe adr/adr-0023-ssh-gateway-reverse-proxy) | SSH/SFTP-Gateway als Reverse-Proxy: Anmeldung (Schlüssel/Passwort) in `p-ssh`, Sitzung in einem sshd der Projektzelle (nur `project`, nur Gateway-Schlüssel); kein Dateizugriff zwischen Zellen, kein chroot | angenommen, auf echtem Host ungetestet |
 | 0024 (siehe adr/adr-0024-database-local-only-external-optin) | Datenbanken nur lokal erreichbar; Fernzugriff nur mit ausdrücklicher Freigabe je Abonnement | angenommen, auf echtem Host nicht erprobt |
 | 0025 (siehe adr/adr-0025-dns-management-cloudflare) | DNS-Management mit Cloudflare-Anbieter, Vorlagen und Tunnel-Hostnamen | angenommen (Phasen 1–4 umgesetzt) |
 | 0026 (siehe adr/adr-0026-lokale-ki-plattformzelle-p-ai) | Lokale KI in der Plattformzelle `p-ai` (Ollama nie auf dem Host) | angenommen, auf echtem Host nicht erprobt |
 | 0027 (siehe adr/adr-0027-break-glass-system-terminal) | Break-glass System-Terminal: Root-Shell auf dem Host nur mit zweiter Signatur, aufgezeichnet und befristet | angenommen, auf echtem Host nicht erprobt |
-| 0009 (siehe adr/adr-0009-ai-adapter) | KI-Anbieter (Claude, OpenAI, Ollama lokal/extern), Modellzuweisung an Kunden | angenommen |
 
 Offene Produktfragen (noch keine ADR): open-decisions.md (siehe adr/open-decisions).
 
@@ -4679,7 +4681,7 @@ Wie Sie die Cloudflare-Domain Ihres Testservers als Server-Domain verbinden, ste
 
 So nehmen Sie einen weiteren Server in Ihren Verbund auf. Es braucht keinen SSH-Zugang.
 
-[Stand: verfügbar (Entwicklungsstand) für den Beitrittsablauf und die Verwaltung der Server. Echte Zellen auf dem Server sind geplant (Stufe 0). Im Entwicklungsstand arbeiten die Server mit einem Fake-Backend.]
+[Stand: verfügbar (Entwicklungsstand) für den Beitrittsablauf und die Verwaltung der Server. Auf der Test-VM laufen echte Zellen mit Incus. Der Beitritt mehrerer Server ist bisher nur gegen das Fake-Backend getestet.]
 
 ## Worum geht es?
 
@@ -5571,7 +5573,7 @@ Eine Sicherung zählt erst als verlässlich, wenn ein Restore-Test bestanden hat
 
 Wie Sie die Ihrem Abonnement zugewiesenen KI-Modelle aus eigenen Programmen nutzen, über eine Schnittstelle im OpenAI-Format.
 
-[Stand: in Umsetzung. Die Endpunkte sind im Vertrag festgelegt und im Code als Platzhalter angelegt, die noch `501 feature.not_available` antworten. Die Beispiele zeigen das Ziel.]
+[Stand: verfügbar (Entwicklungsstand). `GET /ai/v1/models` und `POST /ai/v1/chat/completions` sind umgesetzt, als OpenAI-kompatible Teilmenge (keine Werkzeugaufrufe, keine Bilder, `n > 1` nicht unterstützt). Die Anbieteranbindung ist mit gespielten Antworten getestet, noch nicht gegen einen echten Anbieter.]
 
 ## Worum geht es?
 
@@ -6400,7 +6402,7 @@ Sie haben eine Einladung erhalten, oder Sie haben ein Konto und ein Abonnement. 
 | Der Einladungslink ist abgelaufen oder ungültig. | Bitten Sie den Inhaber, eine neue Einladung zu schicken. |
 | Die Anmeldung schlägt mehrfach fehl. | Warten Sie einige Minuten. Nach mehreren Fehlversuchen wird die Anmeldung vorübergehend gebremst. |
 | Ein Menüpunkt fehlt. | Ihre Rolle hat dafür keine Berechtigung. Fragen Sie den Inhaber. |
-| Sie haben Ihr Passwort vergessen. | Nutzen Sie die Funktion zum Zurücksetzen auf der Anmeldeseite. Details folgen. |
+| Sie haben Ihr Passwort vergessen. | Nutzen Sie auf der Anmeldeseite **Passwort vergessen?**. Details: Passwort zurücksetzen (siehe kunden/passwort-zuruecksetzen). |
 
 Weitere Hilfe: Hilfe anfordern (siehe kunden/hilfe-anfordern).
 
@@ -6518,6 +6520,67 @@ Eine schnelle Einschätzung bekommen Sie auch auf der Log-Seite eines Services (
 | Der Anbieter ist nicht erreichbar | Der Dienst antwortet nicht. | Versuchen Sie es später erneut oder wählen Sie ein anderes Modell. |
 
 Für Betreiber: KI verwalten (siehe admin/ki-verwalten).
+
+# Seite: kunden/passwort-zuruecksetzen (Quelle: docs/handbuch/kunden/passwort-zuruecksetzen.md; Zielgruppe: kunden)
+
+## Passwort zurücksetzen und Passwort-Links
+
+So setzen Sie ein neues Passwort, wenn Sie das alte vergessen haben, oder wie Sie es über einen Einmal-Link einrichten, den ein Inhaber oder der Betreiber schickt.
+
+[Stand: verfügbar (Entwicklungsstand). Die Abläufe sind getestet. Ob die E-Mail bei Ihnen ankommt, hängt davon ab, dass der Mail-Versand des Servers eingerichtet ist.]
+
+## Worum geht es?
+
+Es gibt zwei Wege zu einem neuen Passwort:
+
+- **Passwort vergessen:** Sie fordern selbst einen Link an. Er geht an die Adresse, mit der Sie sich anmelden.
+- **Passwort-Link:** Ein Inhaber Ihres Kundenkontos oder der Betreiber schickt Ihnen einen Link, zum Beispiel für eine Einladung. Er kommt per E-Mail oder wird Ihnen auf einem anderen Weg weitergegeben.
+
+Beide Links funktionieren nur einmal und laufen ab. Mit dem neuen Passwort enden alle bisherigen Anmeldungen dieses Kontos. Ein Passkey ist danach optional.
+
+## Schritt für Schritt: Passwort vergessen
+
+1. Öffnen Sie die Anmeldeseite und klicken Sie auf **Passwort vergessen?**.
+2. Geben Sie die Adresse ein, mit der Sie sich anmelden. Klicken Sie auf **Link senden**.
+3. Die Seite bestätigt den Versand immer gleich, auch wenn die Adresse bei uns nicht bekannt ist. Das schützt vor Ausforschung. Schauen Sie auch im Spam-Ordner nach.
+4. Öffnen Sie den Link aus der E-Mail. Er gilt **1 Stunde** und nur einmal.
+5. Unter **Neues Passwort festlegen** tragen Sie Ihren Namen ein, dann das neue Passwort zweimal. Es braucht mindestens 12 Zeichen. Ein langer Satz ist meist besser als eine kurze Zeichenmischung.
+6. Mit **Passwort speichern und anmelden** sind Sie angemeldet. Anschließend können Sie einen Passkey einrichten oder mit **Später, weiter zum Panel** fortfahren.
+
+## Schritt für Schritt: Passwort-Link erhalten
+
+1. Öffnen Sie den Link, den Sie bekommen haben. Die Seite zeigt Ihre Adresse als Konto an.
+2. Falls es Ihre erste Einladung ist, lautet der Titel **Willkommen: Passwort festlegen**. Sonst **Neues Passwort festlegen**.
+3. Legen Sie das Passwort fest wie oben in Schritt 5 und 6.
+
+Ein Link gilt nur für die Zeit, die der Absender gewählt hat. Die Spanne reicht von 1 Stunde bis 14 Tagen; für eine Einladung sind 3 Tage üblich.
+
+## Wer kann einen Passwort-Link schicken?
+
+| Wer | Was |
+|---|---|
+| Inhaber Ihres Kunden | Schickt einen Link an Benutzer des Kunden: **Kunden › Benutzer**, Person öffnen, **Passwort-Link**, dann **Per E-Mail senden** oder **Link kopieren**. |
+| Betreiber | Schickt einen Link an Kunden und Teammitglieder, wenn der Inhaber das nicht selbst tun kann. Für Betreiberkonten gibt es den Link nur im Betreiber-Team. |
+
+Ein neuer Link macht alle älteren Links dieser Person ungültig. Der Vorgang steht im Protokoll, und Sie als Kunde sehen ihn dort ebenfalls.
+
+## Gut zu wissen
+
+- Der Link wird nur einmal angezeigt und nur als Prüfsumme gespeichert. Wenn Sie ihn nicht mehr finden, fordern Sie einen neuen an.
+- Wer den Link öffnet, legt das Passwort fest. Der Absender sieht das Passwort nie.
+- Ist für Ihr Konto ein zweiter Faktor eingerichtet, brauchen Sie ihn bei der Anmeldung mit dem neuen Passwort.
+- Mit einem Passkey melden Sie sich später ohne Passwort an. Den richten Sie in den Sicherheitseinstellungen ein, auch nachträglich.
+- Betreiber können die Kundensicht mit **Als Kunde ansehen** prüfen, ohne Ihr Passwort zu brauchen.
+
+## Wenn etwas nicht klappt
+
+| Meldung | Ursache | Nächster Schritt |
+|---|---|---|
+| **Dieser Link gilt nicht mehr** | Der Link ist abgelaufen, schon benutzt oder durch einen neueren ersetzt. | Fordern Sie auf der Anmeldeseite mit **Passwort vergessen?** einen neuen Link an oder bitten Sie den Absender darum. |
+| Keine E-Mail angekommen | Spam-Filter, falsche Adresse oder kein Mail-Versand eingerichtet. | Prüfen Sie den Spam-Ordner und die Adresse. Ist der Versand nicht eingerichtet, bekommen Sie den Link vom Absender kopiert. |
+| Der Link ist ungültig | Der Link wurde beim Kopieren abgeschnitten oder unvollständig eingefügt. | Öffnen Sie den Link direkt aus der E-Mail oder fordern Sie einen neuen an. |
+
+Für Betreiber: Kunden und Abonnements (siehe admin/kunden-und-abonnements) beschreibt, wie Sie Passwort-Links senden.
 
 # Seite: kunden/rechnungen-und-zahlung (Quelle: docs/handbuch/kunden/rechnungen-und-zahlung.md; Zielgruppe: kunden)
 
@@ -6716,7 +6779,7 @@ Eine Sicherung ist eine Kopie Ihrer Daten zu einem bestimmten Zeitpunkt. Sie hil
 | Art | Wann entsteht sie |
 |---|---|
 | **Manuell** | Wenn Sie eine anlegen. |
-| **Geplant** | Automatisch nach einem Zeitplan. Die zeitgesteuerten Sicherungen sind noch nicht aktiv. Details folgen. |
+| **Geplant** | Automatisch nach einem Zeitplan, den der Betreiber über eine Sicherungsrichtlinie festlegt. Ob und wann das bei Ihnen läuft, zeigt Ihnen die Sicherungsliste. |
 | **Vor einem Deployment** | Automatisch, bevor eine neue Version eines Services ausgerollt wird. Sie dient als Rückfallposition. |
 | **Vor einer Wiederherstellung** | Automatisch, bevor ein früherer Stand zurückgespielt wird. So geht der aktuelle Stand nicht verloren. |
 

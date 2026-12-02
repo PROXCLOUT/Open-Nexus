@@ -10,7 +10,7 @@ Kurze Antworten auf die Fragen, die am häufigsten gestellt werden. Für Details
 Ein offenes Betriebssystem-Image für Hosting. Es vereint eine Hosting-Verwaltung für Kunden und Abonnements, Git- und Container-Dienste, Automatisierungen und KI in einem Panel. Siehe [Glossar](glossar.md).
 
 **Ist es fertig?**
-Nein. Der Entwicklungsstand zeigt den Kern: Kunden, Abonnements, Services, Domains, Sicherungen und Server. Das installierbare Image, echte Zellen und viele Schutzfunktionen sind in Arbeit oder geplant. Der [Stand auf der Startseite](README.md#was-heute-tatsächlich-läuft) listet alles.
+Nein. Der Entwicklungsstand zeigt den Kern: Kunden, Abonnements, Services, Domains, Sicherungen und Server. Das installierbare Image ist geplant. Echte Zellen laufen auf der Test-VM, viele Schutzfunktionen sind in Arbeit oder nur gegen simulierte Dienste getestet. Der [Stand auf der Startseite](README.md#was-heute-tatsächlich-läuft) listet alles.
 
 **Kann ich es produktiv einsetzen?**
 Nicht heute. Der Entwicklungsstack nutzt ein Fake-Backend für Zellen. Für den produktiven Einsatz fehlen Image, Zellen und Teile der Festung.

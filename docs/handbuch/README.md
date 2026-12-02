@@ -27,18 +27,19 @@ Die Stufen 0 bis 5 stammen aus dem [Gesamtkonzept](../vision/gesamtkonzept-vollt
 | Domains mit Eigentumsnachweis, Sicherungen und Restore-Test | verfügbar (Entwicklungsstand) |
 | Server (Nodes) verbinden, Leeren, Umzug zwischen Nodes | verfügbar (Entwicklungsstand), nur mit dem Fake-Backend |
 | Benachrichtigungen per E-Mail und Webhook, Ruhezeiten | verfügbar (Entwicklungsstand) |
-| Anmeldung mit Passwort, API-Tokens, CLI | verfügbar (Entwicklungsstand) |
-| Projekte und Umgebungen (Produktion, Staging, Vorschau) | in Umsetzung |
+| Anmeldung mit Passwort, Passwort-Links und „Passwort vergessen“, API-Tokens, CLI | verfügbar (Entwicklungsstand) |
+| Projekte und Umgebungen (Produktion, Staging, Vorschau) | verfügbar (Entwicklungsstand), teils auf der Test-VM geprüft |
 | Sicherheitszentrale, Befunde, Quarantäne, Support-Zugriff | in Umsetzung |
 | MFA, Passkeys, Sitzungsverwaltung | in Umsetzung |
-| KI (Anbieter, Modelle, Gateway, Assistent) | in Umsetzung |
+| KI (Anbieter, Modelle, Gateway, Assistent mit Chats und @-Erwähnungen) | verfügbar (Entwicklungsstand); Anbieteranbindung nur mit gespielten Antworten getestet |
+| Einzelbetrieb, System-Terminal, Löschrichtlinie, Monitoring, Sammelaktionen | verfügbar (Entwicklungsstand, gegen das Fake-Backend) |
 | Automatisierungen und Freigaben | in Umsetzung |
 | Store und Erweiterungen | in Umsetzung |
 | Software-Updates im Panel, Wartungsfenster | in Umsetzung |
-| Abrechnung mit Stripe | in Umsetzung |
+| Abrechnung mit Stripe | umgesetzt, bisher nur gegen simuliertes Stripe getestet |
 | Installierbares Basis-Image (ISO, Cloud-Image, Rescue-Installer) | geplant (Stufe 0) |
-| Echte Zellen mit Incus und ZFS | geplant (Stufe 0) |
-| Mail und DNS | geplant (Stufe 3) |
+| Echte Zellen mit Incus und ZFS | auf der Test-VM erprobt; ZFS geplant (Stufe 0) |
+| Mail und DNS | in Umsetzung (Stufe 3): Mail mit Smarthost und Webmail auf der Test-VM geprüft, Cloudflare-DNS noch nicht auf dem Server verifiziert |
 | Connectoren (Clientportal, Invoice Ninja, Nextcloud, Plane) | geplant (Stufe 4) |
 | Multi-Node-Betrieb mit Replikation und Failover | geplant (Stufe 5) |
 

@@ -13,7 +13,7 @@ Eine Sicherung ist eine Kopie Ihrer Daten zu einem bestimmten Zeitpunkt. Sie hil
 | Art | Wann entsteht sie |
 |---|---|
 | **Manuell** | Wenn Sie eine anlegen. |
-| **Geplant** | Automatisch nach einem Zeitplan. Die zeitgesteuerten Sicherungen sind noch nicht aktiv. Details folgen. |
+| **Geplant** | Automatisch nach einem Zeitplan, den der Betreiber über eine Sicherungsrichtlinie festlegt. Ob und wann das bei Ihnen läuft, zeigt Ihnen die Sicherungsliste. |
 | **Vor einem Deployment** | Automatisch, bevor eine neue Version eines Services ausgerollt wird. Sie dient als Rückfallposition. |
 | **Vor einer Wiederherstellung** | Automatisch, bevor ein früherer Stand zurückgespielt wird. So geht der aktuelle Stand nicht verloren. |
 

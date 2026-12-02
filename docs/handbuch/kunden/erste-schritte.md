@@ -32,6 +32,6 @@ Sie haben eine Einladung erhalten, oder Sie haben ein Konto und ein Abonnement. 
 | Der Einladungslink ist abgelaufen oder ungültig. | Bitten Sie den Inhaber, eine neue Einladung zu schicken. |
 | Die Anmeldung schlägt mehrfach fehl. | Warten Sie einige Minuten. Nach mehreren Fehlversuchen wird die Anmeldung vorübergehend gebremst. |
 | Ein Menüpunkt fehlt. | Ihre Rolle hat dafür keine Berechtigung. Fragen Sie den Inhaber. |
-| Sie haben Ihr Passwort vergessen. | Nutzen Sie die Funktion zum Zurücksetzen auf der Anmeldeseite. Details folgen. |
+| Sie haben Ihr Passwort vergessen. | Nutzen Sie auf der Anmeldeseite **Passwort vergessen?**. Details: [Passwort zurücksetzen](passwort-zuruecksetzen.md). |
 
 Weitere Hilfe: [Hilfe anfordern](hilfe-anfordern.md).

@@ -2,7 +2,7 @@
 
 So nehmen Sie einen weiteren Server in Ihren Verbund auf. Es braucht keinen SSH-Zugang.
 
-> Stand: verfügbar (Entwicklungsstand) für den Beitrittsablauf und die Verwaltung der Server. Echte Zellen auf dem Server sind geplant (Stufe 0). Im Entwicklungsstand arbeiten die Server mit einem Fake-Backend.
+> Stand: verfügbar (Entwicklungsstand) für den Beitrittsablauf und die Verwaltung der Server. Auf der Test-VM laufen echte Zellen mit Incus. Der Beitritt mehrerer Server ist bisher nur gegen das Fake-Backend getestet.
 
 ## Worum geht es?
 

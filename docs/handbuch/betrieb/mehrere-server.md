@@ -2,7 +2,7 @@
 
 Wie mehrere Server zu einem Verbund werden, wie Rollen, Platzierung und Umzug funktionieren und was Multi-Node im Ziel bedeutet.
 
-> Stand: verfügbar (Entwicklungsstand) für Beitritt, Rollen, Platzierung, Leeren und Umzug über das Fake-Backend. Replikation und automatischer Failover sind geplant (Stufe 5). Echte Zellen auf Incus sind geplant (Stufe 0).
+> Stand: verfügbar (Entwicklungsstand) für Beitritt, Rollen, Platzierung, Leeren und Umzug über das Fake-Backend. Replikation und automatischer Failover sind geplant (Stufe 5). Echte Zellen auf Incus laufen auf der Test-VM (ein einzelner Server).
 
 ## Worum geht es?
 

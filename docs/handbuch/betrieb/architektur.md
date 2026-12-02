@@ -2,7 +2,7 @@
 
 Wie die Teile von OpenNexus OS zusammenspielen: Oberfläche, API, Verwaltung, Agent, Zellen und Ereignisse.
 
-> Stand: verfügbar (Entwicklungsstand) für Control Plane, API, Agent mit Fake-Backend und die Oberfläche. Stand: geplant (Stufe 0) für Incus-Zellen, Caddy-Edge und das Basis-Image.
+> Stand: verfügbar (Entwicklungsstand) für Control Plane, API, Agent mit Fake-Backend und die Oberfläche. Stand: auf der Test-VM erprobt für Incus-Zellen und die Caddy-Edge; das Basis-Image ist geplant (Stufe 0).
 
 ## Worum geht es?
 
@@ -30,7 +30,7 @@ Dieser Abschnitt richtet sich an technische Admins. Er erklärt, welche Schicht 
 ┌──────────────────────────────────────────────────────────────────┐
 │  nexusd (Go) – je Node eine Instanz, einziger privilegierter     │
 │  Prozess. Keine Shell, keine freien Befehle, feste Operationen.  │
-│  Backends: fake (Entwicklung), incus und caddy (geplant)         │
+│  Backends: fake (Entwicklung), incus (Test-VM)                   │
 └───────────────┬──────────────────────────────────────────────────┘
                 │
                 ▼
