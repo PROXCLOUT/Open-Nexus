@@ -1,10 +1,10 @@
 # Feature-Status OpenNexus OS
 
-> Erzeugt am 2026-11-30 aus dem Stand von `main` mit `node scripts/feature-status.mjs`. Nicht von Hand ändern: Die Tabellen kommen aus dem Code (Vertrag, Control-Plane-Routen, PHPUnit-Tests, nexusd-Backends, UI-Router, CLI-README). Nur die Testlauf-Zeilen werden nach einem Lauf im Skript nachgetragen.
+> Erzeugt am 2026-12-02 aus dem Stand von `main` mit `node scripts/feature-status.mjs`. Nicht von Hand ändern: Die Tabellen kommen aus dem Code (Vertrag, Control-Plane-Routen, PHPUnit-Tests, nexusd-Backends, UI-Router, CLI-README). Nur die Testlauf-Zeilen werden nach einem Lauf im Skript nachgetragen.
 
 ## Kurzfazit
 
-**Stand 2026-11-25: Ein echter Host läuft, der Kernpfad ist dort einmal durchlaufen.** Seit 24./25. November gibt es einen echten Server: Debian 13 mit Incus, nexusd als systemd-Dienst, Cloudflare Tunnel, Panel unter panel.pipercode.dev. Auf diesem Host verifiziert sind (Abnahmeprotokoll `docs/qualitaet/host-e2e-2026-11-25.md`): Host-Setup, die Edge-Zelle `p-edge` mit Caddy, der Cloudflare Tunnel, die Server-Domain `pipercode.dev` mit automatisch ausgestellten temporären Adressen, Projektzellen, Website-Deploys (statisch, PHP) mit Startverzeichnis und Standardseite, MariaDB inkl. Passwortwechsel, die Contao-Vorlage, Dateimanager (auch binär), Web-Terminal über den Relay-Dienst, Cron, Snapshots anlegen/wiederherstellen, `metrics.sample` und das Signatur-Update in `p-scan`. **Noch rot auf dem Host:** SSH/SFTP (Gateway neu gebaut, ADR-0023, wartet auf Installation), PostgreSQL/Adminer und die phpMyAdmin-Anmeldung (Fix wartet auf Installation). **Noch nicht auf dem Host:** Mail-Zelle und Webmail, PowerDNS, externe Backups (restic), WAF/Coraza, WordPress, Panel-Produktionsinstallation `p-panel`, OS-Image.
+**Stand 2026-11-29 (aktueller Zustand des Testservers: docs/status.md): Ein echter Host läuft, der Kernpfad ist dort durchlaufen.** Seit 24./25. November gibt es einen echten Server: Debian 13 mit Incus, nexusd als systemd-Dienst, Cloudflare Tunnel, Panel unter panel.pipercode.dev. Auf diesem Host verifiziert sind (Abnahmeprotokoll `docs/qualitaet/host-e2e-2026-11-25.md`): Host-Setup, die Edge-Zelle `p-edge` mit Caddy, der Cloudflare Tunnel, die Server-Domain `pipercode.dev` mit automatisch ausgestellten temporären Adressen, Projektzellen, Website-Deploys (statisch, PHP) mit Startverzeichnis und Standardseite, MariaDB inkl. Passwortwechsel, die Contao-Vorlage, Dateimanager (auch binär), Web-Terminal über den Relay-Dienst, Cron, Snapshots anlegen/wiederherstellen, `metrics.sample` und das Signatur-Update in `p-scan`. **Noch rot auf dem Host:** SSH/SFTP (Gateway neu gebaut, ADR-0023, wartet auf Installation), PostgreSQL/Adminer und die phpMyAdmin-Anmeldung (Fix wartet auf Installation). **Noch nicht auf dem Host:** Mail-Zelle und Webmail, PowerDNS, externe Backups (restic), WAF/Coraza, WordPress, Panel-Produktionsinstallation `p-panel`, OS-Image.
 
 Alles andere läuft weiterhin nur gegen das *Fake*-Backend von nexusd oder gegen den nachgebauten Incus-Mock. Der Dichte-Test mit 100 Zellen steht aus; es gibt keine Messung unter Last. Beim Host-Lauf gefundene und behobene Fehler (Auswahl): `br_netfilter` für die Adressfilter der Zellen; Caddy-Konfiguration nach `--resume`; Caddy-Admin-Socket nach nexusd-Neustart (`RuntimeDirectoryPreserve`); Schutzroute bei leerer Routenliste (Caddy 2.6); Tunnel-Ziel 127.0.0.1:18080; DNS-Abfragen von cloudflared an die Resolver des Hosts; CNAME-Ziel `<Tunnel-ID>.cfargotunnel.com`; cloudflared-Neustart ohne Warten; Server-Domains hinter dem Tunnel ohne Edge-Zertifikat.
 
@@ -12,25 +12,25 @@ Alles andere läuft weiterhin nur gegen das *Fake*-Backend von nexusd oder gegen
 
 | Kennzahl | Wert |
 |---|---|
-| Operationen im API-Vertrag (`contracts/openapi.yaml`) | **698** |
-| davon umgesetzt in der Control Plane (nicht 501) | **689** (99 %) |
-| davon getestet (PHPUnit fragt den Pfad an) | **681** (99 % der umgesetzten) |
+| Operationen im API-Vertrag (`contracts/openapi.yaml`) | **705** |
+| davon umgesetzt in der Control Plane (nicht 501) | **701** (99 %) |
+| davon getestet (PHPUnit fragt den Pfad an) | **692** (99 % der umgesetzten) |
 | davon mit echter nexusd getestet (`RealNexusdTest`, nexusd mit Fake-Backend als echter Prozess) | **17** |
 | im Vertrag geplant, antwortet 501 `feature.not_available` | **4** |
 | nexusd-Operationen im Vertrag / im Code | 146 / 143 |
-| UI-Seiten (Routen) / davon mit echten Daten / nur Platzhalter oder Demo | 46 / 40 / 3 |
+| UI-Seiten (Routen) / davon mit echten Daten / nur Platzhalter oder Demo | 47 / 41 / 3 |
 | CLI-Befehle (README) / davon gegen den aktuellen Vertrag auflösbar | 92 / 89 |
 
-Testläufe auf `main` (2026-11-25):
+Testläufe auf `main` (2026-11-29):
 
 | Suite | Aufruf | Ergebnis |
 |---|---|---|
-| Control Plane (PHPUnit) | `bin/phpunit` | 699 Tests, 15873 Assertions grün (Laufzeit ca. 41 min) |
-| UI (Vitest) | `npx vitest run` | 402 Tests grün (41 Testdateien) |
-| nexusd (Go) | `make test` | go vet ohne Befund, 16 Pakete mit Tests grün |
+| Control Plane (PHPUnit) | `bin/phpunit` | 1069 Tests (Lauf 2026-11-29, ca. 59 min; ein damals roter Test ist seither behoben) |
+| UI (Vitest) | `npx vitest run` | 655 Tests grün (Lauf 2026-11-29) |
+| nexusd (Go) | `make -C components/nexusd test` | go vet ohne Befund, Tests grün (Lauf 2026-11-29) |
 | CLI (Go) | `make test` | go vet + 58 Go-Tests grün (inkl. Vertragsprüfung; Lauf 2026-11-24) |
 
-Statisch gezählte Testfälle im Quelltext: Control Plane 1023 Testmethoden, nexusd 687 Go-Tests/Fuzz-Ziele, UI 615 `it/test`-Blöcke, CLI 58 Go-Tests.
+Statisch gezählte Testfälle im Quelltext: Control Plane 1062 Testmethoden, nexusd 687 Go-Tests/Fuzz-Ziele, UI 633 `it/test`-Blöcke, CLI 58 Go-Tests.
 
 **Wie „getestet“ gezählt wird:** Eine Operation gilt als getestet, wenn ein PHPUnit-Test (außer `ContractTest`) ihren Pfad mit passender Methode anfragt. Tests, die nur die 501-Antwort prüfen, zählen nicht, weil 501-Operationen ohnehin nicht als umgesetzt gelten. Das Skript erkennt Pfade aus `api(...)`-Aufrufen inklusive zusammengesetzter Pfade; dynamisch aufgebaute Pfade können übersehen werden (dann wird eher zu wenig als zu viel gezählt). „Getestet“ heißt: der Pfad wird angesprochen und seine Antwort geprüft, nicht, dass jeder Fehlerfall abgedeckt ist.
 
@@ -50,9 +50,9 @@ Die Spalte „Ebenen“ nennt je Ebene den Stand: **API** = umgesetzte von allen
 
 | Bereich / Feature | Status | Ebenen (API · UI · nexusd · CLI) | Hinweis |
 |---|---|---|---|
-| Anmeldung, MFA, Passkeys, Sitzungen, Tokens | ✅ umgesetzt + getestet | API 31/31 · UI ✓ (19) · nexusd – · CLI ✓ (7) | 31 von 31 umgesetzten Operationen getestet; 1 mit echter nexusd (Fake-Backend) |
+| Anmeldung, MFA, Passkeys, Sitzungen, Tokens | ✅ umgesetzt + getestet | API 34/34 · UI ✓ (22) · nexusd – · CLI ✓ (7) | 33 von 34 umgesetzten Operationen getestet; 1 mit echter nexusd (Fake-Backend) |
 | Grundlagen: Übersicht, Suche, Jobs, Benachrichtigungen, Hilfeanfragen | ✅ umgesetzt + getestet | API 14/14 · UI ✓ (9) · nexusd – · CLI ✓ (7) | 14 von 14 umgesetzten Operationen getestet; 2 mit echter nexusd (Fake-Backend) |
-| Kunden & Abonnements (inkl. Servicepläne) | ✅ umgesetzt + getestet | API 33/33 · UI ✓ (29) · nexusd – · CLI ✓ (9) | 33 von 33 umgesetzten Operationen getestet; 1 mit echter nexusd (Fake-Backend) |
+| Kunden & Abonnements (inkl. Servicepläne) | ✅ umgesetzt + getestet | API 36/36 · UI ✓ (32) · nexusd – · CLI ✓ (9) | 36 von 36 umgesetzten Operationen getestet; 1 mit echter nexusd (Fake-Backend) |
 | Projekte & Umgebungen | 🧪 simuliert, teils auf echtem Host geprüft | API 28/28 · UI ✓ (28) · nexusd cell.*, route.* · CLI ✓ (11) | 26 von 28 umgesetzten Operationen getestet; 6 mit echter nexusd (Fake-Backend); auf echtem Host geprüft: Projektzellen angelegt, Startverzeichnis, Standardseite bei leerer Website, Snapshots anlegen/wiederherstellen |
 | Services & Deployments (Websites, Apps, Datenbanken) | 🧪 simuliert, teils auf echtem Host geprüft | API 28/28 · UI ✓ (23) · nexusd workload.*, database.*, build.run, compose.check · CLI ✓ (13) | 27 von 28 umgesetzten Operationen getestet; 4 mit echter nexusd (Fake-Backend); auf echtem Host geprüft: Website-Deploys (statisch, PHP), MariaDB inkl. Passwortwechsel, Contao-Vorlage installiert und erreichbar |
 | Domains | 🧪 simuliert, teils auf echtem Host geprüft | API 9/9 · UI ✓ (9) · nexusd route.*, ingress.tunnel.*, edge.route.set · CLI ✓ (7) | 9 von 9 umgesetzten Operationen getestet; auf echtem Host geprüft: Cloudflare Tunnel, Edge-Route (p-edge), Server-Domain pipercode.dev, temporäre Adressen automatisch |
@@ -80,7 +80,7 @@ Die Spalte „Ebenen“ nennt je Ebene den Stand: **API** = umgesetzte von allen
 | Webhooks (ausgehend/eingehend) | ✅ umgesetzt + getestet | API 7/7 · UI ✓ (6) · nexusd – · CLI – | 7 von 7 umgesetzten Operationen getestet |
 | Metriken (Verlauf, live) | 🧪 simuliert, teils auf echtem Host geprüft | API 5/5 · UI ✓ (1) · nexusd metrics.sample · CLI – | 5 von 5 umgesetzten Operationen getestet; auf echtem Host geprüft: metrics.sample |
 | Monitoring & Alarmierung | 🧪 nur simuliert (Fake-Backend) | API 23/23 · UI ✓ (1) · nexusd – · CLI – | 23 von 23 umgesetzten Operationen getestet |
-| KI & Assistent (Anbieter, Zuweisung, Gateway, Diagnose) | ✅ umgesetzt + getestet | API 32/32 · UI ✓ (13) · nexusd – · CLI – | 32 von 32 umgesetzten Operationen getestet |
+| KI & Assistent (Anbieter, Zuweisung, Gateway, Diagnose) | ✅ umgesetzt + getestet | API 37/37 · UI ✓ (13) · nexusd – · CLI – | 37 von 37 umgesetzten Operationen getestet |
 | Automatisierungen & Freigaben | ✅ umgesetzt + getestet | API 18/18 · UI ✓ (17) · nexusd – · CLI – | 18 von 18 umgesetzten Operationen getestet |
 | Store & Erweiterungen (App-Vorlagen) | 🧪 nur simuliert (Fake-Backend) | API 9/9 · UI ✓ (8) · nexusd workload.deploy (catalog) · CLI ✓ (3) | 9 von 9 umgesetzten Operationen getestet |
 | Erweiterungsbibliothek (Pakete npm/apt, Quellen) | 🧪 nur simuliert (Fake-Backend) | API 12/12 · UI – · nexusd package.* (nur Vertrag) · CLI – | 12 von 12 umgesetzten Operationen getestet |
@@ -101,12 +101,12 @@ Weitere Bereiche ohne eigene API-Operationen:
 Aus den Zahlen abgeleitet; Reihenfolge nach Gewicht für den Weg zum ersten echten Einsatz.
 
 1. Nur die im Kurzfazit genannten Pfade sind auf dem echten Host gelaufen. Im Incus-Backend sind 129 nexusd-Operationen umgesetzt, 10 Stub und 3 nur im Vertrag; der Rest ist nur gegen Fake oder Incus-Mock getestet.
-2. 4 von 698 API-Operationen (1 %) antworten noch 501 (Selbstregistrierung, Beta, Backlog B1).
+2. 4 von 705 API-Operationen (1 %) antworten noch 501 (Selbstregistrierung, Beta, Backlog B1).
 3. Bereiche ohne eine einzige umgesetzte Operation: keine.
 4. OS-Image (Debian 13, mkosi, A/B-Updates) ist im Repo, aber auf dem Host nicht als Update- und Rollback-Lauf dokumentiert; dm-verity ist nicht umgesetzt (Stufe 0 der Roadmap).
 5. Mail (Stufe 3): Postfächer, Queue und Spam sind nur im Vertrag bzw. gegen Fake getestet (52 von 52 umgesetzte Operationen getestet). DNS (43 von 43) und Zertifikate sind umgesetzt, auf dem Host nicht verifiziert.
 6. Sicherheitsstack: Einbruchsabwehr 14 von 14 Operationen getestet, WordPress 11 von 11. Auf dem Host nur das Signatur-Update in p-scan geprüft.
-7. KI (32 von 32 getestet) und Automatisierungen (18 von 18 getestet) sind umgesetzt; auf dem Host nicht geprüft.
+7. KI (37 von 37 getestet) und Automatisierungen (18 von 18 getestet) sind umgesetzt; auf dem Host nicht geprüft.
 8. Dateimanager, Web-Terminal und SSH sind umgesetzt und gegen Fake oder Incus-Mock getestet; Laufzeiten (`runtime.install`) und Paketverwaltung (`package.*`) nur im Vertrag.
 9. MCP-Server, Terraform-Provider und `nexus.yaml` fehlen (die CLI selbst passt zum aktuellen Vertrag).
 10. Plesk-Importer, Fachsystem-Connectoren, VMs/GPU, Multi-Node-Failover, KI Ebene C: nur Roadmap; 12 offene Grundsatzentscheidungen (z. B. Rechtsform, Name, Budget).
@@ -208,7 +208,7 @@ Alle ADRs sind Entscheidungen, keine Umsetzungsnachweise. Welche Teile umgesetzt
 
 Spalten: **Impl.** ✓ = umgesetzt (nicht 501), 501 = Platzhalter, ? = nicht geroutet; **Test** ✓ = PHPUnit fragt den Pfad an; **Echt** ✓ = in `RealNexusdTest`; **UI** ✓ = eine UI-Seite ruft sie auf; **CLI** ✓ = ein CLI-Befehl ruft sie auf.
 
-Achtung: 32 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhpSettings, setPhpVersionEnabled, listPhpPlanPolicies, setPhpPlanPolicy, checkPhpSecurity, upgradePhpServices, applyPhpDefaults, getServicePhp, updateServicePhp, upgradeServicePhp, listStoreUpdates, listStoreItems, createStoreItem, getStoreItemAdmin, updateStoreItem, deleteStoreItem, publishStoreItem, disableStoreItem, enableStoreItem, listStoreItemVersions, getStoreItemVersion, testRunStoreItem, listStoreItemInstallations, checkStoreScripts, listOperatorCapabilities, listOperatorRoles, createOperatorRole, updateOperatorRole, deleteOperatorRole, listOperators, assignOperatorRole).
+Achtung: 33 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhpSettings, setPhpVersionEnabled, listPhpPlanPolicies, setPhpPlanPolicy, checkPhpSecurity, upgradePhpServices, applyPhpDefaults, getServicePhp, updateServicePhp, upgradeServicePhp, listStoreUpdates, listStoreItems, createStoreItem, getStoreItemAdmin, updateStoreItem, deleteStoreItem, publishStoreItem, disableStoreItem, enableStoreItem, listStoreItemVersions, getStoreItemVersion, testRunStoreItem, listStoreItemInstallations, checkStoreScripts, listOperatorCapabilities, listOperatorRoles, createOperatorRole, updateOperatorRole, deleteOperatorRole, listOperators, createOperatorPasswordLink, assignOperatorRole).
 
 ### Anmeldung, MFA, Passkeys, Sitzungen, Tokens
 
@@ -218,7 +218,10 @@ Achtung: 32 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 | `verifyMfa` | POST `/api/v1/auth/mfa/verify` | public | ✓ | ✓ | – | – | ✓ | MFA-Challenge beantworten |
 | `getPasskeyLoginOptions` | POST `/api/v1/auth/passkey/options` | public | ✓ | ✓ | – | ✓ | – | WebAuthn-Optionen für die Anmeldung mit Passkey |
 | `verifyPasskeyLogin` | POST `/api/v1/auth/passkey/verify` | public | ✓ | ✓ | – | – | – | Mit Passkey anmelden |
-| `acceptInvitation` | POST `/api/v1/auth/accept-invitation` | public | ✓ | ✓ | – | – | – | Einladung annehmen (Passwort setzen) |
+| `acceptInvitation` | POST `/api/v1/auth/accept-invitation` | public | ✓ | – | – | – | – | Einladung annehmen (Passwort setzen) |
+| `checkPasswordLink` | POST `/api/v1/auth/set-password/check` | public | ✓ | ✓ | – | ✓ | – | Link zum Passwort-Setzen ansehen (ohne ihn zu verbrauchen) |
+| `setPassword` | POST `/api/v1/auth/set-password` | public | ✓ | ✓ | – | ✓ | – | Passwort mit einem Einmal-Link setzen und anmelden |
+| `requestPasswordReset` | POST `/api/v1/auth/password-reset` | public | ✓ | ✓ | – | ✓ | – | Passwort vergessen: Link per E-Mail anfordern |
 | `logout` | POST `/api/v1/auth/logout` | authenticated | ✓ | ✓ | – | – | ✓ | Abmelden, aktuelles Token widerrufen |
 | `reauth` | POST `/api/v1/auth/reauth` | authenticated | ✓ | ✓ | – | – | – | Erneut bestätigen (für sensible Aktionen) |
 | `getReauthPasskeyOptions` | POST `/api/v1/auth/reauth/passkey-options` | authenticated | ✓ | ✓ | – | – | – | WebAuthn-Optionen für die erneute Bestätigung |
@@ -278,7 +281,9 @@ Achtung: 32 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 | `resumeCustomer` | POST `/api/v1/customers/{customerId}/resume` | customer.suspend | ✓ | ✓ | – | ✓ | – | Kunden entsperren (Plan, dann bestätigen) |
 | `listCustomerUsers` | GET `/api/v1/customers/{customerId}/users` | customer.users.manage | ✓ | ✓ | – | ✓ | – | Benutzer des Kunden auflisten |
 | `inviteCustomerUser` | POST `/api/v1/customers/{customerId}/users` | customer.users.manage | ✓ | ✓ | – | ✓ | – | Benutzer einladen |
-| `updateCustomerUser` | PATCH `/api/v1/customers/{customerId}/users/{userId}` | customer.users.manage | ✓ | ✓ | – | ✓ | – | Rolle eines Kundenbenutzers ändern |
+| `createCustomerUserPasswordLink` | POST `/api/v1/customers/{customerId}/users/{userId}/password-link` | customer.users.manage | ✓ | ✓ | – | ✓ | – | Passwort-Link für einen Kundenbenutzer senden oder kopieren |
+| `getCustomerUser` | GET `/api/v1/customers/{customerId}/users/{userId}` | customer.users.manage | ✓ | ✓ | – | ✓ | – | Einen Kundenbenutzer ansehen (Rolle, Status, zweiter Faktor, letzte Anmeldung) |
+| `updateCustomerUser` | PATCH `/api/v1/customers/{customerId}/users/{userId}` | customer.users.manage | ✓ | ✓ | – | ✓ | – | Kundenbenutzer ändern: Rolle, Name, deaktivieren / reaktivieren |
 | `removeCustomerUser` | DELETE `/api/v1/customers/{customerId}/users/{userId}` | customer.users.manage | ✓ | ✓ | – | ✓ | – | Benutzer vom Kunden entfernen (Plan, dann bestätigen) |
 | `listPlans` | GET `/api/v1/plans` | serviceplan.read | ✓ | ✓ | – | ✓ | ✓ | Servicepläne auflisten |
 | `createPlan` | POST `/api/v1/plans` | serviceplan.manage | ✓ | ✓ | – | ✓ | – | Serviceplan anlegen |
@@ -298,6 +303,7 @@ Achtung: 32 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 | `resumeSubscription` | POST `/api/v1/subscriptions/{subscriptionId}/resume` | subscription.suspend | ✓ | ✓ | – | ✓ | – | Abonnement entsperren (Plan, dann bestätigen) |
 | `listSubscriptionMembers` | GET `/api/v1/subscriptions/{subscriptionId}/members` | subscription.members.manage | ✓ | ✓ | – | ✓ | – | Team des Abonnements auflisten |
 | `addSubscriptionMember` | POST `/api/v1/subscriptions/{subscriptionId}/members` | subscription.members.manage | ✓ | ✓ | – | ✓ | – | Mitglied hinzufügen oder einladen |
+| `createSubscriptionMemberPasswordLink` | POST `/api/v1/subscriptions/{subscriptionId}/members/{userId}/password-link` | subscription.members.manage | ✓ | ✓ | – | ✓ | – | Passwort-Link für ein Teammitglied senden oder kopieren |
 | `updateSubscriptionMember` | PATCH `/api/v1/subscriptions/{subscriptionId}/members/{userId}` | subscription.members.manage | ✓ | ✓ | – | ✓ | – | Rolle eines Mitglieds ändern |
 | `removeSubscriptionMember` | DELETE `/api/v1/subscriptions/{subscriptionId}/members/{userId}` | subscription.members.manage | ✓ | ✓ | – | ✓ | – | Mitglied entfernen (Plan, dann bestätigen) |
 | `getSubscriptionSecuritySettings` | GET `/api/v1/subscriptions/{subscriptionId}/security-settings` | subscription.security.manage | ✓ | ✓ | – | – | – | Sicherheitseinstellungen des Abonnements |
@@ -959,6 +965,11 @@ Achtung: 32 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 | `revokeAiKey` | DELETE `/api/v1/subscriptions/{subscriptionId}/ai/keys/{keyId}` | ai.keys.manage | ✓ | ✓ | – | ✓ | – | KI-Schlüssel widerrufen (Plan, dann bestätigen) |
 | `askAssistant` | POST `/api/v1/assistant/ask` | ai.use | ✓ | ✓ | – | – | – | Den Assistenten fragen |
 | `askAssistantStream` | POST `/api/v1/assistant/ask/stream` | ai.use | ✓ | ✓ | – | – | – | Den Assistenten fragen (Strom) |
+| `listAssistantConversations` | GET `/api/v1/assistant/conversations` | ai.use | ✓ | ✓ | – | – | – | Eigene Chats des Assistenten auflisten |
+| `createAssistantConversation` | POST `/api/v1/assistant/conversations` | ai.use | ✓ | ✓ | – | – | – | Neuen Chat anlegen |
+| `getAssistantConversation` | GET `/api/v1/assistant/conversations/{conversationId}` | ai.use | ✓ | ✓ | – | – | – | Einen Chat mit allen Nachrichten lesen |
+| `renameAssistantConversation` | PATCH `/api/v1/assistant/conversations/{conversationId}` | ai.use | ✓ | ✓ | – | – | – | Chat umbenennen |
+| `deleteAssistantConversation` | DELETE `/api/v1/assistant/conversations/{conversationId}` | ai.use | ✓ | ✓ | – | – | – | Chat schließen (löscht ihn samt Nachrichten) |
 | `gatewayListModels` | GET `/ai/v1/models` | ai-key | ✓ | ✓ | – | – | – | Zugewiesene Modelle (OpenAI-Format) |
 | `gatewayChatCompletions` | POST `/ai/v1/chat/completions` | ai-key | ✓ | ✓ | – | – | – | Chat-Completion (OpenAI-kompatible Teilmenge) |
 
@@ -1081,6 +1092,7 @@ Achtung: 32 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 | `updateOperatorRole` | PATCH `/api/v1/system/operator-roles/{roleId}` | operator.team.manage | ✓ | ✓ | – | – | – | Eigene Betreiberrolle ändern (nur Administratoren) |
 | `deleteOperatorRole` | DELETE `/api/v1/system/operator-roles/{roleId}` | operator.team.manage | ✓ | ✓ | – | – | – | Eigene Betreiberrolle löschen (nur Administratoren) |
 | `listOperators` | GET `/api/v1/system/operators` | operator.team.read | ✓ | ✓ | – | – | – | Betreiber mit ihrer Rolle |
+| `createOperatorPasswordLink` | POST `/api/v1/system/operators/{userId}/password-link` | operator.team.manage | ✓ | ✓ | – | – | – | Passwort-Link für einen Betreiber senden oder kopieren (nur Administratoren) |
 | `assignOperatorRole` | PUT `/api/v1/system/operators/{userId}/role` | operator.team.manage | ✓ | ✓ | – | – | – | Rolle eines Betreibers setzen (nur Administratoren) |
 
 ## Anhang B: nexusd-Operationen je Backend
@@ -1248,12 +1260,12 @@ Im Code, aber nicht in der Operationstabelle des Vertrags: `php.config.set`.
 
 | Route | Titel (i18n) | Fähigkeiten | API-Aufrufe | Status |
 |---|---|---|---|---|
-| `/login` |  | – | 1 | echte Daten |
+| `/login` |  | – | 2 | echte Daten |
 | `/` | nav.overview | – | 9 | echte Daten |
 | `/customers` | nav.customers | customer.create | 17 | echte Daten |
-| `/customers/:id/:section?` | (Detail) | customer.create | 37 | echte Daten |
+| `/customers/:id/:section?` | (Detail) | customer.create | 40 | echte Daten |
 | `/subscriptions` | nav.subscriptions | subscription.read | 15 | echte Daten |
-| `/subscriptions/:id/:section?` | (Detail) | subscription.read | 84 | echte Daten |
+| `/subscriptions/:id/:section?` | (Detail) | subscription.read | 87 | echte Daten |
 | `/projects` | nav.projects | project.read | 14 | echte Daten |
 | `/projects/:id/:section?` | (Detail) | project.read | 67 | echte Daten |
 | `/environments/:id/cron` | (Detail) | cron.read | 12 | echte Daten |
@@ -1263,8 +1275,8 @@ Im Code, aber nicht in der Operationstabelle des Vertrags: `php.config.set`.
 | `/store/:id` | (Detail) | extension.read, extension.manage | 2 | echte Daten |
 | `/system/store-items/:id` | (Detail) | store.manage | 11 | echte Daten |
 | `/software` | nav.software | software.read | 7 | echte Daten |
-| `/security` | nav.security | – | 57 | echte Daten |
-| `/account/security` | user.account_security | – | 45 | echte Daten |
+| `/security` | nav.security | – | 60 | echte Daten |
+| `/account/security` | user.account_security | – | 48 | echte Daten |
 | `/security/findings/:id` | (Detail) | security.read | 4 | echte Daten |
 | `/security/quarantines/:id` | (Detail) | security.read | 7 | echte Daten |
 | `/bulk/:id` | (Detail) | – | 7 | echte Daten |
@@ -1290,6 +1302,7 @@ Im Code, aber nicht in der Operationstabelle des Vertrags: `php.config.set`.
 | `/mail` | nav.mail | mail.read | 5 | echte Daten |
 | `/mail/domains/:id/:section?` | (Detail) | mail.read | 39 | echte Daten |
 | `/world` | nav.world | system.read | 23 | echte Daten |
+| `/set-password` | setpw.title_invite | – | 4 | echte Daten |
 | `/signup` | nav.signup | – | 2 | nur Platzhalter (501): „Bald verfügbar“/Demo |
 | `/signup/verify` | nav.signup | – | 1 | nur Platzhalter (501): „Bald verfügbar“/Demo |
 | `/signup/:token` | nav.signup | – | 1 | nur Platzhalter (501): „Bald verfügbar“/Demo |
@@ -1329,7 +1342,7 @@ Seiten, die nur 501-Operationen aufrufen, zeigen „Bald verfügbar“ bzw. Demo
 | help | `/help` | system | help.read | footer |
 | docs | `/docs` | system | system.read, service.env.read | footer |
 
-UI ruft 373 verschiedene Operationen auf, davon 4 noch 501: `listSignupPlans`, `startSignup`, `verifySignup`, `getSignupStatus`.
+UI ruft 379 verschiedene Operationen auf, davon 4 noch 501: `listSignupPlans`, `startSignup`, `verifySignup`, `getSignupStatus`.
 
 ## Anhang D: CLI `nexus`
 

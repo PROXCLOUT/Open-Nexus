@@ -14,13 +14,13 @@ const read = (f) => readFileSync(f, 'utf8')
 
 // ---------------------------------------------------------------------------
 // Testläufe: werden von Hand nach einem Lauf eingetragen (das Skript startet keine Suiten).
-// Stand: Main-Zustand, Läufe am 2026-11-25 (Control Plane, UI, nexusd); CLI zuletzt am 2026-11-24.
+// Stand: letzte dokumentierte Vollläufe (docs/status.md, Abschnitt 2): 2026-11-29 (PHPUnit, Vitest, nexusd); CLI zuletzt am 2026-11-24.
 const TEST_RUNS = {
-  date: '2026-11-25',
+  date: '2026-11-29',
   suites: [
-    { name: 'Control Plane (PHPUnit)', cmd: 'bin/phpunit', result: '699 Tests, 15873 Assertions grün (Laufzeit ca. 41 min)' },
-    { name: 'UI (Vitest)', cmd: 'npx vitest run', result: '402 Tests grün (41 Testdateien)' },
-    { name: 'nexusd (Go)', cmd: 'make test', result: 'go vet ohne Befund, 16 Pakete mit Tests grün' },
+    { name: 'Control Plane (PHPUnit)', cmd: 'bin/phpunit', result: '1069 Tests (Lauf 2026-11-29, ca. 59 min; ein damals roter Test ist seither behoben)' },
+    { name: 'UI (Vitest)', cmd: 'npx vitest run', result: '655 Tests grün (Lauf 2026-11-29)' },
+    { name: 'nexusd (Go)', cmd: 'make -C components/nexusd test', result: 'go vet ohne Befund, Tests grün (Lauf 2026-11-29)' },
     { name: 'CLI (Go)', cmd: 'make test', result: 'go vet + 58 Go-Tests grün (inkl. Vertragsprüfung; Lauf 2026-11-24)' },
   ],
 }
@@ -497,7 +497,7 @@ w(`> Erzeugt am ${date} aus dem Stand von \`main\` mit \`node scripts/feature-st
 w()
 w('## Kurzfazit')
 w()
-w('**Stand 2026-11-25: Ein echter Host läuft, der Kernpfad ist dort einmal durchlaufen.** Seit 24./25. November gibt es einen echten Server: Debian 13 mit Incus, nexusd als systemd-Dienst, Cloudflare Tunnel, Panel unter panel.pipercode.dev. Auf diesem Host verifiziert sind (Abnahmeprotokoll `docs/qualitaet/host-e2e-2026-11-25.md`): Host-Setup, die Edge-Zelle `p-edge` mit Caddy, der Cloudflare Tunnel, die Server-Domain `pipercode.dev` mit automatisch ausgestellten temporären Adressen, Projektzellen, Website-Deploys (statisch, PHP) mit Startverzeichnis und Standardseite, MariaDB inkl. Passwortwechsel, die Contao-Vorlage, Dateimanager (auch binär), Web-Terminal über den Relay-Dienst, Cron, Snapshots anlegen/wiederherstellen, `metrics.sample` und das Signatur-Update in `p-scan`. **Noch rot auf dem Host:** SSH/SFTP (Gateway neu gebaut, ADR-0023, wartet auf Installation), PostgreSQL/Adminer und die phpMyAdmin-Anmeldung (Fix wartet auf Installation). **Noch nicht auf dem Host:** Mail-Zelle und Webmail, PowerDNS, externe Backups (restic), WAF/Coraza, WordPress, Panel-Produktionsinstallation `p-panel`, OS-Image.')
+w('**Stand 2026-11-29 (aktueller Zustand des Testservers: docs/status.md): Ein echter Host läuft, der Kernpfad ist dort durchlaufen.** Seit 24./25. November gibt es einen echten Server: Debian 13 mit Incus, nexusd als systemd-Dienst, Cloudflare Tunnel, Panel unter panel.pipercode.dev. Auf diesem Host verifiziert sind (Abnahmeprotokoll `docs/qualitaet/host-e2e-2026-11-25.md`): Host-Setup, die Edge-Zelle `p-edge` mit Caddy, der Cloudflare Tunnel, die Server-Domain `pipercode.dev` mit automatisch ausgestellten temporären Adressen, Projektzellen, Website-Deploys (statisch, PHP) mit Startverzeichnis und Standardseite, MariaDB inkl. Passwortwechsel, die Contao-Vorlage, Dateimanager (auch binär), Web-Terminal über den Relay-Dienst, Cron, Snapshots anlegen/wiederherstellen, `metrics.sample` und das Signatur-Update in `p-scan`. **Noch rot auf dem Host:** SSH/SFTP (Gateway neu gebaut, ADR-0023, wartet auf Installation), PostgreSQL/Adminer und die phpMyAdmin-Anmeldung (Fix wartet auf Installation). **Noch nicht auf dem Host:** Mail-Zelle und Webmail, PowerDNS, externe Backups (restic), WAF/Coraza, WordPress, Panel-Produktionsinstallation `p-panel`, OS-Image.')
 w()
 w('Alles andere läuft weiterhin nur gegen das *Fake*-Backend von nexusd oder gegen den nachgebauten Incus-Mock. Der Dichte-Test mit 100 Zellen steht aus; es gibt keine Messung unter Last. Beim Host-Lauf gefundene und behobene Fehler (Auswahl): `br_netfilter` für die Adressfilter der Zellen; Caddy-Konfiguration nach `--resume`; Caddy-Admin-Socket nach nexusd-Neustart (`RuntimeDirectoryPreserve`); Schutzroute bei leerer Routenliste (Caddy 2.6); Tunnel-Ziel 127.0.0.1:18080; DNS-Abfragen von cloudflared an die Resolver des Hosts; CNAME-Ziel `<Tunnel-ID>.cfargotunnel.com`; cloudflared-Neustart ohne Warten; Server-Domains hinter dem Tunnel ohne Edge-Zertifikat.')
 w()
