@@ -7,6 +7,7 @@ import { useAuth } from '@/composables/useAuth'
 import { useToasts } from '@/composables/useToasts'
 import { formatDate } from '@/utils/format'
 import LoadState from '@/components/domain/LoadState.vue'
+import QrCode from '@/components/ui/QrCode.vue'
 import Badge from '@/components/ui/Badge.vue'
 import Button from '@/components/ui/Button.vue'
 import Card from '@/components/ui/Card.vue'
@@ -19,7 +20,7 @@ import StepIntro from '@/components/ui/StepIntro.vue'
 import TextField from '@/components/ui/TextField.vue'
 import type { S } from '@/api/types'
 
-/** Two-step sign-in: on/off, set-up with authenticator app (secret + otpauth link; no QR code without a library), recovery codes. */
+/** Two-step sign-in: on/off, set-up with authenticator app (QR code of the otpauth link + the key to type in), recovery codes. */
 const { t } = useI18n()
 const { fetchMe } = useAuth()
 const { push } = useToasts()
@@ -92,6 +93,10 @@ const secrets = computed(() => ({ [t('mfa.recovery.codes')]: (codes.value ?? [])
   <FormDialog v-if="enroll" :title="t('mfa.setup.title')" :busy="busy" :error="formError" :submit-label="t('mfa.setup.confirm')" :disabled="code.trim().length !== 6" @close="enroll = null" @submit="verify">
     <StepIntro :what="t('mfa.setup.what')" :next="t('mfa.setup.next')" />
     <HowItWorks :steps="steps" :current="step" :label="t('mfa.setup.title')" />
+    <p class="muted small">{{ t('mfa.setup.scan') }}</p>
+    <div class="mfa-qr" @click="step = 'key'">
+      <QrCode :value="enroll.otpauthUri" :label="t('mfa.setup.qr_label')" :size="192" />
+    </div>
     <p class="muted small">{{ t('mfa.setup.no_qr') }}</p>
     <CopyField :label="t('mfa.setup.key')" :value="enroll.secret" />
     <p class="small"><a :href="enroll.otpauthUri">{{ t('mfa.setup.open_app') }}</a></p>
@@ -106,6 +111,7 @@ const secrets = computed(() => ({ [t('mfa.recovery.codes')]: (codes.value ?? [])
 </template>
 
 <style scoped>
+.mfa-qr { display: flex; justify-content: center; padding: var(--space-3, 12px) 0; }
 .state { display: flex; gap: var(--sp-2); align-items: center; flex-wrap: wrap; margin: 0 0 var(--sp-2); }
 .acts { display: flex; gap: var(--sp-2); flex-wrap: wrap; margin-top: var(--sp-3); }
 .note { display: flex; gap: var(--sp-2); align-items: center; color: var(--warn); font-weight: 600; }
