@@ -172,3 +172,26 @@ func TestSSHGatewayReachesCellsOnPort22Only(t *testing.T) {
 		}
 	}
 }
+
+// Real host (KIWI): a database user left over from an earlier install with the same name kept its old password, because the
+// bootstrap only ran CREATE USER IF NOT EXISTS; the app then got "Access denied (1045)". The password is set in every case.
+func TestMariaDBCreateResetsThePasswordOfAnExistingUser(t *testing.T) {
+	m, b, ctx := testBackend(t)
+	cell := createRunningCell(t, b, ctx)
+	m.exec = dbExecMock()
+	if _, err := b.DatabaseCreate(ctx, ops.DatabaseCreateArgs{Cell: cell, Service: svcDB, Engine: "mariadb", Version: "11", Database: "app"}); err != nil {
+		t.Fatal(err)
+	}
+	sql := string(m.files[cell+"\x00"+dbBootstrapDir+"/"+svcDB+".sql"])
+	if sql == "" {
+		for k, v := range m.files {
+			if strings.HasPrefix(k, cell+"\x00"+dbBootstrapDir) {
+				sql = string(v)
+			}
+		}
+	}
+	c, a := strings.Index(sql, "CREATE USER IF NOT EXISTS"), strings.Index(sql, "ALTER USER")
+	if c < 0 || a < c || !strings.Contains(sql[a:], "IDENTIFIED BY") {
+		t.Fatalf("bootstrap must set the password of an existing user:\n%s", sql)
+	}
+}

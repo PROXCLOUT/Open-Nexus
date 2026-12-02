@@ -309,9 +309,9 @@ final readonly class DeployRunner
             $healthy = (int) ($run('healthcheck', (string) $content['scripts']['healthcheck'])['exitCode'] ?? 1) === 0;
         }
         if (!$healthy) {
-            $this->fail($deployment, 'store.script_failed', ['phase' => 'install', 'exitCode' => (int) ($result['exitCode'] ?? 1), 'output' => mb_substr($clean((string) ($result['stderr'] ?? '')), -400)]);
+            $this->fail($deployment, 'store.script_failed', ['phase' => 'install', 'exitCode' => (int) ($result['exitCode'] ?? 1), 'output' => self::tail($clean((string) ($result['stderr'] ?? '')), $clean((string) ($result['stdout'] ?? '')))]);
 
-            throw new JobFailure('store.script_failed', ['phase' => 'install', 'exitCode' => (int) ($result['exitCode'] ?? 1), 'output' => mb_substr($clean((string) ($result['stderr'] ?? '')), -400)]);
+            throw new JobFailure('store.script_failed', ['phase' => 'install', 'exitCode' => (int) ($result['exitCode'] ?? 1), 'output' => self::tail($clean((string) ($result['stderr'] ?? '')), $clean((string) ($result['stdout'] ?? '')))]);
         }
         $deployment->recordHealth(['checkPath' => '-', 'observeSeconds' => 0, 'observedFor' => 0, 'restarts' => 0, 'status' => 'passing']);
         $deployment->finish('succeeded', null);
@@ -341,5 +341,13 @@ final readonly class DeployRunner
         $environment = $service->getEnvironment();
         $environment->getStatus() === 'provisioning' && throw JobFailure::notReady();
         $environment->isActive() || throw new JobFailure('environment.not_ready');
+    }
+
+    /** The last lines that explain a failed script: stderr first, stdout if stderr is empty; at most ~1500 characters. */
+    private static function tail(string $stderr, string $stdout): string
+    {
+        $text = trim($stderr) !== '' ? $stderr : $stdout;
+
+        return mb_substr(trim($text), -1500);
     }
 }

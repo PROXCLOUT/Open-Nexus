@@ -54,7 +54,9 @@ final readonly class JobLog
 
             throw $e;
         } catch (JobFailure $e) {
-            $this->close($job, $index, 'failed', $started, ['code' => $e->errorCode, 'httpStatus' => 0, 'message' => ''], null, $secrets);
+            // the readable reason (e.g. the last lines of a failed store script) goes into the step, so a parent job's log says what broke
+            $reason = is_string($e->params['output'] ?? null) ? trim($e->params['output']) : '';
+            $this->close($job, $index, 'failed', $started, ['code' => $e->errorCode, 'httpStatus' => 0, 'message' => self::scrub($reason, $secrets, 2000)], null, $secrets);
 
             throw $e;
         } catch (\Throwable $e) {
@@ -66,6 +68,19 @@ final readonly class JobLog
         $this->close($job, $index, $output !== null && (int) ($output['exitCode'] ?? 0) !== 0 ? 'failed' : 'ok', $started, null, $output, $secrets);
 
         return $result;
+    }
+
+    /**
+     * Copies the failed script runs of a child job (stdout/stderr tails, exit code) into the parent's log, so the log of a stack
+     * install shows the output of the step that broke and not only "child job failed" (found on the real host with KIWI).
+     */
+    public function adoptFailedRuns(Job $parent, Job $child): void
+    {
+        foreach (($child->getLog()['entries'] ?? []) as $entry) {
+            if (($entry['status'] ?? null) === 'failed' && is_array($entry['run'] ?? null)) {
+                $this->append($parent, ['step' => (string) $entry['step'], 'status' => 'failed', 'op' => $entry['op'] ?? null, 'detail' => 'child job '.$child->getId().(isset($entry['detail']) ? ' · '.$entry['detail'] : ''), 'startedAt' => $entry['startedAt'] ?? null, 'finishedAt' => $entry['finishedAt'] ?? null, 'durationMs' => $entry['durationMs'] ?? null, 'error' => $entry['error'] ?? null, 'run' => $entry['run']]);
+            }
+        }
     }
 
     /** A step that did not happen (nothing to do, or an earlier step ended the run). */

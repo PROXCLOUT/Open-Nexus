@@ -66,6 +66,7 @@ final readonly class StackJobs implements JobAction
                         default => ['internal.error', []],
                     };
                     $child->retryLater($code, $params); // the final state is set by `failed` once the chain gives up
+                    $this->log->adoptFailedRuns($job, $child);
                     $this->em->flush();
 
                     throw $e;

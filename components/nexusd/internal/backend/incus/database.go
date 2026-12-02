@@ -184,8 +184,10 @@ func (b *Backend) DatabaseCreate(ctx context.Context, a ops.DatabaseCreateArgs) 
 		sql = fmt.Sprintf("CREATE DATABASE %q;\nCREATE USER %q WITH ENCRYPTED PASSWORD '%s';\nGRANT ALL PRIVILEGES ON DATABASE %q TO %q;\n",
 			a.Database, user, sqlLit(pw), a.Database, user)
 	case "mariadb", "mysql":
-		sql = fmt.Sprintf("CREATE DATABASE IF NOT EXISTS `%s`;\nCREATE USER IF NOT EXISTS '%s'@'%%' IDENTIFIED BY '%s';\nGRANT ALL PRIVILEGES ON `%s`.* TO '%s'@'%%';\nFLUSH PRIVILEGES;\n",
-			a.Database, user, sqlLit(pw), a.Database, user)
+		// ALTER USER after CREATE USER IF NOT EXISTS: a user left over from an earlier install with the same name (same cell)
+		// keeps its old password otherwise, and the app gets "Access denied (1045)" – found on the real host with KIWI
+		sql = fmt.Sprintf("CREATE DATABASE IF NOT EXISTS `%s`;\nCREATE USER IF NOT EXISTS '%s'@'%%' IDENTIFIED BY '%s';\nALTER USER '%s'@'%%' IDENTIFIED BY '%s';\nGRANT ALL PRIVILEGES ON `%s`.* TO '%s'@'%%';\nFLUSH PRIVILEGES;\n",
+			a.Database, user, sqlLit(pw), user, sqlLit(pw), a.Database, user)
 	default:
 		return ops.DatabaseCreateResult{}, dbEngineReject(engine)
 	}

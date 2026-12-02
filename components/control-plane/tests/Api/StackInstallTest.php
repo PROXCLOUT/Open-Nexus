@@ -148,6 +148,14 @@ final class StackInstallTest extends ApiTestCase
         self::assertSame('failed', $job['status'], json_encode($job));
         self::assertSame('store.script_failed', $job['error']['code'] ?? null);
         self::assertSame([], $this->services(), 'database, website and the template service are removed');
+        // real host (KIWI): the log of the stack install shows the output of the script that broke, not only "child job failed"
+        $log = $this->api('GET', '/jobs/'.$job['id'].'/log', $this->owner);
+        $runs = array_values(array_filter($log['entries'] ?? [], static fn (array $e) => ($e['step'] ?? '') === 'script_install' && is_array($e['run'] ?? null)));
+        self::assertNotSame([], $runs, json_encode($log));
+        self::assertSame(1, $runs[0]['run']['exitCode']);
+        self::assertStringContainsString('script exited', (string) $runs[0]['run']['stderr']);
+        $failed = array_values(array_filter($log['entries'], static fn (array $e) => ($e['step'] ?? '') === 'stack_service' && ($e['status'] ?? '') === 'failed'));
+        self::assertStringContainsString('script exited', (string) ($failed[0]['error']['message'] ?? ''), 'the failed step carries the reason');
         self::assertSame([], $this->em->getRepository(\App\Entity\Domain::class)->findBy(['environment' => $this->em->getReference(Environment::class, $this->environment->getId())]), 'the automatic address of the website is gone too');
         self::assertSame([], array_values(array_filter($this->nexusd->services[$this->environment->cellId()] ?? [], static fn (array $s) => $s['kind'] === 'database')), 'the database is gone in the cell too');
     }
