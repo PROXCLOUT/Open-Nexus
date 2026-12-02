@@ -396,7 +396,9 @@ final class StackInstallTest extends ApiTestCase
         }
         self::assertNotNull($step, 'the step keeps its name');
         self::assertSame('ok', $step['status']);
-        self::assertStringContainsString('läuft seit 2 min', (string) $step['detail'], 'the log shows how long the script has been running');
+        // while running the step said "läuft seit …"; once finished it shows the duration, not a stale live note (real host)
+        self::assertStringNotContainsString('läuft seit', (string) $step['detail'], 'a finished step keeps no live note');
+        self::assertGreaterThanOrEqual(0, (int) $step['durationMs']);
         self::assertStringContainsString('timeout 1800 s', (string) $step['detail']);
         self::assertSame(0, $step['run']['exitCode']);
     }

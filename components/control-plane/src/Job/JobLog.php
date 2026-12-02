@@ -233,6 +233,8 @@ final readonly class JobLog
             return;
         }
         $entry = &$log['entries'][$index];
+        // the live note "läuft seit …" belongs to a running step; the finished step shows its duration instead
+        isset($entry['detail']) && $entry['detail'] = preg_replace('/(?: · |^)läuft seit \d+ (?:s|min)$/u', '', (string) $entry['detail']) ?? $entry['detail'];
         $entry['status'] = $status;
         $entry['finishedAt'] = gmdate('Y-m-d\TH:i:s\Z');
         $entry['durationMs'] = (int) round((hrtime(true) - $started) / 1_000_000);
