@@ -77,12 +77,14 @@ nexusd-sha: build-nexusd
 	@sha256sum $(NEXUSD)/bin/nexusd
 
 # Neues nexusd auf dem Host einspielen (nur der Betreiber hat sudo). NEXUSD_INSTALL=1 fuehrt den Befehl hier aus, sonst wird er nur gezeigt.
-nexusd-install: build-nexusd ## nexusd bauen und den sudo-Befehl zum Einspielen zeigen (NEXUSD_INSTALL=1: ausfuehren)
+nexusd-install: ## nexusd bauen (als normaler Benutzer, OHNE sudo aufrufen) und einspielen; sudo wird nur fuer das Kopieren gefragt
+	@if [ "$$(id -u)" = 0 ]; then echo "Bitte ohne sudo aufrufen: make nexusd-install NEXUSD_INSTALL=1 (root hat meist kein Go; sudo wird nur zum Einspielen gefragt)"; exit 1; fi
+	@$(MAKE) --no-print-directory build-nexusd
 	@sha="$$(sha256sum $(NEXUSD)/bin/nexusd | cut -d' ' -f1)"; \
-	cmd="sudo opennexus update nexusd --from $(ROOT)/$(NEXUSD)/bin/nexusd --sha256 $$sha"; \
-	echo "nexusd $(VERSION) gebaut. Einspielen (Pruefsumme, Neustart, Rueckfall bei Fehler):"; echo "  $$cmd"; \
-	echo "ohne den Befehl opennexus (aeltere Hosts):"; echo "  sudo install -m 0755 $(NEXUSD)/bin/nexusd /usr/local/libexec/opennexus/nexusd && sudo systemctl restart nexusd"; \
-	if [ "$(NEXUSD_INSTALL)" = 1 ]; then echo "+ $$cmd"; $$cmd; fi
+	if command -v opennexus >/dev/null 2>&1; then cmd="sudo opennexus update nexusd --from $(ROOT)/$(NEXUSD)/bin/nexusd --sha256 $$sha"; \
+	else cmd="sudo install -m 0755 $(ROOT)/$(NEXUSD)/bin/nexusd /usr/local/libexec/opennexus/nexusd && sudo systemctl restart nexusd && systemctl is-active nexusd"; fi; \
+	echo "nexusd $(VERSION) gebaut (sha256 $$sha). Einspielen:"; echo "  $$cmd"; \
+	if [ "$(NEXUSD_INSTALL)" = 1 ]; then echo "+ $$cmd"; sh -c "$$cmd"; fi
 
 clean-logs: ## Dev-Logs auf die letzten Zeilen kuerzen (.dev/logs, control-plane/var/log)
 	@for f in .dev/logs/*.log $(CP)/var/log/*.log; do [ -f "$$f" ] && tail -c 1048576 "$$f" >"$$f.cap" && cat "$$f.cap" >"$$f" && rm -f "$$f.cap"; done; echo "gekuerzt"
