@@ -1,7 +1,7 @@
 # Status und Übergabe – OpenNexus OS
 
-Stand: 2026-11-29 · Branch `main` · Zielgruppe: das übernehmende Team.
-Zahlen aus `docs/feature-status.md` (erzeugt mit `node scripts/feature-status.mjs`), Prioritäten aus `docs/versions/1.2.md`.
+Stand: 2026-12-02 (Stand des Codes: `main` ab 2026-11-30) · Zielgruppe: das übernehmende Team.
+Zahlen aus `docs/feature-status.md` (erzeugt mit `node scripts/feature-status.mjs`), Prioritäten aus `docs/versions/1.2.md`. Was seit dem letzten Stand neu dazukam, steht in `CHANGELOG.md`.
 
 ## 1. Was OpenNexus OS ist
 
@@ -20,13 +20,15 @@ Open-Source-Hosting-Distribution: Panel wie Plesk (Kunden, Abos, Servicepläne, 
 
 | Kennzahl | Wert |
 |---|---|
-| API-Operationen im Vertrag | 705 (davon neu 2026-11-30: `checkPasswordLink`, `setPassword`, `requestPasswordReset`, `createCustomerUserPasswordLink`, `createSubscriptionMemberPasswordLink`, `createOperatorPasswordLink`, `getCustomerUser`, 5 × `*AssistantConversation` (Chat-Reiter), `askAssistantStream`; neu 2026-11-29: `bulkDeleteItems`, `getSingleOwnerMode`, `createOwnerProject`; neu 2026-11-28: `getDeletionPolicy`, `listStoreUpdates`, `updateStoreService`, `reinstallStoreService`, `createSystemShellSession`, `createApproverRegistration`, `applyPhpDefaults`, `resetEnvironment`, `getJobLog`; 2026-11-27: 5 × `purge*Now`) |
-| davon umgesetzt | 688 (4 offen: Selbstregistrierung, Backlog B1 – bewusst nicht bauen) |
-| davon durch PHPUnit abgedeckt | 680 (von 687); Mandantentrennung zusätzlich generiert über alle Pfad-IDs (`TenantIsolationContractTest`) |
+| API-Operationen im Vertrag (`contracts/openapi.yaml`, `ContractTest` zählt 705) | 705 |
+| davon umgesetzt (nicht 501) | 701 (4 offen: Selbstregistrierung, Backlog B1 – bewusst noch nicht gebaut) |
+| davon durch PHPUnit abgedeckt | 692 von 701; Mandantentrennung zusätzlich generiert über alle Pfad-IDs (`TenantIsolationContractTest`) |
 | nexusd-Operationen Vertrag / Code | 146 / 143 |
-| UI-Routen / mit echten Daten | 45 / 39 |
+| UI-Routen / mit echten Daten | 47 / 41 |
 
-Letzte Vollläufe: PHPUnit 1069 Tests (2026-11-29, ca. 59 min, einzeln laufen lassen; der eine rote Test ist seitdem behoben), Vitest 655 grün, `make test` (nexusd) grün. Gezielt testen: `make test-fast`.
+Die Operationen je Bereich stehen in `docs/feature-status.md`; neue Operationen kommen mit dem Vertrag und werden dort und in `ContractTest` gezählt.
+
+Letzte dokumentierte Vollläufe: PHPUnit 1069 Tests (2026-11-29, ca. 59 min, einzeln laufen lassen; der eine rote Test ist seitdem behoben), Vitest 655 grün (2026-11-29), nexusd `make -C components/nexusd test` grün. Gezielt testen: `make test-fast`.
 
 ## 3. Echter Host (Test-Server)
 
@@ -82,7 +84,7 @@ Vor echten Kundendaten: nächster unabhängiger Sicherheitsprüfpunkt. Vorgemerk
 ## 7. Arbeitsweise
 
 - Verträge zuerst (`contracts/`), ContractTest zählt die Operationen (aktuell 705) – bei neuen Operationen anpassen.
-- Jede Änderung mit Tests: PHPUnit gezielt (`--filter`), Go `make test` in `components/nexusd`, Vitest + `vue-tsc`. Nie zwei PHPUnit-Läufe gleichzeitig (gemeinsame SQLite).
+- Jede Änderung mit Tests: PHPUnit gezielt (`--filter`), Go `make -C components/nexusd test` (bzw. `make test-go`), Vitest + `vue-tsc`. Nie zwei PHPUnit-Läufe gleichzeitig (gemeinsame SQLite).
 - Echte Host-Fehler bekommen einen Regressionstest, der die Wirklichkeit nachbildet (Incus-Mock).
 - UI: jedes Feld mit Hinweis, „Was ist das?“ und Beispiel; i18n de/en/fr/es; Lucide-Icons; Tabellen für große Datenmengen.
 - Commits mit Attribution, Doku (`docs/versions/1.2.md`, CHANGELOG, Feature-Status) nach jedem Merge nachziehen.

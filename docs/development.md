@@ -220,5 +220,5 @@ Regeln: [contracts/i18n.md](../contracts/i18n.md). Ablauf für z. B. `it`:
 ## Bekannte Grenzen
 
 - `fake` ist das Entwicklungs-Backend von nexusd. Das Backend `incus` läuft auf der Test-VM; was dort getestet ist und was nicht, steht in [status.md](status.md) (Abschnitte 4 und 5).
-- In der Entwicklung läuft die Control Plane auf SQLite. Produktion ist PostgreSQL in der Zelle `p-panel` (ADR-0022); diese Installation ist noch nicht auf einem echten Host gelaufen.
+- In der Entwicklung läuft die Control Plane auf SQLite. Jede Verbindung setzt `busy_timeout` (15 s) und `journal_mode = WAL` (`SqlitePragmasMiddleware`), damit Web-Anfragen und Worker parallel schreiben können, ohne „database is locked“ zu melden. Produktion ist PostgreSQL in der Zelle `p-panel` (ADR-0022); diese Installation ist noch nicht auf einem echten Host gelaufen.
 - Push-Benachrichtigungen fehlen. E-Mail und Webhooks sind umgesetzt, siehe [contracts/webhooks.md](../contracts/webhooks.md). Vollständige Liste: [components/control-plane/README.md](../components/control-plane/README.md).

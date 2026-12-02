@@ -8,7 +8,7 @@ Quelle: Gesamtkonzept Kapitel 11.
 | **Ereignisse** | Webhooks, CloudEvents, signiert, mit Wiederholung |
 | **CLI `nexus`** | Kunde → Abonnement → Projekt → Umgebung → Services, Domains, Sicherungen, Jobs, Betrieb; Plan/Bestätigen, Reauth, persönliche Tokens (`/me/tokens`), MFA-Anmeldung; zweite Signatur (`x-approval`) und Passkey-Anmeldung nur im Panel — lauffähig, siehe [components/cli](../../components/cli/README.md) und [Handbuch](../handbuch/entwickler/cli.md) |
 | **Projekt als Code** | `nexus.yaml`; Terraform/OpenTofu-Provider |
-| **MCP-Server** | Eingebaut — vierte Oberfläche |
+| **MCP-Server** | Geplant (Stufe 4), noch nicht im Code — vierte Oberfläche |
 | **Standards** | OIDC, SCIM, ACME, S3, SFTP, IMAP/JMAP, Prometheus, OTel |
 | **Tokens** | Pro Projekt und Fähigkeit, Ablauf, widerrufbar |
 

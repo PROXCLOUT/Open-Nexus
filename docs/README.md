@@ -78,7 +78,7 @@ In Konzept und ADRs:
 
 | Dokument | Inhalt |
 |---|---|
-| [api/README.md](api/README.md) | REST, CLI, MCP, Webhooks |
+| [api/README.md](api/README.md) | REST, CLI, Webhooks; MCP ist für Stufe 4 vorgesehen |
 | [security/README.md](security/README.md) | Sicherheitsmodell |
 | [migration/README.md](migration/README.md) | Importer (Plesk zuerst) |
 
@@ -99,7 +99,7 @@ In Konzept und ADRs:
 
 ## Komponenten-READMEs
 
-Siehe [`../components/`](../components/) — je ein README für OS-Image, nexusd, Control Plane, UI und Connectoren.
+Siehe [`../components/`](../components/) — je ein README für OS-Image, nexusd, Control Plane, UI, CLI und Connectoren. Für `edge-caddy` und `default-pages` gibt es kein eigenes README; die Beschreibung steht in [Plattform: Edge](platform/edge.md) und im [Handbuch: Standardseiten](handbuch/admin/standardseiten.md).
 
 ## Handbuch (Kunden, Betreiber, Entwickler)
 

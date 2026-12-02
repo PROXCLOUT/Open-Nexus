@@ -123,6 +123,8 @@ Vorher ansehen: `sudo bash install.sh --domain example.com --email admin@example
 | [components/cli](components/cli/README.md) | CLI `nexus` (Go, nur Standardbibliothek) | Lauffähig gegen den Vertrag, vier Sprachen |
 | [components/os-image](components/os-image/README.md) | Unveränderliches OS-Image (mkosi, A/B) | geplant |
 | [components/connectors](components/connectors/README.md) | Fachsystem-Connectoren | geplant |
+| [components/edge-caddy](docs/platform/edge.md) | Edge-Zelle `p-edge`: Caddy mit Coraza-WAF (Bauen, Signieren, Prüfsummen; kein eigenes README) | im Test-Host eingesetzt |
+| [components/default-pages](docs/handbuch/admin/standardseiten.md) | Standardseiten für leere Websites und nicht erreichbare Dienste (kein eigenes README) | lauffähig |
 | [scripts/dev.sh](scripts/dev.sh) | Startet den gesamten Entwicklungsstack | lauffähig |
 
 ## Reihenfolge (Kurz)
