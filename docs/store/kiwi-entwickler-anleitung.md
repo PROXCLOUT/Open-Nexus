@@ -205,3 +205,13 @@ Die Website-Zelle bekommt Node.js jetzt über den Stack: `stack.website.node = "
 | 6 | `core:build` | `core:npm-install` + `npm install` + `npm run build` in einem Schritt mit Exit-Code. |
 
 Annahmen, bitte bestätigen: Die Kommandos liegen im Namensraum `core`, die Bundle-Klasse in `src/*Bundle.php`, und das Bundle läuft in einem leeren `symfony/skeleton` (ohne weiteres Zutun außer Schritt 4).
+
+### 8.7 Testlauf 1.0.4 auf dem echten Host (2026-12-02)
+
+Die Plattform-Seite läuft jetzt durch: Skripte dürfen bis zur eingestellten Zeitgrenze laufen (vorher brach nexusd nach 140 s ab), das Jobprotokoll zeigt die vollständige Ausgabe, und der Datenbankbenutzer bekommt bei jeder Installation das aktuelle Passwort. Der Testlauf scheitert nur noch im Skript bzw. Bundle:
+
+1. **`npm run build` scheitert (Abbruchursache):** `@symfony/stimulus-bridge` lädt `webpack/lib/dependencies/LoaderDependency`, das es im installierten webpack nicht mehr gibt (`Cannot find module 'webpack/lib/dependencies/LoaderDependency'`, aus `assets/controllers.json`). Die Host-`package.json`, die `build_assets` schreibt, legt die Versionen nicht fest. Bitte die Versionen von `webpack`, `@symfony/webpack-encore` und `@symfony/stimulus-bridge` auf eine Kombination festlegen, die bei euch lokal baut, und ein `package-lock.json` mitliefern (dann `npm ci` statt `npm install`).
+2. **`core:npm-install` → `npm error Cannot read properties of null (reading 'edgesOut')`:** typischer npm-Fehler bei einem `node_modules`/Lockfile, das nicht zur `package.json` passt. Wird vom Skript übersprungen; im Bundle sollte der Befehl entweder sauber laufen oder wegfallen.
+3. **`core:install` endet mit Exit 1**, weil die Datenbank schon existiert (`1007 Can't create database`). Die Datenbank legt OpenNexus an; `core:install` sollte sie nur anlegen, wenn sie fehlt (`--if-not-exists`), und bei Erfolg 0 zurückgeben.
+4. **`core:setup` fragt interaktiv** (Datenbank-Host/-Port/-Name …) und liest leere Eingaben. Bitte eine nicht-interaktive Variante (`--no-interaction`, Werte aus `DATABASE_URL`).
+5. **Protokoll-Rauschen:** `encore production --progress` schreibt mehrere hundert Zeilen nach stderr; ohne `--progress` bleibt die eigentliche Fehlermeldung sichtbar. Die Sass-Warnungen (`@import`, `map-get`) sind nur Hinweise auf Dart Sass 3.
