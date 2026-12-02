@@ -1,0 +1,14 @@
+{
+  "subscriptions.name_example": "Webshop Müller",
+  "automations.description_example": "Meldet dem Team, wenn ein Deployment fehlschlägt",
+  "automations.step_name_example": "Team informieren",
+  "automations.cfg.subject_example": "Service nicht erreichbar",
+  "automations.cfg.lines_example": "200",
+  "automations.cfg.service_id_example": "01J8ZQ3K7M2N4P5R6S7T8V9W0X",
+  "automations.cfg.instruction_example": "Achte besonders auf Datenbankfehler.",
+  "automations.cfg.model_id_example": "llama3.2:1b",
+  "automations.cfg.approval_message_example": "Soll der Service neu gestartet werden?",
+  "automations.cfg.timeout_example": "10",
+  "automations.cfg.timeout_minutes_example": "60",
+  "automations.comment_example": "Geprüft, bitte ausführen."
+}

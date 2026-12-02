@@ -13,15 +13,15 @@ Open-Source-Hosting-Distribution: Panel wie Plesk (Kunden, Abos, Servicepläne, 
 | Control Plane | `components/control-plane` | Symfony 8.1 / PHP 8.4, SQLite (dev) / PostgreSQL (prod), Messenger-Worker | API, Jobs, Audit, Rechte |
 | UI | `components/ui` | Vue 3, TypeScript, Vite | Kunden- und Betreiberoberfläche |
 | CLI | `components/cli` | Go | 92 Befehle gegen den Vertrag |
-| Verträge | `contracts/` | OpenAPI (`openapi.yaml`, 705 Operationen), `nexusd-ops.md`, `i18n.md`, `audit-events.md` | **contract-first**: erst Vertrag, dann Code |
+| Verträge | `contracts/` | OpenAPI (`openapi.yaml`, 709 Operationen), `nexusd-ops.md`, `i18n.md`, `audit-events.md` | **contract-first**: erst Vertrag, dann Code |
 | Entscheidungen | `docs/decisions/` | ADR-0001 … ADR-0027 | verbindlich |
 
 ## 2. Zahlen
 
 | Kennzahl | Wert |
 |---|---|
-| API-Operationen im Vertrag (`contracts/openapi.yaml`, `ContractTest` zählt 705) | 705 |
-| davon umgesetzt (nicht 501) | 701 (4 offen: Selbstregistrierung, Backlog B1 – bewusst noch nicht gebaut) |
+| API-Operationen im Vertrag (`contracts/openapi.yaml`, `ContractTest` zählt 709) | 709 (neu 2026-12-02: `getOperator`, `updateOperator`, `removeOperator`, `getSubscriptionMember`) |
+| davon umgesetzt (nicht 501) | 705 (4 offen: Selbstregistrierung, Backlog B1 – bewusst noch nicht gebaut) |
 | davon durch PHPUnit abgedeckt | 692 von 701; Mandantentrennung zusätzlich generiert über alle Pfad-IDs (`TenantIsolationContractTest`) |
 | nexusd-Operationen Vertrag / Code | 146 / 143 |
 | UI-Routen / mit echten Daten | 47 / 41 |
@@ -70,7 +70,7 @@ Letzte dokumentierte Vollläufe: PHPUnit 1069 Tests (2026-11-29, ca. 59 min, ein
 | Einzelbetrieb | Kunden/Abos/Abrechnung ausblendbar, interner Kunde „Eigene Projekte“ (Einstellungen › Allgemein) | gebaut, Fake-getestet |
 | Monitoring | Betreiber-Monitoring (Server + Aufschlüsselung Kunde → Service), Plattenwert je Zelle per `du` | gebaut; nexusd mit Platten-Fix einspielen |
 | Host-Tests | T-01 … T-35 aus Prüfpunkt 1 und 2 (u. a. T-30 Mail-Absender, T-35 SSH-Gateway nur Port 22) | ausstehend, braucht sudo des Betreibers |
-| UX | Menü Betrieb/Verwaltung, Umbenennungen, Audit `docs/ux/audit-2026-11-29.md`; offen: ein Hauptknopf je Karte (Abo-Einstellungen, Automatisierung), Beispiele in Einstellungsfeldern | teilweise |
+| UX | Menü Betrieb/Verwaltung, Umbenennungen, Audit `docs/ux/audit-2026-11-29.md`; ein Hauptknopf je Karte und Beispiele in Feldern (Abo-Einstellungen, Automatisierung) seit 2026-12-02 erledigt, Test `uxaudit.test.ts` | weitgehend erledigt |
 | Bewusst gestoppt | Geheimnisse/GitHub-Token je Store-Eintrag | **nicht bauen** (Entscheidung Betreiber) |
 
 **Abnahme 1.2** (erst dann nach `docs/versions/done/` verschieben): bootfähiges Image mit A/B-Rollback, echte Incus-Zellen, externes Backup mit verifiziertem Restore, Monitoring in `/world`, DNS + Zertifikate + Mail Ende-zu-Ende, aktiver Security-Stack, Entwickler-Workflow mit CLI.
@@ -83,7 +83,7 @@ Vor echten Kundendaten: nächster unabhängiger Sicherheitsprüfpunkt. Vorgemerk
 
 ## 7. Arbeitsweise
 
-- Verträge zuerst (`contracts/`), ContractTest zählt die Operationen (aktuell 705) – bei neuen Operationen anpassen.
+- Verträge zuerst (`contracts/`), ContractTest zählt die Operationen (aktuell 709) – bei neuen Operationen anpassen.
 - Jede Änderung mit Tests: PHPUnit gezielt (`--filter`), Go `make -C components/nexusd test` (bzw. `make test-go`), Vitest + `vue-tsc`. Nie zwei PHPUnit-Läufe gleichzeitig (gemeinsame SQLite).
 - Echte Host-Fehler bekommen einen Regressionstest, der die Wirklichkeit nachbildet (Incus-Mock).
 - UI: jedes Feld mit Hinweis, „Was ist das?“ und Beispiel; i18n de/en/fr/es; Lucide-Icons; Tabellen für große Datenmengen.

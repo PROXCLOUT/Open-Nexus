@@ -1,0 +1,14 @@
+{
+  "subscriptions.name_example": "Boutique Miller",
+  "automations.description_example": "Prévient l'équipe lorsqu'un déploiement échoue",
+  "automations.step_name_example": "Informer l'équipe",
+  "automations.cfg.subject_example": "Service injoignable",
+  "automations.cfg.lines_example": "200",
+  "automations.cfg.service_id_example": "01J8ZQ3K7M2N4P5R6S7T8V9W0X",
+  "automations.cfg.instruction_example": "Fais particulièrement attention aux erreurs de base de données.",
+  "automations.cfg.model_id_example": "llama3.2:1b",
+  "automations.cfg.approval_message_example": "Faut-il redémarrer le service ?",
+  "automations.cfg.timeout_example": "10",
+  "automations.cfg.timeout_minutes_example": "60",
+  "automations.comment_example": "Vérifié, à exécuter."
+}

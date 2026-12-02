@@ -20,7 +20,7 @@ use Symfony\Component\Security\Http\Attribute\CurrentUser;
 /** Team of a subscription: developer, editor, readonly. Customer owners/admins have implicit access and are not listed. */
 final class MemberController extends ApiController
 {
-    public function __construct(private readonly Access $access, private readonly Members $members, private readonly \App\Support\ContentAccess $content)
+    public function __construct(private readonly Access $access, private readonly Members $members, private readonly \App\Support\ContentAccess $content, private readonly \App\Audit\Audit $audit)
     {
     }
 
@@ -51,13 +51,27 @@ final class MemberController extends ApiController
         return $this->json($this->members->link($membership->getUser(), $user, $subscription, Body::from($request)), 201);
     }
 
+    #[Op('GET', '/subscriptions/{subscriptionId}/members/{userId}', 'getSubscriptionMember', 'subscription.members.manage')]
+    public function show(string $subscriptionId, string $userId): JsonResponse
+    {
+        $membership = $this->members->find($this->access->load(Subscription::class, $subscriptionId), $userId, 'member.not_found');
+
+        return $this->json(Members::view($membership) + ['security' => $this->members->security($membership->getUser())]);
+    }
+
     #[Op('PATCH', '/subscriptions/{subscriptionId}/members/{userId}', 'updateSubscriptionMember', 'subscription.members.manage')]
     public function update(string $subscriptionId, string $userId, Request $request, #[CurrentUser] User $user): JsonResponse
     {
         $subscription = $this->access->load(Subscription::class, $subscriptionId);
         $this->content->members($user, $subscription->getCustomer(), $subscription, 'updateSubscriptionMember');
         $membership = $this->members->find($subscription, $userId, 'member.not_found');
-        $this->members->changeRole($membership, Body::from($request), $subscription);
+        $before = $membership->getRole()->value;
+        $changed = $this->members->update($membership, Body::from($request), $subscription, $user);
+        $changed === [] || $this->audit->log('member.updated', [
+            'actor' => ['type' => 'user', 'id' => $user->getId()], 'resource' => ['type' => 'user', 'id' => $userId],
+            'customer_id' => $subscription->getCustomer()->getId(), 'subscription_id' => $subscription->getId(),
+            'metadata' => ['previous_role' => $before, 'new_role' => $membership->getRole()->value, 'status' => $membership->getStatus(), 'changed' => $changed],
+        ]);
 
         return $this->json(Members::view($membership));
     }

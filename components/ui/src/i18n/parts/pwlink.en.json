@@ -85,6 +85,7 @@
   "members.person.never": "Never",
   "members.person.name_hint": "The name belongs to the person’s account.",
   "members.person.name_help": "If the person also belongs to other customers, only they can change the name.",
-  "members.person.deactivate_help": "Deactivating blocks access to this customer at once without deleting anything. Role and account stay; “Reactivate” restores everything.",
+  "members.person.deactivate_help_customer": "Deactivating blocks access to this customer at once without deleting anything. Role and account stay; “Reactivate” restores everything.",
+  "members.person.deactivate_help_subscription": "Deactivating blocks access to this subscription at once without deleting anything. Role and account stay; “Reactivate” restores everything.",
   "pwlink.hour1": "1 hour"
 }

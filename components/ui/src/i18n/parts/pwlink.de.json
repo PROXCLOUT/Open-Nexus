@@ -85,6 +85,7 @@
   "members.person.never": "Noch nie",
   "members.person.name_hint": "Der Name gehört zum Konto der Person.",
   "members.person.name_help": "Gehört die Person auch zu anderen Kunden, kann nur sie selbst den Namen ändern.",
-  "members.person.deactivate_help": "Deaktivieren sperrt den Zugang zu diesem Kunden sofort, ohne etwas zu löschen. Rolle und Konto bleiben; „Wieder aktivieren“ stellt alles zurück.",
+  "members.person.deactivate_help_customer": "Deaktivieren sperrt den Zugang zu diesem Kunden sofort, ohne etwas zu löschen. Rolle und Konto bleiben; „Wieder aktivieren“ stellt alles zurück.",
+  "members.person.deactivate_help_subscription": "Deaktivieren sperrt den Zugang zu diesem Abonnement sofort, ohne etwas zu löschen. Rolle und Konto bleiben; „Wieder aktivieren“ stellt alles zurück.",
   "pwlink.hour1": "1 Stunde"
 }

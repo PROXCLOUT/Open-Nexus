@@ -184,7 +184,7 @@ const stepIds = (i: number) => draft.steps.filter((_, j) => j !== i).map((s) => 
             <TextField v-model="draft.name" :label="t('automations.name')" :hint="t('automations.name_hint')" :example="t('automations.name_example')" required :disabled="!editable" @update:model-value="dirty = true" />
             <SelectField v-if="isNew" v-model="subscriptionId" :label="t('automations.scope')" :options="scopes" :hint="t('automations.scope_hint')" />
           </div>
-          <TextField :model-value="draft.description ?? ''" :label="t('automations.description')" :hint="t('automations.description_hint')" :disabled="!editable" @update:model-value="draft.description = $event; dirty = true" />
+          <TextField :model-value="draft.description ?? ''" :label="t('automations.description')" :example="t('automations.description_example')" :hint="t('automations.description_hint')" :disabled="!editable" @update:model-value="draft.description = $event; dirty = true" />
           <Switch v-model="draft.enabled" :label="t('automations.enabled')" :hint="t('automations.enabled_hint')" :disabled="!editable" @update:model-value="dirty = true" />
         </div>
       </Card>
@@ -224,7 +224,7 @@ const stepIds = (i: number) => draft.steps.filter((_, j) => j !== i).map((s) => 
         </section>
       </template>
       <p v-if="editable && !draft.steps.length" class="muted">{{ t('automations.canvas.empty_start') }}</p>
-      <div v-if="editable && !draft.steps.length" class="row"><Button variant="primary" :icon="Plus" @click="pickAfter = -1">{{ t('automations.add_step') }}</Button></div>
+      <div v-if="editable && !draft.steps.length" class="row"><Button :icon="Plus" @click="pickAfter = -1">{{ t('automations.add_step') }}</Button></div>
       <ul v-if="problems.length" class="plain probs" role="status" :aria-label="t('automations.problem.title')">
         <li v-for="(p, i) in problems" :key="i" class="row small"><AlertTriangle :size="14" aria-hidden="true" /><button type="button" class="linkbtn" @click="selected = p.stepId">{{ p.stepId }}</button> {{ t(`automations.problem.${p.problem.split('.')[0]}`) }}</li>
       </ul>

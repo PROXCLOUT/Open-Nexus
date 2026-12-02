@@ -69,7 +69,7 @@ function done(job: Job) {
       v-if="isOperator && !customerId" v-model="form.customerId" kind="customer" :label="t('subscriptions.customer')" :hint="t('subscriptions.customer_hint')" :help="t('subscriptions.customer_help')"
       :example="t('subscriptions.customer_example')" :empty="t('common.choose')" required
     />
-    <TextField v-model="form.name" :label="t('subscriptions.name')" :hint="t('subscriptions.name_hint')" required />
+    <TextField v-model="form.name" :label="t('subscriptions.name')" :example="t('subscriptions.name_example')" :hint="t('subscriptions.name_hint')" required />
     <SelectField v-model="form.planId" :label="t('subscriptions.plan')" :hint="t('subscriptions.plan_hint')" :help="t('subscriptions.plan_help')" :options="plans" :empty="t('common.choose')" required />
     <SelectField v-if="isOperator" v-model="form.nodeId" :label="t('subscriptions.server')" :options="nodes" :empty="t('subscriptions.server_auto')" :hint="t('subscriptions.server_hint')" />
     <JobProgress v-if="jobId" :job-id="jobId" @done="done" />

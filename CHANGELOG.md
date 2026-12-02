@@ -7,6 +7,24 @@ Versionierung geplant nach [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+### Fehler behoben: deaktivierter Inhaber schützte den letzten aktiven Inhaber (2026-12-02)
+
+- Beim Herabstufen oder Entfernen eines Inhabers zählte ein **deaktivierter** Inhaber als „weiterer Inhaber“; der einzige aktive Inhaber ließ sich so entfernen oder herabstufen, und der Kunde stand ohne Zugang da. Jetzt braucht ein aktiver Inhaber einen anderen **aktiven** Inhaber (`409 customer.last_owner`); ein deaktivierter darf gehen, solange ein anderer Inhaber bleibt. Test `CustomerPeopleTest::testADeactivatedOwnerDoesNotProtectTheLastActiveOwner`.
+- Test behoben: `OperatorRolesTest` baute den Team-Controller noch mit dem alten Konstruktor (seit den Passwort-Links rot).
+
+### UX-Audit-Reste: ein Hauptknopf je Karte, Beispiele (2026-12-02)
+
+- **Ein Hauptknopf je Karte:** Abo-Einstellungen („Jetzt endgültig löschen“ ist nicht mehr zweiter roter Knopf neben „Löschen“) und Automatisierung (Freigabe: „Freigeben“ primär, „Ablehnen“ gleichrangig sekundär statt rot; leerer Editor: „Schritt hinzufügen“ sekundär, der Hauptknopf bleibt „Speichern“ oben rechts).
+- **Beispiele in Feldern:** Abo-Name (Einstellungen und Anlegen), Beschreibung und Schritt-Felder der Automatisierung (Bezeichnung, Betreff, Logzeilen, Service-ID, Anweisung, Modell, Freigabefrage, Zeitlimits), Kommentar und Name beim Freigeben/Vorlagenanlegen; als Platzhalter (`TextField`), de/en/fr/es.
+- Test `uxaudit.test.ts` liest die Quellen: höchstens ein primärer und ein roter Knopf je Karte, jedes Textfeld mit Beispiel oder Platzhalter.
+
+### Team: Betreiber- und Abo-Teamliste mit Seitenfenster (2026-12-02)
+
+- **Betreiberliste (Einstellungen › Team und Rollen):** Zeile anklicken öffnet den Betreiber im Seitenfenster (`OperatorDrawer`: Rolle, Status, Authenticator/Passkeys, letzte Anmeldung; `getOperator`). Rolle ändern, **deaktivieren/reaktivieren** (`updateOperator`, `status`), Passwort-Link, **entfernen** (`removeOperator`, nimmt nur die Betreiberrolle, das Konto bleibt); Häkchen für Sammelaktionen (Deaktivieren, Entfernen).
+- **Schutz:** der letzte aktive Administrator kann nicht deaktiviert, entfernt oder herabgestuft werden (`409 operator.last_administrator`), niemand deaktiviert oder entfernt sich selbst (`409 operator.self`); nur Administratoren ändern. Die Oberfläche begründet gesperrte Knöpfe, Sammelaktionen überspringen geschützte Zeilen. Audit: `operator.status.changed`, `operator.removed`.
+- **Abo-Team (`MembersPanel`):** das Seitenfenster zeigt auch hier zweiten Faktor und letzte Anmeldung (`getSubscriptionMember`), Deaktivieren/Reaktivieren (`updateSubscriptionMember` mit `status`, `role` jetzt optional, gleiche Logik wie bei Kundenbenutzern), Sammelaktionen; Audit `member.updated` mit Abonnement.
+- Vertrag 709 Operationen (neu: `getOperator`, `updateOperator`, `removeOperator`, `getSubscriptionMember`). Tests: `OperatorTeamTest`, `SubscriptionMemberStatusTest`, `operatorteam.test.ts`; `OperatorRolesTest` an den neuen Konstruktor angepasst. Handbuch: [Kunden und Abonnements](docs/handbuch/admin/kunden-und-abonnements.md), [Team einladen](docs/handbuch/kunden/team-einladen.md).
+
 ### KI-Assistent: Chat-Reiter und strenge Rechte (2026-11-30)
 
 - **Chat-Reiter** oben im Assistenten: neu (+, höchstens 10), umbenennen, schließen, jeder Reiter mit eigenem Verlauf, Entwurf, Kontext und Erwähnungen. Auf dem Server je Benutzer gespeichert (`AssistantConversation`, 30 Tage, höchstens 50 Nachrichten), nur für den Besitzer lesbar, fremde ID = 404 (auch für Betreiber). Vertrag: 5 neue Operationen (698), `conversationId` in `AssistantQuestion`, `label` in `AssistantMention`.

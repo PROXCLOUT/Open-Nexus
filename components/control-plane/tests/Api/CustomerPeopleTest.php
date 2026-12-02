@@ -96,4 +96,33 @@ final class CustomerPeopleTest extends ApiTestCase
         $this->api('GET', $path, $dev);
         self::assertSame(403, $this->statusCode());
     }
+
+    /** Regression: a deactivated owner used to count as "another owner", so the only active owner could be demoted or removed and the customer was left without access */
+    public function testADeactivatedOwnerDoesNotProtectTheLastActiveOwner(): void
+    {
+        $first = $this->user('first@example.test');
+        $second = $this->user('second@example.test');
+        $customer = $this->customer('Demo', $first);
+        $this->em->persist(new Membership($this->managed($second), Role::Owner, $this->managed($customer)));
+        $this->em->flush();
+        $operator = $this->user('op@example.test', operator: true);
+        $path = static fn (string $id) => "/customers/{$customer->getId()}/users/{$id}";
+
+        $this->api('PATCH', $path($second->getId()), $first, ['status' => 'disabled']);
+        self::assertSame(200, $this->statusCode());
+        $this->api('PATCH', $path($first->getId()), $operator, ['role' => 'admin']);
+        $this->assertProblem(409, 'customer.last_owner');
+        $this->api('DELETE', $path($first->getId()), $operator, ['confirm' => true]);
+        $this->assertProblem(409, 'customer.last_owner');
+        $this->api('PATCH', $path($first->getId()), $operator, ['status' => 'disabled']);
+        $this->assertProblem(409, 'customer.last_owner');
+
+        // the deactivated owner may be demoted (he keeps nothing active), and once reactivated he protects the other one again
+        $this->api('PATCH', $path($second->getId()), $first, ['role' => 'admin']);
+        self::assertSame(200, $this->statusCode(), json_encode($this->lastProblem()));
+        $this->api('PATCH', $path($second->getId()), $first, ['role' => 'owner', 'status' => 'active']);
+        self::assertSame(200, $this->statusCode());
+        $this->api('PATCH', $path($first->getId()), $second, ['role' => 'admin']);
+        self::assertSame(200, $this->statusCode(), 'with a second active owner the first can be demoted');
+    }
 }

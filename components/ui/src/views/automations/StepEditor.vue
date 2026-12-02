@@ -63,7 +63,7 @@ const values = computed(() => (props.trigger && props.steps ? placeholdersFor(pr
     </div>
     <div v-if="open" class="body form">
       <div class="form-row">
-        <TextField v-model="step.name" :label="t('automations.step_name')" :hint="t('automations.step_name_hint')" :disabled="readonly" />
+        <TextField v-model="step.name" :label="t('automations.step_name')" :example="t('automations.step_name_example')" :hint="t('automations.step_name_hint')" :disabled="readonly" />
         <SelectField v-model="step.onError" :label="t('automations.on_error')" :hint="t('automations.on_error_hint')" :help="t('automations.on_error_help')" :options="sel(['stop', 'continue'], 'automations.on_error_value')" :disabled="readonly" />
       </div>
 
@@ -79,7 +79,7 @@ const values = computed(() => (props.trigger && props.steps ? placeholdersFor(pr
       <template v-else-if="step.type === 'http'">
         <div class="form-row">
           <SelectField v-model="c.method" :label="t('automations.cfg.method')" :options="['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].map((m) => ({ value: m, label: m }))" />
-          <TextField :model-value="c.timeoutSeconds" type="number" :min="1" :max="30" :label="t('automations.cfg.timeout')" :hint="t('automations.cfg.timeout_hint')" @update:model-value="setNum('timeoutSeconds', $event)" />
+          <TextField :model-value="c.timeoutSeconds" type="number" :min="1" :max="30" :label="t('automations.cfg.timeout')" :example="t('automations.cfg.timeout_example')" :hint="t('automations.cfg.timeout_hint')" @update:model-value="setNum('timeoutSeconds', $event)" />
         </div>
         <TextField v-model="c.url" :label="t('automations.cfg.url')" :hint="t('automations.cfg.url_hint')" :example="t('automations.cfg.url_example')" mono required :disabled="readonly" />
         <JsonField v-model="c.headers" :label="t('automations.cfg.headers')" :hint="t('automations.cfg.headers_hint')" :rows="3" />
@@ -92,23 +92,23 @@ const values = computed(() => (props.trigger && props.steps ? placeholdersFor(pr
           <SelectField v-model="c.to" :label="t('automations.cfg.to')" :hint="t('automations.cfg.to_hint')" :options="toOptions" />
           <SelectField v-model="c.severity" :label="t('automations.cfg.severity')" :options="sel(['info', 'warning', 'critical'], 'notifications.severity')" />
         </div>
-        <TextField :model-value="c.subject" :label="t('automations.cfg.subject')" @update:model-value="setOpt('subject', $event)" />
+        <TextField :model-value="c.subject" :label="t('automations.cfg.subject')" :example="t('automations.cfg.subject_example')" @update:model-value="setOpt('subject', $event)" />
         <TextField v-model="c.message" :label="t('automations.cfg.message')" :hint="t('automations.cfg.template_hint')" :example="t('automations.cfg.message_example')" multiline required />
       </template>
 
       <template v-else-if="step.type === 'ai'">
         <div class="form-row">
           <SelectField v-model="c.task" :label="t('automations.cfg.task')" :hint="t('automations.cfg.task_hint')" :options="sel(['diagnose', 'summarize'], 'automations.task')" />
-          <TextField :model-value="c.lines" type="number" :min="10" :max="1000" :label="t('automations.cfg.lines')" @update:model-value="setNum('lines', $event)" />
+          <TextField :model-value="c.lines" type="number" :min="10" :max="1000" :label="t('automations.cfg.lines')" :example="t('automations.cfg.lines_example')" @update:model-value="setNum('lines', $event)" />
         </div>
-        <TextField :model-value="c.serviceId" :label="t('automations.cfg.service_id')" :hint="t('automations.cfg.template_hint')" mono @update:model-value="setOpt('serviceId', $event)" />
-        <TextField :model-value="c.instruction" :label="t('automations.cfg.instruction')" multiline @update:model-value="setOpt('instruction', $event)" />
-        <TextField :model-value="c.modelId" :label="t('automations.cfg.model_id')" mono @update:model-value="setOpt('modelId', $event)" />
+        <TextField :model-value="c.serviceId" :label="t('automations.cfg.service_id')" :example="t('automations.cfg.service_id_example')" :hint="t('automations.cfg.template_hint')" mono @update:model-value="setOpt('serviceId', $event)" />
+        <TextField :model-value="c.instruction" :label="t('automations.cfg.instruction')" :example="t('automations.cfg.instruction_example')" multiline @update:model-value="setOpt('instruction', $event)" />
+        <TextField :model-value="c.modelId" :label="t('automations.cfg.model_id')" :example="t('automations.cfg.model_id_example')" mono @update:model-value="setOpt('modelId', $event)" />
       </template>
 
       <template v-else-if="step.type === 'approval'">
-        <TextField v-model="c.message" :label="t('automations.cfg.approval_message')" :hint="t('automations.cfg.approval_hint')" :help="t('automations.cfg.approval_help')" multiline required />
-        <TextField :model-value="c.timeoutMinutes" type="number" :min="5" :max="10080" :label="t('automations.cfg.timeout_minutes')" :hint="t('automations.cfg.timeout_minutes_hint')" @update:model-value="setNum('timeoutMinutes', $event)" />
+        <TextField v-model="c.message" :label="t('automations.cfg.approval_message')" :example="t('automations.cfg.approval_message_example')" :hint="t('automations.cfg.approval_hint')" :help="t('automations.cfg.approval_help')" multiline required />
+        <TextField :model-value="c.timeoutMinutes" type="number" :min="5" :max="10080" :label="t('automations.cfg.timeout_minutes')" :example="t('automations.cfg.timeout_minutes_example')" :hint="t('automations.cfg.timeout_minutes_hint')" @update:model-value="setNum('timeoutMinutes', $event)" />
       </template>
 
       <template v-else-if="step.type === 'integration_action'">
