@@ -370,7 +370,17 @@ final class ServicePortsTest extends HostingTestCase
         $published = $this->api('POST', '/system/store/items/local.lodestone/publish', $this->operator, ['confirm' => true]);
         self::assertSame('succeeded', $published['status'] ?? null, json_encode($published));
         $this->allow(1);
-        $job = $this->api('POST', "/environments/{$this->environment->getId()}/services", $this->owner, ['name' => 'lodestone', 'kind' => 'catalog', 'confirm' => true, 'catalog' => ['catalogId' => 'local.lodestone', 'inputs' => []]]);
+        $install = fn () => $this->api('POST', "/environments/{$this->environment->getId()}/services", $this->owner, ['name' => 'lodestone', 'kind' => 'catalog', 'confirm' => true, 'catalog' => ['catalogId' => 'local.lodestone', 'inputs' => []]]);
+        // real host: Lodestone ran with 1 GB; the entry asks for 4 GB, so a smaller environment is refused before anything is created
+        $environment = $this->managed($this->environment);
+        $environment->update($environment->getName(), $environment->getExpiresAt(), ['cpu' => 1, 'memoryMB' => 1024, 'diskGB' => 10]);
+        $this->em->flush();
+        $refused = $install();
+        self::assertSame([409, 'service.resources_insufficient', 4096, 1024], [$this->statusCode(), $refused['code'] ?? null, $refused['params']['need'] ?? null, $refused['params']['have'] ?? null], json_encode($refused));
+        $environment = $this->managed($this->environment);
+        $environment->update($environment->getName(), $environment->getExpiresAt(), ['cpu' => 2, 'memoryMB' => 4096, 'diskGB' => 20]);
+        $this->em->flush();
+        $job = $install();
         self::assertSame([202, 'succeeded'], [$this->statusCode(), $job['status']], json_encode($job));
 
         $deploy = $this->nexusd->callsOf('workload.deploy')[0];
