@@ -248,7 +248,7 @@ if [ "$DEV_REDEPLOY" = 1 ]; then # B-25: vor jeder Aenderung verweigern, nicht e
   done
 fi
 SUDO_USER_NAME="${SUDO_USER:-}"
-note "Debian ${VERSION_ID}, Repo $REPO_DIR, Bruecke $BRIDGE $BRIDGE_ADDR"
+note "Debian 13, Repo $REPO_DIR, Bruecke $BRIDGE $BRIDGE_ADDR"
 [ "$DRY_RUN" = 1 ] && note "TROCKENLAUF: es wird nichts veraendert."
 [ -n "$SUDO_USER_NAME" ] && [ "$SUDO_USER_NAME" != root ] || note "Hinweis: SUDO_USER fehlt - kein Benutzer wird zur Gruppe opennexus hinzugefuegt."
 if [ ! -x "$NEXUSD_BIN" ]; then
