@@ -82,7 +82,9 @@ build() {
   mkdir -p "$out"
   local stage name tarball
   stage="$(mktemp -d)"
-  trap 'rm -rf "$stage"' EXIT
+  # expanded now: `stage` is local and gone when the EXIT trap runs (set -u: "unbound variable", v0.1.2 release run)
+  # shellcheck disable=SC2064
+  trap "rm -rf '$stage'" EXIT
   name="opennexus-panel-$ver"
   tarball="$out/$name.tar.gz"
   local tree="$stage/$name"
@@ -121,7 +123,8 @@ build() {
   done < <(jq -r '.required[]' "$PINS")
 
   # 4. nothing from development may be inside
-  if find "$tree" -name '.env.local*' -o -name 'data.db' -o -name '*.key' -o -name 'phpunit*' | grep -q .; then
+  # grep -c reads everything: `grep -q` ends early, the writer dies by SIGPIPE and pipefail turns the hit into a miss
+  if [ "$(find "$tree" -name '.env.local*' -o -name 'data.db' -o -name '*.key' -o -name 'phpunit*' | grep -c . || true)" != 0 ]; then
     die "the release tree contains a development or secret file"
   fi
 
@@ -146,7 +149,7 @@ entry() {
   [ -f "$t" ] || die "no such file: $t"
   e="${t%.tar.gz}.entry.json"
   local top ver sum size
-  top="$(tar -tzf "$t" | head -1 | cut -d/ -f1)"
+  top="$(tar -tzf "$t" | sed -n 1p | cut -d/ -f1)"   # not head: tar would die by SIGPIPE ("write error") under pipefail
   ver="$(tar -xzOf "$t" "$top/RELEASE.json" | jq -er .version)"
   sum="$(sha "$t")"; size="$(stat -c %s "$t")"
   jq -S -n --arg sha "$sum" --argjson size "$size" --arg ver "$ver" --arg dir "$top" \
@@ -187,7 +190,7 @@ verify() {
     $0 ~ /^\// || $0 ~ /(^|\/)\.\.(\/|$)/ { bad = 1 }
     index($0, top "/") != 1 && $0 != top "/" { bad = 1 }
     END { exit bad }' || die "tarball contains paths outside $top/"
-  if tar -tvzf "$t" | cut -c1 | grep -qv '[-dlh]'; then die "tarball contains special files"; fi
+  if [ "$(tar -tvzf "$t" | cut -c1 | grep -cv '[-dlh]' || true)" != 0 ]; then die "tarball contains special files"; fi
   echo "build-panel-release: signature, hash and contents ok ($(jq -er .version "$e"))"
 }
 
