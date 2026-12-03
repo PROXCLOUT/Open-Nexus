@@ -215,3 +215,11 @@ Die Plattform-Seite läuft jetzt durch: Skripte dürfen bis zur eingestellten Ze
 3. **`core:install` endet mit Exit 1**, weil die Datenbank schon existiert (`1007 Can't create database`). Die Datenbank legt OpenNexus an; `core:install` sollte sie nur anlegen, wenn sie fehlt (`--if-not-exists`), und bei Erfolg 0 zurückgeben.
 4. **`core:setup` fragt interaktiv** (Datenbank-Host/-Port/-Name …) und liest leere Eingaben. Bitte eine nicht-interaktive Variante (`--no-interaction`, Werte aus `DATABASE_URL`).
 5. **Protokoll-Rauschen:** `encore production --progress` schreibt mehrere hundert Zeilen nach stderr; ohne `--progress` bleibt die eigentliche Fehlermeldung sichtbar. Die Sass-Warnungen (`@import`, `map-get`) sind nur Hinweise auf Dart Sass 3.
+
+### 8.8 Erste lauffähige Installation (1.0.6, 2026-12-03)
+
+KIWI installiert jetzt durch. Zwei Fehler lagen bei OpenNexus und sind behoben (Commit `4fa0b94`): Die Adresse des Stacks zeigte die Seite „Diese Website ist bereit“ statt KIWI, und Pfade mit `/` am Ende (`/core/dashboard/`) landeten auf dieser Seite statt bei `public/index.php`. Beim Testen sind drei Punkte in KIWI aufgefallen:
+
+1. **Weiterleitung auf `http://`:** `/core/dashboard` leitet auf `http://…/core/dashboard/` um. KIWI läuft hinter dem OpenNexus-Proxy (TLS endet dort), Symfony kennt das Protokoll deshalb nur aus `X-Forwarded-Proto`. Bitte `framework.trusted_proxies` (z. B. über `TRUSTED_PROXIES=REMOTE_ADDR` bzw. die private Adresse des Proxys) und `trusted_headers` mit `x-forwarded-proto`, `x-forwarded-host` und `x-forwarded-for` setzen. Sonst entstehen http-Links, Weiterleitungen und Cookies ohne `Secure`.
+2. **`/core/login` antwortet mit 500:** `Cache key "page_core/login" contains reserved characters "{}()/\@:"`. Der Seiten-Cache verwendet den Pfad ungefiltert als Schlüssel. Bitte den Schlüssel bereinigen, z. B. `'page_'.hash('xxh128', $path)`.
+3. **`/` antwortet mit Status 500**, die Seite selbst zeigt aber „403 – Seite nicht veröffentlicht“. Eine nicht veröffentlichte Seite sollte mit 403 oder 404 antworten, nicht mit 500. Sonst meldet unser Monitoring die Website als gestört.
