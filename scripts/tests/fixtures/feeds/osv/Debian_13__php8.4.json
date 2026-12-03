@@ -1,0 +1,6 @@
+{"vulns": [
+  {"id": "DEBIAN-CVE-2025-0003", "upstream": ["CVE-2025-0003"], "summary": "php unfixed", "modified": "2025-02-01T00:00:00Z",
+   "affected": [{"package": {"name": "php8.4", "ecosystem": "Debian:13"}, "ranges": [{"type": "ECOSYSTEM", "events": [{"introduced": "0"}]}], "ecosystem_specific": {"urgency": "medium"}}]},
+  {"id": "DEBIAN-CVE-2025-0004", "upstream": ["CVE-2025-0004"], "summary": "php fixed", "modified": "2025-02-01T00:00:00Z",
+   "affected": [{"package": {"name": "php8.4", "ecosystem": "Debian:13"}, "ranges": [{"type": "ECOSYSTEM", "events": [{"introduced": "0"}, {"fixed": "8.4.5-1"}]}]}]}
+]}

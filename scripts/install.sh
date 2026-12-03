@@ -245,7 +245,7 @@ step "Release herunterladen und pruefen" "Downloading and verifying the release"
 if [ "$DRY" = 1 ]; then
   plan "curl $BASE_URL/SHA256SUMS  +  SHA256SUMS.sig"
   plan "ssh-keygen -Y verify -n $RELEASE_NAMESPACE (Schluessel in install.sh eingebettet / key embedded in install.sh)  $([ -z "$RELEASE_PUBKEY" ] && t '(ACHTUNG: RELEASE_PUBKEY ist noch leer: echte Installation wird abgelehnt)' '(NOTE: RELEASE_PUBKEY is still empty: a real install is refused)')"
-  plan "curl opennexus-host-<version>-linux-$ARCH.tar.gz, opennexus-panel-<version>.tar.gz(+.entry.json, .entry.json.sig), store-pubkey.pem"
+  plan "curl opennexus-host-<version>-linux-$ARCH.tar.gz, opennexus-panel-<version>.tar.gz(+.entry.json, .entry.json.sig), store-pubkey.pem, update-feed-pubkey.pem"
   plan "sha256sum -c  (jede Datei gegen die signierte SHA256SUMS / every file against the signed SHA256SUMS)"
 else
   [ -n "$RELEASE_PUBKEY" ] || die "Dieser Installer hat keinen eingebetteten Release-Schluessel (RELEASE_PUBKEY leer): er kann nichts pruefen und installiert deshalb nichts. docs/betrieb/release-signieren.md" "This installer has no embedded release key (RELEASE_PUBKEY empty): it cannot verify anything and therefore installs nothing. docs/betrieb/release-signieren.md"
@@ -267,6 +267,10 @@ else
   PANEL_TGZ="opennexus-panel-$REL_VERSION.tar.gz"
   if awk '{print $2}' "$WORK/SHA256SUMS" | grep -qx "$PANEL_TGZ"; then files="$files $PANEL_TGZ ${PANEL_TGZ%.tar.gz}.entry.json ${PANEL_TGZ%.tar.gz}.entry.json.sig store-pubkey.pem"; HAVE_PANEL=1
   else HAVE_PANEL=0; warn "Release ohne Panel (nur Test)." "Release without panel (test only)."; fi
+  # oeffentlicher Feed-Schluessel (Update-Feed, Schwachstellen-Feed): nur in Releases ab der Feed-Einfuehrung; dann ueber die Signatur geprueft
+  HAVE_FEEDKEY=0
+  if awk '$2 == "update-feed-pubkey.pem" {found=1} END {exit !found}' "$WORK/SHA256SUMS"; then files="$files update-feed-pubkey.pem"; HAVE_FEEDKEY=1
+  else warn "Release ohne update-feed-pubkey.pem: kein Update-Feed fuer das Panel (mit einem neueren Release erneut ausfuehren)." "Release without update-feed-pubkey.pem: no update feed for the panel (run again with a newer release)."; fi
   for f in $files; do
     awk -v f="$f" '$2 == f {found=1} END {exit !found}' "$WORK/SHA256SUMS" || die "$f steht nicht in der signierten SHA256SUMS." "$f is not in the signed SHA256SUMS."
     fetch "$f"
@@ -283,7 +287,7 @@ step "Release ablegen ($INSTALL_ROOT)" "Placing the release ($INSTALL_ROOT)"
 if [ "$DRY" = 1 ]; then
   plan "tar -xzf opennexus-host-<version>-linux-$ARCH.tar.gz  ->  $INSTALL_ROOT/releases/<version>"
   plan "ln -sfn $INSTALL_ROOT/releases/<version> $INSTALL_ROOT/current"
-  REL_VERSION="<version>"; HAVE_PANEL=1
+  REL_VERSION="<version>"; HAVE_PANEL=1; HAVE_FEEDKEY=1
 else
   REL_DIR="$INSTALL_ROOT/releases/$REL_VERSION"
   run install -d -m 0755 "$INSTALL_ROOT/releases"
@@ -298,6 +302,7 @@ else
   if [ "$HAVE_PANEL" = 1 ]; then
     run install -d -m 0755 "$INSTALL_ROOT/panel"
     for f in "$PANEL_TGZ" "${PANEL_TGZ%.tar.gz}.entry.json" "${PANEL_TGZ%.tar.gz}.entry.json.sig" store-pubkey.pem; do run install -m 0644 "$WORK/$f" "$INSTALL_ROOT/panel/$f"; done
+    [ "$HAVE_FEEDKEY" = 0 ] || run install -m 0644 "$WORK/update-feed-pubkey.pem" "$INSTALL_ROOT/panel/update-feed-pubkey.pem"
   fi
   # nur die letzten 3 Versionen behalten
   # shellcheck disable=SC2012
@@ -336,16 +341,26 @@ fi
 step "Control Plane in p-panel (Produktion)" "Control plane in p-panel (production)"
 PANEL_TGZ_PATH="$PANEL_DIR/opennexus-panel-$REL_VERSION.tar.gz"
 PANEL_MODE=install
+# Update-Feed fuer das Panel (panel.env: NEXUS_UPDATE_FEED, NEXUS_UPDATE_PUBKEY): Standard der Release-Feed auf GitHub (stable.json und
+# vulnerabilities.json am latest-Release, .github/workflows/feeds.yml); eigene Quelle: OPENNEXUS_UPDATE_FEED=https://...
+UPDATE_FEED_URL="${OPENNEXUS_UPDATE_FEED:-}"
+case "$BASE_URL" in "https://github.com/${GH_ORG}/${GH_REPO}/releases/"*) [ -n "$UPDATE_FEED_URL" ] || UPDATE_FEED_URL="$DEFAULT_RELEASE_URL" ;; esac
+FEED_ARGS=()
+if [ -n "$UPDATE_FEED_URL" ] && [ "${HAVE_FEEDKEY:-0}" = 1 ]; then FEED_ARGS=(--update-feed "$UPDATE_FEED_URL" --update-pubkey "$PANEL_DIR/update-feed-pubkey.pem")
+else warn "Kein Update-Feed fuer das Panel (OPENNEXUS_UPDATE_FEED oder update-feed-pubkey.pem fehlt): Updates und Schwachstellen-Abgleich bleiben ohne Quelle." "No update feed for the panel (OPENNEXUS_UPDATE_FEED or update-feed-pubkey.pem missing): updates and the vulnerability check stay without a source."; fi
 if [ "$DRY" = 0 ] && have incus && incus info p-panel >/dev/null 2>&1 && incus exec p-panel -- test -L /opt/opennexus-panel/current 2>/dev/null \
   && incus exec p-panel -- test -f /var/lib/opennexus-panel/installed 2>/dev/null; then PANEL_MODE=update; fi   # Marke: Ende von install-panel.sh
 CAPTURE=""
 if [ "$PANEL_MODE" = update ]; then
   note "Das Panel ist schon installiert: Update statt Neuinstallation (scripts/update-panel.sh)." "The panel is already installed: update instead of a fresh install (scripts/update-panel.sh)."
+  # fehlende Feed-Zeilen in panel.env ergaenzen (sonst unveraendert; startet php-fpm und Worker neu, wenn etwas fehlte)
+  [ ${#FEED_ARGS[@]} -eq 0 ] || run bash "$SC/install-panel.sh" ensure-env "${FEED_ARGS[@]}"
   run bash "$SC/update-panel.sh" --release "$PANEL_TGZ_PATH" --pubkey "$PANEL_DIR/store-pubkey.pem"
 else
   [ "$DRY" = 1 ] || [ -n "$EMAIL" ] || die "--email <adresse> fehlt (erster Betreiber)." "--email <address> is missing (first operator)."
   IP=(bash "$SC/install-panel.sh" --release "$PANEL_TGZ_PATH" --pubkey "$PANEL_DIR/store-pubkey.pem" --domain "$DOMAIN" --operator-email "${EMAIL:-admin@$DOMAIN}" --ingress "$INGRESS")
   [ -z "$APPROVAL_ORIGIN" ] || IP+=(--approval-origin "$APPROVAL_ORIGIN")
+  IP+=("${FEED_ARGS[@]}")
 if [ "$INGRESS" = direct ]; then
   IP+=(--panel-port "$PANEL_PORT" --acme-email "${EMAIL:-admin@$DOMAIN}")
   [ "$ACME_STAGING" = 0 ] || IP+=(--acme-staging)

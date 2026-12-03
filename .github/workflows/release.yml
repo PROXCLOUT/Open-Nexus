@@ -4,6 +4,10 @@ name: release
 # Benoetigte Repository-Secrets (Settings > Secrets and variables > Actions); NIE einen Schluessel ins Repository legen:
 #   OPENNEXUS_RELEASE_SIGNING_KEY  OpenSSH-Ed25519-Privatschluessel (Datei-Inhalt) der Release-Signatur
 #   NEXUS_STORE_SIGNING_KEY        Ed25519-PEM (PKCS#8) zum Signieren des Panel-Eintrags
+#   OPENNEXUS_UPDATE_FEED_SIGNING_KEY  Ed25519-PEM (PKCS#8) fuer stable.json und vulnerabilities.json (eigener Schluessel, .github/workflows/feeds.yml);
+#                                  der oeffentliche Teil wird als update-feed-pubkey.pem Teil des Releases (und von SHA256SUMS)
+# Release-Text = Tag-Nachricht (git tag -a): deutscher Text, optional Zeile "---en---" und englischer Text; "[security]" markiert ein
+# Sicherheitsupdate (security: true im Update-Feed). Danach erneuert der Job "feeds" stable.json und vulnerabilities.json.
 # Anleitung: docs/betrieb/release-signieren.md
 
 on:
@@ -51,26 +55,39 @@ jobs:
         env:
           OPENNEXUS_RELEASE_SIGNING_KEY_DATA: ${{ secrets.OPENNEXUS_RELEASE_SIGNING_KEY }}
           NEXUS_STORE_SIGNING_KEY_DATA: ${{ secrets.NEXUS_STORE_SIGNING_KEY }}
+          OPENNEXUS_UPDATE_FEED_SIGNING_KEY_DATA: ${{ secrets.OPENNEXUS_UPDATE_FEED_SIGNING_KEY }}
         run: |
           set -euo pipefail
           [ -n "$OPENNEXUS_RELEASE_SIGNING_KEY_DATA" ] || { echo "Secret OPENNEXUS_RELEASE_SIGNING_KEY fehlt"; exit 1; }
           [ -n "$NEXUS_STORE_SIGNING_KEY_DATA" ] || { echo "Secret NEXUS_STORE_SIGNING_KEY fehlt"; exit 1; }
+          [ -n "$OPENNEXUS_UPDATE_FEED_SIGNING_KEY_DATA" ] || { echo "Secret OPENNEXUS_UPDATE_FEED_SIGNING_KEY fehlt (bash scripts/release-init.sh <org>/<repo>, docs/betrieb/release-signieren.md)"; exit 1; }
           keys="$(mktemp -d)"; chmod 700 "$keys"
           # umask 077 only for the key files: under it the whole release was built root-only (v0.1.9)
           ( umask 077
             printf '%s\n' "$OPENNEXUS_RELEASE_SIGNING_KEY_DATA" >"$keys/release-key"
-            printf '%s\n' "$NEXUS_STORE_SIGNING_KEY_DATA" >"$keys/store-key.pem" )
+            printf '%s\n' "$NEXUS_STORE_SIGNING_KEY_DATA" >"$keys/store-key.pem"
+            printf '%s\n' "$OPENNEXUS_UPDATE_FEED_SIGNING_KEY_DATA" >"$keys/update-feed-key.pem" )
           version="${GITHUB_REF_NAME#v}"
           OPENNEXUS_RELEASE_SIGNING_KEY="$keys/release-key" NEXUS_STORE_SIGNING_KEY="$keys/store-key.pem" \
+            OPENNEXUS_UPDATE_FEED_SIGNING_KEY="$keys/update-feed-key.pem" \
             bash scripts/build-release.sh --version "$version" --skip-ui-build --out dist
-          shred -u "$keys/release-key" "$keys/store-key.pem" || rm -f "$keys/release-key" "$keys/store-key.pem"
+          shred -u "$keys/release-key" "$keys/store-key.pem" "$keys/update-feed-key.pem" || rm -f "$keys/release-key" "$keys/store-key.pem" "$keys/update-feed-key.pem"
+          test -s dist/update-feed-pubkey.pem
+
+      - name: Release-Text aus der Tag-Nachricht
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          set -euo pipefail
+          git fetch --force origin "+${GITHUB_REF}:${GITHUB_REF}"
+          msg="$(git tag -l --format='%(contents)' "$GITHUB_REF_NAME")"
+          printf '%s\n' "${msg:-OpenNexus OS ${GITHUB_REF_NAME#v}}" >"$RUNNER_TEMP/release-notes.md"
 
       - name: Release veroeffentlichen
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
           files: dist/*
-          generate_release_notes: true
+          body_path: ${{ runner.temp }}/release-notes.md
           fail_on_unmatched_files: true
 
       - name: dist/ als Artefakt (auch ohne Tag)
@@ -80,3 +97,10 @@ jobs:
           name: opennexus-release-dist
           path: dist/
           if-no-files-found: error
+
+  # stable.json und vulnerabilities.json auf dem neuen "latest"-Release (NEXUS_UPDATE_FEED zeigt auf releases/latest/download)
+  feeds:
+    needs: release
+    if: startsWith(github.ref, 'refs/tags/v')
+    uses: ./.github/workflows/feeds.yml
+    secrets: inherit

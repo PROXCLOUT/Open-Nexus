@@ -1,0 +1,66 @@
+name: feeds
+
+# Veroeffentlicht die signierten Hersteller-Feeds, die jede Installation liest (NEXUS_UPDATE_FEED =
+# https://github.com/<org>/<repo>/releases/latest/download):
+#   stable.json + stable.json.sig                    Versionen und Release-Texte (contracts/update-feed.md)
+#   vulnerabilities.json + vulnerabilities.json.sig  OSV (Debian-Pakete der Zellen), CISA KEV, EPSS (contracts/vulnerability-feed.md)
+# Beide werden mit dem Feed-Schluessel signiert (Secret OPENNEXUS_UPDATE_FEED_SIGNING_KEY) und als Assets an das "latest"-Release gehaengt
+# (gh release upload --clobber). Taeglich neu, weil die Control Plane Feeds ablehnt, die aelter als 14 Tage sind (NEXUS_UPDATE_MAX_AGE_DAYS).
+# Warum am latest-Release und kein eigenes rollendes Release: die Control Plane kennt nur EINE Feed-Basis (NEXUS_UPDATE_FEED) und liest
+# stable.json und vulnerabilities.json daraus; beide muessen unter derselben Adresse liegen.
+
+on:
+  schedule:
+    - cron: "17 4 * * *"
+  workflow_dispatch: {}
+  workflow_call: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: feeds
+  cancel-in-progress: false
+
+jobs:
+  feeds:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Feeds bauen und signieren
+        id: build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FEED_KEY: ${{ secrets.OPENNEXUS_UPDATE_FEED_SIGNING_KEY }}
+        run: |
+          set -euo pipefail
+          [ -n "$FEED_KEY" ] || { echo "::error::Secret OPENNEXUS_UPDATE_FEED_SIGNING_KEY fehlt (bash scripts/release-init.sh <org>/<repo>, docs/betrieb/release-signieren.md)"; exit 1; }
+          work="$RUNNER_TEMP/feeds"; mkdir -p "$work/out"; chmod 700 "$work"
+          ( umask 077; printf '%s\n' "$FEED_KEY" >"$work/feed-key.pem" )
+          echo "work=$work" >>"$GITHUB_OUTPUT"
+          gh api "repos/$GITHUB_REPOSITORY/releases" --paginate --slurp >"$work/releases.json"
+          node scripts/build-update-feeds.mjs stable --releases "$work/releases.json" --key "$work/feed-key.pem" --out "$work/out"
+          # die Schwachstellenquellen koennen ausfallen: stable.json wird trotzdem veroeffentlicht (Frische), der Lauf schlaegt danach fehl
+          node scripts/build-update-feeds.mjs vulnerabilities --key "$work/feed-key.pem" --out "$work/out" || echo "vuln_failed=1" >>"$GITHUB_OUTPUT"
+          shred -u "$work/feed-key.pem" || rm -f "$work/feed-key.pem"
+
+      - name: An das latest-Release haengen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)"
+          echo "latest = $tag"
+          gh release upload "$tag" "${{ steps.build.outputs.work }}"/out/* --repo "$GITHUB_REPOSITORY" --clobber
+
+      - name: Schwachstellen-Feed fehlgeschlagen
+        if: steps.build.outputs.vuln_failed == '1'
+        run: |
+          echo "::error::vulnerabilities.json konnte nicht gebaut werden (OSV, CISA oder EPSS nicht erreichbar); der alte Stand bleibt am Release"
+          exit 1

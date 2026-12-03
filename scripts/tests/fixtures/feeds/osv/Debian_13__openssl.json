@@ -1,0 +1,11 @@
+{"vulns": [
+  {"id": "DEBIAN-CVE-2025-0001", "upstream": ["CVE-2025-0001"], "summary": "openssl flaw", "details": "details one", "published": "2025-01-01T00:00:00Z", "modified": "2025-02-01T00:00:00Z",
+   "affected": [
+     {"package": {"name": "openssl", "ecosystem": "Debian:13"}, "ranges": [{"type": "ECOSYSTEM", "events": [{"introduced": "0"}, {"fixed": "3.5.1-1"}]}], "ecosystem_specific": {"urgency": "high"}},
+     {"package": {"name": "openssl", "ecosystem": "Debian:12"}, "ranges": [{"type": "ECOSYSTEM", "events": [{"introduced": "0"}, {"fixed": "3.0.9-1"}]}]}
+   ]},
+  {"id": "DSA-9999-1", "aliases": ["CVE-2025-0001"], "modified": "2025-03-01T00:00:00Z",
+   "affected": [{"package": {"name": "openssl", "ecosystem": "Debian:13"}, "ranges": [{"type": "ECOSYSTEM", "events": [{"introduced": "0"}, {"fixed": "3.5.2-1"}]}]}]},
+  {"id": "DEBIAN-CVE-2025-0002", "upstream": ["CVE-2025-0002"], "summary": "other package only",
+   "affected": [{"package": {"name": "libssl-other", "ecosystem": "Debian:13"}, "ranges": [{"type": "ECOSYSTEM", "events": [{"introduced": "0"}]}]}]}
+]}

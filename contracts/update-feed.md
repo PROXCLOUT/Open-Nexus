@@ -29,6 +29,16 @@ Signatur: Datei `{channel}.json.sig` = Base64(Ed25519 über die rohen Bytes von 
 
 Jeder Fehler (Signatur, Form, veraltet, fehlerhafte Release) → Feed wird verworfen, Operator-Benachrichtigung `update.feed_invalid` mit `params: {channel, reason}` (`signature`, `shape`, `release`, `generatedAt`, `stale`, `rollback`, `insecure`, `unavailable`).
 
+## Veröffentlichung durch den Hersteller
+
+Die Feeds liegen als Release-Dateien auf GitHub; die Control Plane folgt der Weiterleitung von `latest/download` (Symfony HttpClient, bis 20 Weiterleitungen):
+
+- `NEXUS_UPDATE_FEED=https://github.com/PROXCLOUT/Open-Nexus/releases/latest/download` → `stable.json`, `stable.json.sig`, `vulnerabilities.json`, `vulnerabilities.json.sig` am jeweils neuesten Release. `scripts/install.sh` trägt das (und `NEXUS_UPDATE_PUBKEY`) in `panel.env` ein, auch bei Updates, wenn die Zeilen fehlen (`install-panel.sh ensure-env`; vorhandene Werte und `APP_SECRET` bleiben).
+- **Eigener Feed-Schlüssel** (Ed25519, Secret `OPENNEXUS_UPDATE_FEED_SIGNING_KEY`, lokal `~/.opennexus-release-keys/update-feed-key.pem`), getrennt vom Release- und vom Store-Schlüssel: ein Feed-Schlüssel signiert nie Software, ein Release-Schlüssel nie einen Feed. Der öffentliche Teil ist das Release-Asset `update-feed-pubkey.pem`; es steht in `SHA256SUMS` und ist damit durch die Release-Signatur gedeckt (der Installer prüft es darüber und legt es als `NEXUS_UPDATE_PUBKEY` ab).
+- `.github/workflows/release.yml` (Tag `v*`) baut das Release mit dem Asset und ruft danach `.github/workflows/feeds.yml` auf. Dieser Workflow läuft zusätzlich **täglich**, listet die veröffentlichten Releases (ohne Entwürfe und Vorabversionen, nur `vX.Y.Z`), erzeugt `stable.json` (`generatedAt` = jetzt, höchstens 20 Versionen), signiert es und hängt es mit `gh release upload --clobber` an das `latest`-Release. Die tägliche Erneuerung hält die Frist `NEXUS_UPDATE_MAX_AGE_DAYS` ein. Das Secret fehlt: der Lauf bricht mit einer klaren Meldung ab.
+- **Release-Text** = Tag-Nachricht (`git tag -a v1.2.0`): deutscher Text, optional eine Zeile `---en---` und der englische Text (ohne ihn gilt Deutsch auch für `en`); höchstens 1000 Zeichen je Sprache. Die Marke `[security]` irgendwo im Text setzt `security: true` und wird aus den Notizen entfernt.
+- Ein Release vor der Feed-Einführung hat kein `update-feed-pubkey.pem`: der Installer meldet es und richtet keinen Feed ein; ein neues Release behebt das.
+
 ## Ablauf
 
 1. **Prüfen** — Befehl `bin/console nexus:updates:check` (stündlich per Timer) oder `POST /api/v1/system/updates/check`.

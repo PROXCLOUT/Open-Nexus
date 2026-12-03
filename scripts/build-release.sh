@@ -9,6 +9,7 @@
 #   opennexus-host-<version>-linux-<arch>.tar.gz   scripts/, nexusd, nexus-relay, nexus (CLI)  (je Architektur)
 #   opennexus-panel-<version>.tar.gz/.entry.json/.entry.json.sig   Control Plane + UI (scripts/build-panel-release.sh, Ed25519)
 #   store-pubkey.pem                           oeffentlicher Schluessel zum .entry.json.sig
+#   update-feed-pubkey.pem                     oeffentlicher Feed-Schluessel (optional: nur mit OPENNEXUS_UPDATE_FEED_SIGNING_KEY)
 #   VERSION
 #   SHA256SUMS, SHA256SUMS.sig                 Pruefsummen ueber ALLES oben, Signatur mit ssh-keygen -Y sign (Namespace opennexus-release)
 #
@@ -102,6 +103,14 @@ if [ "$SKIP_PANEL" = 0 ]; then
   NEXUS_STORE_PUBKEY="$OUT/store-pubkey.pem" bash "$ROOT/scripts/build-panel-release.sh" verify "$OUT/opennexus-panel-$VERSION.tar.gz"
 else
   echo "==> Panel uebersprungen (--skip-panel): das Release ist NICHT installierbar, nur zum Testen"
+fi
+
+# 2b. Oeffentlicher Feed-Schluessel (signiert stable.json/vulnerabilities.json, scripts/build-update-feeds.mjs): als Release-Datei,
+# damit die Pruefsummen-Signatur ihn deckt und der Installer ihn darueber verifiziert. Optional bei Handbuilds, Pflicht in CI.
+if [ -n "${OPENNEXUS_UPDATE_FEED_SIGNING_KEY:-}" ]; then
+  openssl pkey -in "$OPENNEXUS_UPDATE_FEED_SIGNING_KEY" -pubout -out "$OUT/update-feed-pubkey.pem" || die "Feed-Schluessel unlesbar: $OPENNEXUS_UPDATE_FEED_SIGNING_KEY"
+else
+  echo "==> OPENNEXUS_UPDATE_FEED_SIGNING_KEY nicht gesetzt: kein update-feed-pubkey.pem im Release (Installationen bekommen keinen Update-Feed)"
 fi
 
 # 3. Installer + Pruefsumme

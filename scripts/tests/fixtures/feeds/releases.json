@@ -1,0 +1,11 @@
+[[
+  {"tag_name": "v0.2.0", "published_at": "2026-11-20T10:00:00Z", "draft": false, "prerelease": false,
+   "body": "Sicherheitsupdate fuer den Edge. [security]\r\n\r\n---en---\r\nSecurity update for the edge."},
+  {"tag_name": "v0.1.10", "published_at": "2026-11-01T09:30:00Z", "draft": false, "prerelease": false, "body": "Nur deutscher Text."},
+  {"tag_name": "v0.3.0-rc.1", "published_at": "2026-11-25T09:30:00Z", "draft": false, "prerelease": true, "body": "RC"},
+  {"tag_name": "v0.4.0", "published_at": "2026-11-26T09:30:00Z", "draft": true, "prerelease": false, "body": "Entwurf"},
+  {"tag_name": "nightly", "published_at": "2026-11-26T09:30:00Z", "draft": false, "prerelease": false, "body": "kein Semver"}
+],
+[
+  {"tag_name": "v0.1.9", "published_at": "2026-10-20T09:30:00Z", "draft": false, "prerelease": false, "body": ""}
+]]

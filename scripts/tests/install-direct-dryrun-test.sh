@@ -28,12 +28,29 @@ D=(bash "$INST" --domain example.com --email admin@example.com --ingress direct 
 echo "== direct: Plan"
 expect_out "Anmelde-Herkunft mit Panel-Port"   'host-setup.sh .*--login-origin https://panel\.example\.com:4200'  "${D[@]}"
 reject_out "keine Host-Eingangsregel noetig"   '--allow-tcp'                                                      "${D[@]}"
-expect_out "install-panel mit Panel-Port"      'install-panel.sh .*--ingress direct --panel-port 4200 --acme-email admin@example.com' "${D[@]}"
+expect_out "install-panel mit Panel-Port"      'install-panel.sh .*--ingress direct .*--panel-port 4200 --acme-email admin@example.com' "${D[@]}"
 expect_out "ACME vor der Route"                'edge\.acme\.set \{email:admin@example\.com, staging:false\} -> route\.set panel\.example\.com' "${D[@]}"
 expect_out "Weiterleitung 80/443/Panel-Port"   'node\.ports\.set tcp 80, tcp\+udp 443 -> p-edge und tcp 4200 -> p-edge:4200 .*bleiben' "${D[@]}"
 expect_out "Panel nicht auf 443"               'auf 443 und im Klartext auf 80 abgewiesen'                       "${D[@]}"
 expect_out "eigener Port"                      'https://panel\.example\.com:8443'                                "${D[@]}" --panel-port 8443
 expect_out "Staging"                           'staging:true'                                                    "${D[@]}" --acme-staging
+
+echo "== Update-Feed im Panel (panel.env)"
+expect_out "Feed-Schluessel wird mitgeladen"   'store-pubkey\.pem, update-feed-pubkey\.pem'                         "${D[@]}"
+expect_out "install-panel mit Update-Feed"     'install-panel.sh .*--update-feed https://github\.com/[^ ]+/releases/latest/download --update-pubkey [^ ]*/panel/update-feed-pubkey\.pem' "${D[@]}"
+expect_out "eigene Feed-Quelle per Umgebung"   '--update-feed https://feeds\.example\.org/opennexus '              env OPENNEXUS_UPDATE_FEED=https://feeds.example.org/opennexus "${D[@]}"
+reject_out "eigener Release-Host ohne Feed-Angabe: kein Feed" '--update-feed'                                    env OPENNEXUS_RELEASE_URL=https://dl.example.org/x "${D[@]}"
+expect_out "eigener Release-Host: Hinweis"     'Kein Update-Feed'                                                 env OPENNEXUS_RELEASE_URL=https://dl.example.org/x "${D[@]}"
+PEM="$(mktemp)"; printf -- '-----BEGIN PUBLIC KEY-----\nAAAA\n-----END PUBLIC KEY-----\n' >"$PEM"
+expect_out "ensure-env (Trockenlauf)"          'fehlende Zeilen NEXUS_UPDATE_FEED/NEXUS_UPDATE_PUBKEY .* ergaenzen'  bash "$IP" ensure-env --dry-run --update-feed https://feeds.example.org/x --update-pubkey "$PEM"
+expect_fail "ensure-env braucht beide Angaben" bash "$IP" ensure-env --dry-run --update-feed https://feeds.example.org/x
+expect_fail "ensure-env lehnt http ab"         bash "$IP" ensure-env --dry-run --update-feed http://feeds.example.org/x --update-pubkey "$PEM"
+rm -f "$PEM"
+for pat in "grep -q '\^NEXUS_UPDATE_FEED=' <<<" "grep -q '\^NEXUS_UPDATE_PUBKEY=' <<<" 'ensure-env "\$\{FEED_ARGS\[@\]\}"'; do
+  if grep -qE -- "$pat" "$IP" "$INST"; then ok "nur fehlende Zeilen / Update-Aufruf: $pat"; else fail "Muster fehlt: $pat"; fi
+done
+a="$(grep -n 'ensure-env "${FEED_ARGS' "$INST" | cut -d: -f1)"; u="$(grep -n 'run bash "$SC/update-panel.sh"' "$INST" | cut -d: -f1)"
+if [ -n "$a" ] && [ -n "$u" ] && [ "$a" -lt "$u" ]; then ok "Feed-Zeilen vor update-panel.sh (dessen Neustart gilt)"; else fail "ensure-env muss vor update-panel.sh laufen"; fi
 
 echo "== Tunnel bleibt wie bisher"
 T=(bash "$INST" --domain example.com --email admin@example.com --yes --dry-run --lang de)

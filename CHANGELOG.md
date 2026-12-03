@@ -7,6 +7,11 @@ Versionierung geplant nach [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+### Signierte Hersteller-Feeds und Feed-Einrichtung im Installer (2026-12-03)
+
+- Reale Installation meldete „Update-Feed ungültig“ und „Schwachstellen-Quelle osv nicht abgleichbar“: niemand veröffentlichte die Feeds. Neu: eigener Feed-Schlüssel (`update-feed-key.pem`, Secret `OPENNEXUS_UPDATE_FEED_SIGNING_KEY`; `scripts/release-init.sh` erzeugt ihn nur, wenn er fehlt), öffentlicher Teil als Release-Asset `update-feed-pubkey.pem` (in `SHA256SUMS`), `scripts/build-update-feeds.mjs` (`stable.json`, `vulnerabilities.json`, Ed25519 über die Rohbytes), Workflow `feeds.yml` (täglich, manuell, nach jedem Release; hängt die Dateien an das `latest`-Release), Release-Text aus der Tag-Nachricht mit Marke `[security]`.
+- `scripts/install.sh` / `install-panel.sh`: `NEXUS_UPDATE_FEED` und `NEXUS_UPDATE_PUBKEY` standardmäßig in `panel.env`, bei Updates nur fehlende Zeilen (`install-panel.sh ensure-env`, Neustart php-fpm/Worker). Verträge `update-feed.md`, `vulnerability-feed.md`, `docs/betrieb/release-signieren.md`. Tests: `scripts/tests/update-feeds-test.sh`, `install-direct-dryrun-test.sh`, PHPUnit `VendorFeedsTest`.
+
 ### Lodestone mit Dashboard: Programm und Website in einer Installation (2026-12-03)
 
 - **Plattform:** Eine Store-Vorlage der Quelle `binary` darf einen **Stack nur mit Website** haben (`stack.requires` leer; `StoreItemStack` in `contracts/openapi.yaml`) und braucht dann `scripts.install` (optional `update`, `healthcheck`). Ein Plan, eine Bestätigung (`plan.stack_website_create`, `plan.stack_address`, `plan.stack_script`, neu `plan.stack_binary`, `plan.stack_rollback`, de/en/fr/es): Website anlegen, Skript in der Zelle der Website, danach das Programm als `runtime: binary`. Das Skript läuft nur bei der ersten Bereitstellung. Scheitert es, wird alles zurückgebaut (wie bei jedem Stack) und das Programm nie gestartet. Skripte ohne Stack-Website und Datenbank-Anforderungen sind bei `binary` ein `422`. Die Adresse des Vorlagendienstes bleibt der Core, die Website hat ihre eigene Adresse. `DeployRunner` (Skriptlauf vor `workload.deploy`), `LocalStore::assertKindWithContent`, `StackInstaller`.

@@ -3,8 +3,9 @@
 #
 #   bash scripts/release-init.sh <github-org>/<github-repo> [--keys <verzeichnis>]
 #
-# 1. Erzeugt Release-Schluessel (OpenSSH Ed25519) und Store-Schluessel (Ed25519-PEM) in <verzeichnis>
-#    (Standard ~/.opennexus-release-keys, 0700), NUR wenn sie dort noch fehlen. Vorhandene Schluessel werden nie ersetzt.
+# 1. Erzeugt Release-Schluessel (OpenSSH Ed25519), Store-Schluessel und Feed-Schluessel (Ed25519-PEM, update-feed-key.pem:
+#    signiert stable.json und vulnerabilities.json) in <verzeichnis> (Standard ~/.opennexus-release-keys, 0700),
+#    NUR wenn sie dort noch fehlen. Vorhandene Schluessel werden nie ersetzt.
 # 2. Traegt GH_ORG, GH_REPO und den oeffentlichen Release-Schluessel in scripts/install.sh ein.
 # 3. Setzt die GitHub-Secrets mit `gh secret set` (falls gh angemeldet ist), sonst zeigt es, was zu tun ist.
 #    Der Inhalt der privaten Schluessel wird nie ausgegeben.
@@ -46,6 +47,14 @@ else
   echo "Store-Schluessel vorhanden: $KEYS/store-key.pem (bleibt)"
 fi
 
+if [ ! -f "$KEYS/update-feed-key.pem" ]; then
+  openssl genpkey -algorithm ed25519 -out "$KEYS/update-feed-key.pem" 2>/dev/null
+  echo "Feed-Schluessel erzeugt: $KEYS/update-feed-key.pem"
+else
+  echo "Feed-Schluessel vorhanden: $KEYS/update-feed-key.pem (bleibt)"
+fi
+chmod 600 "$KEYS/update-feed-key.pem"
+
 PUB="$(awk '{print $1" "$2}' "$KEYS/release-key.pub")"
 [[ "$PUB" =~ ^ssh-ed25519\ [A-Za-z0-9+/=]+$ ]] || die "oeffentlicher Schluessel unlesbar: $KEYS/release-key.pub"
 sed -i \
@@ -60,16 +69,19 @@ echo "Fingerabdruck (auf einem zweiten Weg veroeffentlichen, z. B. README): $(ss
 if command -v gh >/dev/null && gh auth status >/dev/null 2>&1; then
   gh secret set OPENNEXUS_RELEASE_SIGNING_KEY --repo "$REPO" <"$KEYS/release-key"
   gh secret set NEXUS_STORE_SIGNING_KEY --repo "$REPO" <"$KEYS/store-key.pem"
-  echo "GitHub-Secrets gesetzt (OPENNEXUS_RELEASE_SIGNING_KEY, NEXUS_STORE_SIGNING_KEY)."
+  gh secret set OPENNEXUS_UPDATE_FEED_SIGNING_KEY --repo "$REPO" <"$KEYS/update-feed-key.pem"
+  echo "GitHub-Secrets gesetzt (OPENNEXUS_RELEASE_SIGNING_KEY, NEXUS_STORE_SIGNING_KEY, OPENNEXUS_UPDATE_FEED_SIGNING_KEY)."
 else
   cat <<EOF
 
 GitHub-Secrets noch setzen (github.com/$REPO > Settings > Secrets and variables > Actions > New repository secret):
   OPENNEXUS_RELEASE_SIGNING_KEY = ganzer Inhalt von $KEYS/release-key
   NEXUS_STORE_SIGNING_KEY       = ganzer Inhalt von $KEYS/store-key.pem
+  OPENNEXUS_UPDATE_FEED_SIGNING_KEY = ganzer Inhalt von $KEYS/update-feed-key.pem
 Oder mit der GitHub-CLI (gh auth login), ohne die Schluessel anzuzeigen:
   gh secret set OPENNEXUS_RELEASE_SIGNING_KEY --repo $REPO < $KEYS/release-key
   gh secret set NEXUS_STORE_SIGNING_KEY --repo $REPO < $KEYS/store-key.pem
+  gh secret set OPENNEXUS_UPDATE_FEED_SIGNING_KEY --repo $REPO < $KEYS/update-feed-key.pem
 EOF
 fi
 cat <<EOF

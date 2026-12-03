@@ -63,6 +63,9 @@ Unterbefehle:
   keygen                  erzeugt /etc/opennexus-cp (nexusd-client.key/.pub, audit.key); danach host-setup.sh mit
                           --trust-key /etc/opennexus-cp/nexusd-client.pub. Ueberschreibt nie vorhandene Schluessel.
   install (Standard)      installiert die Control Plane in p-panel
+  ensure-env              ergaenzt in einer vorhandenen panel.env NUR fehlende Zeilen NEXUS_UPDATE_FEED/NEXUS_UPDATE_PUBKEY
+                          (--update-feed und --update-pubkey Pflicht; sonst nichts angefasst, APP_SECRET nie) und startet
+                          php-fpm und Worker neu, wenn etwas ergaenzt wurde
 
 Optionen (install):
   --dry-run               nur anzeigen, nichts veraendern
@@ -90,6 +93,7 @@ while [ $# -gt 0 ]; do
   case "$1" in
     keygen) MODE=keygen ;;
     install) MODE=install ;;
+    ensure-env) MODE=ensure-env ;;
     --dry-run) DRY_RUN=1 ;;
     --release) RELEASE="${2:?--release braucht eine Datei}"; shift ;;
     --pubkey) PUBKEY="${2:?--pubkey braucht eine PEM-Datei}"; shift ;;
@@ -127,6 +131,51 @@ have() { command -v "$1" >/dev/null 2>&1; }
 cexec() { incus exec "$CELL" -- "$@"; }
 # crun: wie run, in der Zelle
 crun() { printf '    + [%s] %s\n' "$CELL" "$*"; [ "$DRY_RUN" = 1 ] || cexec "$@"; }
+
+envline() { # KEY VALUE: eine Zeile fuer panel.env; Werte duerfen von systemd und von der Shell gelesen werden
+  case "$2" in *'"'*|*'$'*|*'`'*|*'\'*|*$'\n'*) die "Wert fuer $1 enthaelt ein Sonderzeichen (\" \$ \` \\), das in panel.env nicht erlaubt ist" ;; esac
+  printf '%s="%s"\n' "$1" "$2"
+}
+
+# ensure_feed_env: fehlende Update-Feed-Zeilen in einer vorhandenen panel.env ergaenzen (nie ein vorhandener Wert, nie APP_SECRET).
+# Rueckgabe 0; setzt FEED_ENV_CHANGED=1, wenn etwas ergaenzt wurde.
+FEED_ENV_CHANGED=0
+ensure_feed_env() {
+  [ -n "$UPDATE_FEED" ] && [ -n "$UPDATE_PUBKEY" ] || return 0
+  local add=() cur t
+  if [ "$DRY_RUN" = 1 ]; then
+    note "wuerde fehlende Zeilen NEXUS_UPDATE_FEED/NEXUS_UPDATE_PUBKEY in $ENV_IN/panel.env ergaenzen (sonst unveraendert) und php-fpm/Worker neu starten"
+    return 0
+  fi
+  cur="$(cexec cat "$ENV_IN/panel.env")" || die "$ENV_IN/panel.env nicht lesbar"
+  grep -q '^NEXUS_UPDATE_FEED=' <<<"$cur" || add+=("$(envline NEXUS_UPDATE_FEED "$UPDATE_FEED")")
+  grep -q '^NEXUS_UPDATE_PUBKEY=' <<<"$cur" || add+=("$(envline NEXUS_UPDATE_PUBKEY "$CP_DIR/update.pub")")
+  if [ ${#add[@]} -eq 0 ]; then note "panel.env enthaelt den Update-Feed schon: unveraendert"; return 0; fi
+  # der Schluesselordner ist in der Zelle nur lesbar: die Datei liegt auf dem Host
+  run install -m 0644 -o "$CP_UID" -g "$CP_UID" "$UPDATE_PUBKEY" "$CP_DIR/update.pub"
+  t="$(umask 077; mktemp)"
+  { printf '%s\n' "$cur"; printf '%s\n' "${add[@]}"; } >"$t"
+  run incus file push --mode 0640 --uid 0 --gid "$CP_UID" "$t" "$CELL$ENV_IN/panel.env"
+  rm -f "$t"
+  note "ergaenzt in $ENV_IN/panel.env: $(printf '%s\n' "${add[@]}" | cut -d= -f1 | paste -sd' ' -)"
+  FEED_ENV_CHANGED=1
+}
+
+# --------------------------------------------------------------------------
+# ensure-env: nur die Update-Feed-Zeilen einer vorhandenen panel.env
+# --------------------------------------------------------------------------
+if [ "$MODE" = ensure-env ]; then
+  step "Update-Feed in $ENV_IN/panel.env ergaenzen (nur fehlende Zeilen)"
+  [ -n "$UPDATE_FEED" ] && [ -n "$UPDATE_PUBKEY" ] || die "--update-feed und --update-pubkey sind Pflicht"
+  [[ "$UPDATE_FEED" =~ ^https://[A-Za-z0-9._~:/?#@!\&\'()*+,\;=%-]+$ ]] || die "--update-feed: https-URL erwartet"
+  [ -f "$UPDATE_PUBKEY" ] && grep -q 'BEGIN PUBLIC KEY' "$UPDATE_PUBKEY" || die "--update-pubkey: oeffentliche PEM-Datei erwartet"
+  grep -q 'PRIVATE KEY' "$UPDATE_PUBKEY" && die "$UPDATE_PUBKEY enthaelt einen PRIVATEN Schluessel"
+  [ "$DRY_RUN" = 1 ] || [ "$(id -u)" = 0 ] || die "als root ausfuehren: sudo bash $0 ensure-env ..."
+  [ "$DRY_RUN" = 1 ] || have incus || die "incus fehlt"
+  ensure_feed_env
+  if [ "$FEED_ENV_CHANGED" = 1 ]; then crun systemctl restart php8.4-fpm opennexus-worker.service; fi
+  exit 0
+fi
 
 # --------------------------------------------------------------------------
 # keygen
@@ -286,15 +335,11 @@ fi
 [ -n "$edge_ip" ] || edge_ip="10.77.0.2"
 note "Edge-Adresse $edge_ip (einzige erlaubte Gegenstelle des Panels)"
 
-envline() { # KEY VALUE: eine Zeile fuer panel.env; Werte duerfen von systemd und von der Shell gelesen werden
-  case "$2" in *'"'*|*'$'*|*'`'*|*'\'*|*$'\n'*) die "Wert fuer $1 enthaelt ein Sonderzeichen (\" \$ \` \\), das in panel.env nicht erlaubt ist" ;; esac
-  printf '%s="%s"\n' "$1" "$2"
-}
-
 env_exists=0
 if [ "$DRY_RUN" = 0 ] && cexec test -f "$ENV_IN/panel.env"; then env_exists=1; fi
 if [ "$env_exists" = 1 ]; then
-  note "$ENV_IN/panel.env existiert: bleibt unveraendert (APP_SECRET wird nie ersetzt; Aenderungen von Hand und danach update-panel.sh oder 'systemctl restart opennexus-worker php8.4-fpm')"
+  note "$ENV_IN/panel.env existiert: bleibt unveraendert (APP_SECRET wird nie ersetzt; Aenderungen von Hand und danach update-panel.sh oder 'systemctl restart opennexus-worker php8.4-fpm'); nur fehlende Update-Feed-Zeilen werden ergaenzt"
+  ensure_feed_env  # der Neustart folgt unten (Schritt "Release schalten und starten")
 else
   TMP="$(umask 077; mktemp -d)"
   trap 'rm -rf "$TMP"' EXIT
