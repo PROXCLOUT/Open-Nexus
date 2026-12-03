@@ -7,6 +7,13 @@ Versionierung geplant nach [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+### Neu: Store-Eintrag Lodestone (Minecraft-Server-Verwaltung) (2026-12-03)
+
+- Seed `docs/superpowers/specs/store-scripts/lodestone/store-item.json`: Quelle `binary` (Lodestone Core v0.5.1 für Linux x86_64, SHA-256 festgelegt, API auf 16662 ohne TLS, Prüfung `/api/v1/info`), Spiel-Port `Minecraft` (TCP 25565, öffentlich im Rahmen von `maxPublicPorts`), Netzfreigaben für GitHub, Mojang, Adoptium, Fabric, Paper, Forge und Modrinth.
+- `nexus:store:import --create` legt einen Eintrag als Entwurf an, wenn er fehlt (gleiche Prüfungen wie `POST /system/store/items`; Veröffentlichen bleibt beim Menschen).
+- Fehler behoben: Store-Vorlagen der Quelle `binary` fordern ihre deklarierten Ports bei der ersten Bereitstellung an (vorher nur Skript-Vorlagen).
+- Fehler behoben (Laufzeit `binary`): Die Einheit des laufenden Dienstes wird erst beim Wechsel geschrieben und beim Zurückrollen wiederhergestellt.
+
 ### Neu: App-Laufzeit `binary` (fertiges Release-Programm als Dienst) (2026-12-03)
 
 Bisher konnte nichts ein dauerhaft laufendes, nicht-Node-Programm betreiben (Store-Skripte dürfen keine Hintergrundprozesse hinterlassen). Erster Nutzer: Lodestone Host (Rust, API auf 16662).

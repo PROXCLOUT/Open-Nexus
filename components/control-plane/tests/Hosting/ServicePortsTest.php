@@ -337,4 +337,46 @@ final class ServicePortsTest extends HostingTestCase
         $skipped = array_values(array_filter($log['entries'] ?? [], static fn (array $e) => str_starts_with((string) ($e['step'] ?? ''), 'port:')));
         self::assertSame([['port:Voice', 'limit.exceeded']], array_map(static fn (array $e) => [$e['step'], $e['detail']], $skipped));
     }
+
+    public function testABinaryTemplateLikeLodestoneGetsItsPortsAtTheFirstDeploy(): void
+    {
+        $sum = str_repeat('ab', 32);
+        $item = $this->api('POST', '/system/store/items', $this->operator, ['slug' => 'lodestone', 'name' => 'Lodestone', 'kind' => 'template', 'category' => 'other',
+            'visibility' => ['mode' => 'all', 'planIds' => []], 'permissions' => [], 'egress' => ['github.com:443'], 'inputs' => [], 'scripts' => [],
+            'source' => ['type' => 'binary', 'url' => 'https://github.com/Lodestone-Team/lodestone/releases/download/v0.5.1/lodestone_core_linux_x86_64_v0.5.1', 'sha256' => $sum, 'entrypoint' => 'lodestone', 'args' => [], 'port' => 16662, 'healthPath' => '/api/v1/info', 'tls' => false],
+            'ports' => [['name' => 'Minecraft', 'protocol' => 'tcp', 'targetPort' => 25565]]]);
+        self::assertSame(201, $this->statusCode(), json_encode($item));
+        $this->api('POST', "/system/store/items/{$item['id']}/publish", $this->operator, ['confirm' => true]);
+
+        $this->allow(1);
+        $job = $this->api('POST', "/environments/{$this->environment->getId()}/services", $this->owner, ['name' => 'lode', 'kind' => 'catalog', 'confirm' => true, 'catalog' => ['catalogId' => $item['id'], 'inputs' => []]]);
+        self::assertSame([202, 'succeeded'], [$this->statusCode(), $job['status']], json_encode($job));
+        $ports = $this->em->getRepository(ServicePort::class)->findAll();
+        self::assertCount(1, $ports, 'the program is a workload, not a script: its ports were never requested before');
+        self::assertSame(['Minecraft', 'tcp', 25565], [$ports[0]->getName(), $ports[0]->getProtocol(), $ports[0]->getTargetPort()]);
+    }
+
+    /** The Lodestone seed (docs/superpowers/specs/store-scripts/lodestone): created by the console import, valid, installs as a program with its game port */
+    public function testTheLodestoneSeedImportsInstallsAndOpensItsGamePort(): void
+    {
+        $dir = \dirname(__DIR__, 4).'/docs/superpowers/specs/store-scripts/lodestone';
+        $tester = new \Symfony\Component\Console\Tester\CommandTester((new \Symfony\Bundle\FrameworkBundle\Console\Application($this->client->getKernel()))->find('nexus:store:import'));
+        self::assertSame(0, $tester->execute(['dir' => $dir, 'id' => 'local.lodestone', '--create' => true]), $tester->getDisplay());
+        self::assertStringContainsString('angelegt', $tester->getDisplay());
+        self::assertSame(0, $tester->execute(['dir' => $dir, 'id' => 'local.lodestone', '--create' => true]), 'a second import updates the draft');
+        self::assertStringNotContainsString('angelegt', $tester->getDisplay());
+
+        $this->api('PATCH', '/system/store/items/local.lodestone', $this->operator, ['visibility' => ['mode' => 'all', 'planIds' => []]]);
+        $published = $this->api('POST', '/system/store/items/local.lodestone/publish', $this->operator, ['confirm' => true]);
+        self::assertSame('succeeded', $published['status'] ?? null, json_encode($published));
+        $this->allow(1);
+        $job = $this->api('POST', "/environments/{$this->environment->getId()}/services", $this->owner, ['name' => 'lodestone', 'kind' => 'catalog', 'confirm' => true, 'catalog' => ['catalogId' => 'local.lodestone', 'inputs' => []]]);
+        self::assertSame([202, 'succeeded'], [$this->statusCode(), $job['status']], json_encode($job));
+
+        $deploy = $this->nexusd->callsOf('workload.deploy')[0];
+        self::assertSame(['binary', 16662, false, '/api/v1/info'], [$deploy['runtime'], $deploy['port'], $deploy['binary']['tls'], $deploy['healthCheck']['path']], 'Lodestone speaks plain HTTP on 16662 (TLS ends at the edge)');
+        self::assertMatchesRegularExpression('/^[0-9a-f]{64}$/', $deploy['binary']['sha256']);
+        $ports = $this->em->getRepository(ServicePort::class)->findAll();
+        self::assertSame([['Minecraft', 'tcp', 25565]], array_map(static fn (ServicePort $p) => [$p->getName(), $p->getProtocol(), $p->getTargetPort()], $ports));
+    }
 }

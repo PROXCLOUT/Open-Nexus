@@ -6,6 +6,8 @@ namespace App\Store;
 
 use App\Api\Body;
 use App\Audit\Audit;
+use App\Entity\StoreItem;
+use App\Entity\StoreItemVersion;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
@@ -32,7 +34,8 @@ final class StoreImportCommand extends Command
         $this->addArgument('dir', InputArgument::REQUIRED, 'folder with store-item.json, install.sh, update.sh, uninstall.sh, healthcheck.sh')
             ->addArgument('id', InputArgument::OPTIONAL, 'store item id', 'local.kiwi')
             ->addOption('repo-url', null, InputOption::VALUE_REQUIRED, 'https repository url (no credentials)')
-            ->addOption('repo-ref', null, InputOption::VALUE_REQUIRED, 'tag or branch', 'main');
+            ->addOption('repo-ref', null, InputOption::VALUE_REQUIRED, 'tag or branch', 'main')
+            ->addOption('create', null, InputOption::VALUE_NONE, 'create the item as a draft when it does not exist yet (visibility from store-item.json, default operators only)');
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
@@ -58,9 +61,13 @@ final class StoreImportCommand extends Command
             $f = $dir.'/'.$phase.'.sh';
             is_file($f) && $data['scripts'][$phase] = (string) file_get_contents($f);
         }
+        $id = (string) $input->getArgument('id');
+        if ($input->getOption('create') && $this->local->entity($id) === null) {
+            return $this->create($id, $data, $output);
+        }
         unset($data['slug']);
 
-        $item = $this->local->find((string) $input->getArgument('id'));
+        $item = $this->local->find($id);
         $body = Body::of($data);
         $changes = $this->local->parseContent($body);
         $kind = $this->local->parseKind($body, $item->getKind());
@@ -69,6 +76,36 @@ final class StoreImportCommand extends Command
         $this->em->flush();
         $this->audit->recordIds('console', 'store.item.updated', $item->getId(), ['fields' => 'import', 'version' => $item->getHeadVersion(), 'version_created' => $created ? 'true' : 'false']);
         $output->writeln(sprintf('%s: head %s (%s)', $item->getId(), $item->getHeadVersion(), $created ? 'neue Version' : 'Entwurf aktualisiert'));
+
+        return Command::SUCCESS;
+    }
+
+    /**
+     * A new draft (version 1.0.0) from store-item.json, with the same checks as `POST /system/store/items`. The id must be `local.<slug>`.
+     *
+     * @param array<string, mixed> $data
+     */
+    private function create(string $id, array $data, OutputInterface $output): int
+    {
+        $slug = (string) ($data['slug'] ?? '');
+        preg_match('/^[a-z0-9][a-z0-9-]{1,60}$/', $slug) === 1 && $id === 'local.'.$slug || throw new \InvalidArgumentException("store-item.json: slug must match the id {$id}");
+        Store::find($id) === null || throw new \InvalidArgumentException("{$id} is a built-in item");
+        $icon = $data['icon'] ?? null;
+        $icon === null || is_string($icon) && preg_match('/^[a-z0-9][a-z0-9-]{0,59}$/', $icon) === 1 || throw new \InvalidArgumentException('icon: name of a Lucide icon');
+        $category = (string) ($data['category'] ?? 'other');
+        in_array($category, LocalStore::CATEGORIES, true) || throw new \InvalidArgumentException('category: '.implode(', ', LocalStore::CATEGORIES));
+        $body = Body::of($data);
+        $content = LocalStore::merge(LocalStore::defaults(), $this->local->parseContent($body));
+        $kind = $this->local->parseKind($body);
+        $this->local->assertKindWithContent($kind, $content);
+        $this->local->assertValid($content);
+        $item = new StoreItem($slug, $body->string('name', 1, 80), $body->optionalString('description', 0, 8000), $icon, $category,
+            $body->has('visibility') ? $this->local->parseVisibility($body) : ['mode' => 'operators', 'planIds' => []], '1.0.0', 'console', $kind);
+        $this->em->persist($item);
+        $this->em->persist(new StoreItemVersion($item->getId(), '1.0.0', $content, $body->optionalString('changelog', 0, 2000), 'console'));
+        $this->em->flush();
+        $this->audit->recordIds('console', 'store.item.created', $item->getId(), ['name' => $item->getName(), 'version' => '1.0.0']);
+        $output->writeln(sprintf('%s: angelegt (Entwurf 1.0.0, nicht veröffentlicht)', $item->getId()));
 
         return Command::SUCCESS;
     }

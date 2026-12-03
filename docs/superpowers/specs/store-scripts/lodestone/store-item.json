@@ -1,0 +1,57 @@
+{
+  "slug": "lodestone",
+  "name": "Lodestone",
+  "kind": "template",
+  "category": "other",
+  "icon": "gamepad-2",
+  "description": "Lodestone Host (früher Lodestone Core) verwaltet Minecraft-Server: Vanilla, Fabric, Forge und Paper, Modpacks von Modrinth, Konsole, Dateien, Spieler und Benutzerrechte im Browser. OpenNexus installiert das offizielle Linux-Programm (v0.5.1, Prüfsumme festgelegt) als eigenen Dienst und gibt einen öffentlichen Spiel-Port frei, wenn dein Tarif öffentliche Ports enthält.\n\nSo geht es weiter: (1) Im Protokoll des Dienstes steht nach dem Start der einmalige Einrichtungsschlüssel (\"First time setup key\"). (2) Öffne https://www.lodestone.cc/host/app, verbinde dich mit der Adresse des Dienstes (Port 443) und lege mit dem Schlüssel das Besitzerkonto an. (3) Lege in Lodestone einen Server mit Port 25565 an. Spieler verbinden sich mit Host und öffentlichem Port, die unter \"Öffentliche Ports\" am Dienst stehen. Minecraft braucht je Server 2 bis 4 GB Arbeitsspeicher.",
+  "visibility": {
+    "mode": "operators",
+    "planIds": []
+  },
+  "source": {
+    "type": "binary",
+    "url": "https://github.com/Lodestone-Team/lodestone/releases/download/v0.5.1/lodestone_core_linux_x86_64_v0.5.1",
+    "sha256": "d273902bac5486701e402aa16c3d8053b6d7e174436795382f212a4484ce2c15",
+    "archive": "none",
+    "entrypoint": "lodestone",
+    "args": [],
+    "port": 16662,
+    "healthPath": "/api/v1/info",
+    "tls": false,
+    "exclusiveVolume": true
+  },
+  "inputs": [],
+  "permissions": [],
+  "egress": [
+    "github.com:443",
+    "objects.githubusercontent.com:443",
+    "release-assets.githubusercontent.com:443",
+    "piston-meta.mojang.com:443",
+    "piston-data.mojang.com:443",
+    "launchermeta.mojang.com:443",
+    "libraries.minecraft.net:443",
+    "api.adoptium.net:443",
+    "meta.fabricmc.net:443",
+    "maven.fabricmc.net:443",
+    "api.papermc.io:443",
+    "fill-data.papermc.io:443",
+    "maven.minecraftforge.net:443",
+    "api.modrinth.com:443",
+    "cdn.modrinth.com:443"
+  ],
+  "resources": {
+    "memoryMB": 4096,
+    "diskGB": 10,
+    "cpu": 2
+  },
+  "timeoutSeconds": 900,
+  "ports": [
+    {
+      "name": "Minecraft",
+      "protocol": "tcp",
+      "targetPort": 25565,
+      "preferredPublicPort": 25565
+    }
+  ]
+}

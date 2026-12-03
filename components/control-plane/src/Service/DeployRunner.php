@@ -97,12 +97,19 @@ final readonly class DeployRunner
             throw new JobFailure($code);
         }
 
+        $firstDeploy = $service->getCurrentDeploymentId() === null;
         $deployment->finish('succeeded', $result['revision'] ?? null);
         $service->setStatus('online');
         $service->setDiagnosis(null);
         $service->setCurrentDeploymentId($deployment->getId());
         $this->em->flush();
         $this->router->syncService($service, $job);
+        if ($firstDeploy && ($ports = $this->binaryTemplatePorts($service)) !== []) {
+            // a store template of source binary (e.g. Lodestone): its public ports, as for script templates within the limits, never a reason to fail
+            foreach ($this->ports->requestAll($service, $ports) as $skipped) {
+                $this->log->skip($job, 'port:'.$skipped['name'], $skipped['reason']);
+            }
+        }
         $this->events->publish('service.deployed', ['service' => $service->getName(), 'subscription' => $service->getSubscription()->getName(), 'revision' => $deployment->getRevision()], $this->ids($service), 'service.deployed:'.$deployment->getId());
     }
 
@@ -304,6 +311,18 @@ final readonly class DeployRunner
         $version = (string) ($service->getSpec()['version'] ?? $template['version']);
 
         return ['item' => $id, 'version' => $version, 'content' => $this->local->version($id, $version)->getContent()];
+    }
+
+    /** @return list<array<string, mixed>> the public ports a local store template of source `binary` declares (empty for everything else) */
+    private function binaryTemplatePorts(Service $service): array
+    {
+        $id = (string) ($service->getSpec()['catalogId'] ?? '');
+        $template = $service->getKind() === 'catalog' && str_starts_with($id, 'local.') ? $this->catalog->template($id) : null;
+        if ($template === null || ($template['source']['type'] ?? '') !== 'binary') {
+            return [];
+        }
+
+        return $this->local->version($id, (string) ($service->getSpec()['version'] ?? $template['version']))->getContent()['ports'] ?? [];
     }
 
     /** Runs the `install` script of a local template in the cell (inputs as environment, `password` inputs from the managed environment), then the healthcheck. */
