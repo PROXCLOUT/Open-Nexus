@@ -9,6 +9,7 @@ use App\Event\Events;
 use App\Nexusd\NexusdClients;
 use App\Nexusd\NexusdException;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Log\LoggerInterface;
 
 /**
  * Polls every node (run by `nexus:reconcile`): completes the join (step 6 of "Node verbinden": pinned key must match),
@@ -16,7 +17,7 @@ use Doctrine\ORM\EntityManagerInterface;
  */
 final readonly class NodeMonitor
 {
-    public function __construct(private EntityManagerInterface $em, private NexusdClients $clients, private Events $events)
+    public function __construct(private EntityManagerInterface $em, private NexusdClients $clients, private Events $events, private LoggerInterface $logger)
     {
     }
 
@@ -42,7 +43,9 @@ final readonly class NodeMonitor
                 return; // worker not joined yet (still setting up): try again next time; a standalone node never "joins"
             }
             $info['health'] = $client->call('host.health');
-        } catch (NexusdException) {
+        } catch (NexusdException $e) {
+            // the reason in the log: "offline" alone hid a client bug on the real VPS (2026-12-03)
+            $this->logger->warning('Node {node} did not answer: {code} {message}', ['node' => $node->getName(), 'code' => $e->errorCode, 'message' => $e->getMessage()]);
             if ($node->getStatus() !== 'joining') {
                 $node->recordPoll(null);
                 $node->getMissedPolls() >= Node::MAX_MISSED_POLLS && $node->getStatus() !== 'offline' && $this->offline($node, 'unreachable');
