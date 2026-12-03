@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Support;
 
+use App\Hosting\Ports\ServicePorts;
 use App\Nexusd\NexusdException;
 
 /**
@@ -422,6 +423,9 @@ final class FakeHosting
      *
      * @return array<string, mixed>
      */
+    /** @var list<int> host ports nexusd reserves from its own configuration (approval page, SSH gateway, expected ports): `port.set` answers `ports.forbidden` */
+    public array $reservedByConfig = [];
+
     private function portOp(string $op, array $args): array
     {
         if ($op === 'port.list') {
@@ -438,6 +442,8 @@ final class FakeHosting
         }
         $port = (int) $args['publicPort'];
         ($port < 1024 || in_array($port, [2222, 3306, 5432], true) || ($port >= 7700 && $port <= 7799) || ($port >= 18000 && $port <= 18999)) && throw new NexusdException('ports.forbidden', 400);
+        ServicePorts::targetForbidden((string) $args['proto'], (int) $args['targetPort']) && throw new NexusdException('port.target_forbidden', 400);
+        in_array($port, $this->reservedByConfig, true) && throw new NexusdException('ports.forbidden', 400);
         $have !== null && !$own && throw new NexusdException('port.in_use', 409);
         $this->servicePorts[$key] = ['cell' => $args['cell'], 'service' => $args['service'], 'proto' => $args['proto'], 'publicPort' => $port, 'targetPort' => $args['targetPort']];
 

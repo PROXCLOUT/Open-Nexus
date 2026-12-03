@@ -29,6 +29,8 @@ const (
 	Nft         = "/usr/sbin/nft"
 	Systemctl   = "/usr/bin/systemctl"
 	Cloudflared = "/usr/bin/cloudflared"
+	// Conntrack deletes the tracked flows of a closed service port (port.delete), nothing else.
+	Conntrack = "/usr/sbin/conntrack"
 	// Sysupdate is systemd's A/B updater of the OpenNexus OS image (system.update.apply).
 	Sysupdate = "/usr/lib/systemd/systemd-sysupdate"
 )
@@ -67,6 +69,13 @@ var allow = map[string][][]pos{
 	},
 	Cloudflared: {
 		{lit("--version")},
+	},
+	// Only "-D -p tcp|udp --orig-port-dst <port> --mark 0x6f6e": delete the flows of ONE port that carry the mark of
+	// nexusd's port table (backend/incus/ports.go portsMark). No listing, no flush, no other filter.
+	Conntrack: {
+		{lit("-D"), lit("-p"), pos{re: regexp.MustCompile(`^(tcp|udp)$`)}, lit("--orig-port-dst"),
+			pos{re: regexp.MustCompile(`^([1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5])$`)},
+			lit("--mark"), lit("0x6f6e")},
 	},
 	// Only "update <x.y.z>": the next version into the free slot, verified against the signed channel (Verify=yes in
 	// the transfer files). No --reboot: the reboot is a separate, announced step (the result says rebootRequired),

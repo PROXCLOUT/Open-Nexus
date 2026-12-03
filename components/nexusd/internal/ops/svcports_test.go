@@ -66,6 +66,25 @@ func TestPortSetRefusesWhatMustStayClosed(t *testing.T) {
 	}
 }
 
+// M2: targets that belong to the platform inside the cell are refused with their own code.
+func TestPortSetRefusesPlatformTargetPorts(t *testing.T) {
+	for _, b := range []string{
+		portBody("tcp", 25565, 22, ""), portBody("tcp", 25565, 80, ""), portBody("tcp", 25565, 3306, ""),
+		portBody("tcp", 25565, 6379, ""), portBody("tcp", 25565, 19500, ""), portBody("tcp", 25565, 40000, ""),
+		portBody("tcp", 25565, 59999, ""), portBody("udp", 25565, 5432, ""),
+	} {
+		_, e := Specs["port.set"].Decode([]byte(b))
+		if e == nil || e.Code != CodePortTargetForbidden {
+			t.Errorf("%s must be port.target_forbidden, got %v", b, e)
+		}
+	}
+	for _, b := range []string{portBody("udp", 19132, 19132, ""), portBody("tcp", 25565, 25565, ""), portBody("tcp", 25565, 60000, ""), portBody("tcp", 25565, 39999, "")} {
+		if _, e := Specs["port.set"].Decode([]byte(b)); e != nil {
+			t.Errorf("%s must be accepted: %v", b, e)
+		}
+	}
+}
+
 func TestPortDeleteAndListArgs(t *testing.T) {
 	if _, e := Specs["port.delete"].Decode([]byte(`{"cell":"` + spCell + `","service":"` + spSvc + `","proto":"udp","publicPort":19132}`)); e != nil {
 		t.Errorf("%v", e)

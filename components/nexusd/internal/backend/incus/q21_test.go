@@ -38,7 +38,7 @@ func TestPortsRulesetText(t *testing.T) {
 	for _, want := range []string{
 		"add table inet opennexus_ports\ndelete table inet opennexus_ports\n",
 		"type nat hook prerouting priority dstnat; policy accept;",
-		`iifname != "nexusbr0" iifname != "lo" tcp dport 80 ct mark set 0x6f6e dnat ip to 10.77.0.2:80`,
+		`meta nfproto ipv4 fib daddr type local iifname != "nexusbr0" iifname != "lo" tcp dport 80 ct mark set 0x6f6e dnat ip to 10.77.0.2:80`,
 		`udp dport 443 ct mark set 0x6f6e dnat ip to 10.77.0.2:443`,
 		`ip saddr { 198.51.100.0/24, 203.0.113.0/24 } tcp dport 25 ct mark set 0x6f6e dnat ip to 10.77.0.4:25`,
 		`tcp dport 2222 ct mark set 0x6f6e dnat ip to 10.77.0.5:22`,
@@ -126,11 +126,11 @@ func TestNodePortsSetRefusesBeforeAnyNft(t *testing.T) {
 	if err := b.RestorePorts(context.Background()); err != nil || len(f.Calls) != 0 {
 		t.Errorf("%v %v", err, f.Calls)
 	}
-	// a stored list the contract forbids is never loaded
+	// a stored forward the contract forbids is never loaded; it is skipped (L3), the rest still loads (here: an empty table)
 	if err := os.WriteFile(b.portsPath(portsFile), []byte(`{"forwards":[{"role":"mail","proto":"tcp","hostPort":143,"cellPort":143}]}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := b.RestorePorts(context.Background()); err == nil || len(f.Calls) != 0 {
+	if err := b.RestorePorts(context.Background()); err != nil || len(f.Calls) != 2 || strings.Contains(lastNft(f), "dnat") {
 		t.Errorf("tampered file: %v %v", err, f.Calls)
 	}
 }

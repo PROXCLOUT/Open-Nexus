@@ -261,9 +261,9 @@ export DEBIAN_FRONTEND=noninteractive
 # --------------------------------------------------------------------------
 # 1. Pakete aus Debian: incus, nftables, btrfs-progs
 # --------------------------------------------------------------------------
-step "Debian-Pakete: incus, nftables, btrfs-progs, curl, gnupg, ca-certificates"
+step "Debian-Pakete: incus, nftables, conntrack, btrfs-progs, curl, gnupg, ca-certificates"
 run apt-get update -q
-run apt-get install -y -q --no-install-recommends incus nftables btrfs-progs curl gnupg ca-certificates restic openssh-client
+run apt-get install -y -q --no-install-recommends incus nftables conntrack btrfs-progs curl gnupg ca-certificates restic openssh-client
 
 # --------------------------------------------------------------------------
 # 2. Gruppe opennexus (Zugriff auf den nexusd-Socket) - NICHT incus-admin

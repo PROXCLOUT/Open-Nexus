@@ -23,7 +23,10 @@ Zum Schließen klicken Sie in der Liste auf **Schließen**. Wird der Dienst gel�
 
 - Ihr Dienst muss auf **allen Adressen (`0.0.0.0`)** lauschen, nicht nur auf `127.0.0.1`. Sonst kommt keine Verbindung an.
 - Steht in der Liste nur eine Nummer ohne Servernamen, hat der Betreiber noch keinen öffentlichen Namen für den Server eingetragen. Fragen Sie ihn nach der Adresse.
-- Ports unter 1024 und Ports der Plattform sind immer gesperrt. Möchten Sie eine bestimmte Nummer außerhalb des Bereichs (zum Beispiel einen festen Standardport), muss der Betreiber den Port für Sie vergeben.
+- Als **Port im Dienst** sind die Ports der Plattform gesperrt (`port.target_forbidden`): 22, 80, 443, 3306, 5432, 6379, TCP 19000 bis 19999, TCP 40000 bis 59999 und der Web-Port Ihres Dienstes (er wird über Ihre Domain mit HTTPS und Schutzfilter ausgeliefert). Ein Spielserver braucht deshalb einen eigenen Port neben seiner Weboberfläche (UDP 19132 für Minecraft Bedrock ist erlaubt).
+- Ports unter 1024 und Ports der Plattform sind als öffentliche Nummer immer gesperrt.
+- Pro Absender-Adresse und Port sind höchstens 64 gleichzeitige Verbindungen und 30 neue Verbindungen je Sekunde möglich; mehr wird verworfen. Viele Spieler hinter einer gemeinsamen Adresse (zum Beispiel ein Schulnetz) teilen sich dieses Limit.
+- **Die Adresse des Servers wird öffentlich bekannt.** Spieler verbinden sich direkt mit dem Server, nicht über Ihre Domain-Absicherung (Cloudflare, Schutzfilter der Website). Der Schutz einer Website gilt für einen freigegebenen Port nicht. Sichern Sie Ihren Spielserver selbst (Zugriffsliste, Passwörter, Updates). Möchten Sie eine bestimmte Nummer außerhalb des Bereichs (zum Beispiel einen festen Standardport), muss der Betreiber den Port für Sie vergeben.
 - Wird der Server ausgesetzt oder die Umgebung gelöscht, sind die Ports geschlossen; sie öffnen sich wieder, wenn der Dienst wieder läuft.
 
 ## Grenzen

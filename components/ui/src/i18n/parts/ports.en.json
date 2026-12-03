@@ -33,5 +33,6 @@
   "port.not_found": "Port not found.",
   "port.out_of_range": "The port must be between {min} and {max}.",
   "port.reserved": "This port is reserved and cannot be published.",
+  "port.target_forbidden": "This target port is used by the platform inside the cell (for example the web port, SSH or a database) and cannot be published.",
   "port.service_invalid": "Databases have no public ports, use the external access of the database."
 }

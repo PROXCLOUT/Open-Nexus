@@ -16,6 +16,8 @@ func TestAllowlist(t *testing.T) {
 		{Systemctl, []string{"--no-block", "restart", Unit}},
 		{Systemctl, []string{"daemon-reload"}},
 		{Cloudflared, []string{"--version"}},
+		{Conntrack, []string{"-D", "-p", "tcp", "--orig-port-dst", "25565", "--mark", "0x6f6e"}},
+		{Conntrack, []string{"-D", "-p", "udp", "--orig-port-dst", "65535", "--mark", "0x6f6e"}},
 		{Sysupdate, []string{"update", "1.3.0"}},
 	}
 	for _, g := range good {
@@ -37,6 +39,15 @@ func TestAllowlist(t *testing.T) {
 		{Systemctl, []string{"--user", "restart", Unit}},
 		{Systemctl, nil},
 		{Cloudflared, []string{"tunnel", "run"}},
+		{Conntrack, []string{"-F"}}, // no flush
+		{Conntrack, []string{"-L"}}, // no listing
+		{Conntrack, []string{"-D"}}, // no delete of everything
+		{Conntrack, []string{"-D", "-p", "tcp", "--orig-port-dst", "65536", "--mark", "0x6f6e"}},
+		{Conntrack, []string{"-D", "-p", "icmp", "--orig-port-dst", "25565", "--mark", "0x6f6e"}},
+		{Conntrack, []string{"-D", "-p", "tcp", "--orig-port-dst", "25565"}},                  // the mark is mandatory
+		{Conntrack, []string{"-D", "-p", "tcp", "--orig-port-dst", "25565", "--mark", "0x1"}}, // only the mark of the table
+		{Conntrack, []string{"-D", "-p", "tcp", "--orig-port-dst", "255; id", "--mark", "0x6f6e"}},
+		{"conntrack", []string{"-D", "-p", "tcp", "--orig-port-dst", "25565", "--mark", "0x6f6e"}}, // relative binary
 		{Systemctl, []string{"restart", "opennexus-cloudflared.service"}},
 		{Sysupdate, []string{"update"}},
 		{Sysupdate, []string{"update", "1.3.0", "--reboot"}}, // the reboot is a separate, announced step

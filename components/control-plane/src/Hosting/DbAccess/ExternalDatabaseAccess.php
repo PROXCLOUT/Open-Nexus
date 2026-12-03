@@ -7,6 +7,7 @@ namespace App\Hosting\DbAccess;
 use App\Api\ProblemException;
 use App\Entity\Node;
 use App\Entity\Service;
+use App\Entity\ServicePort;
 use App\Entity\Subscription;
 use App\System\Settings;
 use Doctrine\ORM\EntityManagerInterface;
@@ -152,7 +153,13 @@ final readonly class ExternalDatabaseAccess
         return long2ip($net).'/'.$bits;
     }
 
-    /** Lowest free public port of the range (every database service of the platform has its own). */
+    /** Host ports nexusd refuses for a `db` forward (same list as `ServicePorts::reserved`, without the database ports themselves). */
+    private static function reservedHostPort(int $port): bool
+    {
+        return $port < 1024 || ($port >= 7700 && $port <= 7799) || ($port >= 18000 && $port <= 18999) || in_array($port, [20241, 5173], true);
+    }
+
+    /** Lowest free public port of the range (every database service of the platform has its own); skips the service ports of the node. */
     public function allocatePort(Service $service): int
     {
         $own = $this->stored($service)['port'];
@@ -165,8 +172,15 @@ final readonly class ExternalDatabaseAccess
             $port = $this->stored($database)['port'];
             is_int($port) && $used[$port] = true;
         }
+        // the public service ports of the same node (TCP) share the host's port space: never hand out one of them (and ServicePorts skips ours)
+        $node = $service->getEnvironment()->getProject()->getNode();
+        /** @var list<ServicePort> $servicePorts */
+        $servicePorts = $this->em->getRepository(ServicePort::class)->findBy(['protocol' => 'tcp']);
+        foreach ($servicePorts as $servicePort) {
+            $servicePort->getService()->getEnvironment()->getProject()->getNode()->getId() === $node->getId() && $used[$servicePort->getPublicPort()] = true;
+        }
         for ($port = $min; $port <= $max; ++$port) {
-            if (!isset($used[$port])) {
+            if (!isset($used[$port]) && !self::reservedHostPort($port)) {
                 return $port;
             }
         }
