@@ -463,6 +463,9 @@ else
       note "WARNUNG: ueber die Edge nicht erreichbar (Route, Edge-Zelle und Firewall pruefen)"
     fi
   fi
+  # erst jetzt gilt die Erstinstallation als fertig: install.sh macht danach nur noch Updates. Bricht ein Lauf vorher ab,
+  # wiederholt der naechste die ganze Erstinstallation (Betreiber, ACME, Weiterleitungen sind dafuer idempotent).
+  cexec touch "$STATE_IN/installed"
 fi
 
 # --------------------------------------------------------------------------

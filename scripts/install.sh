@@ -336,7 +336,8 @@ fi
 step "Control Plane in p-panel (Produktion)" "Control plane in p-panel (production)"
 PANEL_TGZ_PATH="$PANEL_DIR/opennexus-panel-$REL_VERSION.tar.gz"
 PANEL_MODE=install
-if [ "$DRY" = 0 ] && have incus && incus info p-panel >/dev/null 2>&1 && incus exec p-panel -- test -L /opt/opennexus-panel/current 2>/dev/null; then PANEL_MODE=update; fi
+if [ "$DRY" = 0 ] && have incus && incus info p-panel >/dev/null 2>&1 && incus exec p-panel -- test -L /opt/opennexus-panel/current 2>/dev/null \
+  && incus exec p-panel -- test -f /var/lib/opennexus-panel/installed 2>/dev/null; then PANEL_MODE=update; fi   # Marke: Ende von install-panel.sh
 CAPTURE=""
 if [ "$PANEL_MODE" = update ]; then
   note "Das Panel ist schon installiert: Update statt Neuinstallation (scripts/update-panel.sh)." "The panel is already installed: update instead of a fresh install (scripts/update-panel.sh)."
