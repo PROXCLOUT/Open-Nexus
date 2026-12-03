@@ -21,18 +21,19 @@ use Symfony\Component\Console\Output\OutputInterface;
  * content `seed.sh` sends to `PATCH /system/store/items/{id}`, for the server console (no operator login with a second factor
  * needed). Nothing is published: test run and publishing stay with the human in the panel. Audited as `store.item.updated`.
  */
-#[AsCommand(name: 'nexus:store:import', description: 'Update the draft of a local store item from a folder (store-item.json + scripts)')]
+#[AsCommand(name: 'nexus:store:import', description: 'Update the draft of a local store item from a folder (store-item.json + scripts) or an exported bundle file')]
 final class StoreImportCommand extends Command
 {
-    public function __construct(private readonly LocalStore $local, private readonly EntityManagerInterface $em, private readonly Audit $audit)
+    public function __construct(private readonly LocalStore $local, private readonly EntityManagerInterface $em, private readonly Audit $audit, private readonly StoreBundle $bundles)
     {
         parent::__construct();
     }
 
     protected function configure(): void
     {
-        $this->addArgument('dir', InputArgument::REQUIRED, 'folder with store-item.json, install.sh, update.sh, uninstall.sh, healthcheck.sh')
-            ->addArgument('id', InputArgument::OPTIONAL, 'store item id', 'local.kiwi')
+        $this->addArgument('dir', InputArgument::REQUIRED, 'folder with store-item.json, install.sh, update.sh, uninstall.sh, healthcheck.sh, or a *.opennexus-store.json bundle file (see nexus:store:export)')
+            ->addArgument('id', InputArgument::OPTIONAL, 'store item id (folder: default local.kiwi; bundle: default the id inside the bundle)')
+            ->addOption('as', null, InputOption::VALUE_REQUIRED, 'bundle only: import as a NEW item with this id (local.<name> or <name>)')
             ->addOption('repo-url', null, InputOption::VALUE_REQUIRED, 'https repository url (no credentials)')
             ->addOption('repo-ref', null, InputOption::VALUE_REQUIRED, 'tag or branch', 'main')
             ->addOption('create', null, InputOption::VALUE_NONE, 'create the item as a draft when it does not exist yet (visibility from store-item.json, default operators only)');
@@ -41,6 +42,10 @@ final class StoreImportCommand extends Command
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
         $dir = rtrim((string) $input->getArgument('dir'), '/');
+        if (is_file($dir)) {
+            return $this->importBundle($dir, $input, $output);
+        }
+        $input->getOption('as') === null || throw new \InvalidArgumentException('--as only works with a bundle file');
         $data = json_decode((string) @file_get_contents($dir.'/store-item.json'), true);
         if (!is_array($data)) {
             $output->writeln('<error>store-item.json missing or invalid</error>');
@@ -61,7 +66,7 @@ final class StoreImportCommand extends Command
             $f = $dir.'/'.$phase.'.sh';
             is_file($f) && $data['scripts'][$phase] = (string) file_get_contents($f);
         }
-        $id = (string) $input->getArgument('id');
+        $id = (string) ($input->getArgument('id') ?? 'local.kiwi');
         if ($input->getOption('create') && $this->local->entity($id) === null) {
             return $this->create($id, $data, $output);
         }
@@ -106,6 +111,27 @@ final class StoreImportCommand extends Command
         $this->em->flush();
         $this->audit->recordIds('console', 'store.item.created', $item->getId(), ['name' => $item->getName(), 'version' => '1.0.0']);
         $output->writeln(sprintf('%s: angelegt (Entwurf 1.0.0, nicht veröffentlicht)', $item->getId()));
+
+        return Command::SUCCESS;
+    }
+
+    /** A bundle file: always lands in a draft, never publishes. Same checks as the API (`POST /system/store/items/import`). */
+    private function importBundle(string $file, InputInterface $input, OutputInterface $output): int
+    {
+        filesize($file) <= StoreBundle::MAX_BYTES || throw new \InvalidArgumentException('bundle is larger than 2 MB');
+        $bundle = $this->bundles->decode((string) file_get_contents($file));
+        $as = $input->getOption('as');
+        $given = $input->getArgument('id');
+        $id = is_string($as) ? $this->bundles->targetId($as) : (is_string($given) ? $this->bundles->targetId($given) : $bundle['source']['id']);
+        $mode = is_string($as) ? 'new' : ($this->local->entity($id) !== null ? 'update' : ($input->getOption('create') ? 'new' : null));
+        if ($mode === null) {
+            $output->writeln(sprintf('<error>%s does not exist: use --create or --as <new-id></error>', $id));
+
+            return Command::FAILURE;
+        }
+        $result = $this->bundles->import($bundle, $mode, $id === $bundle['source']['id'] ? null : $id, 'console');
+        $item = $result['item'];
+        $output->writeln(sprintf('%s: %s (Entwurf %s, nicht veröffentlicht)', $item->getId(), $result['created'] ? 'angelegt' : 'Entwurf aktualisiert', $item->getHeadVersion()));
 
         return Command::SUCCESS;
     }

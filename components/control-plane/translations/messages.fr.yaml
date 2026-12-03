@@ -1065,6 +1065,7 @@
 "storeitem.invalid_state": "L'action ne correspond pas à l'état de l'élément de la boutique."
 "storeitem.in_use": "L'élément de la boutique est encore installé et ne peut pas être supprimé."
 "storeitem.version_immutable": "Cette version existe déjà et ne peut pas être modifiée."
+"storeitem.bundle_too_large": "Le bundle dépasse 2 Mo."
 "storeitem.script_invalid": "Un script ou une cible de sortie de l'élément n'est pas valide."
 "storeitem.disabled": "Cet élément de la boutique est désactivé et ne peut pas être installé."
 "extension.input_missing": "Une entrée requise de l'extension est manquante."

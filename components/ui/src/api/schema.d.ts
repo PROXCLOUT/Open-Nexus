@@ -8984,6 +8984,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/system/store/items/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Vorlage aus einer Bundle-Datei importieren (immer als Entwurf)
+         * @description Body: das Bundle (`opennexus-store-item`, `formatVersion` 1, siehe `docs/store/export-import.md`) plus `mode` (`update` = Entwurf des vorhandenen Eintrags aktualisieren, `new` = neuer Eintrag), optional `newId` (`local.<name>`) und `dryRun: true` (nur Vorschau, ändert nichts). Der Import veröffentlicht nie und ändert nie die veröffentlichte Version; ist der Kopf schon veröffentlicht, entsteht die nächste Version als Entwurf. Neue Einträge sind „nur Betreiber“. Sichtbarkeit, Preise und Berechtigungen des Bundles werden ignoriert. Dieselbe Prüfung wie bei `PATCH`/`POST /system/store/items`. Existiert die Kennung und fehlt `mode`: `409 storeitem.id_exists`. Mehr als 2 MB: `413 storeitem.bundle_too_large`. Katalogeinträge des Images: `409 storeitem.not_editable`. Audit: `store.item.imported`.
+         */
+        post: operations["importStoreItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/store/items/{storeItemId}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                storeItemId: components["parameters"]["storeItemId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Vorlage als Bundle-Datei exportieren
+         * @description Download (`Content-Disposition: attachment`, `<id>-<version>.opennexus-store.json`). `version`: `head` (Entwurf, Standard), `published` oder eine Versionsnummer. Enthält nur übertragbaren Inhalt (Texte, Eingabefelder ohne Passwort-Vorgaben, Quelle, Rechte, Skripte); nie Sichtbarkeit, Preise, Berechtigungen, Installationen oder Audit-Daten. Audit: `store.item.exported`.
+         */
+        get: operations["exportStoreItem"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/system/store/items/{storeItemId}": {
         parameters: {
             query?: never;
@@ -15908,6 +15950,33 @@ export interface components {
             /** @description Öffentliche Ports, die die Vorlage nach der Installation anfordert (nur Skript-Vorlagen); sie werden im Rahmen des Limits `maxPublicPorts` des Abonnements freigegeben, nie erzwungen: was nicht passt, wird übersprungen und steht im Auftragsprotokoll */
             ports?: components["schemas"]["StoreItemPort"][];
             changelog?: string | null;
+        };
+        /** @description Bundle einer Vorlage (Export/Import). Beim Import zusätzlich `mode`, `newId`, `dryRun`. */
+        StoreItemBundle: {
+            /** @enum {string} */
+            format: "opennexus-store-item";
+            /** @enum {integer} */
+            formatVersion: 1;
+            /** Format: date-time */
+            exportedAt?: string;
+            source: {
+                /** @example local.demo */
+                id: string;
+                version: string;
+            };
+            /** @description Wie store-item.json: name, description, icon, category, kind, changelog, source, inputs, permissions, egress, resources, scripts {install, update, uninstall, healthcheck}, timeoutSeconds, stack, ports. */
+            item: {
+                [key: string]: unknown;
+            };
+            /**
+             * @description nur Import
+             * @enum {string}
+             */
+            mode?: "update" | "new";
+            /** @description nur Import: Ziel-Kennung local.<name> */
+            newId?: string;
+            /** @description nur Import: Vorschau ohne Änderung */
+            dryRun?: boolean;
         };
         StoreItemCreate: components["schemas"]["StoreItemContent"] & {
             /**
@@ -39193,6 +39262,80 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    importStoreItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StoreItemBundle"];
+            };
+        };
+        responses: {
+            /** @description Entwurf aktualisiert (bei `dryRun`: Vorschau mit id, name, version, kind, exists, publishedVersion) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreItemAdminDetail"];
+                };
+            };
+            /** @description Neu angelegt (Entwurf) */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreItemAdminDetail"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            /** @description Bundle größer als 2 MB (`storeitem.bundle_too_large`) */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    exportStoreItem: {
+        parameters: {
+            query?: {
+                /** @description head, published oder Versionsnummer */
+                version?: string;
+            };
+            header?: never;
+            path: {
+                storeItemId: components["parameters"]["storeItemId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bundle */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreItemBundle"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     getStoreItemAdmin: {

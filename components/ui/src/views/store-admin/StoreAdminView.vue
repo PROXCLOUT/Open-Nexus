@@ -2,7 +2,7 @@
 import { computed, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { ArrowUpCircle, PackagePlus, Plus, Store } from 'lucide-vue-next'
+import { ArrowUpCircle, Download, PackagePlus, Plus, Store, Upload } from 'lucide-vue-next'
 import { api, errorMessage, unwrap, query } from '@/composables/useApi'
 import { useTable } from '@/composables/useTable'
 import { useToasts } from '@/composables/useToasts'
@@ -15,6 +15,8 @@ import FormDialog from '@/components/ui/FormDialog.vue'
 import SelectField from '@/components/ui/SelectField.vue'
 import TextField from '@/components/ui/TextField.vue'
 import { CATEGORIES, ICONS } from '@/components/store/storeAdmin'
+import StoreImportDialog from '@/components/store/StoreImportDialog.vue'
+import StoreExportDialog from '@/components/store/StoreExportDialog.vue'
 import type { S } from '@/api/types'
 
 /** "Store verwalten": the operator's own Store entries with their status; editing happens on the entry page. */
@@ -30,9 +32,12 @@ const columns = computed(() => [
   { key: 'versions', label: t('storeadmin.version'), hideSmall: true },
   { key: 'installations', label: t('storeadmin.installations'), hideSmall: true },
   { key: 'updatedAt', label: t('storeadmin.updated'), sortable: true, hideSmall: true },
+  { key: 'actions', label: t('common.actions'), align: 'end' as const },
 ])
 const tone = { draft: 'neutral', published: 'ok', disabled: 'warn' } as const
 
+const importing = ref(false)
+const exporting = ref<S['StoreItemAdmin'] | null>(null)
 const creating = ref(false)
 const busy = ref(false)
 const error = ref('')
@@ -55,6 +60,7 @@ async function create() {
 <template>
   <PageHeader :title="t('storeadmin.title')" :subtitle="t('storeadmin.subtitle')">
     <Button variant="secondary" :icon="ArrowUpCircle" to="/system/store-updates" data-test="store-updates-link">{{ t('storeupdate.overview.open') }}</Button>
+    <Button variant="secondary" :icon="Upload" data-test="import-open" @click="importing = true">{{ t('storeadmin.import.open') }}</Button>
     <Button variant="primary" :icon="Plus" @click="open">{{ t('storeadmin.new') }}</Button>
     <template #more><RouterLink to="/store">{{ t('storeadmin.to_store') }}</RouterLink></template>
   </PageHeader>
@@ -76,9 +82,14 @@ async function create() {
     <template #cell-status="{ row }"><Badge :tone="tone[row.status]" dot>{{ t(`storeadmin.status.${row.status}`) }}</Badge></template>
     <template #cell-versions="{ row }"><span class="mono">{{ row.publishedVersion ?? '–' }}</span><span v-if="row.headVersion !== row.publishedVersion" class="small muted"> · {{ t('storeadmin.working', { version: row.headVersion }) }}</span></template>
     <template #cell-updatedAt="{ row }">{{ d(new Date(row.updatedAt), 'short') }}</template>
+    <template #cell-actions="{ row }">
+      <Button size="s" variant="ghost" :icon="Download" :data-test="`export-${row.id}`" @click.stop="exporting = row">{{ t('storeadmin.export.open') }}</Button>
+    </template>
     <template #empty-action><Button variant="primary" :icon="Plus" @click="open">{{ t('storeadmin.new') }}</Button></template>
   </ListView>
 
+  <StoreImportDialog v-if="importing" @close="importing = false" />
+  <StoreExportDialog v-if="exporting" :id="exporting.id" :name="exporting.name" :head-version="exporting.headVersion" :published-version="exporting.publishedVersion ?? null" @close="exporting = null" />
   <FormDialog v-if="creating" :title="t('storeadmin.new')" :submit-label="t('storeadmin.create')" :busy="busy" :error="error" :disabled="!form.slug || !form.name" @close="creating = false" @submit="create">
     <TextField
       :model-value="form.name" required :label="t('storeadmin.general.name')" :hint="t('storeadmin.general.name_hint')" :help="t('storeadmin.general.name_help')"

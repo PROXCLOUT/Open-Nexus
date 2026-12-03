@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { Ban, CheckCircle2, FileText, FlaskConical, History, Network, Rocket, Save, Terminal, Trash2, Undo2, Package, ListChecks, Tag, Layers } from 'lucide-vue-next'
+import { Ban, CheckCircle2, Download, FileText, FlaskConical, History, Network, Rocket, Save, Terminal, Trash2, Undo2, Package, ListChecks, Tag, Layers } from 'lucide-vue-next'
 import { api, errorMessage, unwrap, useLoad } from '@/composables/useApi'
 import { useAuth } from '@/composables/useAuth'
 import { useCrumbTitle } from '@/composables/useCrumbs'
@@ -13,6 +13,7 @@ import PageHeader from '@/components/domain/PageHeader.vue'
 import LoadState from '@/components/domain/LoadState.vue'
 import Badge from '@/components/ui/Badge.vue'
 import Button from '@/components/ui/Button.vue'
+import StoreExportDialog from '@/components/store/StoreExportDialog.vue'
 import Tabs, { type TabItem } from '@/components/ui/Tabs.vue'
 import InputsBuilder from '@/components/store/InputsBuilder.vue'
 import { clone, draftFrom, isDirty, patchBody, PHASES, type Draft } from '@/components/store/storeAdmin'
@@ -35,6 +36,7 @@ const { t } = useI18n()
 const { singleOwner } = useAuth()
 const router = useRouter()
 const { confirmPlan } = useDialogs()
+const exporting = ref(false)
 const { push } = useToasts()
 
 const { data: loaded, loading, error, reload } = useLoad(() => unwrap(api.GET('/system/store/items/{storeItemId}', { params: { path: { storeItemId: props.id } } })))
@@ -129,10 +131,12 @@ const testVersion = computed(() => detail.value?.headVersion ?? '1.0.0')
         <Button v-if="detail.status !== 'disabled'" variant="primary" :icon="Rocket":disabled="!canPublish" :title="dirty ? t('storeadmin.save_first') : undefined" @click="act('publish')">{{ t('storeadmin.publish') }}</Button>
         <Button v-else variant="primary" :icon="CheckCircle2" @click="act('enable')">{{ t('storeadmin.enable') }}</Button>
         <template #more>
+          <Button variant="ghost" :icon="Download" data-test="export-open" @click="exporting = true">{{ t('storeadmin.export.open') }}</Button>
           <Button v-if="detail.status === 'published'" variant="ghost" :icon="Ban" @click="act('disable')">{{ t('storeadmin.disable') }}</Button>
           <Button variant="ghost" :icon="Trash2" @click="remove">{{ t('storeadmin.delete') }}</Button>
         </template>
       </PageHeader>
+      <StoreExportDialog v-if="exporting" :id="detail.id" :name="detail.name" :head-version="detail.headVersion" :published-version="detail.publishedVersion ?? null" @close="exporting = false" />
 
       <p v-if="detail.head.sealed" class="note" role="note">{{ t('storeadmin.sealed_note', { version: detail.headVersion }) }}</p>
       <p v-else-if="detail.publishedVersion" class="note" role="note">{{ t('storeadmin.working_note', { version: detail.headVersion, published: detail.publishedVersion }) }}</p>

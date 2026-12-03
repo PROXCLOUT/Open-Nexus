@@ -1071,6 +1071,7 @@
 "storeitem.invalid_state": "Die Aktion passt nicht zum Zustand des Store-Eintrags."
 "storeitem.in_use": "Der Store-Eintrag ist noch installiert und kann nicht gelöscht werden."
 "storeitem.version_immutable": "Diese Version gibt es schon und sie lässt sich nicht ändern."
+"storeitem.bundle_too_large": "Das Bundle ist größer als 2 MB."
 "storeitem.script_invalid": "Ein Skript oder Netzziel des Eintrags ist ungültig."
 "storeitem.disabled": "Dieser Store-Eintrag ist deaktiviert und nicht installierbar."
 "extension.input_missing": "Eine Pflichteingabe der Erweiterung fehlt."

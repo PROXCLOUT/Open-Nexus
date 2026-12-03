@@ -1071,6 +1071,7 @@
 "storeitem.invalid_state": "The action does not fit the state of the Store item."
 "storeitem.in_use": "The Store item is still installed and cannot be deleted."
 "storeitem.version_immutable": "This version already exists and cannot be changed."
+"storeitem.bundle_too_large": "The bundle is larger than 2 MB."
 "storeitem.script_invalid": "A script or egress target of the item is invalid."
 "storeitem.disabled": "This Store item is disabled and cannot be installed."
 "extension.input_missing": "A required input of the extension is missing."

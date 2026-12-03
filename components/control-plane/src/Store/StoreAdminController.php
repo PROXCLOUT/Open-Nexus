@@ -21,6 +21,7 @@ use App\Job\JobQueue;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Security\Http\Attribute\CurrentUser;
 
 /**
@@ -39,6 +40,7 @@ final class StoreAdminController extends ApiController
         private readonly JobQueue $jobs,
         private readonly Audit $audit,
         private readonly StoreEntitlements $entitlements,
+        private readonly StoreBundle $bundles,
     ) {
     }
 
@@ -72,6 +74,36 @@ final class StoreAdminController extends ApiController
         $this->audit->recordIds($user->getEmail(), 'store.item.created', $item->getId(), ['name' => $item->getName(), 'version' => '1.0.0']);
 
         return $this->json($this->detail($item, $findings), 201);
+    }
+
+    #[Op('GET', '/system/store/items/{storeItemId}/export', 'exportStoreItem', 'store.read')]
+    public function export(string $storeItemId, Request $request, #[CurrentUser] User $user): Response
+    {
+        $item = $this->item($storeItemId);
+        $bundle = $this->bundles->export($item, $request->query->getString('version', 'head'));
+        $this->audit->recordIds($user->getEmail(), 'store.item.exported', $item->getId(), ['version' => $bundle['source']['version']]);
+
+        return new Response(StoreExportCommand::encode($bundle), 200, [
+            'Content-Type' => 'application/json; charset=utf-8',
+            'Content-Disposition' => 'attachment; filename="'.StoreBundle::fileName($bundle).'"', 'Cache-Control' => 'no-store',
+        ]);
+    }
+
+    #[Op('POST', '/system/store/items/import', 'importStoreItem', 'store.manage')]
+    public function import(Request $request, #[CurrentUser] User $user): JsonResponse
+    {
+        strlen($request->getContent()) <= StoreBundle::MAX_BYTES || throw new ProblemException(413, 'storeitem.bundle_too_large');
+        $b = Body::from($request);
+        $bundle = $this->bundles->check(array_diff_key($b->all(), array_flip(['mode', 'newId', 'dryRun'])));
+        $newId = $b->optionalString('newId', 1, 61);
+        if ($b->all()['dryRun'] ?? false) {
+            return $this->json($this->bundles->preview($bundle, $newId));
+        }
+        $exists = $this->local->entity($newId === null ? $bundle['source']['id'] : $this->bundles->targetId($newId)) !== null;
+        $mode = $b->optionalString('mode', 1, 10) ?? ($exists ? throw ProblemException::conflict('storeitem.id_exists') : 'new');
+        $result = $this->bundles->import($bundle, $mode, $newId === null ? null : $this->bundles->targetId($newId), $user);
+
+        return $this->json($this->detail($result['item'], $this->checker->check($this->local->head($result['item'])->getContent()['scripts'], $this->local->head($result['item'])->getContent()['egress'])) + ['created' => $result['created'], 'versionCreated' => $result['versionCreated']], $result['created'] ? 201 : 200);
     }
 
     #[Op('GET', '/system/store/items/{storeItemId}', 'getStoreItemAdmin', 'store.read')]

@@ -8999,6 +8999,46 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /system/store/items/import:
+    post:
+      tags: [StoreAdmin]
+      summary: 'Vorlage aus einer Bundle-Datei importieren (immer als Entwurf)'
+      description: >
+        Body: das Bundle (`opennexus-store-item`, `formatVersion` 1, siehe `docs/store/export-import.md`) plus `mode` (`update` = Entwurf des
+        vorhandenen Eintrags aktualisieren, `new` = neuer Eintrag), optional `newId` (`local.<name>`) und `dryRun: true` (nur Vorschau, ändert
+        nichts). Der Import veröffentlicht nie und ändert nie die veröffentlichte Version; ist der Kopf schon veröffentlicht, entsteht die nächste
+        Version als Entwurf. Neue Einträge sind „nur Betreiber“. Sichtbarkeit, Preise und Berechtigungen des Bundles werden ignoriert. Dieselbe
+        Prüfung wie bei `PATCH`/`POST /system/store/items`. Existiert die Kennung und fehlt `mode`: `409 storeitem.id_exists`. Mehr als 2 MB:
+        `413 storeitem.bundle_too_large`. Katalogeinträge des Images: `409 storeitem.not_editable`. Audit: `store.item.imported`.
+      operationId: importStoreItem
+      x-capability: store.manage
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/StoreItemBundle' } } } }
+      responses:
+        '200': { description: 'Entwurf aktualisiert (bei `dryRun`: Vorschau mit id, name, version, kind, exists, publishedVersion)', content: { application/json: { schema: { $ref: '#/components/schemas/StoreItemAdminDetail' } } } }
+        '201': { description: 'Neu angelegt (Entwurf)', content: { application/json: { schema: { $ref: '#/components/schemas/StoreItemAdminDetail' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { description: 'Bundle größer als 2 MB (`storeitem.bundle_too_large`)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /system/store/items/{storeItemId}/export:
+    parameters: [ { $ref: '#/components/parameters/storeItemId' } ]
+    get:
+      tags: [StoreAdmin]
+      summary: 'Vorlage als Bundle-Datei exportieren'
+      description: >
+        Download (`Content-Disposition: attachment`, `<id>-<version>.opennexus-store.json`). `version`: `head` (Entwurf, Standard), `published`
+        oder eine Versionsnummer. Enthält nur übertragbaren Inhalt (Texte, Eingabefelder ohne Passwort-Vorgaben, Quelle, Rechte, Skripte);
+        nie Sichtbarkeit, Preise, Berechtigungen, Installationen oder Audit-Daten. Audit: `store.item.exported`.
+      operationId: exportStoreItem
+      x-capability: store.read
+      parameters:
+        - { name: version, in: query, required: false, schema: { type: string, default: head }, description: 'head, published oder Versionsnummer' }
+      responses:
+        '200': { description: 'Bundle', content: { application/json: { schema: { $ref: '#/components/schemas/StoreItemBundle' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
   /system/store/items/{storeItemId}:
     parameters: [ { $ref: '#/components/parameters/storeItemId' } ]
     get:
@@ -15331,6 +15371,22 @@ components:
         stack: { oneOf: [ { type: 'null' }, { $ref: '#/components/schemas/StoreItemStack' } ], description: 'Nur Vorlagen: zusätzliche Dienste (Datenbank, Website); null entfernt den Stack' }
         ports: { type: array, maxItems: 10, items: { $ref: '#/components/schemas/StoreItemPort' }, description: 'Öffentliche Ports, die die Vorlage nach der Installation anfordert (nur Skript-Vorlagen); sie werden im Rahmen des Limits `maxPublicPorts` des Abonnements freigegeben, nie erzwungen: was nicht passt, wird übersprungen und steht im Auftragsprotokoll' }
         changelog: { type: [string, 'null'], maxLength: 2000 }
+    StoreItemBundle:
+      type: object
+      required: [format, formatVersion, source, item]
+      description: 'Bundle einer Vorlage (Export/Import). Beim Import zusätzlich `mode`, `newId`, `dryRun`.'
+      properties:
+        format: { type: string, enum: [opennexus-store-item] }
+        formatVersion: { type: integer, enum: [1] }
+        exportedAt: { type: string, format: date-time }
+        source: { type: object, required: [id, version], properties: { id: { type: string, example: local.demo }, version: { type: string } } }
+        item:
+          type: object
+          description: 'Wie store-item.json: name, description, icon, category, kind, changelog, source, inputs, permissions, egress, resources, scripts {install, update, uninstall, healthcheck}, timeoutSeconds, stack, ports.'
+          additionalProperties: true
+        mode: { type: string, enum: [update, new], description: 'nur Import' }
+        newId: { type: string, description: 'nur Import: Ziel-Kennung local.<name>' }
+        dryRun: { type: boolean, description: 'nur Import: Vorschau ohne Änderung' }
     StoreItemCreate:
       allOf:
         - $ref: '#/components/schemas/StoreItemContent'
