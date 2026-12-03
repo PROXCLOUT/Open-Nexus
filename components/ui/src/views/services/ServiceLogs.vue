@@ -15,6 +15,7 @@ import Badge from '@/components/ui/Badge.vue'
 import Switch from '@/components/ui/Switch.vue'
 import SelectField from '@/components/ui/SelectField.vue'
 import type { LogLine, S, Service } from '@/api/types'
+import { ansiSegments } from '@/utils/ansi'
 
 const props = defineProps<{ service: Service }>()
 const { t, te, d } = useI18n()
@@ -104,7 +105,7 @@ const tone = { info: 'info', warning: 'warn', critical: 'danger' } as const
         <p v-if="!lines.length" class="muted pad">{{ t('logs.empty') }}</p>
         <div v-for="(l, i) in lines" :key="i" class="ln" :class="`st-${l.stream}`">
           <time :datetime="l.time" class="tm">{{ d(new Date(l.time), 'time') }}</time>
-          <span class="tx">{{ l.text }}</span>
+          <span class="tx"><span v-for="(seg, j) in ansiSegments(l.text)" :key="j" :class="seg.classes">{{ seg.text }}</span></span>
         </div>
       </div>
       <p v-if="truncated" class="small faint">{{ t('logs.truncated') }}</p>
@@ -124,4 +125,10 @@ const tone = { info: 'info', warning: 'warn', critical: 'danger' } as const
 .st-stderr .tx { color: #ff9b93; }
 .st-system .tx { color: #8bb8ff; }
 .pad { padding: var(--sp-3); margin: 0; color: #b5bcc4; }
+/* terminal colours of the program (ansiSegments), readable on the dark log background */
+.ansi-black { color: #8b95a1; } .ansi-red { color: #ff7b72; } .ansi-green { color: #7ee787; } .ansi-yellow { color: #e3b341; }
+.ansi-blue { color: #79c0ff; } .ansi-magenta { color: #d2a8ff; } .ansi-cyan { color: #76e3ea; } .ansi-white { color: #e6e8ea; }
+.ansi-bright-black { color: #a5aeb8; } .ansi-bright-red { color: #ffa198; } .ansi-bright-green { color: #a6f0b0; } .ansi-bright-yellow { color: #f2cc60; }
+.ansi-bright-blue { color: #a5d6ff; } .ansi-bright-magenta { color: #e2c5ff; } .ansi-bright-cyan { color: #b3f0ff; } .ansi-bright-white { color: #ffffff; }
+.ansi-bold { font-weight: 700; } .ansi-dim { opacity: 0.65; } .ansi-italic { font-style: italic; } .ansi-underline { text-decoration: underline; }
 </style>
