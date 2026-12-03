@@ -42,7 +42,7 @@ exec 0</dev/null
 # --------------------------------------------------------------------------
 # TODO(release): GitHub-Organisation und Repository eintragen (hier ist absichtlich KEINE echte Adresse erfunden).
 GH_ORG="PROXCLOUT"
-GH_REPO="Open-Nexus.git"
+GH_REPO="Open-Nexus"
 DEFAULT_RELEASE_URL="https://github.com/${GH_ORG}/${GH_REPO}/releases/latest/download"
 # TODO(release): oeffentlicher OpenSSH-Ed25519-Schluessel der Release-Signatur (Inhalt der Datei *.pub, ohne Kommentar):
 #   ssh-keygen -t ed25519 -N '' -C release@opennexus -f release-key   ->   cat release-key.pub

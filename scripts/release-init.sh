@@ -12,6 +12,7 @@ set -euo pipefail
 
 die() { echo "Fehler: $*" >&2; exit 1; }
 REPO="${1:-}"
+REPO="${REPO%.git}"   # "org/repo.git" (aus der Clone-Adresse kopiert) -> "org/repo"
 [[ "$REPO" =~ ^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$ ]] || die "Aufruf: bash scripts/release-init.sh <github-org>/<github-repo> [--keys <verzeichnis>]"
 shift
 KEYS="$HOME/.opennexus-release-keys"
