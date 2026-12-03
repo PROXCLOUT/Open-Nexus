@@ -125,10 +125,12 @@ func (b *Backend) ReconcileEdge(ctx context.Context) error {
 	if in, err := b.instance(ctx, edgeName); err != nil || in.Status != "Running" {
 		return nil
 	}
-	if err := b.caddy.EnsureDenyFrom(ctx, []string{b.Subnet.Masked().String()}); err != nil {
+	// first: it restarts Caddy when it does not run because of the environment (v0.1.13 on the real VPS), so it must not
+	// wait behind a call to the admin API
+	if err := b.migrateGeneratedAccountKey(ctx); err != nil {
 		return err
 	}
-	if err := b.migrateGeneratedAccountKey(ctx); err != nil {
+	if err := b.caddy.EnsureDenyFrom(ctx, []string{b.Subnet.Masked().String()}); err != nil {
 		return err
 	}
 	return b.applyEdgePages(ctx)

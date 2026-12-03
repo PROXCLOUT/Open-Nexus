@@ -231,6 +231,8 @@ type caddyMock struct {
 	cfg    map[string]json.RawMessage
 	// failPath makes writes to the path fail with 400 (Caddy refuses a configuration it cannot load)
 	failPath string
+	// down: Caddy did not start (systemctl is-active caddy: failed); the admin API does not answer
+	down bool
 }
 
 func (c *caddyMock) Routes() []json.RawMessage {
@@ -273,6 +275,10 @@ func startCaddyMock(t *testing.T, b *Backend, got *[]string) *caddyMock {
 		defer m.mu.Unlock()
 		if got != nil {
 			*got = append(*got, r.Method+" "+r.URL.Path+" host="+r.Host+" "+string(body))
+		}
+		if m.down {
+			http.Error(w, "caddy is not running", 502)
+			return
 		}
 		if r.Method != "GET" && m.failPath != "" && r.URL.Path == m.failPath {
 			http.Error(w, "loading new config: invalid directive", 400)

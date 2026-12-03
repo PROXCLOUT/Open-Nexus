@@ -494,13 +494,20 @@ func TestReconcileRepairsAnEdgeThatLostTheKeyFirst(t *testing.T) {
 	e.m.files[edgeName+"\x00"+edgeEnvFile] = []byte(envFileBody(acmeState{Provider: st.Provider, CloudflareToken: st.CloudflareToken}))
 	e.m.mu.Unlock()
 	restarts := 0
+	e.cm.mu.Lock()
+	e.cm.down = true // v0.1.13 restarted Caddy without the key: it did not start, the admin API does not answer
+	e.cm.mu.Unlock()
 	e.m.exec = func(argv []string) (int, string) {
 		if strings.Join(argv, " ") == "/usr/bin/systemctl restart caddy" {
 			restarts++
 			env := string(e.m.files[edgeName+"\x00"+edgeEnvFile]) // the mock holds its lock while it runs the hook
-			if strings.Contains(e.cm.Config("/config/apps/tls"), "{env.NEXUS_ACME_ACCOUNT_KEY}") && !strings.Contains(env, "NEXUS_ACME_ACCOUNT_KEY=") {
+			cfg := e.cm.Config("/config/apps/tls")
+			e.cm.mu.Lock()
+			e.cm.down = strings.Contains(cfg, "{env.NEXUS_ACME_ACCOUNT_KEY}") && !strings.Contains(env, "NEXUS_ACME_ACCOUNT_KEY=")
+			if e.cm.down {
 				t.Errorf("restart %d: the saved TLS app names the key, the environment lacks it (Caddy would not start)", restarts)
 			}
+			e.cm.mu.Unlock()
 		}
 		return 0, ""
 	}
