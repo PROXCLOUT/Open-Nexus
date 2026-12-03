@@ -263,7 +263,9 @@ export DEBIAN_FRONTEND=noninteractive
 # --------------------------------------------------------------------------
 step "Debian-Pakete: incus, nftables, conntrack, btrfs-progs, curl, gnupg, ca-certificates"
 run apt-get update -q
-run apt-get install -y -q --no-install-recommends incus nftables conntrack btrfs-progs curl gnupg ca-certificates restic openssh-client
+# dnsmasq-base and apparmor are only Recommends of incus-base, but the cell bridge (DHCP/DNS) and the container profiles need them:
+# a fresh Debian 13 VPS failed at `incus network create` (2026-12-03)
+run apt-get install -y -q --no-install-recommends incus dnsmasq-base apparmor kmod nftables conntrack btrfs-progs curl gnupg ca-certificates restic openssh-client
 
 # --------------------------------------------------------------------------
 # 2. Gruppe opennexus (Zugriff auf den nexusd-Socket) - NICHT incus-admin
