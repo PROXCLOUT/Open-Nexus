@@ -190,9 +190,9 @@ have() { command -v "$1" >/dev/null 2>&1; }
 step "Voraussetzungen pruefen"
 [ "$(id -u)" = 0 ] || die "als root ausfuehren: sudo bash $0 ..."
 [ -r /etc/os-release ] || die "/etc/os-release fehlt"
+# in a subshell: os-release sets VERSION and NAME, which must not replace variables of this script
 # shellcheck disable=SC1091
-. /etc/os-release
-[ "${ID:-}" = debian ] && [ "${VERSION_ID:-}" = 13 ] || die "nur Debian 13 wird unterstuetzt (gefunden: ${PRETTY_NAME:-unbekannt})"
+[ "$(. /etc/os-release; printf '%s %s' "${ID:-}" "${VERSION_ID:-}")" = "debian 13" ] || die "nur Debian 13 wird unterstuetzt (gefunden: $(. /etc/os-release; printf %s "${PRETTY_NAME:-unbekannt}"))"
 [ -d /run/systemd/system ] || die "systemd laeuft nicht"
 [ -n "$TRUST_KEY" ] || die "--trust-key <pfad> fehlt (oeffentlicher Schluessel der Control Plane)"
 [ -r "$TRUST_KEY" ] || die "Schluesseldatei nicht lesbar: $TRUST_KEY"

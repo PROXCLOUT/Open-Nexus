@@ -172,8 +172,9 @@ if [ "$DRY_RUN" = 1 ]; then
   note "TROCKENLAUF: es wird nichts veraendert; Zustand des Hosts (nexusd, Incus, Zelle) wird nicht gelesen."
 else
   [ "$(id -u)" = 0 ] || die "als root ausfuehren: sudo bash $0 ..."
-  [ -r /etc/os-release ] && . /etc/os-release
-  [ "${ID:-}" = debian ] && [ "${VERSION_ID:-}" = 13 ] || die "nur Debian 13 wird unterstuetzt"
+  # in a subshell: os-release sets VERSION and NAME, which must not replace variables of this script
+  # shellcheck disable=SC1091
+  [ "$( (. /etc/os-release; printf '%s %s' "${ID:-}" "${VERSION_ID:-}") 2>/dev/null)" = "debian 13" ] || die "nur Debian 13 wird unterstuetzt"
 fi
 for t in jq openssl curl sha256sum tar; do have "$t" || die "$t fehlt (apt-get install $t)"; done
 [ "$DRY_RUN" = 1 ] || have incus || die "incus fehlt: zuerst scripts/host-setup.sh"

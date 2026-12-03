@@ -151,10 +151,11 @@ fatal_or_warn() { # de en
 }
 if [ "$(id -u)" != 0 ]; then fatal_or_warn "Als root ausfuehren: sudo bash install.sh ..." "Run as root: sudo bash install.sh ..."; else note "root: ok" "root: ok"; fi
 if [ -r /etc/os-release ]; then
+  # in a subshell: os-release sets VERSION ("13 (trixie)"), which would replace --version (real VPS, v0.1.3)
   # shellcheck disable=SC1091
-  . /etc/os-release
-  if [ "${ID:-}" = debian ] && [ "${VERSION_ID:-}" = 13 ]; then note "Debian 13: ok" "Debian 13: ok"
-  else fatal_or_warn "Nur Debian 13 wird unterstuetzt (gefunden: ${PRETTY_NAME:-unbekannt})." "Only Debian 13 is supported (found: ${PRETTY_NAME:-unknown})."; fi
+  OS_ID="$(. /etc/os-release; printf %s "${ID:-}")"; OS_VER="$(. /etc/os-release; printf %s "${VERSION_ID:-}")"; OS_NAME="$(. /etc/os-release; printf %s "${PRETTY_NAME:-}")"
+  if [ "$OS_ID" = debian ] && [ "$OS_VER" = 13 ]; then note "Debian 13: ok" "Debian 13: ok"
+  else fatal_or_warn "Nur Debian 13 wird unterstuetzt (gefunden: ${OS_NAME:-unbekannt})." "Only Debian 13 is supported (found: ${OS_NAME:-unknown})."; fi
 else fatal_or_warn "/etc/os-release fehlt: kein Debian?" "/etc/os-release missing: not Debian?"; fi
 case "$(uname -m)" in
   x86_64) ARCH=amd64 ;; aarch64) ARCH=arm64 ;;
