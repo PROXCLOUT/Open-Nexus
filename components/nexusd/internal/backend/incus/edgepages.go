@@ -128,6 +128,9 @@ func (b *Backend) ReconcileEdge(ctx context.Context) error {
 	if err := b.caddy.EnsureDenyFrom(ctx, []string{b.Subnet.Masked().String()}); err != nil {
 		return err
 	}
+	if err := b.migrateGeneratedAccountKey(ctx); err != nil {
+		return err
+	}
 	return b.applyEdgePages(ctx)
 }
 

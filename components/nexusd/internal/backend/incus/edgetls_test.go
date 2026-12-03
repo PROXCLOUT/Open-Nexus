@@ -79,8 +79,9 @@ func TestAcmeSetKeepsTheSecretsOutOfCaddyAndLogs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(res.AccountKeyFingerprint) != 64 {
-		t.Errorf("fingerprint %q", res.AccountKeyFingerprint)
+	// no imported key: Caddy registers its own account; nexusd hands it no key (Caddy 2.6.2 would only look it up)
+	if res.AccountKeyFingerprint != "" {
+		t.Errorf("fingerprint without an imported key: %q", res.AccountKeyFingerprint)
 	}
 	// the state file with the token: 0600, only there and in the environment file of the cell
 	st := filepath.Join(e.b.NodeDir, acmeFile)
@@ -88,7 +89,7 @@ func TestAcmeSetKeepsTheSecretsOutOfCaddyAndLogs(t *testing.T) {
 		t.Fatalf("state file mode: %v %v", fi, err)
 	}
 	envKey := edgeName + "\x00" + edgeEnvFile
-	if got := string(e.m.files[envKey]); !strings.Contains(got, `NEXUS_CLOUDFLARE_API_TOKEN="`+cfToken+`"`) || !strings.Contains(got, "NEXUS_ACME_ACCOUNT_KEY=") {
+	if got := string(e.m.files[envKey]); !strings.Contains(got, `NEXUS_CLOUDFLARE_API_TOKEN="`+cfToken+`"`) || strings.Contains(got, "NEXUS_ACME_ACCOUNT_KEY=") {
 		t.Errorf("environment file of the edge: %q", got)
 	}
 	if e.m.fileHdr[envKey].Get("X-Incus-mode") != "0600" {
@@ -163,10 +164,13 @@ func TestWildcardCertificateForAServerDomain(t *testing.T) {
 	}
 	tls := e.cm.Config("/config/apps/tls")
 	for _, want := range []string{`"subjects":["*.apps.example.com"]`, `"automate":["*.apps.example.com"]`, `"module":"acme"`, `"ca":"https://acme-v02.api.letsencrypt.org/directory"`,
-		`"name":"cloudflare"`, `"api_token":"{env.NEXUS_CLOUDFLARE_API_TOKEN}"`, `"account_key":"{env.NEXUS_ACME_ACCOUNT_KEY}"`, `"email":"ops@example.com"`, `"renewal_window_ratio":0.3333`} {
+		`"name":"cloudflare"`, `"api_token":"{env.NEXUS_CLOUDFLARE_API_TOKEN}"`, `"email":"ops@example.com"`, `"renewal_window_ratio":0.3333`} {
 		if !strings.Contains(tls, want) {
 			t.Errorf("tls app lacks %s:\n%s", want, tls)
 		}
+	}
+	if strings.Contains(tls, "account_key") {
+		t.Errorf("a generated account key must not go to Caddy (it would only look the account up):\n%s", tls)
 	}
 	if strings.Contains(tls, cfToken) {
 		t.Error("the token is in the Caddy configuration")
@@ -406,5 +410,63 @@ func TestEdgeCertsNeedAnEdgeAndAnIssuerWeSupport(t *testing.T) {
 	}
 	if _, err := b.EdgeRouteSet(ctx, ops.EdgeRouteSetArgs{Host: "a.example.com", Cell: cellA, Service: svcA, Port: 80, TLS: ops.EdgeTLS{Issuer: "custom"}}); err == nil || !strings.Contains(err.Error(), "edge.cert.custom.set") {
 		t.Errorf("custom certificates: %v", err)
+	}
+}
+
+// An imported key (an existing ACME account) goes to Caddy through the environment file, with its fingerprint; a later
+// edge.acme.set without a key keeps it. A key an older nexusd generated (never registered) is dropped.
+func TestAcmeSetPassesOnlyAnImportedAccountKey(t *testing.T) {
+	e := newEdge(t)
+	ctx := context.Background()
+	key, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	der, _ := x509.MarshalPKCS8PrivateKey(key)
+	pemKey := string(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: der}))
+	res, err := e.b.EdgeAcmeSet(ctx, ops.EdgeAcmeSetArgs{Email: "ops@example.com", RenewBeforeDays: 30, AccountKeyPEM: pemKey})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.AccountKeyFingerprint) != 64 {
+		t.Errorf("fingerprint %q", res.AccountKeyFingerprint)
+	}
+	if _, err := e.b.EdgeAcmeSet(ctx, ops.EdgeAcmeSetArgs{Email: "ops@example.com", RenewBeforeDays: 30}); err != nil {
+		t.Fatal(err)
+	}
+	if env := string(e.m.files[edgeName+"\x00"+edgeEnvFile]); !strings.Contains(env, "NEXUS_ACME_ACCOUNT_KEY=\"-----BEGIN PRIVATE KEY-----\n") {
+		t.Errorf("the imported key must stay: %q", env)
+	}
+	st, _ := e.b.loadAcme()
+	st.KeyImported = false // as written by an older nexusd that generated the key itself
+	if err := e.b.writeState(acmeFile, st); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.b.EdgeAcmeSet(ctx, ops.EdgeAcmeSetArgs{Email: "ops@example.com", RenewBeforeDays: 30}); err != nil {
+		t.Fatal(err)
+	}
+	if env := string(e.m.files[edgeName+"\x00"+edgeEnvFile]); strings.Contains(env, "NEXUS_ACME_ACCOUNT_KEY") {
+		t.Errorf("a generated key must be dropped: %q", env)
+	}
+}
+
+// At start (ReconcileEdge) nexusd repairs the state an older nexusd left: the generated key goes, Caddy gets no account_key.
+func TestReconcileDropsAGeneratedAccountKey(t *testing.T) {
+	e := newEdge(t)
+	ctx := context.Background()
+	e.acme(t, false)
+	st, _ := e.b.loadAcme()
+	st.AccountKeyPEM, st.KeyImported = "-----BEGIN PRIVATE KEY-----\nMIGHAgEAMBM\n-----END PRIVATE KEY-----\n", false
+	if err := e.b.writeState(acmeFile, st); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.b.ReconcileEdge(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := e.b.loadAcme(); got.AccountKeyPEM != "" {
+		t.Error("the generated key must be dropped")
+	}
+	if strings.Contains(string(e.m.files[edgeName+"\x00"+edgeEnvFile]), "NEXUS_ACME_ACCOUNT_KEY") {
+		t.Error("the generated key must leave the environment file")
+	}
+	if strings.Contains(e.cm.Config("/config/apps/tls"), "account_key") {
+		t.Error("Caddy must not get the generated key")
 	}
 }

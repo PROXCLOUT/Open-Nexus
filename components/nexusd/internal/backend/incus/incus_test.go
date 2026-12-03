@@ -631,15 +631,12 @@ func TestPlatformEdgeRefreshesAnOldDropIn(t *testing.T) {
 	if string(m.files["p-edge\x00"+edgeDropIn]) != edgeDropInBody {
 		t.Errorf("edge.acme.set must bring the drop-in up to date: %s", m.files["p-edge\x00"+edgeDropIn])
 	}
-	if env := string(m.files["p-edge\x00"+edgeEnvFile]); !strings.Contains(env, "NEXUS_ACME_ACCOUNT_KEY=\"-----BEGIN PRIVATE KEY-----\n") {
-		t.Errorf("env file: %q", env)
-	}
 }
 
 // systemd keeps "\n" in a double-quoted value literally (checked with systemd-run): the PEM keeps its real line breaks.
 func TestEdgeEnvFileKeepsThePEMLines(t *testing.T) {
 	pemKey := "-----BEGIN PRIVATE KEY-----\nMIGHAgEAMBM\n-----END PRIVATE KEY-----"
-	got := envFileBody(acmeState{AccountKeyPEM: pemKey + "\n", Provider: "cloudflare", CloudflareToken: "tok_abc-123"})
+	got := envFileBody(acmeState{AccountKeyPEM: pemKey + "\n", KeyImported: true, Provider: "cloudflare", CloudflareToken: "tok_abc-123"})
 	want := "NEXUS_CLOUDFLARE_API_TOKEN=\"tok_abc-123\"\nNEXUS_ACME_ACCOUNT_KEY=\"" + pemKey + "\"\n"
 	if got != want {
 		t.Errorf("env file:\n%s\nwant:\n%s", got, want)
