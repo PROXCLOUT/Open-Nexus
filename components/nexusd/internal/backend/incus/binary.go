@@ -166,15 +166,16 @@ func (b *Backend) deployBinary(ctx context.Context, in instance, a ops.DeployArg
 		return ops.DeployResult{}, err
 	}
 	unit := unitName(svc)
-	if err := b.putFile(ctx, cell, "/etc/systemd/system/"+unit, []byte(binaryUnitFile(svc, current+"/"+rel, bin.Args, port)), "0644", 0, 0); err != nil {
-		return ops.DeployResult{}, err
-	}
+	unitPath := "/etc/systemd/system/" + unit
 	sc := func(args ...string) error {
 		_, err := b.run(ctx, cell, append([]string{"/usr/bin/systemctl"}, args...), execOpts{})
 		return err
 	}
-	if err := sc("daemon-reload"); err != nil {
-		return ops.DeployResult{}, err
+	// The live unit (entrypoint and args of the new release) is written only at the switch; the previous one is kept so a
+	// rollback restores the release AND its start command (a failed candidate leaves the live unit untouched).
+	var prevUnit []byte
+	if r, err := b.exec(ctx, cell, []string{"/usr/bin/cat", "--", unitPath}, execOpts{}); err == nil && r.Code == 0 {
+		prevUnit = r.Stdout
 	}
 	prev := ""
 	if r, _ := b.exec(ctx, cell, []string{"/usr/bin/readlink", current}, execOpts{}); r.Code == 0 {
@@ -220,6 +221,12 @@ func (b *Backend) deployBinary(ctx context.Context, in instance, a ops.DeployArg
 	if err := b.relink(ctx, cell, current, relDir); err != nil {
 		return ops.DeployResult{}, err
 	}
+	if err := b.putFile(ctx, cell, unitPath, []byte(binaryUnitFile(svc, current+"/"+rel, bin.Args, port)), "0644", 0, 0); err != nil {
+		return ops.DeployResult{}, err
+	}
+	if err := sc("daemon-reload"); err != nil {
+		return ops.DeployResult{}, err
+	}
 	if err := sc("enable", unit); err != nil {
 		return ops.DeployResult{}, err
 	}
@@ -230,6 +237,10 @@ func (b *Backend) deployBinary(ctx context.Context, in instance, a ops.DeployArg
 	if !ok {
 		if prev != "" {
 			_ = b.relink(ctx, cell, current, prev)
+			if prevUnit != nil {
+				_ = b.putFile(ctx, cell, unitPath, prevUnit, "0644", 0, 0)
+				_, _ = b.exec(ctx, cell, []string{"/usr/bin/systemctl", "daemon-reload"}, execOpts{})
+			}
 			_, _ = b.exec(ctx, cell, []string{"/usr/bin/systemctl", "restart", unit}, execOpts{})
 		} else {
 			_, _ = b.exec(ctx, cell, []string{"/usr/bin/systemctl", "stop", unit}, execOpts{})

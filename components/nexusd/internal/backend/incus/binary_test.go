@@ -158,11 +158,18 @@ func TestDeployBinaryRollsBackAndSkipsTheCandidateForExclusiveVolume(t *testing.
 	if m.saw("systemctl restart "+svcA+".service") || m.saw("systemctl enable") {
 		t.Errorf("the live unit must stay untouched when the candidate fails: %v", m.execLog())
 	}
+	unitKey := cellA + "\x00/etc/systemd/system/" + svcA + ".service"
+	if _, written := m.files[unitKey]; written {
+		t.Error("a failed candidate must not rewrite the live unit (it would start the broken release at the next restart)")
+	}
 	// exclusive: no candidate, the live unit is replaced and rolled back to the previous revision when it fails
 	m.execs = nil
 	m.exec = func(argv []string) (int, string) {
 		if argv[0] == "/usr/bin/readlink" && argv[1] != "-f" {
 			return 0, "/srv/project/.releases/old\n"
+		}
+		if argv[0] == "/usr/bin/cat" {
+			return 0, "OLD UNIT\n"
 		}
 		return binaryExec(argv)
 	}
@@ -174,6 +181,9 @@ func TestDeployBinaryRollsBackAndSkipsTheCandidateForExclusiveVolume(t *testing.
 	}
 	if m.saw("-cand.service") || !m.saw("/usr/bin/ln -sfn /srv/project/.releases/old") {
 		t.Errorf("exclusive deploy: no candidate, previous revision restored: %v", m.execLog())
+	}
+	if got := string(m.files[unitKey]); got != "OLD UNIT\n" {
+		t.Errorf("the rollback restores the unit of the previous release (entrypoint and args), got %q", got)
 	}
 }
 
