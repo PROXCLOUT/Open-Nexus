@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"os/exec"
 	"time"
 )
@@ -53,6 +54,9 @@ func (Exec) start(ctx context.Context, bin string, args []string, stdin []byte, 
 		if bin == Sysupdate {
 			limit = 30 * time.Minute // downloads the next /usr image
 		}
+		if IsInstallerScript(bin) {
+			limit = 45 * time.Minute // the whole install.sh run of installer mode
+		}
 	}
 	ctx, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
@@ -63,6 +67,9 @@ func (Exec) start(ctx context.Context, bin string, args []string, stdin []byte, 
 	}
 	var out, errb bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &errb
+	if IsInstallerScript(bin) {
+		cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr // the journal of the update unit is the log
+	}
 	if err := cmd.Run(); err != nil {
 		code := -1
 		var ee *exec.ExitError

@@ -403,6 +403,17 @@ type HostInfo struct {
 	MemoryTotalMB int    `json:"memoryTotalMB"`
 	MemoryUsedMB  int    `json:"memoryUsedMB"`
 	Backend       string `json:"backend"`
+	// Update is the last system.update.apply run of installer mode (additive; absent on every other host).
+	Update *UpdateStatus `json:"update,omitempty"`
+}
+
+// UpdateStatus is the last installer-mode update run: State running|succeeded|failed, times RFC 3339 UTC. The output of
+// the run is in the journal of the unit opennexus-update-<version>.
+type UpdateStatus struct {
+	State      string `json:"state"`
+	Version    string `json:"version"`
+	StartedAt  string `json:"startedAt"`
+	FinishedAt string `json:"finishedAt,omitempty"`
 }
 
 // Check is one entry of host.health.

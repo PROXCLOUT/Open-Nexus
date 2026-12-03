@@ -589,6 +589,19 @@ elif [ ! -f "$KEYS" ]; then
 fi
 [ -f "$CONF_DIR/approvers.json" ] || { [ "$DRY_RUN" = 1 ] || { echo '[]' >"$CONF_DIR/approvers.json"; chmod 0644 "$CONF_DIR/approvers.json"; }; }
 
+# Installationsvermerk fuer system.update.apply im Installer-Modus (nexusd liest ihn; scripts/lib/install-record.sh): nur auf einem
+# Host, den scripts/install.sh eingerichtet hat (Release unter /opt/opennexus-os/releases). Der Pruefschluessel kommt aus dem
+# install.sh dieses (verifizierten) Releases, nie aus einem spaeteren Download. Keine Geheimnisse in den Dateien.
+# shellcheck source=lib/install-record.sh
+. "$REPO_DIR/scripts/lib/install-record.sh"
+if _record="$(install_record_render "$REPO_DIR" "$LOGIN_ORIGIN" "$APPROVAL_LISTEN" "$APPROVAL_ORIGIN" "$ALLOW_HOST_SHELL")" && _pub="$(install_record_pubkey "$REPO_DIR")"; then
+  step "Installationsvermerk (system.update.apply im Installer-Modus)"
+  write_file "$CONF_DIR/install.conf" 0644 root:root <<<"$_record"
+  write_file "$CONF_DIR/release.pub" 0644 root:root <<<"$_pub"
+else
+  note "Kein Installationsvermerk: dies ist kein von scripts/install.sh eingerichteter Host (system.update.apply bleibt dort update.unsupported_host)."
+fi
+
 # --------------------------------------------------------------------------
 # 7a. Firewall der Zellen UNABHAENGIG von nexusd (B-01, B-07, ADR-0017 Nr. 3)
 # --------------------------------------------------------------------------

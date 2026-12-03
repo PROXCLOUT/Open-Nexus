@@ -65,7 +65,10 @@ func (b *Backend) imageVersion() (version string, ok bool) {
 func (b *Backend) SystemUpdateApply(ctx context.Context, a ops.UpdateArgs) (ops.UpdateResult, error) {
 	cur, ok := b.imageVersion()
 	if !ok {
-		return ops.UpdateResult{}, ops.Errorf(ops.CodeUpdateUnsupportedHost, "this host is not running the OpenNexus OS image: it has no A/B slots to update")
+		if h, inst := b.installerHost(); inst {
+			return b.installerUpdate(ctx, h, a) // instupdate.go
+		}
+		return ops.UpdateResult{}, ops.Errorf(ops.CodeUpdateUnsupportedHost, "this host is neither the OpenNexus OS image nor installed by scripts/install.sh: there is nothing to update")
 	}
 	if a.Version == cur {
 		return ops.UpdateResult{Previous: cur, Staged: cur, RebootRequired: false}, nil

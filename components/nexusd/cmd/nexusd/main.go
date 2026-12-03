@@ -61,6 +61,8 @@ func main() {
 		err = eventsCmd(os.Args[2:])
 	case len(os.Args) > 1 && os.Args[1] == "hostshell-helper":
 		err = hostshell.RunHelper()
+	case len(os.Args) > 1 && os.Args[1] == "update-run":
+		err = updateRun(os.Args[2:])
 	case len(os.Args) > 1 && os.Args[1] == "firewall":
 		err = firewallCmd(os.Args[2:])
 	default:

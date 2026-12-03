@@ -161,6 +161,11 @@ type Backend struct {
 	upMu      sync.Mutex
 	upJob     *updateJob
 
+	// Installer mode (instupdate.go): paths default to the installer constants; Fetch is the downloader (tests).
+	InstallConf, ReleasePubKey, InstallCurrent string
+	Fetch                                      func(ctx context.Context, url string, limit int64) ([]byte, error)
+	instMu                                     sync.Mutex
+
 	sshMu sync.Mutex // the account state of p-ssh is read, changed and written back as a whole (ssh.go)
 
 	modMu   sync.Mutex
@@ -292,11 +297,14 @@ func (b *Backend) patchConfig(ctx context.Context, name string, cfg map[string]s
 }
 
 // HostInfo reports host data from /proc.
-func (b *Backend) HostInfo(context.Context, ops.NoArgs) (ops.HostInfo, error) {
+func (b *Backend) HostInfo(ctx context.Context, _ ops.NoArgs) (ops.HostInfo, error) {
 	host, _ := os.Hostname()
 	info := ops.HostInfo{Hostname: host, Version: ops.DefaultVersion, Channel: ops.DefaultChannel, Backend: "incus"}
 	if v, ok := b.imageVersion(); ok { // on the OpenNexus OS image the version is the image's (it changes with system.update.apply)
 		info.Version = v
+	} else if h, inst := b.installerHost(); inst { // installed by scripts/install.sh: the version is the current release
+		info.Version = h.current
+		info.Update = b.instUpdateStatus(ctx)
 	}
 	info.CPUCount = runtime.NumCPU()
 	if data, err := os.ReadFile("/proc/uptime"); err == nil {

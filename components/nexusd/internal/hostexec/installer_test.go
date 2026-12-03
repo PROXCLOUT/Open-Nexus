@@ -1,0 +1,113 @@
+package hostexec
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/installer"
+)
+
+func withRoot(t *testing.T) string {
+	t.Helper()
+	old := UpdateRoot
+	UpdateRoot = filepath.Join(t.TempDir(), "update")
+	t.Cleanup(func() { UpdateRoot = old })
+	return UpdateRoot
+}
+
+func TestInstallerModeAllowlist(t *testing.T) {
+	r := withRoot(t)
+	d := r + "/1.3.0"
+	good := []struct {
+		bin  string
+		args []string
+	}{
+		{SSHKeygen, []string{"-Y", "verify", "-f", d + "/allowed_signers", "-I", "release@opennexus", "-n", "opennexus-release", "-s", d + "/SHA256SUMS.sig"}},
+		{Systemctl, []string{"is-active", "opennexus-update-1.3.0.service"}},
+		{SystemdRun, []string{"--unit=opennexus-update-1.3.0", "--collect", "--setenv=HOME=/root", "--description=OpenNexus update 1.3.0", installer.NexusdBin, "update-run", "1.3.0"}},
+		{d + "/install.sh", []string{"--domain", "example.com", "--ingress", "tunnel", "--version", "1.3.0", "--yes", "--lang", "en"}},
+		{d + "/install.sh", []string{"--domain", "example.com", "--ingress", "direct", "--panel-port", "4200", "--approval-listen", "127.0.0.1:18730", "--approval-origin", "https://freigabe.example.com", "--allow-host-shell", "--version", "1.3.0", "--yes", "--lang", "en"}},
+	}
+	for _, g := range good {
+		if err := Check(g.bin, g.args); err != nil {
+			t.Errorf("%s %v: %v", g.bin, g.args, err)
+		}
+	}
+	bad := []struct {
+		bin  string
+		args []string
+	}{
+		// ssh-keygen: only the verify form on our own files
+		{SSHKeygen, []string{"-Y", "sign", "-f", d + "/allowed_signers", "-I", "release@opennexus", "-n", "opennexus-release", "-s", d + "/SHA256SUMS.sig"}},
+		{SSHKeygen, []string{"-Y", "verify", "-f", "/etc/passwd", "-I", "release@opennexus", "-n", "opennexus-release", "-s", d + "/SHA256SUMS.sig"}},
+		{SSHKeygen, []string{"-Y", "verify", "-f", d + "/allowed_signers", "-I", "root", "-n", "opennexus-release", "-s", d + "/SHA256SUMS.sig"}},
+		{SSHKeygen, []string{"-Y", "verify", "-f", d + "/allowed_signers", "-I", "release@opennexus", "-n", "file", "-s", d + "/SHA256SUMS.sig"}},
+		{SSHKeygen, []string{"-Y", "verify", "-f", d + "/../x/allowed_signers", "-I", "release@opennexus", "-n", "opennexus-release", "-s", d + "/SHA256SUMS.sig"}},
+		{SSHKeygen, []string{"-Y", "verify", "-f", d + "/allowed_signers", "-I", "release@opennexus", "-n", "opennexus-release", "-s", r + "/1.4.0/SHA256SUMS.sig"}},
+		{SSHKeygen, []string{"-t", "ed25519"}},
+		// systemctl: only is-active of the update unit
+		{Systemctl, []string{"is-active", "sshd.service"}},
+		{Systemctl, []string{"start", "opennexus-update-1.3.0.service"}},
+		{Systemctl, []string{"stop", "opennexus-update-1.3.0.service"}},
+		// systemd-run: exactly the one form
+		{SystemdRun, []string{"--unit=opennexus-update-1.3.0", "--collect", "--setenv=HOME=/root", "--description=OpenNexus update 1.3.0", "/bin/true", "update-run", "1.3.0"}},
+		{SystemdRun, []string{"--unit=opennexus-update-1.3.0", "--collect", "--setenv=HOME=/root", "--description=OpenNexus update 1.3.0", installer.NexusdBin, "update-run", "1.4.0"}},
+		{SystemdRun, []string{"--unit=sshd", "--collect", "--setenv=HOME=/root", "--description=OpenNexus update 1.3.0", installer.NexusdBin, "update-run", "1.3.0"}},
+		{SystemdRun, []string{"--unit=opennexus-update-1.3.0", "--collect", "--setenv=HOME=/root", "--description=OpenNexus update 1.3.0", installer.NexusdBin, "update-run", "1.3.0", "--extra"}},
+		{SystemdRun, []string{"--scope", "--unit=opennexus-update-1.3.0", "--collect", "--setenv=HOME=/root", "--description=OpenNexus update 1.3.0", installer.NexusdBin, "update-run", "1.3.0"}},
+		{SystemdRun, []string{"--unit=opennexus-update-1.3.0", "--collect", "--setenv=HOME=/root", "--description=OpenNexus update 1.3.0", installer.NexusdBin, "update-run", "1.3.0; id"}},
+		// the script: only below the update root, only the recorded option grammar
+		{r + "/1.3.0/evil.sh", []string{"--domain", "example.com", "--ingress", "tunnel", "--version", "1.3.0", "--yes", "--lang", "en"}},
+		{"/tmp/1.3.0/install.sh", []string{"--domain", "example.com", "--ingress", "tunnel", "--version", "1.3.0", "--yes", "--lang", "en"}},
+		{r + "/latest/install.sh", []string{"--domain", "example.com", "--ingress", "tunnel", "--version", "1.3.0", "--yes", "--lang", "en"}},
+		{d + "/install.sh", []string{"--domain", "example.com", "--ingress", "tunnel", "--version", "1.4.0", "--yes", "--lang", "en"}},
+		{d + "/install.sh", []string{"--domain", "example.com", "--ingress", "tunnel", "--version", "1.3.0", "--yes", "--lang", "en", "--uninstall"}},
+		{d + "/install.sh", []string{"--uninstall", "--purge-data"}},
+		{d + "/install.sh", []string{"--domain", "x;id.com", "--ingress", "tunnel", "--version", "1.3.0", "--yes", "--lang", "en"}},
+		{d + "/install.sh", []string{"--domain", "example.com", "--ingress", "tunnel", "--panel-port", "4200", "--version", "1.3.0", "--yes", "--lang", "en"}},
+		{d + "/install.sh", []string{"--domain", "example.com", "--ingress", "direct", "--version", "1.3.0", "--yes", "--lang", "en"}},
+		{d + "/install.sh", []string{"--domain", "example.com", "--ingress", "tunnel", "--tunnel-token-file", "/etc/shadow", "--version", "1.3.0", "--yes", "--lang", "en"}},
+		{d + "/install.sh", []string{"--domain", "example.com", "--ingress", "tunnel", "--approval-listen", "127.0.0.1:1", "--version", "1.3.0", "--yes", "--lang", "en"}},
+		{d + "/install.sh", []string{"--domain", "example.com", "--ingress", "tunnel", "--version", "1.3.0", "--yes"}},
+	}
+	for _, b := range bad {
+		if err := Check(b.bin, b.args); !errors.Is(err, ErrNotAllowed) {
+			t.Errorf("must be refused: %s %v (%v)", b.bin, b.args, err)
+		}
+	}
+}
+
+// The real runner starts the verified script directly (no shell) with exactly the recorded vector, output to the unit's journal.
+func TestInstallerScriptRunsWithExactArgv(t *testing.T) {
+	r := withRoot(t)
+	dir := filepath.Join(r, "1.3.0")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	out := filepath.Join(t.TempDir(), "argv")
+	script := "#!/usr/bin/env bash\nprintf '%s\\n' \"$@\" >" + out + "\n"
+	if err := os.WriteFile(dir+"/install.sh", []byte(script), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	conf, err := installer.ParseConf([]byte("DOMAIN=example.com\nINGRESS=direct\nPANEL_PORT=4200\nRELEASE_BASE=https://github.com/PROXCLOUT/Open-Nexus/releases/download\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := (Exec{}).Run(context.Background(), installer.ScriptPath(r, "1.3.0"), conf.Args("1.3.0"), nil); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := os.ReadFile(out)
+	want := "--domain\nexample.com\n--ingress\ndirect\n--panel-port\n4200\n--version\n1.3.0\n--yes\n--lang\nen\n"
+	if string(got) != want {
+		t.Errorf("argv:\n%q\nwant:\n%q", got, want)
+	}
+	// a failing script surfaces as an error
+	_ = os.WriteFile(dir+"/install.sh", []byte("#!/usr/bin/env bash\nexit 3\n"), 0o700)
+	if _, err := (Exec{}).Run(context.Background(), installer.ScriptPath(r, "1.3.0"), conf.Args("1.3.0"), nil); err == nil || !strings.Contains(err.Error(), "exit status 3") {
+		t.Errorf("exit code: %v", err)
+	}
+}

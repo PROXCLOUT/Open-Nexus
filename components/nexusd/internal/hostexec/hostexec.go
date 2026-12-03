@@ -99,6 +99,12 @@ func Check(bin string, args []string) error {
 		}
 		return fmt.Errorf("%w: %s %v", ErrNotAllowed, bin, args)
 	}
+	if bin == SSHKeygen || bin == SystemdRun || IsInstallerScript(bin) {
+		return checkInstaller(bin, args)
+	}
+	if bin == Systemctl && len(args) == 2 && args[0] == "is-active" && reUpdateUnit.MatchString(args[1]) {
+		return nil // installer mode: is the update unit still running
+	}
 	for _, shape := range allow[bin] {
 		if len(shape) != len(args) {
 			continue
