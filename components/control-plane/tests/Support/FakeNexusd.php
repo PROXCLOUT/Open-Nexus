@@ -15,6 +15,10 @@ use App\Nexusd\NexusdException;
 final class FakeNexusd implements NexusdClientInterface
 {
     public string $version = '0.1.0';
+    /** Installer host (Debian, install.sh): `system.update.apply` only starts a run (rebootRequired false) and `host.info` reports it in `update` (null = none) */
+    public bool $installer = false;
+    /** @var array<string, mixed>|null host.info `update` (installer mode) */
+    public ?array $update = null;
     /** @var list<array{time: string, stream: string, text: string}>|null what `workload.logs` returns (default: one line) */
     public ?array $logLines = null;
     /** Ed25519 identity reported by node.info (pinned by the control plane) */
@@ -70,6 +74,14 @@ final class FakeNexusd implements NexusdClientInterface
         $this->hosting = new FakeHosting();
     }
 
+    /** @return array<string, mixed> */
+    private function startUpdate(string $version): array
+    {
+        $this->installer && $this->update = ['state' => 'running', 'version' => $version, 'startedAt' => gmdate('Y-m-d\TH:i:s\Z')];
+
+        return ['previous' => $this->version, 'staged' => $version, 'rebootRequired' => !$this->installer];
+    }
+
     public function call(string $op, array $args = [], ?string $requestId = null, ?array $approval = null): array
     {
         $this->log[] = $op;
@@ -98,7 +110,7 @@ final class FakeNexusd implements NexusdClientInterface
             return $this->replays[$requestId]; // nexusd answers a retried requestId from its replay cache (10 min): the password is given out once
         }
         $result = match ($op) {
-            'host.info' => ['hostname' => 'fake', 'version' => $this->version, 'channel' => 'stable', 'uptimeSeconds' => 1, 'cpuCount' => 16, 'memoryTotalMB' => 65536, 'memoryUsedMB' => 100, 'backend' => 'fake'],
+            'host.info' => ['hostname' => 'fake', 'version' => $this->version, 'channel' => 'stable', 'uptimeSeconds' => 1, 'cpuCount' => 16, 'memoryTotalMB' => 65536, 'memoryUsedMB' => 100, 'backend' => 'fake'] + ($this->installer ? ['update' => $this->update] : []),
             'node.info' => ['nodeId' => 'node_'.substr(hash('sha256', $this->address), 0, 16), 'hostname' => 'fake', 'version' => $this->version, 'channel' => 'stable', 'backend' => 'fake', 'publicKey' => $this->publicKey, 'wireguardPublicKey' => '', 'mode' => 'standalone', 'joined' => $this->joined, 'cpuCount' => 16, 'memoryTotalMB' => 65536, 'uptimeSeconds' => 1],
             'host.health' => ['ok' => true, 'checks' => [['name' => 'fake', 'ok' => true, 'detail' => '']]],
             'cell.create' => $this->createCell($args),
@@ -133,8 +145,8 @@ final class FakeNexusd implements NexusdClientInterface
             'metrics.sample' => $this->sampleMetrics($args),
             'host.shell.open' => ['ticket' => 'hs-ticket-'.(++$this->counter), 'expiresAt' => gmdate('Y-m-d\TH:i:s\Z', time() + 60), 'sessionId' => 'hs_'.str_pad((string) $this->counter, 16, '0', STR_PAD_LEFT), 'endsAt' => gmdate('Y-m-d\TH:i:s\Z', time() + $args['ttlSeconds'])],
             'node.decommission' => [], // trust keys and WireGuard configuration go, the data stays until the hand-over
-            'system.update.apply' => ['previous' => $this->version, 'staged' => $args['version'], 'rebootRequired' => true],
-            'cell.quarantine' => $this->quarantine($args),
+            'system.update.apply' => $this->startUpdate($args['version']),
+                        'cell.quarantine' => $this->quarantine($args),
             'cell.release' => $this->releaseCell($args),
             'cell.compare' => ['added' => 1, 'removed' => 0, 'modified' => 2, 'truncated' => false, 'paths' => [['path' => '/app/index.php', 'change' => 'modified']]],
             'node.isolate' => $this->isolateNode($args),

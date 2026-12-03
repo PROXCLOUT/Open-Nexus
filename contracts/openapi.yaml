@@ -13921,6 +13921,16 @@ components:
             security: { type: boolean }
             publishedAt: { type: string, format: date-time }
             notes: { type: object, additionalProperties: { type: string }, description: Sprache → Text }
+        run:
+          type: [object, 'null']
+          description: 'Letzter Systemupdate-Lauf (Installer-Modus läuft über Neustarts hinweg; null = noch keiner)'
+          required: [state, version, startedAt]
+          properties:
+            state: { type: string, enum: [running, succeeded, failed] }
+            version: { type: string }
+            startedAt: { type: string, format: date-time }
+            finishedAt: { type: string, format: date-time }
+            code: { type: string, description: 'Fehlercode bei failed (update.install_failed, update.timeout)' }
 
     # ───────── Sicherheit der Anmeldung (Phase 3) ─────────
     TokenBody:

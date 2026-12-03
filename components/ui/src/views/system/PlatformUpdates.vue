@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { RefreshCw, Download, CheckCircle2, ShieldAlert, CalendarClock } from 'lucide-vue-next'
+import { RefreshCw, Download, CheckCircle2, ShieldAlert, CalendarClock, Loader2, XCircle } from 'lucide-vue-next'
 import { api, unwrap, errorMessage, useLoad } from '@/composables/useApi'
 import { useDialogs } from '@/composables/useDialogs'
 import { useToasts } from '@/composables/useToasts'
@@ -22,6 +22,15 @@ const { push } = useToasts()
 const { data: status, error, loading, reload } = useLoad(() => unwrap(api.GET('/system/updates')))
 const channels: Channel[] = ['stable', 'candidate', 'edge']
 const busy = ref(false)
+
+// An installer run outlives the panel's own restart: show it and look again until it has ended (errors while the panel restarts are expected).
+const running = computed(() => status.value?.run?.state === 'running')
+let poll: ReturnType<typeof setInterval> | undefined
+watch(running, (on) => {
+  clearInterval(poll)
+  if (on) poll = setInterval(() => { void unwrap(api.GET('/system/updates')).then((s) => { status.value = s }).catch(() => undefined) }, 15000)
+}, { immediate: true })
+onBeforeUnmount(() => clearInterval(poll))
 
 // Release notes: user's language, then English, then German.
 const notes = computed(() => {
@@ -92,6 +101,9 @@ async function saveMaint() {
 <template>
   <LoadState :loading="loading" :error="error" :ready="!!status" :lines="5" @retry="reload">
     <div v-if="status" class="stack">
+      <p v-if="status.run?.state === 'running'" class="note" role="status"><Loader2 :size="16" class="spin" aria-hidden="true" /> {{ t('updates.running', { version: status.run.version, date: formatDate(status.run.startedAt) }) }}</p>
+      <p v-else-if="status.run?.state === 'failed'" class="err" role="alert"><XCircle :size="16" aria-hidden="true" /> {{ t('updates.run_failed', { version: status.run.version, code: status.run.code ? t(status.run.code) : '' }) }}</p>
+      <p v-else-if="status.run?.state === 'succeeded'" class="ok"><CheckCircle2 :size="16" aria-hidden="true" /> {{ t('updates.run_succeeded', { version: status.run.version, date: formatDate(status.run.finishedAt ?? status.run.startedAt) }) }}</p>
       <div class="cols-2">
       <Card :title="t('updates.current')">
         <template #actions><Button :icon="RefreshCw" :busy="busy" @click="check">{{ t('updates.check') }}</Button></template>
@@ -155,6 +167,9 @@ async function saveMaint() {
 
 <style scoped>
 .maint { max-width: 52rem; }
+.spin { animation: spin 1.2s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
 .version { font-size: 1.5rem; font-weight: 650; margin: 0 0 var(--sp-3); font-variant-numeric: tabular-nums; }
 .note { display: flex; gap: var(--sp-2); align-items: center; color: var(--warn); font-weight: 600; margin: 0; }
 .notes { white-space: pre-wrap; background: var(--surface-2); padding: var(--sp-3); border-radius: var(--radius); }

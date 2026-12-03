@@ -23,6 +23,7 @@ final class SystemController extends ApiController
 {
     public function __construct(
         private readonly UpdateChecker $updates,
+        private readonly UpdateRun $run,
         private readonly MaintenanceSettings $maintenance,
         private readonly JobQueue $jobs,
         private readonly Audit $audit,
@@ -33,7 +34,9 @@ final class SystemController extends ApiController
     #[Op('GET', '/system/updates', 'getUpdateStatus', 'system.read')]
     public function status(): JsonResponse
     {
-        return $this->json($this->updates->status());
+        $this->run->finalize(); // the operator opening the page may be the first to see an installer run end
+
+        return $this->statusResponse();
     }
 
     #[Op('POST', '/system/updates/check', 'checkUpdates', 'system.update')]
@@ -41,7 +44,7 @@ final class SystemController extends ApiController
     {
         $this->updates->check();
 
-        return $this->json($this->updates->status());
+        return $this->statusResponse();
     }
 
     #[Op('PUT', '/system/updates/channel', 'setUpdateChannel', 'system.update')]
@@ -49,7 +52,7 @@ final class SystemController extends ApiController
     {
         $this->updates->switchChannel(Body::from($request)->enum('channel', Channel::class));
 
-        return $this->json($this->updates->status());
+        return $this->statusResponse();
     }
 
     #[Op('POST', '/system/updates/apply', 'applyUpdate', 'system.update')]
@@ -80,7 +83,7 @@ final class SystemController extends ApiController
         $this->audit->record($user->getEmail(), 'system.updates.postpone', 'host', ['until' => $until->format(DATE_ATOM)]);
         $this->em->flush();
 
-        return $this->json($this->updates->status());
+        return $this->statusResponse();
     }
 
     #[Op('DELETE', '/system/updates/postpone', 'cancelUpdatePostponement', 'system.update')]
@@ -90,7 +93,13 @@ final class SystemController extends ApiController
         $this->audit->record($user->getEmail(), 'system.updates.unpostpone', 'host');
         $this->em->flush();
 
-        return $this->json($this->updates->status());
+        return $this->statusResponse();
+    }
+
+    /** UpdateStatus: feed state plus the latest platform update run (`run`: running, succeeded or failed; null = none yet). */
+    private function statusResponse(): JsonResponse
+    {
+        return $this->json($this->updates->status() + ['run' => $this->run->current()]);
     }
 
     #[Op('GET', '/system/maintenance', 'getMaintenance', 'system.read')]

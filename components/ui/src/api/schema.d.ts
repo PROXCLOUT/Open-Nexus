@@ -14135,6 +14135,18 @@ export interface components {
                     [key: string]: string;
                 };
             } | null;
+            /** @description Letzter Systemupdate-Lauf (Installer-Modus läuft über Neustarts hinweg; null = noch keiner) */
+            run?: {
+                /** @enum {string} */
+                state: "running" | "succeeded" | "failed";
+                version: string;
+                /** Format: date-time */
+                startedAt: string;
+                /** Format: date-time */
+                finishedAt?: string;
+                /** @description Fehlercode bei failed (update.install_failed, update.timeout) */
+                code?: string;
+            } | null;
         };
         TokenBody: {
             token: string;
