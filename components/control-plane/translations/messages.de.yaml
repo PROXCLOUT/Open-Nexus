@@ -52,6 +52,7 @@
 "limit.exceeded": "Das Limit {limit} ist erreicht (höchstens {max})."
 "service.not_found": "Service nicht gefunden."
 "service.exists": "Einen Service mit diesem Namen gibt es schon."
+"service.resources_insufficient": "Dieser Eintrag braucht {need} MB Arbeitsspeicher, die Umgebung hat nur {have} MB. Erhöhe das Limit oder wähle einen größeren Tarif."
 "service.kind_invalid": "Diese Aktion passt nicht zur Art des Services."
 "service.not_running": "Der Service läuft derzeit nicht."
 "catalog.not_found": "Katalogeintrag nicht gefunden."

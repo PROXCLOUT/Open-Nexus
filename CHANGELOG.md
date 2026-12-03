@@ -7,6 +7,12 @@ Versionierung geplant nach [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+### Sicherheit: Laufzeit `binary` gehärtet (2026-12-03)
+
+- **Hoch:** root legt unterhalb von `/srv/project` nichts mehr an und schreibt dort nichts: Datenverzeichnis und Release-Verzeichnisse entstehen als `project` und werden geprüft (kein Symlink, Besitzer); die Prüfsumme wird per `sha256sum` als `project` berechnet und in nexusd verglichen (keine Summendatei als root). Gleiches Muster in `ensureBase` (`.releases`, auch Node-Apps).
+- Die Einheit sieht vom Projektbaum nur ihr Release-Verzeichnis (lesend) und ihr Datenverzeichnis; zusätzliche Härtung (`RestrictNamespaces`, `SystemCallFilter=@system-service`, `UMask=0077`, `RestrictAddressFamilies` u. a.), Start nach `network-online.target`.
+- `curl` mit `-q --globoff`; Fehler nach dem Wechsel (Einheit schreiben, `daemon-reload`, `enable`, `restart`) rollen zurück statt halb umgeschaltet zu bleiben; `args` ohne alle Steuerzeichen (C0, DEL).
+
 ### Neu: Store-Eintrag Lodestone (Minecraft-Server-Verwaltung) (2026-12-03)
 
 - Seed `docs/superpowers/specs/store-scripts/lodestone/store-item.json`: Quelle `binary` (Lodestone Core v0.5.1 für Linux x86_64, SHA-256 festgelegt, API auf 16662 ohne TLS, Prüfung `/api/v1/info`), Spiel-Port `Minecraft` (TCP 25565, öffentlich im Rahmen von `maxPublicPorts`), Netzfreigaben für GitHub, Mojang, Adoptium, Fabric, Paper, Forge und Modrinth.

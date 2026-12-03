@@ -1721,6 +1721,9 @@ paths:
         (`catalog.stack.reuseDatabaseId`, `422 stack.database_incompatible`) werden schon dort geprüft, nichts wird angelegt.
         Mit `confirm: true` `202` mit dem Auftrag `stack.install` (Kindaufträge `service.create` je Dienst; `Job.resource` =
         Vorlagendienst); bei einem endgültigen Fehlschlag werden die angelegten Dienste zurückgebaut.
+        Deklariert eine Vorlage mehr Arbeitsspeicher (`resources.memoryMB`), als das Zellenlimit der Umgebung hat, endet der Aufruf
+        vor Plan, Abbuchung und Anlage mit `409 service.resources_insufficient` (`params.resource` = `memoryMB`, `params.need`,
+        `params.have` in MB).
       operationId: createService
       x-capability: service.manage
       requestBody: { required: true, content: { application/json: { schema: { allOf: [ { $ref: '#/components/schemas/ServiceInput' }, { type: object, properties: { confirm: { type: boolean, description: 'Nur für kostenpflichtige Vorlagen und Vorlagen mit Stack: bestätigt Preis bzw. Plan' } } } ] } } } }

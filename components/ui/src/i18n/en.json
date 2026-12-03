@@ -1028,6 +1028,7 @@
   "servers.token_valid_hint": "After that the token expires and can no longer be used.",
   "servers.unhealthy": "Checks failing",
   "service.exists": "A service with this name already exists.",
+  "service.resources_insufficient": "This entry needs {need} MB of memory, the environment only has {have} MB. Raise the limit or choose a larger plan.",
   "service.kind_invalid": "This action does not fit this kind of service.",
   "service.not_found": "Service not found.",
   "service.no_workload": "This service from a local template has no container (only an install script). Start, stop and restart do not apply; files and terminal open the project directory.",

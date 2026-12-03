@@ -1028,6 +1028,7 @@
   "servers.token_valid_hint": "Danach läuft der Token ab und ist nicht mehr nutzbar.",
   "servers.unhealthy": "Prüfungen fehlgeschlagen",
   "service.exists": "Einen Service mit diesem Namen gibt es schon.",
+  "service.resources_insufficient": "Dieser Eintrag braucht {need} MB Arbeitsspeicher, die Umgebung hat nur {have} MB. Erhöhe das Limit oder wähle einen größeren Tarif.",
   "service.kind_invalid": "Diese Aktion passt nicht zu dieser Art von Service.",
   "service.not_found": "Service nicht gefunden.",
   "service.no_workload": "Dieses Service aus einer lokalen Vorlage hat keinen Container (nur ein Installationsskript). Starten, Stoppen und Neustarten gibt es hier nicht; Dateien und Terminal öffnen das Projektverzeichnis.",

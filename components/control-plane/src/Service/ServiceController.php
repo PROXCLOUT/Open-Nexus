@@ -142,7 +142,12 @@ final class ServiceController extends ApiController
         $entity = $parsed['kind'] === 'catalog' ? $this->store->entity((string) ($parsed['spec']['catalogId'] ?? '')) : null;
         $due = $entity === null ? null : $this->entitlements->due($entity, $environment->getSubscription(), $user);
         // a template with a stack (ADR-0018, addendum): database and website are created with it; the plan lists every service, limits are checked before anything is created
-        $stack = $parsed['kind'] === 'catalog' ? ($this->store->template((string) $parsed['spec']['catalogId'])['stack'] ?? null) : null;
+        $template = $parsed['kind'] === 'catalog' ? $this->store->template((string) $parsed['spec']['catalogId']) : null;
+        $stack = $template['stack'] ?? null;
+        // a template declares what it needs (`resources.memoryMB`): refuse before anything is created or charged when the cell is smaller
+        $need = (int) ($template['minResources']['memoryMB'] ?? 0);
+        $have = $environment->cellLimits()['memoryMB'];
+        $need > $have && throw ProblemException::conflict('service.resources_insufficient', ['resource' => 'memoryMB', 'need' => $need, 'have' => $have]);
         $prepared = null;
         if ($stack !== null) {
             $this->em->getRepository(Service::class)->findOneBy(['environment' => $environment, 'name' => $name]) !== null && throw ProblemException::conflict('service.exists');

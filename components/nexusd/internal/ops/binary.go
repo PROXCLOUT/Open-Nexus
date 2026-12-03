@@ -46,7 +46,7 @@ func (b BinaryDeploy) EntryPath() string {
 	return b.Entrypoint
 }
 
-// Validate checks the typed binary settings: https only, a mandatory SHA-256, no path escape, no control characters in arguments.
+// Validate checks the typed binary settings: https only, a mandatory SHA-256, no path escape, no control characters (C0 and DEL) in arguments.
 func (b BinaryDeploy) Validate() error {
 	u, err := url.Parse(b.URL)
 	if err != nil || len(b.URL) > MaxBinaryURL || u.Scheme != "https" || u.Hostname() == "" || u.User != nil ||
@@ -74,7 +74,7 @@ func (b BinaryDeploy) Validate() error {
 		return invalid("binary.args has too many entries (max %d)", MaxBinaryArgs)
 	}
 	for _, a := range b.Args {
-		if len(a) > MaxBinaryArg || strings.ContainsAny(a, "\x00\r\n") {
+		if len(a) > MaxBinaryArg || strings.ContainsFunc(a, func(r rune) bool { return r < 0x20 || r == 0x7f }) {
 			return invalid("invalid argument in binary.args")
 		}
 	}

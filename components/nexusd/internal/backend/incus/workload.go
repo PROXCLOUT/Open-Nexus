@@ -133,7 +133,9 @@ func (b *Backend) ensureBase(ctx context.Context, cell string) error {
 		}
 	}
 	for _, argv := range [][]string{
-		{"/usr/bin/install", "-d", "-o", "project", "-g", "project", "-m", "0755", projectRoot, projectRoot + "/.releases"},
+		// root only touches /srv/project itself (its parent /srv is root-owned, so `project` cannot swap it for a symlink);
+		// .releases is created below AS `project` (a root `install -o` there would follow a symlink planted by the project user)
+		{"/usr/bin/install", "-d", "-o", "project", "-g", "project", "-m", "0755", projectRoot},
 		{"/usr/bin/install", "-d", "-m", "0700", envDir},
 		{"/usr/bin/mkdir", "-p", path.Dir(baseReadyMk)},
 		{"/usr/bin/touch", baseReadyMk},
@@ -142,7 +144,7 @@ func (b *Backend) ensureBase(ctx context.Context, cell string) error {
 			return err
 		}
 	}
-	return nil
+	return b.projectDirs(ctx, cell, "0755", false, projectRoot+"/.releases")
 }
 
 func (b *Backend) apt(ctx context.Context, cell string, marker string, pkgs ...string) error {
