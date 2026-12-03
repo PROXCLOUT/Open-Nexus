@@ -11,13 +11,15 @@ import (
 
 // Installer mode of system.update.apply (backend/incus/instupdate.go). Four narrow forms, nothing else:
 //
-//	ssh-keygen -Y verify -f <root>/<v>/allowed_signers -I release@opennexus -n opennexus-release -s <root>/<v>/SHA256SUMS.sig
-//	    (stdin: the downloaded SHA256SUMS; the same check scripts/install.sh makes)
+//	ssh-keygen -Y verify -f <dir>/allowed_signers -I release@opennexus -n opennexus-release -s <dir>/SHA256SUMS.sig
+//	    (stdin: the downloaded SHA256SUMS; <dir> is <UpdateRoot>/<v> for nexusd, RunRoot for `nexusd update-run`)
 //	systemctl is-active opennexus-update-<v>.service
-//	systemd-run --unit=opennexus-update-<v> --collect --setenv=HOME=/root --description=<fixed> <nexusd> update-run <v>
-//	<root>/<v>/install.sh <the recorded options> --version <v> --yes --lang en     (only by `nexusd update-run`, in the unit)
+//	systemd-run --unit=opennexus-update-<v> --collect --property=RuntimeDirectory=opennexus-update
+//	    --property=RuntimeDirectoryMode=0700 --property=RuntimeMaxSec=2700 --description=<fixed> <nexusd> update-run <v>
+//	<RunRoot>/install.sh <the recorded options> --version <v> --yes --lang en     (only by `nexusd update-run`, in the unit)
 //
-// <root> is UpdateRoot (nexusd's own state directory, 0700 root), <v> is n.n.n.
+// <UpdateRoot> is nexusd's own (sandbox-writable, therefore untrusted) state directory, RunRoot the 0700 root
+// RuntimeDirectory of the unit that nexusd cannot write; install.sh is only ever executed from RunRoot.
 const (
 	// SSHKeygen verifies the detached signature of SHA256SUMS.
 	SSHKeygen = "/usr/bin/ssh-keygen"
@@ -27,6 +29,9 @@ const (
 
 // UpdateRoot is the work directory of installer mode; a variable only so tests can point it at a temporary directory.
 var UpdateRoot = installer.UpdateRoot
+
+// RunRoot is where update-run places the re-verified install.sh; a variable only for tests.
+var RunRoot = installer.RunRoot
 
 var (
 	reUpdateUnit = regexp.MustCompile(`^` + installer.UnitPrefix + `[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}\.service$`)
@@ -49,6 +54,11 @@ func updateFile(p, name string) (string, bool) {
 	return v, path.Dir(dir) == path.Clean(UpdateRoot) && versionOf(v)
 }
 
+// runFile reports whether p is <RunRoot>/<name>.
+func runFile(p, name string) bool {
+	return path.Clean(p) == p && p == path.Clean(RunRoot)+"/"+name
+}
+
 // checkInstaller covers the four forms above (bin is already known to be one of them by name).
 func checkInstaller(bin string, args []string) error {
 	switch {
@@ -60,25 +70,27 @@ func checkInstaller(bin string, args []string) error {
 			if ok1 && ok2 && v1 == v2 {
 				return nil
 			}
+			if runFile(args[3], "allowed_signers") && runFile(args[9], "SHA256SUMS.sig") {
+				return nil
+			}
 		}
 	case bin == SystemdRun:
-		if len(args) == 7 && versionOf(args[6]) && args[0] == "--unit="+installer.UnitPrefix+args[6] && args[1] == "--collect" &&
-			args[2] == "--setenv=HOME=/root" && args[3] == "--description=OpenNexus update "+args[6] && args[4] == installer.NexusdBin && args[5] == "update-run" {
+		if len(args) == 9 && versionOf(args[8]) && args[0] == "--unit="+installer.UnitPrefix+args[8] && args[1] == "--collect" &&
+			args[2] == "--property=RuntimeDirectory=opennexus-update" && args[3] == "--property=RuntimeDirectoryMode=0700" &&
+			args[4] == "--property=RuntimeMaxSec=2700" && args[5] == "--description=OpenNexus update "+args[8] &&
+			args[6] == installer.NexusdBin && args[7] == "update-run" {
 			return nil
 		}
-	default: // the verified install.sh itself
-		if v, ok := updateFile(bin, "install.sh"); ok && checkInstallerArgs(args, v) {
+	default: // the re-verified install.sh itself
+		if runFile(bin, "install.sh") && len(args) >= 5 && checkInstallerArgs(args, args[len(args)-4]) {
 			return nil
 		}
 	}
 	return notAllowed(bin, args)
 }
 
-// IsInstallerScript reports whether bin has the shape <UpdateRoot>/<version>/install.sh.
-func IsInstallerScript(bin string) bool {
-	_, ok := updateFile(bin, "install.sh")
-	return ok
-}
+// IsInstallerScript reports whether bin is <RunRoot>/install.sh.
+func IsInstallerScript(bin string) bool { return runFile(bin, "install.sh") }
 
 // checkInstallerArgs accepts exactly what installer.Conf.Args produces, in that order.
 func checkInstallerArgs(a []string, version string) bool {

@@ -2,15 +2,12 @@ package incus
 
 import (
 	"context"
-	"crypto/sha256"
-	"crypto/subtle"
-	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"time"
 
@@ -28,8 +25,11 @@ import (
 // fetches SHA256SUMS, SHA256SUMS.sig and install.sh, checks the signature with ssh-keygen -Y verify (same namespace
 // and signer as install.sh) and install.sh against its line in SHA256SUMS. Only then the verified script runs, with
 // the recorded options plus --version, in a transient systemd unit (`nexusd update-run`, which records the exit code
-// in status.json): the unit is not a child of nexusd and survives nexusd restarting itself. install.sh downloads and
-// verifies the whole release again with its embedded key.
+// in status.json): the unit is not a child of nexusd and survives nexusd restarting itself. nexusd's state directory
+// is writable by the sandboxed nexusd and therefore NOT trusted: update-run, outside the sandbox, verifies the staged
+// SHA256SUMS/.sig/install.sh again itself (same key, version binding to opennexus-host-<v>-linux-<arch>.tar.gz) and
+// executes a copy of the verified bytes from its own 0700 RuntimeDirectory. install.sh downloads and verifies the
+// whole release again with its embedded key.
 //
 // The call returns as soon as the run has started: the update restarts nexusd and the panel. Completion is observed
 // with host.info (version, update.state).
@@ -39,11 +39,6 @@ const (
 	maxSumsBytes     = 1 << 20
 	maxSigBytes      = 16 << 10
 	maxScriptBytes   = 2 << 20
-)
-
-var (
-	rePubKey = regexp.MustCompile(`^ssh-ed25519 AAAAC3NzaC1lZDI1NTE5[A-Za-z0-9+/]{48}$`)
-	reSumsLn = regexp.MustCompile(`^([0-9a-f]{64}) [ *]install\.sh$`)
 )
 
 // instHost is a host installed by scripts/install.sh.
@@ -63,7 +58,7 @@ func (b *Backend) instPath(set, def string) string {
 // installerHost detects installer mode: a valid root-owned install record, the release key and a current release.
 // The OpenNexus OS image is checked first by the caller; a development host has none of these files.
 func (b *Backend) installerHost() (instHost, bool) {
-	raw, err := os.ReadFile(b.instPath(b.InstallConf, installer.ConfPath))
+	raw, err := installer.ReadTrusted(b.instPath(b.InstallConf, installer.ConfPath), 4096)
 	if err != nil {
 		return instHost{}, false
 	}
@@ -71,9 +66,12 @@ func (b *Backend) installerHost() (instHost, bool) {
 	if err != nil {
 		return instHost{}, false
 	}
-	pub, err := os.ReadFile(b.instPath(b.ReleasePubKey, installer.PubKeyPath))
-	key := strings.TrimSpace(string(pub))
-	if err != nil || len(pub) > 1024 || !rePubKey.MatchString(key) {
+	pub, err := installer.ReadTrusted(b.instPath(b.ReleasePubKey, installer.PubKeyPath), 1024)
+	if err != nil {
+		return instHost{}, false
+	}
+	key, ok := installer.ParsePubKey(pub)
+	if !ok {
 		return instHost{}, false
 	}
 	cur, ok := installer.InstalledVersion(b.instPath(b.InstallCurrent, installer.CurrentLink))
@@ -177,7 +175,9 @@ func (b *Backend) installerUpdate(ctx context.Context, h instHost, a ops.UpdateA
 	if err := installer.WriteStatus(root, st); err != nil {
 		return ops.UpdateResult{}, ops.Errorf(ops.CodeBackend, "cannot record the update: %v", err)
 	}
-	unitArgs := []string{"--unit=" + installer.UnitPrefix + v, "--collect", "--setenv=HOME=/root", "--description=OpenNexus update " + v, installer.NexusdBin, "update-run", v}
+	unitArgs := []string{"--unit=" + installer.UnitPrefix + v, "--collect",
+		"--property=RuntimeDirectory=opennexus-update", "--property=RuntimeDirectoryMode=0700", "--property=RuntimeMaxSec=2700",
+		"--description=OpenNexus update " + v, installer.NexusdBin, "update-run", v}
 	if _, err := b.Exec.Run(ctx, hostexec.SystemdRun, unitArgs, nil); err != nil {
 		st.State, st.FinishedAt, st.Detail = installer.StateFailed, installer.Stamp(installer.Now()), "unit did not start"
 		_ = installer.WriteStatus(root, st)
@@ -187,7 +187,7 @@ func (b *Backend) installerUpdate(ctx context.Context, h instHost, a ops.UpdateA
 }
 
 // stageVerified downloads the release files of one version into <UpdateRoot>/<v>/ and verifies them: signature of
-// SHA256SUMS against the on-host key, then install.sh against SHA256SUMS. On success <root>/<v>/install.sh is 0700.
+// SHA256SUMS against the on-host key, then install.sh against SHA256SUMS. On success SHA256SUMS, SHA256SUMS.sig and install.sh (0600) stay there for update-run.
 func (b *Backend) stageVerified(ctx context.Context, h instHost, v string) error {
 	dir := filepath.Join(hostexec.UpdateRoot, v)
 	if err := os.RemoveAll(dir); err != nil {
@@ -217,32 +217,18 @@ func (b *Backend) stageVerified(ctx context.Context, h instHost, v string) error
 	if err != nil {
 		return err
 	}
-	signers := fmt.Sprintf("%s namespaces=%q %s\n", installer.Signer, installer.Namespace, h.pubKey)
-	for name, body := range map[string][]byte{"allowed_signers": []byte(signers), "SHA256SUMS.sig": sig} {
+	if err := hostexec.VerifyRelease(ctx, b.Exec, dir, h.pubKey, v, sums, sig, script); err != nil {
+		if errors.Is(err, hostexec.ErrVerify) {
+			return ops.Errorf(ops.CodeUpdateVerifyFailed, "%s: nothing was run", strings.TrimPrefix(err.Error(), hostexec.ErrVerify.Error()+": "))
+		}
+		return ops.Errorf(ops.CodeBackend, "work directory: %v", err)
+	}
+	// Persisted for `nexusd update-run`, which re-verifies everything itself: this directory is writable by nexusd, so
+	// nothing here is trusted and nothing here is executable.
+	for name, body := range map[string][]byte{"SHA256SUMS": sums, "install.sh": script} {
 		if err := os.WriteFile(filepath.Join(dir, name), body, 0o600); err != nil {
 			return ops.Errorf(ops.CodeBackend, "work directory: %v", err)
 		}
-	}
-	verify := []string{"-Y", "verify", "-f", filepath.Join(dir, "allowed_signers"), "-I", installer.Signer, "-n", installer.Namespace, "-s", filepath.Join(dir, "SHA256SUMS.sig")}
-	if _, err := b.Exec.Run(ctx, hostexec.SSHKeygen, verify, sums); err != nil {
-		return ops.Errorf(ops.CodeUpdateVerifyFailed, "the signature of SHA256SUMS is not valid for the release key of this host: nothing was run")
-	}
-	want := ""
-	for _, l := range strings.Split(string(sums), "\n") {
-		if m := reSumsLn.FindStringSubmatch(strings.TrimRight(l, "\r")); m != nil {
-			if want != "" && want != m[1] {
-				return ops.Errorf(ops.CodeUpdateVerifyFailed, "SHA256SUMS lists install.sh twice: nothing was run")
-			}
-			want = m[1]
-		}
-	}
-	got := sha256.Sum256(script)
-	wantRaw, _ := hex.DecodeString(want)
-	if len(wantRaw) != sha256.Size || subtle.ConstantTimeCompare(wantRaw, got[:]) != 1 {
-		return ops.Errorf(ops.CodeUpdateVerifyFailed, "install.sh does not match the signed SHA256SUMS: nothing was run")
-	}
-	if err := os.WriteFile(installer.ScriptPath(hostexec.UpdateRoot, v), script, 0o700); err != nil {
-		return ops.Errorf(ops.CodeBackend, "work directory: %v", err)
 	}
 	return nil
 }

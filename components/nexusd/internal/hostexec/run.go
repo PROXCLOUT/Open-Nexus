@@ -54,11 +54,15 @@ func (Exec) start(ctx context.Context, bin string, args []string, stdin []byte, 
 		if bin == Sysupdate {
 			limit = 30 * time.Minute // downloads the next /usr image
 		}
-		if IsInstallerScript(bin) {
-			limit = 45 * time.Minute // the whole install.sh run of installer mode
-		}
 	}
-	ctx, cancel := context.WithTimeout(ctx, limit)
+	var cancel context.CancelFunc
+	if IsInstallerScript(bin) {
+		// No inner timeout: the transient unit has RuntimeMaxSec and systemd kills its whole cgroup, children included.
+		ctx, cancel = context.WithCancel(ctx)
+		env = append(env, "HOME=/root") // install.sh (git, go caches) needs it; the fixed environment has none
+	} else {
+		ctx, cancel = context.WithTimeout(ctx, limit)
+	}
 	defer cancel()
 	cmd := exec.CommandContext(ctx, bin, args...)
 	cmd.Env = append([]string{"PATH=/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL=C"}, env...)

@@ -17,6 +17,8 @@ import (
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/ops"
 )
 
+func init() { installer.RootUID = uint32(os.Getuid()) } // the test files are ours
+
 const (
 	testPub  = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIID2cdxo75u6HLLYKfZVbhWsAGe1tqH2nRhvYUr6F+N"
 	testConf = "# test\nDOMAIN=example.com\nINGRESS=direct\nPANEL_PORT=4200\nAPPROVAL_LISTEN=127.0.0.1:18730\nAPPROVAL_ORIGIN=https://freigabe.example.com\nALLOW_HOST_SHELL=0\nRELEASE_BASE=https://github.com/PROXCLOUT/Open-Nexus/releases/download\n"
@@ -69,7 +71,8 @@ type instEnv struct {
 	r      *instRunner
 	root   string
 	script []byte
-	sums   string
+	sums   string // "" = genuine sums of the requested version
+	last   string // the sums served last
 	files  map[string][]byte
 	urls   []string
 }
@@ -102,12 +105,16 @@ func newInstEnv(t *testing.T) *instEnv {
 	b.OSRelease = filepath.Join(dir, "missing-os-release")
 	b.Exec = e.r
 	e.script = []byte("#!/usr/bin/env bash\necho new installer\n")
-	e.setSums(sha256.Sum256(e.script))
 	b.Fetch = func(_ context.Context, url string, limit int64) ([]byte, error) {
 		e.urls = append(e.urls, url)
 		name := url[strings.LastIndex(url, "/")+1:]
 		switch name {
 		case "SHA256SUMS":
+			if e.sums == "" { // default: the genuine sums of the requested version
+				v := strings.TrimPrefix(url[:strings.LastIndex(url, "/")][strings.LastIndex(url[:strings.LastIndex(url, "/")], "/")+1:], "v")
+				e.setSumsFor(v, sha256.Sum256(e.script))
+				defer func() { e.last, e.sums = e.sums, "" }()
+			}
 			return []byte(e.sums), nil
 		case "SHA256SUMS.sig":
 			return []byte("SIG"), nil
@@ -119,8 +126,12 @@ func newInstEnv(t *testing.T) *instEnv {
 	return e
 }
 
-func (e *instEnv) setSums(h [32]byte) {
-	e.sums = hex.EncodeToString(h[:]) + "  install.sh\n" + strings.Repeat("a", 64) + "  install.sh.sha256\n"
+func (e *instEnv) setSums(h [32]byte) { e.setSumsFor("1.3.0", h) }
+
+// setSumsFor builds the signed sums of a release of the given version.
+func (e *instEnv) setSumsFor(v string, h [32]byte) {
+	e.sums = hex.EncodeToString(h[:]) + "  install.sh\n" + strings.Repeat("a", 64) + "  install.sh.sha256\n" +
+		strings.Repeat("c", 64) + "  " + installer.HostAsset(v) + "\n"
 }
 
 func instCode(t *testing.T, err error) string {
@@ -141,12 +152,12 @@ func TestInstallerUpdateStartsVerifiedScriptDetached(t *testing.T) {
 	dir := filepath.Join(e.root, "1.3.0")
 	want := []string{
 		hostexec.SSHKeygen + " -Y verify -f " + dir + "/allowed_signers -I release@opennexus -n opennexus-release -s " + dir + "/SHA256SUMS.sig",
-		"/usr/bin/systemd-run --unit=opennexus-update-1.3.0 --collect --setenv=HOME=/root --description=OpenNexus update 1.3.0 /usr/local/libexec/opennexus/nexusd update-run 1.3.0",
+		"/usr/bin/systemd-run --unit=opennexus-update-1.3.0 --collect --property=RuntimeDirectory=opennexus-update --property=RuntimeDirectoryMode=0700 --property=RuntimeMaxSec=2700 --description=OpenNexus update 1.3.0 /usr/local/libexec/opennexus/nexusd update-run 1.3.0",
 	}
 	if strings.Join(e.r.calls, "\n") != strings.Join(want, "\n") {
 		t.Errorf("calls:\n%s\nwant:\n%s", strings.Join(e.r.calls, "\n"), strings.Join(want, "\n"))
 	}
-	if string(e.r.stdin[hostexec.SSHKeygen]) != e.sums {
+	if string(e.r.stdin[hostexec.SSHKeygen]) != e.last {
 		t.Error("the downloaded SHA256SUMS is what is verified")
 	}
 	// the key is the on-host one, never from the download
@@ -160,8 +171,14 @@ func TestInstallerUpdateStartsVerifiedScriptDetached(t *testing.T) {
 			t.Errorf("url %s", u)
 		}
 	}
-	if fi, err := os.Stat(dir + "/install.sh"); err != nil || fi.Mode().Perm() != 0o700 {
-		t.Errorf("verified script 0700: %v %v", fi, err)
+	// staged for update-run, never executable, with the signed files it needs to verify again
+	if fi, err := os.Stat(dir + "/install.sh"); err != nil || fi.Mode().Perm() != 0o600 {
+		t.Errorf("staged script 0600: %v %v", fi, err)
+	}
+	for name, want := range map[string]string{"SHA256SUMS": e.last, "SHA256SUMS.sig": "SIG"} {
+		if got, _ := os.ReadFile(dir + "/" + name); string(got) != want {
+			t.Errorf("%s not persisted for update-run", name)
+		}
 	}
 	st, ok := installer.ReadStatus(e.root)
 	if !ok || st.State != installer.StateRunning || st.Version != "1.3.0" || st.Previous != "1.2.0" {
@@ -189,6 +206,7 @@ func TestInstallerUpdateRefusesBadSignature(t *testing.T) {
 
 func TestInstallerUpdateRefusesHashMismatch(t *testing.T) {
 	e := newInstEnv(t)
+	e.setSums(sha256.Sum256(e.script))
 	e.script = []byte("#!/usr/bin/env bash\necho tampered\n") // signed sums name another script
 	_, err := e.b.SystemUpdateApply(context.Background(), ops.UpdateArgs{Version: "1.3.0"})
 	if c := instCode(t, err); c != ops.CodeUpdateVerifyFailed {
@@ -201,7 +219,7 @@ func TestInstallerUpdateRefusesHashMismatch(t *testing.T) {
 		t.Error("tampered script was kept")
 	}
 	// install.sh missing from the signed sums
-	e.sums = strings.Repeat("a", 64) + "  other\n"
+	e.sums = strings.Repeat("a", 64) + "  other\n" + strings.Repeat("c", 64) + "  " + installer.HostAsset("1.3.0") + "\n"
 	if _, err := e.b.SystemUpdateApply(context.Background(), ops.UpdateArgs{Version: "1.3.0"}); instCode(t, err) != ops.CodeUpdateVerifyFailed {
 		t.Error("install.sh must be listed in SHA256SUMS")
 	}
@@ -362,5 +380,47 @@ func TestInstallerHostInfoVersionAndStatus(t *testing.T) {
 	info, _ = e.b.HostInfo(context.Background(), ops.NoArgs{})
 	if info.Version != "1.3.0" || info.Update == nil || info.Update.State != "succeeded" || info.Update.FinishedAt == "" {
 		t.Errorf("%+v %+v", info, info.Update)
+	}
+}
+
+// M2: the genuine, signed SHA256SUMS of another version served under v1.3.0 is refused at staging.
+func TestInstallerUpdateRefusesOtherVersionsSums(t *testing.T) {
+	e := newInstEnv(t)
+	e.setSumsFor("1.2.5", sha256.Sum256(e.script)) // valid signature and install.sh hash, wrong release
+	_, err := e.b.SystemUpdateApply(context.Background(), ops.UpdateArgs{Version: "1.3.0"})
+	if c := instCode(t, err); c != ops.CodeUpdateVerifyFailed {
+		t.Fatal(c)
+	}
+	if e.r.has(hostexec.SystemdRun) != 0 {
+		t.Error("nothing runs")
+	}
+	if _, ok := installer.ReadStatus(e.root); ok {
+		t.Error("no run recorded")
+	}
+}
+
+// L3: install.conf and release.pub must be regular, root-owned and not group/other writable (and no symlinks).
+func TestInstallerHostDetectionTrustedFiles(t *testing.T) {
+	for name, mutate := range map[string]func(e *instEnv){
+		"conf group-writable": func(e *instEnv) { _ = os.Chmod(e.b.InstallConf, 0o664) },
+		"conf other-writable": func(e *instEnv) { _ = os.Chmod(e.b.InstallConf, 0o602) },
+		"key group-writable":  func(e *instEnv) { _ = os.Chmod(e.b.ReleasePubKey, 0o660) },
+		"conf symlink": func(e *instEnv) {
+			real := e.b.InstallConf + ".real"
+			_ = os.Rename(e.b.InstallConf, real)
+			_ = os.Symlink(real, e.b.InstallConf)
+		},
+		"conf not owned by root": func(e *instEnv) { installer.RootUID = uint32(os.Getuid()) + 1 },
+	} {
+		e := newInstEnv(t)
+		mutate(e)
+		_, err := e.b.SystemUpdateApply(context.Background(), ops.UpdateArgs{Version: "1.2.0"})
+		installer.RootUID = uint32(os.Getuid())
+		if instCode(t, err) != ops.CodeUpdateUnsupportedHost {
+			t.Errorf("%s: must not be installer mode (%v)", name, err)
+		}
+		if len(e.r.calls) != 0 {
+			t.Errorf("%s: something ran", name)
+		}
 	}
 }

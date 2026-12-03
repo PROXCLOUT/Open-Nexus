@@ -8,11 +8,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -26,6 +29,10 @@ const (
 	UpdateRoot = "/var/lib/opennexus/nexusd/update"
 	// NexusdBin is the binary the transient unit starts (`nexusd update-run <version>`), see scripts/host-setup.sh.
 	NexusdBin = "/usr/local/libexec/opennexus/nexusd"
+	// RunRoot is the RuntimeDirectory (0700 root) of the transient unit: the only place the verified install.sh is
+	// executed from; nexusd's sandbox cannot write there. LockPath serialises update runs (flock, root-only /run).
+	RunRoot  = "/run/opennexus-update"
+	LockPath = "/run/opennexus-update.lock"
 
 	// Signer and Namespace are the ssh-keygen -Y verify parameters of scripts/install.sh.
 	Signer    = "release@opennexus"
@@ -244,3 +251,63 @@ var Now = func() time.Time { return time.Now().UTC() }
 
 // Stamp formats a time as RFC 3339 UTC.
 func Stamp(t time.Time) string { return t.UTC().Format(time.RFC3339) }
+
+// RootUID is the owner trusted files must have (a variable only so tests can use their own uid).
+var RootUID uint32
+
+var rePubKey = regexp.MustCompile(`^ssh-ed25519 AAAAC3NzaC1lZDI1NTE5[A-Za-z0-9+/]{48}$`)
+
+// ParsePubKey validates the content of release.pub (one ssh-ed25519 line) and returns the key.
+func ParsePubKey(raw []byte) (string, bool) {
+	key := strings.TrimSpace(string(raw))
+	if len(raw) > 1024 || !rePubKey.MatchString(key) {
+		return "", false
+	}
+	return key, true
+}
+
+// ReadTrusted reads a trust anchor (install.conf, release.pub): a regular file (no symlink) owned by RootUID that
+// neither group nor others can write. Anything else is an error.
+func ReadTrusted(path string, limit int64) ([]byte, error) {
+	f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	fi, err := f.Stat()
+	if err != nil {
+		return nil, err
+	}
+	st, ok := fi.Sys().(*syscall.Stat_t)
+	if !ok || !fi.Mode().IsRegular() || st.Uid != RootUID || fi.Mode().Perm()&0o022 != 0 {
+		return nil, fmt.Errorf("%s: not a regular file owned by root without group/other write", path)
+	}
+	data, err := io.ReadAll(io.LimitReader(f, limit+1))
+	if err != nil {
+		return nil, err
+	}
+	if int64(len(data)) > limit {
+		return nil, fmt.Errorf("%s: too large", path)
+	}
+	return data, nil
+}
+
+// HostAsset is the release archive name of this architecture (scripts/build-release.sh): the signed SHA256SUMS of a
+// release must list it, which binds the signature to the version.
+func HostAsset(version string) string {
+	return "opennexus-host-" + version + "-linux-" + runtime.GOARCH + ".tar.gz"
+}
+
+// Lock takes the exclusive, non-blocking update lock (flock on a root-only file); release by calling the result.
+// The kernel drops it when the holder dies, so a crashed run never blocks the next.
+func Lock(path string) (func(), error) {
+	f, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE|syscall.O_NOFOLLOW, 0o600)
+	if err != nil {
+		return nil, err
+	}
+	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+		f.Close()
+		return nil, fmt.Errorf("another update is running")
+	}
+	return func() { f.Close() }, nil
+}
