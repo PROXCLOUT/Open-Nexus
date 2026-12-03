@@ -28,8 +28,8 @@ func TestInstallerModeAllowlist(t *testing.T) {
 		args []string
 	}{
 		{SSHKeygen, []string{"-Y", "verify", "-f", d + "/allowed_signers", "-I", "release@opennexus", "-n", "opennexus-release", "-s", d + "/SHA256SUMS.sig"}},
-		{Systemctl, []string{"is-active", "opennexus-update-1.3.0.service"}},
-		{SystemdRun, []string{"--unit=opennexus-update-1.3.0", "--collect", "--property=RuntimeDirectory=opennexus-update", "--property=RuntimeDirectoryMode=0700", "--property=RuntimeMaxSec=2700", "--description=OpenNexus update 1.3.0", installer.NexusdBin, "update-run", "1.3.0"}},
+		{Systemctl, []string{"is-active", "opennexus-update.service"}},
+		{SystemdRun, []string{"--unit=opennexus-update", "--collect", "--property=RuntimeDirectory=opennexus-update", "--property=RuntimeDirectoryMode=0700", "--property=StateDirectory=opennexus-update", "--property=StateDirectoryMode=0755", "--property=RuntimeMaxSec=2700", "--description=OpenNexus update 1.3.0", installer.NexusdBin, "update-run", "1.3.0"}},
 		{RunRoot + "/install.sh", []string{"--domain", "example.com", "--ingress", "tunnel", "--version", "1.3.0", "--yes", "--lang", "en"}},
 		{SSHKeygen, []string{"-Y", "verify", "-f", RunRoot + "/allowed_signers", "-I", "release@opennexus", "-n", "opennexus-release", "-s", RunRoot + "/SHA256SUMS.sig"}},
 		{RunRoot + "/install.sh", []string{"--domain", "example.com", "--ingress", "direct", "--panel-port", "4200", "--approval-listen", "127.0.0.1:18730", "--approval-origin", "https://freigabe.example.com", "--allow-host-shell", "--version", "1.3.0", "--yes", "--lang", "en"}},
@@ -53,19 +53,27 @@ func TestInstallerModeAllowlist(t *testing.T) {
 		{SSHKeygen, []string{"-t", "ed25519"}},
 		{SSHKeygen, []string{"-Y", "verify", "-f", RunRoot + "/allowed_signers", "-I", "release@opennexus", "-n", "opennexus-release", "-s", d + "/SHA256SUMS.sig"}},
 		{SSHKeygen, []string{"-Y", "verify", "-f", RunRoot + "/x/allowed_signers", "-I", "release@opennexus", "-n", "opennexus-release", "-s", RunRoot + "/SHA256SUMS.sig"}},
-		{SystemdRun, []string{"--unit=opennexus-update-1.3.0", "--collect", "--property=RuntimeDirectory=opennexus-update", "--property=RuntimeDirectoryMode=0755", "--property=RuntimeMaxSec=2700", "--description=OpenNexus update 1.3.0", installer.NexusdBin, "update-run", "1.3.0"}},
-		{SystemdRun, []string{"--unit=opennexus-update-1.3.0", "--collect", "--property=RuntimeDirectory=opennexus-update", "--property=RuntimeDirectoryMode=0700", "--property=RuntimeMaxSec=2700", "--property=User=nobody", "--description=OpenNexus update 1.3.0", installer.NexusdBin, "update-run", "1.3.0"}},
+		{SystemdRun, []string{"--unit=opennexus-update", "--collect", "--property=RuntimeDirectory=opennexus-update", "--property=RuntimeDirectoryMode=0755", "--property=StateDirectory=opennexus-update", "--property=StateDirectoryMode=0755", "--property=RuntimeMaxSec=2700", "--description=OpenNexus update 1.3.0", installer.NexusdBin, "update-run", "1.3.0"}},
+		{SystemdRun, []string{"--unit=opennexus-update", "--collect", "--property=RuntimeDirectory=opennexus-update", "--property=RuntimeDirectoryMode=0700", "--property=StateDirectory=opennexus-update", "--property=StateDirectoryMode=0755", "--property=RuntimeMaxSec=2700", "--property=User=nobody", "--description=OpenNexus update 1.3.0", installer.NexusdBin, "update-run", "1.3.0"}},
+		// N4: version in argv forms must be strict n.n.n
+		{RunRoot + "/install.sh", []string{"--domain", "example.com", "--ingress", "tunnel", "--version", "1.3", "--yes", "--lang", "en"}},
+		{RunRoot + "/install.sh", []string{"--domain", "example.com", "--ingress", "tunnel", "--version", "1.3.0-rc1", "--yes", "--lang", "en"}},
+		{RunRoot + "/install.sh", []string{"--domain", "example.com", "--ingress", "tunnel", "--version", "01.3.0", "--yes", "--lang", "en"}},
+		{SystemdRun, []string{"--unit=opennexus-update", "--collect", "--property=RuntimeDirectory=opennexus-update", "--property=RuntimeDirectoryMode=0700", "--property=StateDirectory=opennexus-update", "--property=StateDirectoryMode=0755", "--property=RuntimeMaxSec=2700", "--description=OpenNexus update 1.3", installer.NexusdBin, "update-run", "1.3"}},
+		// the per-version unit names of the old form are gone (one fixed unit)
+		{Systemctl, []string{"is-active", "opennexus-update-1.3.0.service"}},
+		{SystemdRun, []string{"--unit=opennexus-update-1.3.0", "--collect", "--property=RuntimeDirectory=opennexus-update", "--property=RuntimeDirectoryMode=0700", "--property=StateDirectory=opennexus-update", "--property=StateDirectoryMode=0755", "--property=RuntimeMaxSec=2700", "--description=OpenNexus update 1.3.0", installer.NexusdBin, "update-run", "1.3.0"}},
 		// systemctl: only is-active of the update unit
 		{Systemctl, []string{"is-active", "sshd.service"}},
-		{Systemctl, []string{"start", "opennexus-update-1.3.0.service"}},
-		{Systemctl, []string{"stop", "opennexus-update-1.3.0.service"}},
+		{Systemctl, []string{"start", "opennexus-update.service"}},
+		{Systemctl, []string{"stop", "opennexus-update.service"}},
 		// systemd-run: exactly the one form
-		{SystemdRun, []string{"--unit=opennexus-update-1.3.0", "--collect", "--property=RuntimeDirectory=opennexus-update", "--property=RuntimeDirectoryMode=0700", "--property=RuntimeMaxSec=2700", "--description=OpenNexus update 1.3.0", "/bin/true", "update-run", "1.3.0"}},
-		{SystemdRun, []string{"--unit=opennexus-update-1.3.0", "--collect", "--property=RuntimeDirectory=opennexus-update", "--property=RuntimeDirectoryMode=0700", "--property=RuntimeMaxSec=2700", "--description=OpenNexus update 1.3.0", installer.NexusdBin, "update-run", "1.4.0"}},
-		{SystemdRun, []string{"--unit=sshd", "--collect", "--property=RuntimeDirectory=opennexus-update", "--property=RuntimeDirectoryMode=0700", "--property=RuntimeMaxSec=2700", "--description=OpenNexus update 1.3.0", installer.NexusdBin, "update-run", "1.3.0"}},
-		{SystemdRun, []string{"--unit=opennexus-update-1.3.0", "--collect", "--property=RuntimeDirectory=opennexus-update", "--property=RuntimeDirectoryMode=0700", "--property=RuntimeMaxSec=2700", "--description=OpenNexus update 1.3.0", installer.NexusdBin, "update-run", "1.3.0", "--extra"}},
-		{SystemdRun, []string{"--scope", "--unit=opennexus-update-1.3.0", "--collect", "--property=RuntimeDirectory=opennexus-update", "--property=RuntimeDirectoryMode=0700", "--property=RuntimeMaxSec=2700", "--description=OpenNexus update 1.3.0", installer.NexusdBin, "update-run", "1.3.0"}},
-		{SystemdRun, []string{"--unit=opennexus-update-1.3.0", "--collect", "--property=RuntimeDirectory=opennexus-update", "--property=RuntimeDirectoryMode=0700", "--property=RuntimeMaxSec=2700", "--description=OpenNexus update 1.3.0", installer.NexusdBin, "update-run", "1.3.0; id"}},
+		{SystemdRun, []string{"--unit=opennexus-update", "--collect", "--property=RuntimeDirectory=opennexus-update", "--property=RuntimeDirectoryMode=0700", "--property=StateDirectory=opennexus-update", "--property=StateDirectoryMode=0755", "--property=RuntimeMaxSec=2700", "--description=OpenNexus update 1.3.0", "/bin/true", "update-run", "1.3.0"}},
+		{SystemdRun, []string{"--unit=opennexus-update", "--collect", "--property=RuntimeDirectory=opennexus-update", "--property=RuntimeDirectoryMode=0700", "--property=StateDirectory=opennexus-update", "--property=StateDirectoryMode=0755", "--property=RuntimeMaxSec=2700", "--description=OpenNexus update 1.3.0", installer.NexusdBin, "update-run", "1.4.0"}},
+		{SystemdRun, []string{"--unit=sshd", "--collect", "--property=RuntimeDirectory=opennexus-update", "--property=RuntimeDirectoryMode=0700", "--property=StateDirectory=opennexus-update", "--property=StateDirectoryMode=0755", "--property=RuntimeMaxSec=2700", "--description=OpenNexus update 1.3.0", installer.NexusdBin, "update-run", "1.3.0"}},
+		{SystemdRun, []string{"--unit=opennexus-update", "--collect", "--property=RuntimeDirectory=opennexus-update", "--property=RuntimeDirectoryMode=0700", "--property=StateDirectory=opennexus-update", "--property=StateDirectoryMode=0755", "--property=RuntimeMaxSec=2700", "--description=OpenNexus update 1.3.0", installer.NexusdBin, "update-run", "1.3.0", "--extra"}},
+		{SystemdRun, []string{"--scope", "--unit=opennexus-update", "--collect", "--property=RuntimeDirectory=opennexus-update", "--property=RuntimeDirectoryMode=0700", "--property=StateDirectory=opennexus-update", "--property=StateDirectoryMode=0755", "--property=RuntimeMaxSec=2700", "--description=OpenNexus update 1.3.0", installer.NexusdBin, "update-run", "1.3.0"}},
+		{SystemdRun, []string{"--unit=opennexus-update", "--collect", "--property=RuntimeDirectory=opennexus-update", "--property=RuntimeDirectoryMode=0700", "--property=StateDirectory=opennexus-update", "--property=StateDirectoryMode=0755", "--property=RuntimeMaxSec=2700", "--description=OpenNexus update 1.3.0", installer.NexusdBin, "update-run", "1.3.0; id"}},
 		// the script: only below the update root, only the recorded option grammar
 		{RunRoot + "/evil.sh", []string{"--domain", "example.com", "--ingress", "tunnel", "--version", "1.3.0", "--yes", "--lang", "en"}},
 		{d + "/install.sh", []string{"--domain", "example.com", "--ingress", "tunnel", "--version", "1.3.0", "--yes", "--lang", "en"}},

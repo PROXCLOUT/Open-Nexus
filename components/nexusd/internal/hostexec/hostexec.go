@@ -17,6 +17,8 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/installer"
 )
 
 // Runner runs an allowlisted host command. Tests use a recording fake.
@@ -102,7 +104,7 @@ func Check(bin string, args []string) error {
 	if bin == SSHKeygen || bin == SystemdRun || IsInstallerScript(bin) {
 		return checkInstaller(bin, args)
 	}
-	if bin == Systemctl && len(args) == 2 && args[0] == "is-active" && reUpdateUnit.MatchString(args[1]) {
+	if bin == Systemctl && len(args) == 2 && args[0] == "is-active" && args[1] == installer.Unit() {
 		return nil // installer mode: is the update unit still running
 	}
 	for _, shape := range allow[bin] {

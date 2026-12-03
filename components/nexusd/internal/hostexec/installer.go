@@ -13,9 +13,10 @@ import (
 //
 //	ssh-keygen -Y verify -f <dir>/allowed_signers -I release@opennexus -n opennexus-release -s <dir>/SHA256SUMS.sig
 //	    (stdin: the downloaded SHA256SUMS; <dir> is <UpdateRoot>/<v> for nexusd, RunRoot for `nexusd update-run`)
-//	systemctl is-active opennexus-update-<v>.service
-//	systemd-run --unit=opennexus-update-<v> --collect --property=RuntimeDirectory=opennexus-update
-//	    --property=RuntimeDirectoryMode=0700 --property=RuntimeMaxSec=2700 --description=<fixed> <nexusd> update-run <v>
+//	systemctl is-active opennexus-update.service
+//	systemd-run --unit=opennexus-update --collect --property=RuntimeDirectory=opennexus-update
+//	    --property=RuntimeDirectoryMode=0700 --property=StateDirectory=opennexus-update
+//	    --property=StateDirectoryMode=0755 --property=RuntimeMaxSec=2700 --description=<fixed> <nexusd> update-run <v>
 //	<RunRoot>/install.sh <the recorded options> --version <v> --yes --lang en     (only by `nexusd update-run`, in the unit)
 //
 // <UpdateRoot> is nexusd's own (sandbox-writable, therefore untrusted) state directory, RunRoot the 0700 root
@@ -33,9 +34,11 @@ var UpdateRoot = installer.UpdateRoot
 // RunRoot is where update-run places the re-verified install.sh; a variable only for tests.
 var RunRoot = installer.RunRoot
 
+// StatusRoot is where update-run writes its result (root-only directory); a variable only for tests.
+var StatusRoot = installer.StatusRoot
+
 var (
-	reUpdateUnit = regexp.MustCompile(`^` + installer.UnitPrefix + `[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}\.service$`)
-	rePortNum    = regexp.MustCompile(`^[0-9]{4,5}$`)
+	rePortNum = regexp.MustCompile(`^[0-9]{4,5}$`)
 )
 
 func notAllowed(bin string, args []string) error {
@@ -75,14 +78,15 @@ func checkInstaller(bin string, args []string) error {
 			}
 		}
 	case bin == SystemdRun:
-		if len(args) == 9 && versionOf(args[8]) && args[0] == "--unit="+installer.UnitPrefix+args[8] && args[1] == "--collect" &&
+		if len(args) == 11 && versionOf(args[10]) && args[0] == "--unit="+installer.UnitName && args[1] == "--collect" &&
 			args[2] == "--property=RuntimeDirectory=opennexus-update" && args[3] == "--property=RuntimeDirectoryMode=0700" &&
-			args[4] == "--property=RuntimeMaxSec=2700" && args[5] == "--description=OpenNexus update "+args[8] &&
-			args[6] == installer.NexusdBin && args[7] == "update-run" {
+			args[4] == "--property=StateDirectory=opennexus-update" && args[5] == "--property=StateDirectoryMode=0755" &&
+			args[6] == "--property=RuntimeMaxSec=2700" && args[7] == "--description=OpenNexus update "+args[10] &&
+			args[8] == installer.NexusdBin && args[9] == "update-run" {
 			return nil
 		}
 	default: // the re-verified install.sh itself
-		if runFile(bin, "install.sh") && len(args) >= 5 && checkInstallerArgs(args, args[len(args)-4]) {
+		if runFile(bin, "install.sh") && len(args) >= 5 && versionOf(args[len(args)-4]) && checkInstallerArgs(args, args[len(args)-4]) {
 			return nil
 		}
 	}

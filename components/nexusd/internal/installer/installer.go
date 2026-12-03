@@ -37,8 +37,13 @@ const (
 	// Signer and Namespace are the ssh-keygen -Y verify parameters of scripts/install.sh.
 	Signer    = "release@opennexus"
 	Namespace = "opennexus-release"
-	// UnitPrefix names the transient unit: opennexus-update-<version>.service.
-	UnitPrefix = "opennexus-update-"
+	// UnitName is the one fixed transient unit (opennexus-update.service): systemd refuses a second systemd-run with
+	// the same name while one is active, which is the mutual exclusion; it also keeps RuntimeDirectory/StateDirectory
+	// from being removed under a running unit by a second one stopping.
+	UnitName = "opennexus-update"
+	// StatusRoot is the StateDirectory (root:root 0755) of the unit: update-run writes its result (status.json) only
+	// there. nexusd can read but not write it (outside its ReadWritePaths /var/lib/opennexus, /run/nexusd, cloudflared).
+	StatusRoot = "/var/lib/opennexus-update"
 )
 
 // Exported patterns: hostexec validates the same shapes again (every layer holds alone).
@@ -190,8 +195,8 @@ func InstalledVersion(currentLink string) (string, bool) {
 // ScriptPath is the verified install.sh of one version inside root (UpdateRoot).
 func ScriptPath(root, version string) string { return filepath.Join(root, version, "install.sh") }
 
-// Unit is the transient unit name of one version.
-func Unit(version string) string { return UnitPrefix + version + ".service" }
+// Unit is the name of the fixed transient unit.
+func Unit() string { return UnitName + ".service" }
 
 // Status is the last run, as written to status.json.
 type Status struct {
@@ -215,8 +220,8 @@ func statusPath(root string) string { return filepath.Join(root, "status.json") 
 
 // ReadStatus returns the last status, ok=false when there is none or it is unreadable.
 func ReadStatus(root string) (Status, bool) {
-	data, err := os.ReadFile(statusPath(root))
-	if err != nil || len(data) > 4096 {
+	data, err := ReadSafe(statusPath(root), 4096)
+	if err != nil {
 		return Status{}, false
 	}
 	var s Status
@@ -230,9 +235,11 @@ func ReadStatus(root string) (Status, bool) {
 	return Status{}, false
 }
 
-// WriteStatus replaces status.json atomically (0600 in a 0700 directory).
+// WriteStatus replaces status.json (0644, information only). root must be a directory only the caller (and root)
+// can write: a stale tmp name is removed and the tmp file is created with O_EXCL|O_NOFOLLOW, so a planted symlink is
+// never followed. update-run uses StatusRoot (root-only); nexusd uses its own directory for the request record.
 func WriteStatus(root string, s Status) error {
-	if err := os.MkdirAll(root, 0o700); err != nil {
+	if err := os.MkdirAll(root, 0o755); err != nil {
 		return err
 	}
 	data, err := json.Marshal(s)
@@ -240,10 +247,47 @@ func WriteStatus(root string, s Status) error {
 		return err
 	}
 	tmp := statusPath(root) + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o600); err != nil {
+	if err := os.Remove(tmp); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
+	f, err := os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_EXCL|syscall.O_NOFOLLOW, 0o644)
+	if err != nil {
+		return err
+	}
+	_, werr := f.Write(data)
+	if cerr := f.Close(); werr == nil {
+		werr = cerr
+	}
+	if werr != nil {
+		_ = os.Remove(tmp)
+		return werr
+	}
 	return os.Rename(tmp, statusPath(root))
+}
+
+// ReadSafe reads a file that a less trusted party may have written: O_NOFOLLOW|O_NONBLOCK open (no symlink, a FIFO
+// does not hang), a regular file (fstat), at most limit bytes (LimitReader, so /dev/zero-like sizes never load).
+func ReadSafe(path string, limit int64) ([]byte, error) {
+	f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	fi, err := f.Stat()
+	if err != nil {
+		return nil, err
+	}
+	if !fi.Mode().IsRegular() {
+		return nil, fmt.Errorf("%s: not a regular file", path)
+	}
+	data, err := io.ReadAll(io.LimitReader(f, limit+1))
+	if err != nil {
+		return nil, err
+	}
+	if int64(len(data)) > limit {
+		return nil, fmt.Errorf("%s: too large", path)
+	}
+	return data, nil
 }
 
 // Now is the clock (tests replace it).

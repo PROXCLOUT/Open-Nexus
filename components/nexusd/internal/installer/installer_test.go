@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 )
 
@@ -89,5 +90,37 @@ func TestStatusRoundTrip(t *testing.T) {
 	_ = os.WriteFile(filepath.Join(root, "status.json"), []byte(`{"state":"bogus","version":"1.3.0"}`), 0o600)
 	if _, ok := ReadStatus(root); ok {
 		t.Error("unknown state")
+	}
+}
+
+func TestWriteStatusDoesNotFollowTmpSymlink(t *testing.T) {
+	root := t.TempDir()
+	victim := filepath.Join(t.TempDir(), "victim")
+	_ = os.WriteFile(victim, []byte("keep"), 0o600)
+	if err := os.Symlink(victim, filepath.Join(root, "status.json.tmp")); err != nil {
+		t.Fatal(err)
+	}
+	if err := WriteStatus(root, Status{State: StateRunning, Version: "1.3.0", StartedAt: "x"}); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(victim); string(b) != "keep" {
+		t.Errorf("clobbered: %q", b)
+	}
+}
+
+func TestReadSafeRefusesSymlinkFifoOversize(t *testing.T) {
+	d := t.TempDir()
+	_ = os.WriteFile(filepath.Join(d, "f"), []byte("0123456789"), 0o600)
+	_ = os.Symlink(filepath.Join(d, "f"), filepath.Join(d, "l"))
+	if err := syscall.Mkfifo(filepath.Join(d, "p"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if b, err := ReadSafe(filepath.Join(d, "f"), 10); err != nil || len(b) != 10 {
+		t.Errorf("regular: %v", err)
+	}
+	for name, limit := range map[string]int64{"f": 9, "l": 100, "p": 100} {
+		if _, err := ReadSafe(filepath.Join(d, name), limit); err == nil {
+			t.Errorf("%s accepted", name)
+		}
 	}
 }

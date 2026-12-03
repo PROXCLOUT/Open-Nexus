@@ -83,9 +83,9 @@ func newInstEnv(t *testing.T) *instEnv {
 	_, b := newMock(t)
 	dir := t.TempDir()
 	e := &instEnv{b: b, r: &instRunner{}, root: filepath.Join(dir, "update")}
-	old := hostexec.UpdateRoot
-	hostexec.UpdateRoot = e.root
-	t.Cleanup(func() { hostexec.UpdateRoot = old })
+	old, oldS := hostexec.UpdateRoot, hostexec.StatusRoot
+	hostexec.UpdateRoot, hostexec.StatusRoot = e.root, filepath.Join(dir, "status")
+	t.Cleanup(func() { hostexec.UpdateRoot, hostexec.StatusRoot = old, oldS })
 	write := func(name, body string) string {
 		p := filepath.Join(dir, name)
 		if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
@@ -152,7 +152,7 @@ func TestInstallerUpdateStartsVerifiedScriptDetached(t *testing.T) {
 	dir := filepath.Join(e.root, "1.3.0")
 	want := []string{
 		hostexec.SSHKeygen + " -Y verify -f " + dir + "/allowed_signers -I release@opennexus -n opennexus-release -s " + dir + "/SHA256SUMS.sig",
-		"/usr/bin/systemd-run --unit=opennexus-update-1.3.0 --collect --property=RuntimeDirectory=opennexus-update --property=RuntimeDirectoryMode=0700 --property=RuntimeMaxSec=2700 --description=OpenNexus update 1.3.0 /usr/local/libexec/opennexus/nexusd update-run 1.3.0",
+		"/usr/bin/systemd-run --unit=opennexus-update --collect --property=RuntimeDirectory=opennexus-update --property=RuntimeDirectoryMode=0700 --property=StateDirectory=opennexus-update --property=StateDirectoryMode=0755 --property=RuntimeMaxSec=2700 --description=OpenNexus update 1.3.0 /usr/local/libexec/opennexus/nexusd update-run 1.3.0",
 	}
 	if strings.Join(e.r.calls, "\n") != strings.Join(want, "\n") {
 		t.Errorf("calls:\n%s\nwant:\n%s", strings.Join(e.r.calls, "\n"), strings.Join(want, "\n"))
@@ -372,7 +372,7 @@ func TestInstallerHostInfoVersionAndStatus(t *testing.T) {
 	}
 	// the wrapper recorded a finished run and the link moved
 	ex := 0
-	_ = installer.WriteStatus(e.root, installer.Status{State: "succeeded", Version: "1.3.0", StartedAt: "2026-12-03T10:00:00Z", FinishedAt: "2026-12-03T10:05:00Z", ExitCode: &ex})
+	_ = installer.WriteStatus(hostexec.StatusRoot, installer.Status{State: "succeeded", Version: "1.3.0", StartedAt: "2026-12-03T10:00:00Z", FinishedAt: "2026-12-03T10:05:00Z", ExitCode: &ex})
 	if err := os.Remove(e.b.InstallCurrent); err != nil {
 		t.Fatal(err)
 	}
@@ -422,5 +422,36 @@ func TestInstallerHostDetectionTrustedFiles(t *testing.T) {
 		if len(e.r.calls) != 0 {
 			t.Errorf("%s: something ran", name)
 		}
+	}
+}
+
+// N2: the fixed unit name is taken (another run active, our record lost): systemd-run fails and it maps to in_progress.
+func TestInstallerUpdateFixedUnitBusyIsInProgress(t *testing.T) {
+	e := newInstEnv(t)
+	e.r.runErr = errors.New("Unit opennexus-update.service already exists")
+	e.r.unitActive = true
+	// is-active answers true for the busy unit only after the record check: drop the attach shortcut by an old record
+	if _, err := e.b.SystemUpdateApply(context.Background(), ops.UpdateArgs{Version: "1.3.0"}); instCode(t, err) != ops.CodeUpdateInProgress {
+		t.Fatalf("want in_progress, got %v", err)
+	}
+}
+
+// N1: a result in StatusRoot (written by update-run) wins over the running request record; a stale one does not.
+func TestInstallerUpdateStatusFromStatusRoot(t *testing.T) {
+	e := newInstEnv(t)
+	if _, err := e.b.SystemUpdateApply(context.Background(), ops.UpdateArgs{Version: "1.3.0"}); err != nil {
+		t.Fatal(err)
+	}
+	req, _ := installer.ReadStatus(hostexec.UpdateRoot)
+	ex := 0
+	stale := installer.Status{State: "succeeded", Version: "1.3.0", StartedAt: "2000-01-01T00:00:00Z", FinishedAt: "2000-01-01T00:05:00Z", ExitCode: &ex}
+	_ = installer.WriteStatus(hostexec.StatusRoot, stale)
+	if info, _ := e.b.HostInfo(context.Background(), ops.NoArgs{}); info.Update == nil || info.Update.State == "succeeded" {
+		t.Errorf("stale result must not count: %+v", info.Update)
+	}
+	fresh := installer.Status{State: "succeeded", Version: "1.3.0", StartedAt: req.StartedAt, FinishedAt: req.StartedAt, ExitCode: &ex}
+	_ = installer.WriteStatus(hostexec.StatusRoot, fresh)
+	if info, _ := e.b.HostInfo(context.Background(), ops.NoArgs{}); info.Update == nil || info.Update.State != "succeeded" {
+		t.Errorf("fresh result: %+v", info.Update)
 	}
 }

@@ -86,16 +86,39 @@ func (b *Backend) updateRunning(ctx context.Context, st installer.Status) bool {
 	if st.State != installer.StateRunning {
 		return false
 	}
-	if _, err := b.Exec.Run(ctx, hostexec.Systemctl, []string{"is-active", installer.Unit(st.Version)}, nil); err == nil {
+	if _, err := b.Exec.Run(ctx, hostexec.Systemctl, []string{"is-active", installer.Unit()}, nil); err == nil {
 		return true
 	}
 	t, err := time.Parse(time.RFC3339, st.StartedAt)
 	return err == nil && installer.Now().Sub(t) < updateStartGrace
 }
 
+// lastRun merges the two records: the request record nexusd wrote ("running", untrusted but only display) and the
+// result update-run wrote into its root-only StatusRoot. A result counts when it is for the same version and finished
+// after the request started (a stale result of an earlier run of the same version does not).
+func lastRun() (installer.Status, bool) {
+	req, okReq := installer.ReadStatus(hostexec.UpdateRoot)
+	res, okRes := installer.ReadStatus(hostexec.StatusRoot)
+	if okReq && okRes && res.Version == req.Version {
+		rs, e1 := time.Parse(time.RFC3339, req.StartedAt)
+		rf, e2 := time.Parse(time.RFC3339, res.StartedAt)
+		if e1 == nil && e2 == nil && !rf.Before(rs) {
+			if res.Previous == "" {
+				res.Previous = req.Previous
+			}
+			return res, true
+		}
+		return req, true
+	}
+	if okReq {
+		return req, true
+	}
+	return res, okRes
+}
+
 // instUpdateStatus is the last run for host.info; a "running" record whose unit is gone (reboot, kill) reads as failed.
 func (b *Backend) instUpdateStatus(ctx context.Context) *ops.UpdateStatus {
-	st, ok := installer.ReadStatus(hostexec.UpdateRoot)
+	st, ok := lastRun()
 	if !ok {
 		return nil
 	}
@@ -157,7 +180,7 @@ func (b *Backend) installerUpdate(ctx context.Context, h instHost, a ops.UpdateA
 	b.instMu.Lock()
 	defer b.instMu.Unlock()
 	root := hostexec.UpdateRoot
-	if st, ok := installer.ReadStatus(root); ok && b.updateRunning(ctx, st) {
+	if st, ok := lastRun(); ok && b.updateRunning(ctx, st) {
 		if st.Version != v {
 			return ops.UpdateResult{}, ops.Errorf(ops.CodeUpdateInProgress, "version %s is being installed", st.Version)
 		}
@@ -171,14 +194,23 @@ func (b *Backend) installerUpdate(ctx context.Context, h instHost, a ops.UpdateA
 	if err := b.stageVerified(ctx, h, v); err != nil {
 		return ops.UpdateResult{}, err
 	}
+	prevRecord, hadPrev := installer.ReadStatus(root)
 	st := installer.Status{State: installer.StateRunning, Version: v, Previous: h.current, StartedAt: installer.Stamp(installer.Now())}
 	if err := installer.WriteStatus(root, st); err != nil {
 		return ops.UpdateResult{}, ops.Errorf(ops.CodeBackend, "cannot record the update: %v", err)
 	}
-	unitArgs := []string{"--unit=" + installer.UnitPrefix + v, "--collect",
-		"--property=RuntimeDirectory=opennexus-update", "--property=RuntimeDirectoryMode=0700", "--property=RuntimeMaxSec=2700",
+	unitArgs := []string{"--unit=" + installer.UnitName, "--collect",
+		"--property=RuntimeDirectory=opennexus-update", "--property=RuntimeDirectoryMode=0700",
+		"--property=StateDirectory=opennexus-update", "--property=StateDirectoryMode=0755", "--property=RuntimeMaxSec=2700",
 		"--description=OpenNexus update " + v, installer.NexusdBin, "update-run", v}
 	if _, err := b.Exec.Run(ctx, hostexec.SystemdRun, unitArgs, nil); err != nil {
+		if _, aerr := b.Exec.Run(ctx, hostexec.Systemctl, []string{"is-active", installer.Unit()}, nil); aerr == nil {
+			// the fixed unit name is taken: some run is active (systemd's mutual exclusion)
+			if hadPrev {
+				_ = installer.WriteStatus(root, prevRecord)
+			}
+			return ops.UpdateResult{}, ops.Errorf(ops.CodeUpdateInProgress, "an update is already running")
+		}
 		st.State, st.FinishedAt, st.Detail = installer.StateFailed, installer.Stamp(installer.Now()), "unit did not start"
 		_ = installer.WriteStatus(root, st)
 		return ops.UpdateResult{}, ops.Errorf(ops.CodeBackend, "update unit did not start: %s", tail([]byte(err.Error()), 300))
