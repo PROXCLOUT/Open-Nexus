@@ -1761,5 +1761,6 @@
   "cust.ai.key_name_hint": "Damit erkennen Sie den Schlüssel später wieder.",
   "cust.ai.key_name_example": "Meine Website oder Newsletter-Programm",
   "cust.ai.key_help": "Ein Schlüssel ist wie ein Passwort für ein Programm. Damit darf ein anderes Programm in Ihrem Namen die KI-Hilfe nutzen. Sie sehen den Schlüssel nur ein einziges Mal, direkt nach dem Erstellen.",
-  "cust.new.h_working": "Einen Moment bitte"
+  "cust.new.h_working": "Einen Moment bitte",
+  "job.lost": "Der Auftrag wurde vom Hintergrunddienst abgebrochen. Bitte erneut starten."
 }

@@ -1761,5 +1761,6 @@
   "cust.ai.key_name_hint": "Para reconocer la clave más adelante.",
   "cust.ai.key_name_example": "Mi sitio web o programa de boletín",
   "cust.ai.key_help": "Una clave es como una contraseña para un programa. Con ella otro programa puede usar la ayuda de IA en su nombre. Solo ve la clave una vez, justo después de crearla.",
-  "cust.new.h_working": "Un momento, por favor"
+  "cust.new.h_working": "Un momento, por favor",
+  "job.lost": "El servicio en segundo plano abandonó la tarea. Vuelva a iniciarla."
 }

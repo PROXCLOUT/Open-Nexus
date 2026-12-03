@@ -1761,5 +1761,6 @@
   "cust.ai.key_name_hint": "So you can recognise the key later.",
   "cust.ai.key_name_example": "My website or newsletter program",
   "cust.ai.key_help": "A key is like a password for a program. With it another program may use the AI help in your name. You see the key only once, right after creating it.",
-  "cust.new.h_working": "Just a moment"
+  "cust.new.h_working": "Just a moment",
+  "job.lost": "The job was given up by the background worker. Please start it again."
 }

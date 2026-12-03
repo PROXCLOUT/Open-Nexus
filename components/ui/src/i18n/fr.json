@@ -1761,5 +1761,6 @@
   "cust.ai.key_name_hint": "Pour reconnaître la clé plus tard.",
   "cust.ai.key_name_example": "Mon site ou mon programme de newsletter",
   "cust.ai.key_help": "Une clé est comme un mot de passe pour un programme. Elle permet à un autre programme d’utiliser l’aide IA en votre nom. Vous ne voyez la clé qu’une seule fois, juste après sa création.",
-  "cust.new.h_working": "Un instant, s’il vous plaît"
+  "cust.new.h_working": "Un instant, s’il vous plaît",
+  "job.lost": "La tâche a été abandonnée par le service d'arrière-plan. Veuillez la relancer."
 }
