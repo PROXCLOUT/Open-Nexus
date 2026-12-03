@@ -27,7 +27,8 @@ final readonly class UpdateChecker
         #[Autowire('%kernel.project_dir%')]
         private string $projectDir,
     ) {
-        $pubkey !== '' || throw new \LogicException('NEXUS_UPDATE_PUBKEY is not set: updates cannot be verified. Set it to the vendor public key (PEM or path).');
+        // no check here: a constructor that throws breaks every service that depends on this one, among them the job
+        // actions of the worker (real VPS 2026-12-03: no job ran at all). Without a key every check fails as an invalid feed.
     }
 
     public function channel(): Channel
@@ -189,6 +190,7 @@ final readonly class UpdateChecker
 
     private function publicKeyPem(): string
     {
+        $this->pubkey !== '' || throw new FeedInvalid('NEXUS_UPDATE_PUBKEY is not set: updates cannot be verified');
         if (str_contains($this->pubkey, '-----BEGIN')) {
             return $this->pubkey;
         }

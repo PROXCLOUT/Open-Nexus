@@ -68,12 +68,15 @@ final class RunJobHandler
     private function action(string $type): JobAction
     {
         if ($this->byType === null) {
-            $this->byType = [];
+            // built completely before it is kept: if one action cannot be created, the next job tries again instead of
+            // finding a half map ("No action for job type ..." for every type after the broken one, real VPS 2026-12-03)
+            $byType = [];
             foreach ($this->actions as $action) {
                 foreach ($action::types() as $t) {
-                    $this->byType[$t] = $action;
+                    $byType[$t] = $action;
                 }
             }
+            $this->byType = $byType;
         }
 
         return $this->byType[$type] ?? throw new \LogicException("No action for job type '{$type}'");

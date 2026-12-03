@@ -106,12 +106,13 @@ final class UpdateCheckerTest extends ApiTestCase
         self::assertFalse($checker->status()['feedValid']);
     }
 
-    public function testMissingPublicKeyFailsLoudly(): void
+    /** A missing key must not break the container (every job action depends on it): the feed counts as invalid. */
+    public function testMissingPublicKeyMarksTheFeedInvalid(): void
     {
-        $this->expectException(\LogicException::class);
-        $this->expectExceptionMessage('NEXUS_UPDATE_PUBKEY');
+        $checker = $this->checker($this->feedDir, '');
+        $checker->check();
 
-        $this->checker($this->feedDir, '');
+        self::assertFalse($checker->status()['feedValid']);
     }
 
     public function testApplyIsPlannedThenRuns(): void
