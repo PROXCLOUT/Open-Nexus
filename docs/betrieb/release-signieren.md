@@ -9,6 +9,8 @@ Ein Release besteht aus Dateien in `dist/` (Ergebnis von `scripts/build-release.
 
 Die Vertrauenskette: `install.sh` (Schlüssel eingebettet) → `SHA256SUMS.sig` → `SHA256SUMS` → jede Datei (Host-Bundle, Panel-Tarball, `store-pubkey.pem`) → Panel-Signatur beim Einspielen in `p-panel`.
 
+**Kurzweg:** `bash scripts/release-init.sh <org>/<repo>` erledigt die Schritte 1–3: Es erzeugt beide Schlüssel in `~/.opennexus-release-keys` (nur wenn sie fehlen), trägt Org, Repo und öffentlichen Schlüssel in `scripts/install.sh` ein und setzt die GitHub-Secrets per `gh`, falls die CLI angemeldet ist. Die privaten Schlüssel zeigt es nie an.
+
 ## 1. Schlüssel erzeugen (einmal, auf einem sicheren Rechner)
 
 ```bash
