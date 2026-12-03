@@ -301,7 +301,7 @@ else
   fi
   # nur die letzten 3 Versionen behalten
   # shellcheck disable=SC2012
-  ls -1dt "$INSTALL_ROOT"/releases/*/ 2>/dev/null | tail -n +4 | while read -r old; do [ "$(readlink -f "$INSTALL_ROOT/current")" = "$(readlink -f "$old")" ] || rm -rf "$old"; done
+  { ls -1dt "$INSTALL_ROOT"/releases/*/ 2>/dev/null || true; } | tail -n +4 | while read -r old; do [ "$(readlink -f "$INSTALL_ROOT/current")" = "$(readlink -f "$old")" ] || rm -rf "$old"; done
   if [ "$DOWNLOAD_ONLY" = 1 ]; then note "--download-only: fertig, $REL_DIR" "--download-only: done, $REL_DIR"; exit 0; fi
 fi
 SC="$INSTALL_ROOT/current/scripts"

@@ -167,11 +167,13 @@ DUMP="$STATE_IN/dumps/pre-update-$(date -u +%Y%m%dT%H%M%SZ).dump"
 if [ "$DRY_RUN" = 1 ]; then
   note "wuerde $DUMP schreiben und nach $HOST_DUMPS kopieren"
 else
-  cexec runuser -u nexus-cp -- "$OLD_IN/deploy/pg-dump.sh" "$DUMP" || die "Dump fehlgeschlagen: nichts veraendert"
+  # das Skript der NEUEN Version: ein Fehler im alten Dump-Skript (v0.1.12: Aufraeumen ohne Treffer) soll ein Update nicht
+  # blockieren; pg_dump selbst haengt nicht vom Schema ab
+  cexec runuser -u nexus-cp -- "$NEW_IN/deploy/pg-dump.sh" "$DUMP" || die "Dump fehlgeschlagen: nichts veraendert"
   run install -d -m 0700 -o root -g root "$HOST_DUMPS"
   incus file pull "$CELL$DUMP" "$HOST_DUMPS/$(basename "$DUMP")" && chmod 0600 "$HOST_DUMPS/$(basename "$DUMP")"
   # shellcheck disable=SC2012
-  ls -1t "$HOST_DUMPS"/pre-update-*.dump 2>/dev/null | tail -n +6 | while read -r old; do rm -f -- "$old"; done
+  { ls -1t "$HOST_DUMPS"/pre-update-*.dump 2>/dev/null || true; } | tail -n +6 | while read -r old; do rm -f -- "$old"; done
   note "Kopie auf dem Host: $HOST_DUMPS/$(basename "$DUMP")"
 fi
 

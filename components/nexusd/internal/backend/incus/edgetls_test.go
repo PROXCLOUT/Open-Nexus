@@ -470,3 +470,50 @@ func TestReconcileDropsAGeneratedAccountKey(t *testing.T) {
 		t.Error("Caddy must not get the generated key")
 	}
 }
+
+// The state v0.1.13 left on the real VPS: the environment file already without the key (stored hash still the old one),
+// the saved TLS app still naming {env.NEXUS_ACME_ACCOUNT_KEY}, so Caddy did not start. At every Caddy restart of the
+// repair the variables the TLS app names must be set; at the end neither the file nor the TLS app has the key.
+func TestReconcileRepairsAnEdgeThatLostTheKeyFirst(t *testing.T) {
+	e := newEdge(t)
+	ctx := context.Background()
+	e.acme(t, false)
+	st, _ := e.b.loadAcme()
+	st.AccountKeyPEM, st.KeyImported = "-----BEGIN PRIVATE KEY-----\nMIGHAgEAMBM\n-----END PRIVATE KEY-----\n", true
+	if err := e.b.writeState(acmeFile, st); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.b.applyTLS(ctx); err != nil { // the TLS app names the key, as v0.1.12 wrote it
+		t.Fatal(err)
+	}
+	st.KeyImported = false
+	if err := e.b.writeState(acmeFile, st); err != nil {
+		t.Fatal(err)
+	}
+	e.m.mu.Lock()
+	e.m.files[edgeName+"\x00"+edgeEnvFile] = []byte(envFileBody(acmeState{Provider: st.Provider, CloudflareToken: st.CloudflareToken}))
+	e.m.mu.Unlock()
+	restarts := 0
+	e.m.exec = func(argv []string) (int, string) {
+		if strings.Join(argv, " ") == "/usr/bin/systemctl restart caddy" {
+			restarts++
+			env := string(e.m.files[edgeName+"\x00"+edgeEnvFile]) // the mock holds its lock while it runs the hook
+			if strings.Contains(e.cm.Config("/config/apps/tls"), "{env.NEXUS_ACME_ACCOUNT_KEY}") && !strings.Contains(env, "NEXUS_ACME_ACCOUNT_KEY=") {
+				t.Errorf("restart %d: the saved TLS app names the key, the environment lacks it (Caddy would not start)", restarts)
+			}
+		}
+		return 0, ""
+	}
+	if err := e.b.ReconcileEdge(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if restarts != 2 {
+		t.Errorf("restarts %d, want 2 (with both, then without the key)", restarts)
+	}
+	if strings.Contains(string(e.m.files[edgeName+"\x00"+edgeEnvFile]), "NEXUS_ACME_ACCOUNT_KEY") || strings.Contains(e.cm.Config("/config/apps/tls"), "account_key") {
+		t.Error("the key must be gone at the end")
+	}
+	if got, _ := e.b.loadAcme(); got.AccountKeyPEM != "" {
+		t.Error("state still holds the key")
+	}
+}

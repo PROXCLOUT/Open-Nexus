@@ -23,5 +23,6 @@ echo "pg-dump: $OUT ($(stat -c %s "$OUT") bytes)"
 
 if [ "$(dirname "$OUT")" = "$DIR" ]; then
   # shellcheck disable=SC2012
-  ls -1t "$DIR"/"$DB"-*.dump 2>/dev/null | tail -n +15 | while read -r old; do rm -f -- "$old"; done
+  # `|| true`: no daily dump yet makes ls fail, and with pipefail the finished dump counted as failed (real VPS, 2026-12-03)
+  { ls -1t "$DIR"/"$DB"-*.dump 2>/dev/null || true; } | tail -n +15 | while read -r old; do rm -f -- "$old"; done
 fi

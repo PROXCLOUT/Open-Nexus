@@ -285,25 +285,59 @@ func (b *Backend) EdgeAcmeSet(ctx context.Context, a ops.EdgeAcmeSetArgs) (ops.E
 			return ops.EdgeAcmeSetResult{}, ops.Errorf(ops.CodeArgsInvalid, "invalid accountKeyPem")
 		}
 	}
-	var err error
-	running := b.edgeRunning(ctx)
-	if running {
+	if b.edgeRunning(ctx) {
 		if next.Provider == "cloudflare" && !b.edgeModule(ctx, "dns.providers.cloudflare") {
 			return ops.EdgeAcmeSetResult{}, ops.Errorf(ops.CodeBackend, "this edge Caddy has no Cloudflare DNS module (build components/edge-caddy and start nexusd with --edge-caddy-binary)")
 		}
-		if next, err = b.applyEnv(ctx, next); err != nil {
+		if _, err := b.switchAcme(ctx, prev, next); err != nil {
 			return ops.EdgeAcmeSetResult{}, err
 		}
+		return ops.EdgeAcmeSetResult{AccountKeyFingerprint: fp}, nil
 	}
 	if err := b.writeState(acmeFile, next); err != nil {
 		return ops.EdgeAcmeSetResult{}, ops.Errorf(ops.CodeBackend, "store acme settings: %v", err)
 	}
-	if running {
-		if err := b.applyTLS(ctx); err != nil {
-			return ops.EdgeAcmeSetResult{}, err
-		}
-	}
 	return ops.EdgeAcmeSetResult{AccountKeyFingerprint: fp}, nil
+}
+
+// envUnion carries the secrets of both states: the environment for the moment between them (switchAcme).
+func envUnion(prev, next acmeState) acmeState {
+	u := next
+	if (u.Provider != "cloudflare" || u.CloudflareToken == "") && prev.Provider == "cloudflare" && prev.CloudflareToken != "" {
+		u.Provider, u.CloudflareToken = "cloudflare", prev.CloudflareToken
+	}
+	if (!u.KeyImported || u.AccountKeyPEM == "") && prev.AccountKeyPEM != "" {
+		u.AccountKeyPEM, u.KeyImported = prev.AccountKeyPEM, true
+	}
+	return u
+}
+
+// switchAcme moves a running edge from prev to next. Caddy restarts from its saved configuration, which names the
+// environment variables of the TLS app: a variable must never leave the environment before the TLS app stops naming it,
+// or Caddy does not start again (real VPS 2026-12-03, after the account key was dropped). So: environment with the
+// secrets of both, then state and TLS app of next, then the environment of next. Without a removal the last step changes
+// nothing (no second restart).
+func (b *Backend) switchAcme(ctx context.Context, prev, next acmeState) (acmeState, error) {
+	u := envUnion(prev, next)
+	u.EnvHash = prev.EnvHash
+	u, err := b.applyEnv(ctx, u)
+	if err != nil {
+		return next, err
+	}
+	next.EnvHash = u.EnvHash
+	if err := b.writeState(acmeFile, next); err != nil {
+		return next, ops.Errorf(ops.CodeBackend, "store acme settings: %v", err)
+	}
+	if err := b.applyTLS(ctx); err != nil {
+		return next, err
+	}
+	if next, err = b.applyEnv(ctx, next); err != nil {
+		return next, err
+	}
+	if err := b.writeState(acmeFile, next); err != nil {
+		return next, ops.Errorf(ops.CodeBackend, "store acme settings: %v", err)
+	}
+	return next, nil
 }
 
 // applyTLS writes the whole tls app from the stored wish. Without an edge nothing is to do (applied at provisioning).
@@ -743,13 +777,10 @@ func (b *Backend) migrateGeneratedAccountKey(ctx context.Context) error {
 	if !ok || st.KeyImported || st.AccountKeyPEM == "" {
 		return nil
 	}
-	st.AccountKeyPEM = ""
-	next, err := b.applyEnv(ctx, st)
-	if err != nil {
-		return err
-	}
-	if err := b.writeState(acmeFile, next); err != nil {
-		return ops.Errorf(ops.CodeBackend, "store acme settings: %v", err)
-	}
-	return b.applyTLS(ctx)
+	prev := st
+	prev.EnvHash = "" // the file may not match the stored hash (v0.1.13 dropped the key first and Caddy did not start)
+	next := st
+	next.AccountKeyPEM = ""
+	_, err := b.switchAcme(ctx, prev, next)
+	return err
 }
