@@ -98,6 +98,52 @@ final class UpdateCheckerTest extends ApiTestCase
         self::assertFeedRejected('release');
     }
 
+    /** 404/network right after a release (feeds.yml has not uploaded stable.json yet) keeps the state within the grace period. */
+    public function testMissingFeedWithinGraceKeepsTheState(): void
+    {
+        $operator = $this->user('op@example.test', operator: true);
+        $checker = static::getContainer()->get(UpdateChecker::class);
+        $checker->check();
+        self::assertSame('0.2.0', $checker->status()['available']['version']);
+        $count = count($this->items('/notifications', $operator));
+
+        rename($this->feedDir.'/stable.json', $this->feedDir.'/stable.json.gone');
+        $checker->check();
+
+        self::assertTrue($checker->status()['feedValid']);
+        self::assertSame('0.2.0', $checker->status()['available']['version']);
+        self::assertCount($count, $this->items('/notifications', $operator));
+    }
+
+    public function testMissingFeedAfterGraceIsInvalid(): void
+    {
+        $checker = static::getContainer()->get(UpdateChecker::class);
+        $checker->check();
+        static::getContainer()->get(Settings::class)->set('update.feedOkAt', gmdate(DATE_ATOM, strtotime('-3 days')));
+
+        rename($this->feedDir.'/stable.json', $this->feedDir.'/stable.json.gone');
+
+        self::assertFeedRejected('unavailable');
+    }
+
+    public function testMissingFeedWithoutAnyValidFeedBeforeIsInvalid(): void
+    {
+        rename($this->feedDir.'/stable.json', $this->feedDir.'/stable.json.gone');
+
+        self::assertFeedRejected('unavailable');
+    }
+
+    /** A broken signature is never transient, even right after a valid feed. */
+    public function testBadSignatureWithinGraceIsStillRejected(): void
+    {
+        static::getContainer()->get(UpdateChecker::class)->check();
+        file_put_contents($this->feedDir.'/stable.json.sig', base64_encode(str_repeat('x', 64)));
+
+        $checker = static::getContainer()->get(UpdateChecker::class);
+        $checker->check();
+        self::assertFalse($checker->status()['feedValid']);
+    }
+
     public function testPlainHttpFeedIsRejected(): void
     {
         $checker = $this->checker('http://feed.example.test');

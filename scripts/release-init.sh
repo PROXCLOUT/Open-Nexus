@@ -7,8 +7,10 @@
 #    signiert stable.json und vulnerabilities.json) in <verzeichnis> (Standard ~/.opennexus-release-keys, 0700),
 #    NUR wenn sie dort noch fehlen. Vorhandene Schluessel werden nie ersetzt.
 # 2. Traegt GH_ORG, GH_REPO und den oeffentlichen Release-Schluessel in scripts/install.sh ein.
-# 3. Setzt die GitHub-Secrets mit `gh secret set` (falls gh angemeldet ist), sonst zeigt es, was zu tun ist.
-#    Der Inhalt der privaten Schluessel wird nie ausgegeben.
+# 3. Setzt die GitHub-Secrets mit `gh secret set` und die oeffentliche Variable OPENNEXUS_UPDATE_FEED_PUBKEY (oeffentlicher Teil des
+#    Feed-Schluessels, `gh variable set`, idempotent) - falls gh angemeldet ist, sonst zeigt es, was zu tun ist.
+#    Der Inhalt der privaten Schluessel wird nie ausgegeben. Der Release-Lauf bekommt den privaten Feed-Schluessel NICHT;
+#    nur feeds.yml braucht ihn.
 set -euo pipefail
 
 die() { echo "Fehler: $*" >&2; exit 1; }
@@ -70,7 +72,9 @@ if command -v gh >/dev/null && gh auth status >/dev/null 2>&1; then
   gh secret set OPENNEXUS_RELEASE_SIGNING_KEY --repo "$REPO" <"$KEYS/release-key"
   gh secret set NEXUS_STORE_SIGNING_KEY --repo "$REPO" <"$KEYS/store-key.pem"
   gh secret set OPENNEXUS_UPDATE_FEED_SIGNING_KEY --repo "$REPO" <"$KEYS/update-feed-key.pem"
-  echo "GitHub-Secrets gesetzt (OPENNEXUS_RELEASE_SIGNING_KEY, NEXUS_STORE_SIGNING_KEY, OPENNEXUS_UPDATE_FEED_SIGNING_KEY)."
+  # oeffentlicher Teil: Variable, kein Secret; `gh variable set` ueberschreibt, also idempotent
+  openssl pkey -in "$KEYS/update-feed-key.pem" -pubout | gh variable set OPENNEXUS_UPDATE_FEED_PUBKEY --repo "$REPO"
+  echo "GitHub-Secrets gesetzt (OPENNEXUS_RELEASE_SIGNING_KEY, NEXUS_STORE_SIGNING_KEY, OPENNEXUS_UPDATE_FEED_SIGNING_KEY) und Variable OPENNEXUS_UPDATE_FEED_PUBKEY."
 else
   cat <<EOF
 
@@ -82,6 +86,10 @@ Oder mit der GitHub-CLI (gh auth login), ohne die Schluessel anzuzeigen:
   gh secret set OPENNEXUS_RELEASE_SIGNING_KEY --repo $REPO < $KEYS/release-key
   gh secret set NEXUS_STORE_SIGNING_KEY --repo $REPO < $KEYS/store-key.pem
   gh secret set OPENNEXUS_UPDATE_FEED_SIGNING_KEY --repo $REPO < $KEYS/update-feed-key.pem
+Dazu die oeffentliche VARIABLE (Settings > Secrets and variables > Actions > Variables), Inhalt = Ausgabe von
+  openssl pkey -in $KEYS/update-feed-key.pem -pubout
+oder: openssl pkey -in $KEYS/update-feed-key.pem -pubout | gh variable set OPENNEXUS_UPDATE_FEED_PUBKEY --repo $REPO
+Optional: Environment "release" (Settings > Environments) mit Pflicht-Reviewern und Tag-Regel v* (der Workflow laeuft auch ohne).
 EOF
 fi
 cat <<EOF

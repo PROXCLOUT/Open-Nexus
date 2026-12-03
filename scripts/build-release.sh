@@ -4,12 +4,19 @@
 #   OPENNEXUS_RELEASE_SIGNING_KEY=<ssh-privater-schluessel>  NEXUS_STORE_SIGNING_KEY=<ed25519.pem> \
 #     bash scripts/build-release.sh [--version X.Y.Z] [--out dist] [--skip-ui-build] [--no-smoke] [--skip-panel] [--arch amd64,arm64]
 #
+# CI trennt Bauen und Signieren (release.yml): Das Bauen laeuft ohne jedes Geheimnis, nur das Signieren sieht die Schluessel.
+#   bash scripts/build-release.sh --unsigned [...]      nur bauen: ohne Schluessel; dist/ enthaelt KEINE Signatur, keinen oeffentlichen Schluessel
+#                                                       und kein SHA256SUMS (nicht installierbar)
+#   OPENNEXUS_RELEASE_SIGNING_KEY=... NEXUS_STORE_SIGNING_KEY=... OPENNEXUS_UPDATE_FEED_PUBKEY_FILE=<pem> \
+#     bash scripts/build-release.sh --sign-only --out dist   signiert ein mit --unsigned gebautes dist/ (nichts wird gebaut)
+#   Der Feed-Schluessel (privat) wird hier nie gebraucht: nur sein oeffentlicher Teil (OPENNEXUS_UPDATE_FEED_PUBKEY_FILE).
+#
 # Erzeugt in dist/ (genau das haengt man an ein GitHub-Release oder legt es auf einen Webserver):
 #   install.sh, install.sh.sha256              der Bootstrap (scripts/install.sh) mit eingebettetem oeffentlichem Schluessel
 #   opennexus-host-<version>-linux-<arch>.tar.gz   scripts/, nexusd, nexus-relay, nexus (CLI)  (je Architektur)
 #   opennexus-panel-<version>.tar.gz/.entry.json/.entry.json.sig   Control Plane + UI (scripts/build-panel-release.sh, Ed25519)
 #   store-pubkey.pem                           oeffentlicher Schluessel zum .entry.json.sig
-#   update-feed-pubkey.pem                     oeffentlicher Feed-Schluessel (optional: nur mit OPENNEXUS_UPDATE_FEED_SIGNING_KEY)
+#   update-feed-pubkey.pem                     oeffentlicher Feed-Schluessel (optional: OPENNEXUS_UPDATE_FEED_PUBKEY_FILE oder ..._SIGNING_KEY)
 #   VERSION
 #   SHA256SUMS, SHA256SUMS.sig                 Pruefsummen ueber ALLES oben, Signatur mit ssh-keygen -Y sign (Namespace opennexus-release)
 #
@@ -25,6 +32,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUT="$ROOT/dist"
 VERSION_ARG=""
 SKIP_PANEL=0
+MODE=all   # all | build (--unsigned) | sign (--sign-only)
 PANEL_ARGS=()
 ARCHES="amd64,arm64"
 NS=opennexus-release
@@ -38,23 +46,28 @@ while [ $# -gt 0 ]; do
     --out) OUT="${2:?--out braucht ein Verzeichnis}"; shift ;;
     --arch) ARCHES="${2:?--arch braucht amd64 und/oder arm64}"; shift ;;
     --skip-panel) SKIP_PANEL=1 ;;
+    --unsigned) MODE=build ;;
+    --sign-only) MODE=sign ;;
     --skip-ui-build) PANEL_ARGS+=(--skip-ui-build) ;;
     --no-smoke) PANEL_ARGS+=(--no-smoke) ;;
-    -h|--help) sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,32p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) die "unbekannte Option: $1" ;;
   esac
   shift
 done
 
-for t in go tar gzip sha256sum ssh-keygen jq; do need "$t"; done
-[ -n "${OPENNEXUS_RELEASE_SIGNING_KEY:-}" ] && [ -f "$OPENNEXUS_RELEASE_SIGNING_KEY" ] || die "OPENNEXUS_RELEASE_SIGNING_KEY (Datei mit dem privaten OpenSSH-Schluessel) fehlt: docs/betrieb/release-signieren.md"
-if [ "$SKIP_PANEL" = 0 ]; then
+for t in tar gzip sha256sum jq; do need "$t"; done
+[ "$MODE" = sign ] || need go
+[ "$MODE" = build ] || need ssh-keygen
+[ "$MODE" = build ] || { [ -n "${OPENNEXUS_RELEASE_SIGNING_KEY:-}" ] && [ -f "$OPENNEXUS_RELEASE_SIGNING_KEY" ] || die "OPENNEXUS_RELEASE_SIGNING_KEY (Datei mit dem privaten OpenSSH-Schluessel) fehlt: docs/betrieb/release-signieren.md"; }
+if [ "$SKIP_PANEL" = 0 ] && [ "$MODE" != build ]; then
   [ -n "${NEXUS_STORE_SIGNING_KEY:-}" ] && [ -f "$NEXUS_STORE_SIGNING_KEY" ] || die "NEXUS_STORE_SIGNING_KEY (Ed25519-PEM) fehlt (oder --skip-panel)"
   need openssl
 fi
 
 # Version: --version, sonst Datei VERSION, sonst Git-Tag
 VERSION="$VERSION_ARG"
+[ "$MODE" != sign ] || { [ -f "$OUT/VERSION" ] || die "--sign-only: $OUT/VERSION fehlt (dist/ aus --unsigned?)"; [ -n "$VERSION" ] || VERSION="$(tr -d '[:space:]' <"$OUT/VERSION")"; }
 [ -n "$VERSION" ] || { [ -f "$ROOT/VERSION" ] && VERSION="$(tr -d '[:space:]' <"$ROOT/VERSION")"; } || true
 [ -n "$VERSION" ] || VERSION="$(git -C "$ROOT" describe --tags --exact-match 2>/dev/null | sed 's/^v//')" || true
 [ -n "$VERSION" ] || die "keine Version: --version X.Y.Z angeben"
@@ -63,20 +76,32 @@ VERSION="${VERSION#v}"
 
 # Der eingebettete Schluessel in install.sh muss der oeffentliche Teil des Signierschluessels sein
 INSTALL_SRC="$ROOT/scripts/install.sh"
+if [ "$MODE" != build ]; then
 PUB="$(ssh-keygen -y -f "$OPENNEXUS_RELEASE_SIGNING_KEY" | awk '{print $1" "$2}')"
 EMBEDDED="$(sed -n 's/^RELEASE_PUBKEY="\(ssh-ed25519 [^"]*\)".*/\1/p' "$INSTALL_SRC" | head -1)"
 [ -n "$EMBEDDED" ] || die "scripts/install.sh enthaelt noch keinen RELEASE_PUBKEY (Platzhalter): docs/betrieb/release-signieren.md, Schritt 2"
 [ "$EMBEDDED" = "$PUB" ] || die "der in scripts/install.sh eingebettete Schluessel passt NICHT zum Signierschluessel (Installer wuerde jedes Release ablehnen)"
 case "$(ssh-keygen -y -f "$OPENNEXUS_RELEASE_SIGNING_KEY" 2>/dev/null)" in ssh-ed25519\ *) ;; *) die "der Signierschluessel muss Ed25519 sein" ;; esac
+fi
 
-echo "==> OpenNexus OS $VERSION nach $OUT"
-rm -rf "$OUT"; mkdir -p "$OUT"
+echo "==> OpenNexus OS $VERSION nach $OUT ($MODE)"
+if [ "$MODE" != sign ]; then rm -rf "$OUT"; mkdir -p "$OUT"; fi
 TS="$(git -C "$ROOT" log -1 --format=%ct 2>/dev/null || echo "${SOURCE_DATE_EPOCH:-0}")"
+
+if [ "$MODE" = sign ]; then
+  # Es wird nur signiert, was zum Stand dieses Checkouts passt: der Installer im dist/ muss der des Commits sein,
+  # und das Panel muss aus demselben Commit stammen (OPENNEXUS_EXPECT_COMMIT, in CI github.sha).
+  cmp -s "$INSTALL_SRC" "$OUT/install.sh" || die "--sign-only: $OUT/install.sh weicht von scripts/install.sh dieses Commits ab"
+  if [ -n "${OPENNEXUS_EXPECT_COMMIT:-}" ] && [ "$SKIP_PANEL" = 0 ]; then
+    [ "$(jq -er .commit "$OUT/opennexus-panel-$VERSION.entry.json")" = "$OPENNEXUS_EXPECT_COMMIT" ] || die "--sign-only: das Panel stammt nicht aus dem Commit $OPENNEXUS_EXPECT_COMMIT"
+  fi
+fi
 
 # 1. Host-Bundle je Architektur (Skripte + Go-Binaries). Der Aufbau spiegelt das Repository: host-setup.sh findet
 #    components/nexusd/bin/nexusd relativ zu scripts/.
-echo "==> Go-Binaries (nexusd, nexus-relay, nexus)"
+[ "$MODE" = sign ] || echo "==> Go-Binaries (nexusd, nexus-relay, nexus)"
 IFS=, read -r -a arch_list <<<"$ARCHES"
+[ "$MODE" != sign ] || arch_list=()
 for arch in "${arch_list[@]}"; do
   case "$arch" in amd64|arm64) ;; *) die "--arch: amd64 oder arm64" ;; esac
   stage="$(mktemp -d)"; top="opennexus-host-$VERSION-linux-$arch"
@@ -96,27 +121,46 @@ done
 
 # 2. Panel (signiert mit dem Store-Schluessel)
 if [ "$SKIP_PANEL" = 0 ]; then
-  echo "==> Control Plane + UI (scripts/build-panel-release.sh)"
-  bash "$ROOT/scripts/build-panel-release.sh" build "$OUT" --version "$VERSION" "${PANEL_ARGS[@]}"
+  if [ "$MODE" != sign ]; then
+    echo "==> Control Plane + UI (scripts/build-panel-release.sh)"
+    bash "$ROOT/scripts/build-panel-release.sh" build "$OUT" --version "$VERSION" "${PANEL_ARGS[@]}"
+  fi
+  [ "$MODE" != build ] || echo "==> Panel nicht signiert (--unsigned)"
+fi
+if [ "$SKIP_PANEL" = 0 ] && [ "$MODE" != build ]; then
+  echo "==> Panel signieren"
   bash "$ROOT/scripts/build-panel-release.sh" sign "$OUT/opennexus-panel-$VERSION.tar.gz"
   openssl pkey -in "$NEXUS_STORE_SIGNING_KEY" -pubout -out "$OUT/store-pubkey.pem"
   NEXUS_STORE_PUBKEY="$OUT/store-pubkey.pem" bash "$ROOT/scripts/build-panel-release.sh" verify "$OUT/opennexus-panel-$VERSION.tar.gz"
-else
+elif [ "$SKIP_PANEL" = 1 ]; then
   echo "==> Panel uebersprungen (--skip-panel): das Release ist NICHT installierbar, nur zum Testen"
 fi
 
 # 2b. Oeffentlicher Feed-Schluessel (signiert stable.json/vulnerabilities.json, scripts/build-update-feeds.mjs): als Release-Datei,
 # damit die Pruefsummen-Signatur ihn deckt und der Installer ihn darueber verifiziert. Optional bei Handbuilds, Pflicht in CI.
-if [ -n "${OPENNEXUS_UPDATE_FEED_SIGNING_KEY:-}" ]; then
-  openssl pkey -in "$OPENNEXUS_UPDATE_FEED_SIGNING_KEY" -pubout -out "$OUT/update-feed-pubkey.pem" || die "Feed-Schluessel unlesbar: $OPENNEXUS_UPDATE_FEED_SIGNING_KEY"
-else
-  echo "==> OPENNEXUS_UPDATE_FEED_SIGNING_KEY nicht gesetzt: kein update-feed-pubkey.pem im Release (Installationen bekommen keinen Update-Feed)"
+# Release-Jobs in CI kennen nur den OEFFENTLICHEN Teil (OPENNEXUS_UPDATE_FEED_PUBKEY_FILE); der private Schluessel liegt nur in feeds.yml.
+if [ "$MODE" != build ]; then
+  if [ -n "${OPENNEXUS_UPDATE_FEED_PUBKEY_FILE:-}" ]; then
+    [ -s "$OPENNEXUS_UPDATE_FEED_PUBKEY_FILE" ] || die "OPENNEXUS_UPDATE_FEED_PUBKEY_FILE ist leer oder fehlt"
+    openssl pkey -pubin -in "$OPENNEXUS_UPDATE_FEED_PUBKEY_FILE" -pubout -out "$OUT/update-feed-pubkey.pem" 2>/dev/null || die "oeffentlicher Feed-Schluessel unlesbar: $OPENNEXUS_UPDATE_FEED_PUBKEY_FILE"
+    openssl pkey -pubin -in "$OUT/update-feed-pubkey.pem" -text -noout 2>/dev/null | grep -qi 'ED25519' || die "der Feed-Schluessel muss Ed25519 sein"
+  elif [ -n "${OPENNEXUS_UPDATE_FEED_SIGNING_KEY:-}" ]; then
+    openssl pkey -in "$OPENNEXUS_UPDATE_FEED_SIGNING_KEY" -pubout -out "$OUT/update-feed-pubkey.pem" || die "Feed-Schluessel unlesbar: $OPENNEXUS_UPDATE_FEED_SIGNING_KEY"
+  else
+    echo "==> weder OPENNEXUS_UPDATE_FEED_PUBKEY_FILE noch OPENNEXUS_UPDATE_FEED_SIGNING_KEY gesetzt: kein update-feed-pubkey.pem im Release (Installationen bekommen keinen Update-Feed)"
+  fi
 fi
 
 # 3. Installer + Pruefsumme
-cp "$INSTALL_SRC" "$OUT/install.sh"
-echo "$VERSION" >"$OUT/VERSION"
-( cd "$OUT" && sha256sum install.sh >install.sh.sha256 )
+if [ "$MODE" != sign ]; then
+  cp "$INSTALL_SRC" "$OUT/install.sh"
+  echo "$VERSION" >"$OUT/VERSION"
+  ( cd "$OUT" && sha256sum install.sh >install.sh.sha256 )
+fi
+if [ "$MODE" = build ]; then
+  echo "==> --unsigned fertig: $(find "$OUT" -maxdepth 1 -type f | wc -l) Dateien in $OUT (ohne Signatur, ohne SHA256SUMS; mit --sign-only signieren)"
+  exit 0
+fi
 
 # 4. SHA256SUMS ueber alles (ausser den Summen selbst) und Signatur
 ( cd "$OUT" && find . -maxdepth 1 -type f ! -name SHA256SUMS ! -name 'SHA256SUMS.sig' -printf '%f\n' | LC_ALL=C sort | xargs sha256sum >SHA256SUMS )

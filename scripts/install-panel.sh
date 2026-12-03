@@ -48,7 +48,7 @@ INGRESS="auto"            # auto | tunnel | direct | none
 DB_NAME=nexus
 CELL=p-panel
 EDGE=p-edge
-CP_DIR=/etc/opennexus-cp
+CP_DIR="${OPENNEXUS_CP_DIR:-/etc/opennexus-cp}"   # nur fuer Tests ueberschreibbar
 CP_UID=2000               # Benutzer nexus-cp in der Zelle = Besitzer der Schluessel auf dem Host (nexusd, panel.go)
 CONF_DIR=/etc/opennexus
 APP_DIR=/opt/opennexus-panel
@@ -64,8 +64,9 @@ Unterbefehle:
                           --trust-key /etc/opennexus-cp/nexusd-client.pub. Ueberschreibt nie vorhandene Schluessel.
   install (Standard)      installiert die Control Plane in p-panel
   ensure-env              ergaenzt in einer vorhandenen panel.env NUR fehlende Zeilen NEXUS_UPDATE_FEED/NEXUS_UPDATE_PUBKEY
-                          (--update-feed und --update-pubkey Pflicht; sonst nichts angefasst, APP_SECRET nie) und startet
-                          php-fpm und Worker neu, wenn etwas ergaenzt wurde
+                          (--update-feed und --update-pubkey Pflicht; sonst nichts angefasst, APP_SECRET nie), erneuert
+                          $CP_DIR/update.pub aus dem Release (Schluesselrotation) und startet php-fpm und Worker neu,
+                          wenn sich etwas geaendert hat
 
 Optionen (install):
   --dry-run               nur anzeigen, nichts veraendern
@@ -137,26 +138,42 @@ envline() { # KEY VALUE: eine Zeile fuer panel.env; Werte duerfen von systemd un
   printf '%s="%s"\n' "$1" "$2"
 }
 
+# env_has NAME: panel.env (in $cur) definiert NAME schon - auch als "export NAME=" oder mit fuehrenden Leerzeichen (systemd und die Shell
+# lesen beides); eine zweite, spaeter stehende Definition wuerde die vorhandene ueberschreiben. Auskommentierte Zeilen zaehlen nicht.
+env_has() { grep -Eq "^[[:space:]]*(export[[:space:]]+)?$1=" <<<"$cur"; }
+# env_value NAME: Wert der letzten Definition, ohne Anfuehrungszeichen
+env_value() { grep -E "^[[:space:]]*(export[[:space:]]+)?$1=" <<<"$cur" | tail -n1 | sed -E "s/^[[:space:]]*(export[[:space:]]+)?$1=//; s/^[\"']//; s/[\"'][[:space:]]*\$//"; }
+
 # ensure_feed_env: fehlende Update-Feed-Zeilen in einer vorhandenen panel.env ergaenzen (nie ein vorhandener Wert, nie APP_SECRET).
-# Rueckgabe 0; setzt FEED_ENV_CHANGED=1, wenn etwas ergaenzt wurde.
+# Zeigt NEXUS_UPDATE_PUBKEY auf $CP_DIR/update.pub (oder fehlt die Zeile), wird die Datei IMMER aus dem verifizierten Release neu
+# installiert (ein rotierter Feed-Schluessel erreicht so die Hosts); php-fpm/Worker starten nur bei einer Aenderung neu.
+# Rueckgabe 0; setzt FEED_ENV_CHANGED=1, wenn sich etwas geaendert hat.
 FEED_ENV_CHANGED=0
+FEED_TMP=""
 ensure_feed_env() {
   [ -n "$UPDATE_FEED" ] && [ -n "$UPDATE_PUBKEY" ] || return 0
-  local add=() cur t
+  local add=() cur pubfile="$CP_DIR/update.pub" cur_pub
   if [ "$DRY_RUN" = 1 ]; then
-    note "wuerde fehlende Zeilen NEXUS_UPDATE_FEED/NEXUS_UPDATE_PUBKEY in $ENV_IN/panel.env ergaenzen (sonst unveraendert) und php-fpm/Worker neu starten"
+    note "wuerde fehlende Zeilen NEXUS_UPDATE_FEED/NEXUS_UPDATE_PUBKEY in $ENV_IN/panel.env ergaenzen (sonst unveraendert), $pubfile aus dem Release erneuern (Schluesselrotation) und bei Aenderung php-fpm/Worker neu starten"
     return 0
   fi
   cur="$(cexec cat "$ENV_IN/panel.env")" || die "$ENV_IN/panel.env nicht lesbar"
-  grep -q '^NEXUS_UPDATE_FEED=' <<<"$cur" || add+=("$(envline NEXUS_UPDATE_FEED "$UPDATE_FEED")")
-  grep -q '^NEXUS_UPDATE_PUBKEY=' <<<"$cur" || add+=("$(envline NEXUS_UPDATE_PUBKEY "$CP_DIR/update.pub")")
+  env_has NEXUS_UPDATE_FEED || add+=("$(envline NEXUS_UPDATE_FEED "$UPDATE_FEED")")
+  if env_has NEXUS_UPDATE_PUBKEY; then cur_pub="$(env_value NEXUS_UPDATE_PUBKEY)"; else cur_pub="$pubfile"; add+=("$(envline NEXUS_UPDATE_PUBKEY "$pubfile")"); fi
+  if [ "$cur_pub" = "$pubfile" ] && ! cmp -s "$UPDATE_PUBKEY" "$pubfile" 2>/dev/null; then
+    # der Schluesselordner ist in der Zelle nur lesbar: die Datei liegt auf dem Host
+    run install -m 0644 -o "$CP_UID" -g "$CP_UID" "$UPDATE_PUBKEY" "$pubfile"
+    note "$pubfile aus dem Release erneuert"
+    FEED_ENV_CHANGED=1
+  fi
   if [ ${#add[@]} -eq 0 ]; then note "panel.env enthaelt den Update-Feed schon: unveraendert"; return 0; fi
-  # der Schluesselordner ist in der Zelle nur lesbar: die Datei liegt auf dem Host
-  run install -m 0644 -o "$CP_UID" -g "$CP_UID" "$UPDATE_PUBKEY" "$CP_DIR/update.pub"
-  t="$(umask 077; mktemp)"
-  { printf '%s\n' "$cur"; printf '%s\n' "${add[@]}"; } >"$t"
-  run incus file push --mode 0640 --uid 0 --gid "$CP_UID" "$t" "$CELL$ENV_IN/panel.env"
-  rm -f "$t"
+  # die Kopie enthaelt APP_SECRET: auf jedem Ausgang (auch bei einem Fehler oder Signal) entfernen
+  trap 'rm -f "$FEED_TMP"' EXIT
+  trap 'exit 143' TERM; trap 'exit 130' INT
+  FEED_TMP="$(umask 077; mktemp)"
+  { printf '%s\n' "$cur"; printf '%s\n' "${add[@]}"; } >"$FEED_TMP"
+  run incus file push --mode 0640 --uid 0 --gid "$CP_UID" "$FEED_TMP" "$CELL$ENV_IN/panel.env"
+  rm -f "$FEED_TMP"; FEED_TMP=""
   note "ergaenzt in $ENV_IN/panel.env: $(printf '%s\n' "${add[@]}" | cut -d= -f1 | paste -sd' ' -)"
   FEED_ENV_CHANGED=1
 }

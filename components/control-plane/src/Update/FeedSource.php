@@ -38,20 +38,59 @@ final readonly class FeedSource
         return [$this->read($file), trim($this->read($file.'.sig'))];
     }
 
+    /** Size caps in bytes: a feed (or its signature) larger than this is treated like a feed that cannot be read. */
+    public const MAX_SIGNATURE_BYTES = 65_536;
+    public const MAX_UPDATE_FEED_BYTES = 4 * 1024 * 1024;
+    public const MAX_VULNERABILITY_FEED_BYTES = 16 * 1024 * 1024;
+
     private function read(string $name): string
     {
         if (preg_match('#^http://#i', $this->feedBase)) {
             throw new FeedInvalid('insecure'); // a feed over plain http can be swapped on the way
         }
+        $max = $this->maxBytes($name);
         try {
             if (preg_match('#^https://#i', $this->feedBase)) {
-                return $this->http->request('GET', rtrim($this->feedBase, '/').'/'.$name)->getContent();
+                return $this->download(rtrim($this->feedBase, '/').'/'.$name, $max);
             }
-            $content = file_get_contents(Path::join(Path::makeAbsolute($this->feedBase, $this->projectDir), $name));
+            $content = @file_get_contents(Path::join(Path::makeAbsolute($this->feedBase, $this->projectDir), $name), false, null, 0, $max + 1);
         } catch (\Throwable $e) {
             throw new FeedInvalid('unavailable', previous: $e);
         }
 
-        return $content === false ? throw new FeedInvalid('unavailable') : $content;
+        return $content === false || strlen($content) > $max ? throw new FeedInvalid('unavailable') : $content;
+    }
+
+    private function maxBytes(string $name): int
+    {
+        return match (true) {
+            str_ends_with($name, '.sig') => self::MAX_SIGNATURE_BYTES,
+            str_starts_with($name, 'vulnerabilities') => self::MAX_VULNERABILITY_FEED_BYTES,
+            default => self::MAX_UPDATE_FEED_BYTES,
+        };
+    }
+
+    /** A bounded download: at most 5 redirects, 10 s of silence, 30 s in total and `$max` bytes, read as a stream and cut off when exceeded. */
+    private function download(string $url, int $max): string
+    {
+        $response = $this->http->request('GET', $url, ['max_redirects' => 5, 'timeout' => 10, 'max_duration' => 30]);
+        if ($response->getStatusCode() >= 400) {
+            throw new FeedInvalid('unavailable');
+        }
+        $length = $response->getHeaders(false)['content-length'][0] ?? null;
+        if (is_numeric($length) && (int) $length > $max) {
+            $response->cancel();
+            throw new FeedInvalid('unavailable');
+        }
+        $body = '';
+        foreach ($this->http->stream($response) as $chunk) {
+            $body .= $chunk->getContent();
+            if (strlen($body) > $max) {
+                $response->cancel();
+                throw new FeedInvalid('unavailable');
+            }
+        }
+
+        return $body;
     }
 }

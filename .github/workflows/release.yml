@@ -1,44 +1,54 @@
 name: release
 
-# Baut und signiert ein Release, wenn ein Tag v* gepusht wird (scripts/build-release.sh), und haengt dist/ an ein GitHub-Release.
-# Benoetigte Repository-Secrets (Settings > Secrets and variables > Actions); NIE einen Schluessel ins Repository legen:
-#   OPENNEXUS_RELEASE_SIGNING_KEY  OpenSSH-Ed25519-Privatschluessel (Datei-Inhalt) der Release-Signatur
-#   NEXUS_STORE_SIGNING_KEY        Ed25519-PEM (PKCS#8) zum Signieren des Panel-Eintrags
-#   OPENNEXUS_UPDATE_FEED_SIGNING_KEY  Ed25519-PEM (PKCS#8) fuer stable.json und vulnerabilities.json (eigener Schluessel, .github/workflows/feeds.yml);
-#                                  der oeffentliche Teil wird als update-feed-pubkey.pem Teil des Releases (und von SHA256SUMS)
+# Baut und signiert ein Release, wenn ein Tag v* gepusht wird, und haengt dist/ an ein GitHub-Release.
+# Drei Jobs, damit kein Schluessel in der Naehe von Fremdcode (npm, composer, go build, make) liegt:
+#   build    OHNE jedes Geheimnis: Tests, UI, scripts/build-release.sh --unsigned; laedt das ungesignierte dist/ als Artefakt hoch.
+#   sign     NUR Signieren (environment "release"): laedt das Artefakt, fuehrt ausschliesslich scripts/build-release.sh --sign-only aus
+#            (openssl/ssh-keygen/sha256sum; kein npm, composer, go, make). Hier liegen die zwei Signaturschluessel.
+#   publish  OHNE Geheimnisse, contents: write: haengt das signierte dist/ an das GitHub-Release.
+#   feeds    ruft feeds.yml auf (der einzige Ort des Feed-Schluessels); der Release-Lauf sieht den privaten Feed-Schluessel nie.
+# Repository-Secrets (Settings > Secrets and variables > Actions); NIE einen Schluessel ins Repository legen:
+#   OPENNEXUS_RELEASE_SIGNING_KEY  OpenSSH-Ed25519-Privatschluessel (Datei-Inhalt) der Release-Signatur   (nur Job sign)
+#   NEXUS_STORE_SIGNING_KEY        Ed25519-PEM (PKCS#8) zum Signieren des Panel-Eintrags                  (nur Job sign)
+#   OPENNEXUS_UPDATE_FEED_SIGNING_KEY  Ed25519-PEM fuer stable.json/vulnerabilities.json                  (nur feeds.yml)
+# Repository-VARIABLE (oeffentlich, Settings > Secrets and variables > Actions > Variables):
+#   OPENNEXUS_UPDATE_FEED_PUBKEY   oeffentlicher Teil des Feed-Schluessels (PEM); wird update-feed-pubkey.pem im Release
+# Alle drei Geheimnisse und die Variable setzt scripts/release-init.sh. Der Besitzer kann am GitHub-Environment "release" Pflicht-Reviewer
+# und eine Tag-Regel (nur v*) einstellen; der Workflow laeuft auch ohne beides.
 # Release-Text = Tag-Nachricht (git tag -a): deutscher Text, optional Zeile "---en---" und englischer Text; "[security]" markiert ein
-# Sicherheitsupdate (security: true im Update-Feed). Danach erneuert der Job "feeds" stable.json und vulnerabilities.json.
+# Sicherheitsupdate (security: true im Update-Feed).
 # Anleitung: docs/betrieb/release-signieren.md
 
 on:
   push:
     tags: ["v*"]
-  workflow_dispatch: {}
 
-permissions:
-  contents: write
+permissions: {}
 
 jobs:
-  release:
+  build:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
+          persist-credentials: false
 
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
           go-version-file: components/nexusd/go.mod
           cache: false # nexusd has no dependencies (no go.sum)
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "20"
           cache: npm
           cache-dependency-path: components/ui/package-lock.json
 
-      - uses: shivammathur/setup-php@v2
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
           php-version: "8.4"
           tools: composer:v2
@@ -51,56 +61,105 @@ jobs:
           npm --prefix components/ui ci
           npm --prefix components/ui run build
 
-      - name: Release bauen und signieren
+      - name: Release bauen (ungesignt, ohne Geheimnisse)
+        run: |
+          set -euo pipefail
+          bash scripts/build-release.sh --version "${GITHUB_REF_NAME#v}" --skip-ui-build --unsigned --out dist
+
+      - name: ungesignte dist/ als Artefakt
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: opennexus-release-unsigned
+          path: dist/
+          retention-days: 3
+          if-no-files-found: error
+
+  sign:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: release # optional: Pflicht-Reviewer und Tag-Regel in den GitHub-Einstellungen (docs/betrieb/release-signieren.md)
+    permissions:
+      contents: read
+    env:
+      FEED_PUBKEY: ${{ vars.OPENNEXUS_UPDATE_FEED_PUBKEY }}
+    steps:
+      # derselbe Commit; es laufen nur die Signier-Skripte aus dem Repository, kein Paketmanager, kein Build
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: opennexus-release-unsigned
+          path: dist
+
+      - name: Signieren
         env:
           OPENNEXUS_RELEASE_SIGNING_KEY_DATA: ${{ secrets.OPENNEXUS_RELEASE_SIGNING_KEY }}
           NEXUS_STORE_SIGNING_KEY_DATA: ${{ secrets.NEXUS_STORE_SIGNING_KEY }}
-          OPENNEXUS_UPDATE_FEED_SIGNING_KEY_DATA: ${{ secrets.OPENNEXUS_UPDATE_FEED_SIGNING_KEY }}
         run: |
           set -euo pipefail
-          [ -n "$OPENNEXUS_RELEASE_SIGNING_KEY_DATA" ] || { echo "Secret OPENNEXUS_RELEASE_SIGNING_KEY fehlt"; exit 1; }
-          [ -n "$NEXUS_STORE_SIGNING_KEY_DATA" ] || { echo "Secret NEXUS_STORE_SIGNING_KEY fehlt"; exit 1; }
-          [ -n "$OPENNEXUS_UPDATE_FEED_SIGNING_KEY_DATA" ] || { echo "Secret OPENNEXUS_UPDATE_FEED_SIGNING_KEY fehlt (bash scripts/release-init.sh <org>/<repo>, docs/betrieb/release-signieren.md)"; exit 1; }
+          [ -n "$OPENNEXUS_RELEASE_SIGNING_KEY_DATA" ] || { echo "::error::Secret OPENNEXUS_RELEASE_SIGNING_KEY fehlt"; exit 1; }
+          [ -n "$NEXUS_STORE_SIGNING_KEY_DATA" ] || { echo "::error::Secret NEXUS_STORE_SIGNING_KEY fehlt"; exit 1; }
+          [ -n "$FEED_PUBKEY" ] || { echo "::error::Repository-Variable OPENNEXUS_UPDATE_FEED_PUBKEY fehlt (bash scripts/release-init.sh <org>/<repo>, docs/betrieb/release-signieren.md)"; exit 1; }
           keys="$(mktemp -d)"; chmod 700 "$keys"
+          trap 'shred -u "$keys"/* 2>/dev/null || rm -f "$keys"/*; rmdir "$keys" 2>/dev/null || true' EXIT
           # umask 077 only for the key files: under it the whole release was built root-only (v0.1.9)
           ( umask 077
             printf '%s\n' "$OPENNEXUS_RELEASE_SIGNING_KEY_DATA" >"$keys/release-key"
-            printf '%s\n' "$NEXUS_STORE_SIGNING_KEY_DATA" >"$keys/store-key.pem"
-            printf '%s\n' "$OPENNEXUS_UPDATE_FEED_SIGNING_KEY_DATA" >"$keys/update-feed-key.pem" )
-          version="${GITHUB_REF_NAME#v}"
+            printf '%s\n' "$NEXUS_STORE_SIGNING_KEY_DATA" >"$keys/store-key.pem" )
+          printf '%s\n' "$FEED_PUBKEY" >"$keys/feed-pub.pem"
           OPENNEXUS_RELEASE_SIGNING_KEY="$keys/release-key" NEXUS_STORE_SIGNING_KEY="$keys/store-key.pem" \
-            OPENNEXUS_UPDATE_FEED_SIGNING_KEY="$keys/update-feed-key.pem" \
-            bash scripts/build-release.sh --version "$version" --skip-ui-build --out dist
-          shred -u "$keys/release-key" "$keys/store-key.pem" "$keys/update-feed-key.pem" || rm -f "$keys/release-key" "$keys/store-key.pem" "$keys/update-feed-key.pem"
+            OPENNEXUS_UPDATE_FEED_PUBKEY_FILE="$keys/feed-pub.pem" OPENNEXUS_EXPECT_COMMIT="$GITHUB_SHA" \
+            bash scripts/build-release.sh --sign-only --out dist
           test -s dist/update-feed-pubkey.pem
 
+      - name: signiertes dist/ als Artefakt
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: opennexus-release-signed
+          path: dist/
+          retention-days: 3
+          if-no-files-found: error
+
+  publish:
+    needs: sign
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: opennexus-release-signed
+          path: dist
+
       - name: Release-Text aus der Tag-Nachricht
-        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          git fetch --force origin "+${GITHUB_REF}:${GITHUB_REF}"
-          msg="$(git tag -l --format='%(contents)' "$GITHUB_REF_NAME")"
+          # annotierter Tag: Nachricht per API (kein Checkout noetig); sonst Standardtext
+          obj="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$GITHUB_REF_NAME" --jq '.object.type + " " + .object.sha')"
+          msg=""
+          if [ "${obj%% *}" = tag ]; then msg="$(gh api "repos/$GITHUB_REPOSITORY/git/tags/${obj##* }" --jq .message)"; fi
           printf '%s\n' "${msg:-OpenNexus OS ${GITHUB_REF_NAME#v}}" >"$RUNNER_TEMP/release-notes.md"
 
       - name: Release veroeffentlichen
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
           files: dist/*
           body_path: ${{ runner.temp }}/release-notes.md
           fail_on_unmatched_files: true
 
-      - name: dist/ als Artefakt (auch ohne Tag)
-        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: opennexus-release-dist
-          path: dist/
-          if-no-files-found: error
-
-  # stable.json und vulnerabilities.json auf dem neuen "latest"-Release (NEXUS_UPDATE_FEED zeigt auf releases/latest/download)
+  # stable.json und vulnerabilities.json auf dem neuen "latest"-Release (NEXUS_UPDATE_FEED zeigt auf releases/latest/download).
+  # Direkt nach dem Veroeffentlichen, damit die Luecke ohne stable.json nur Minuten dauert (die Control Plane haelt den alten Stand,
+  # contracts/update-feed.md). workflow_call statt Release-Ereignis: Ereignisse des GITHUB_TOKEN loesen keine Workflows aus.
   feeds:
-    needs: release
-    if: startsWith(github.ref, 'refs/tags/v')
+    needs: publish
+    permissions:
+      contents: write
     uses: ./.github/workflows/feeds.yml
-    secrets: inherit
+    secrets:
+      OPENNEXUS_UPDATE_FEED_SIGNING_KEY: ${{ secrets.OPENNEXUS_UPDATE_FEED_SIGNING_KEY }}

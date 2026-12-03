@@ -83,7 +83,8 @@ export function buildRecords(osvResults) {
   const byId = new Map();
   for (const { source, vulns } of osvResults) {
     for (const v of vulns) {
-      const cve = [...(v.aliases ?? []), ...(v.upstream ?? []), v.id].find((a) => /^CVE-\d{4}-\d+$/.test(a));
+      // gleiche Regel wie FeedSync::primaryId: die erste gueltige CVE-Kennung aus Eintrags-ID, Aliasen (und upstream), sonst die ID
+      const cve = [v.id, ...(v.aliases ?? []), ...(v.upstream ?? [])].find((a) => typeof a === "string" && /^CVE-\d{4}-\d+$/.test(a) && /^[A-Za-z0-9._:-]{3,40}$/.test(a));
       const id = cve ?? v.id;
       if (!/^[A-Za-z0-9._:-]{3,40}$/.test(id)) continue;
       const affected = [];

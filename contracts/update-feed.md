@@ -29,9 +29,13 @@ Signatur: Datei `{channel}.json.sig` = Base64(Ed25519 über die rohen Bytes von 
 
 Jeder Fehler (Signatur, Form, veraltet, fehlerhafte Release) → Feed wird verworfen, Operator-Benachrichtigung `update.feed_invalid` mit `params: {channel, reason}` (`signature`, `shape`, `release`, `generatedAt`, `stale`, `rollback`, `insecure`, `unavailable`).
 
+**Feed fehlt oder ist nicht erreichbar (`unavailable`: 404, Netzfehler, Zeitüberschreitung, Größenlimit) ist vorübergehend.** Direkt nach einem Release fehlt `stable.json` bis `feeds.yml` es hochgeladen hat (Minuten; `release.yml` ruft `feeds.yml` direkt nach dem Veröffentlichen auf). Deshalb: Liegt die letzte gültige Prüfung (`update.feedOkAt`) weniger als **48 Stunden** zurück, bleibt der Zustand unverändert (`update.available`, `feedValid`) und es gibt weder `update.feed_invalid` noch eine Änderung. Danach (oder ohne je gültigen Feed) gilt `unavailable` wie jeder andere Fehler. Inhaltliche Fehler (`signature`, `shape`, `release`, `generatedAt`, `stale`, `rollback`, `insecure`) sind nie vorübergehend.
+
+**Abruf-Grenzen (`FeedSource`):** höchstens 5 Weiterleitungen, 10 s ohne Daten, 30 s gesamt; gestreamt mit Größenlimit: Update-Feed 4 MiB, `vulnerabilities.json` 16 MiB, `.sig` 64 KiB. Überschreitung = `unavailable`.
+
 ## Veröffentlichung durch den Hersteller
 
-Die Feeds liegen als Release-Dateien auf GitHub; die Control Plane folgt der Weiterleitung von `latest/download` (Symfony HttpClient, bis 20 Weiterleitungen):
+Die Feeds liegen als Release-Dateien auf GitHub; die Control Plane folgt der Weiterleitung von `latest/download` (Symfony HttpClient, bis 5 Weiterleitungen):
 
 - `NEXUS_UPDATE_FEED=https://github.com/PROXCLOUT/Open-Nexus/releases/latest/download` → `stable.json`, `stable.json.sig`, `vulnerabilities.json`, `vulnerabilities.json.sig` am jeweils neuesten Release. `scripts/install.sh` trägt das (und `NEXUS_UPDATE_PUBKEY`) in `panel.env` ein, auch bei Updates, wenn die Zeilen fehlen (`install-panel.sh ensure-env`; vorhandene Werte und `APP_SECRET` bleiben).
 - **Eigener Feed-Schlüssel** (Ed25519, Secret `OPENNEXUS_UPDATE_FEED_SIGNING_KEY`, lokal `~/.opennexus-release-keys/update-feed-key.pem`), getrennt vom Release- und vom Store-Schlüssel: ein Feed-Schlüssel signiert nie Software, ein Release-Schlüssel nie einen Feed. Der öffentliche Teil ist das Release-Asset `update-feed-pubkey.pem`; es steht in `SHA256SUMS` und ist damit durch die Release-Signatur gedeckt (der Installer prüft es darüber und legt es als `NEXUS_UPDATE_PUBKEY` ab).

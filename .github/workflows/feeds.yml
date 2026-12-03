@@ -13,10 +13,12 @@ on:
   schedule:
     - cron: "17 4 * * *"
   workflow_dispatch: {}
-  workflow_call: {}
+  workflow_call:
+    secrets:
+      OPENNEXUS_UPDATE_FEED_SIGNING_KEY:
+        required: false # fehlt er, scheitert der Schritt unten mit klarer Meldung
 
-permissions:
-  contents: write
+permissions: {}
 
 concurrency:
   group: feeds
@@ -26,38 +28,52 @@ jobs:
   feeds:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    permissions:
+      contents: write # nur gh release upload
     steps:
-      - uses: actions/checkout@v4
+      # nur fuer scripts/build-update-feeds.mjs (reine Node-Bordmittel: kein npm/composer in diesem Job)
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "20"
 
-      - name: Feeds bauen und signieren
-        id: build
+      - name: Release-Liste holen (Token, ohne Schluessel)
+        id: releases
         env:
           GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/feeds"; mkdir -p "$work/out"; chmod 700 "$work"
+          echo "work=$work" >>"$GITHUB_OUTPUT"
+          gh api "repos/$GITHUB_REPOSITORY/releases" --paginate --slurp >"$work/releases.json"
+
+      # der einzige Schritt mit dem Feed-Schluessel: kein Token, nur der Generator (Node-Bordmittel)
+      - name: Feeds bauen und signieren (nur Schluessel, kein Token)
+        id: build
+        env:
           FEED_KEY: ${{ secrets.OPENNEXUS_UPDATE_FEED_SIGNING_KEY }}
+          WORK: ${{ steps.releases.outputs.work }}
         run: |
           set -euo pipefail
           [ -n "$FEED_KEY" ] || { echo "::error::Secret OPENNEXUS_UPDATE_FEED_SIGNING_KEY fehlt (bash scripts/release-init.sh <org>/<repo>, docs/betrieb/release-signieren.md)"; exit 1; }
-          work="$RUNNER_TEMP/feeds"; mkdir -p "$work/out"; chmod 700 "$work"
-          ( umask 077; printf '%s\n' "$FEED_KEY" >"$work/feed-key.pem" )
-          echo "work=$work" >>"$GITHUB_OUTPUT"
-          gh api "repos/$GITHUB_REPOSITORY/releases" --paginate --slurp >"$work/releases.json"
-          node scripts/build-update-feeds.mjs stable --releases "$work/releases.json" --key "$work/feed-key.pem" --out "$work/out"
+          trap 'shred -u "$WORK/feed-key.pem" 2>/dev/null || rm -f "$WORK/feed-key.pem"' EXIT
+          ( umask 077; printf '%s\n' "$FEED_KEY" >"$WORK/feed-key.pem" )
+          node scripts/build-update-feeds.mjs stable --releases "$WORK/releases.json" --key "$WORK/feed-key.pem" --out "$WORK/out"
           # die Schwachstellenquellen koennen ausfallen: stable.json wird trotzdem veroeffentlicht (Frische), der Lauf schlaegt danach fehl
-          node scripts/build-update-feeds.mjs vulnerabilities --key "$work/feed-key.pem" --out "$work/out" || echo "vuln_failed=1" >>"$GITHUB_OUTPUT"
-          shred -u "$work/feed-key.pem" || rm -f "$work/feed-key.pem"
+          node scripts/build-update-feeds.mjs vulnerabilities --key "$WORK/feed-key.pem" --out "$WORK/out" || echo "vuln_failed=1" >>"$GITHUB_OUTPUT"
 
       - name: An das latest-Release haengen
         env:
           GH_TOKEN: ${{ github.token }}
+          WORK: ${{ steps.releases.outputs.work }}
         run: |
           set -euo pipefail
           tag="$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)"
           echo "latest = $tag"
-          gh release upload "$tag" "${{ steps.build.outputs.work }}"/out/* --repo "$GITHUB_REPOSITORY" --clobber
+          gh release upload "$tag" "$WORK"/out/* --repo "$GITHUB_REPOSITORY" --clobber
 
       - name: Schwachstellen-Feed fehlgeschlagen
         if: steps.build.outputs.vuln_failed == '1'

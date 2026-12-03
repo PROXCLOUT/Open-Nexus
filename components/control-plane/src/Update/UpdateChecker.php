@@ -51,6 +51,12 @@ final readonly class UpdateChecker
         try {
             $releases = $this->releases($channel);
         } catch (FeedInvalid $e) {
+            // A feed that is only missing or unreachable (404 right after a release until feeds.yml has uploaded stable.json, network
+            // error, timeout, size cap) is transient: within the grace period after the last valid feed nothing changes. Anything
+            // that is wrong with the content (signature, shape, stale, rollback) is never transient.
+            if ($e->getMessage() === 'unavailable' && $this->withinGrace()) {
+                return;
+            }
             $this->settings->set('update.feedValid', '0');
             $this->settings->setJson('update.available', null);
             $this->events->publish('update.feed_invalid', ['channel' => $channel->value, 'reason' => $e->getMessage()], [], 'update.feed_invalid:'.$channel->value.':'.date('Y-m-d'));
@@ -58,6 +64,7 @@ final readonly class UpdateChecker
             return;
         }
         $this->settings->set('update.feedValid', '1');
+        $this->settings->set('update.feedOkAt', (new \DateTimeImmutable())->format(DATE_ATOM));
 
         $current = $this->currentVersion();
         $newer = array_values(array_filter($releases, static fn (array $r) => version_compare($r['version'], $current, '>')));
@@ -78,6 +85,22 @@ final readonly class UpdateChecker
             'notes' => $latest['notes'],
         ]);
         $this->events->publish($security ? 'update.security_available' : 'update.available', ['version' => $latest['version'], 'channel' => $channel->value], [], 'update:'.$channel->value.':'.$latest['version']);
+    }
+
+    /** An unavailable feed is tolerated for this long after the last valid one (contracts/update-feed.md) */
+    public const UNAVAILABLE_GRACE_HOURS = 48;
+
+    private function withinGrace(): bool
+    {
+        $ok = $this->settings->get('update.feedOkAt');
+        if ($ok === null || $ok === '') {
+            return false; // never had a valid feed: nothing to keep, report it
+        }
+        try {
+            return new \DateTimeImmutable($ok) > (new \DateTimeImmutable())->modify('-'.self::UNAVAILABLE_GRACE_HOURS.' hours');
+        } catch (\Exception) {
+            return false;
+        }
     }
 
     /** @return array<string, mixed> UpdateStatus */

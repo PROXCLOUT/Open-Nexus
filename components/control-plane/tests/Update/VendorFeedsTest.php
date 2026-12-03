@@ -16,6 +16,8 @@ final class VendorFeedsTest extends ApiTestCase
 {
     private const FIXTURES = __DIR__.'/../../../../scripts/tests/fixtures/feeds';
 
+    private \OpenSSLAsymmetricKey $vendorKey;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -23,6 +25,7 @@ final class VendorFeedsTest extends ApiTestCase
         $found === 0 || self::markTestSkipped('node is needed to run the feed generator');
         $vendorKey = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_ED25519]); // the vendor key, only the public half is known to the host
         openssl_pkey_export($vendorKey, $pem);
+        $this->vendorKey = $vendorKey;
         $pub = openssl_pkey_get_details($vendorKey)['key'];
         $_ENV['NEXUS_UPDATE_PUBKEY'] = $_SERVER['NEXUS_UPDATE_PUBKEY'] = $pub;
         putenv('NEXUS_UPDATE_PUBKEY='.$pub);
@@ -58,6 +61,34 @@ final class VendorFeedsTest extends ApiTestCase
         file_put_contents($this->feedDir.'/vulnerabilities.json', file_get_contents($this->feedDir.'/vulnerabilities.json').' ');
 
         self::assertSame('vulnerability.feed_signature', static::getContainer()->get(FeedSync::class)->sync()['code']);
+    }
+
+    /** Two records that resolve to the same CVE must not collide on one primary key in one flush; the newer one wins. */
+    public function testRecordsOfOneCveAreMergedBeforeTheFlush(): void
+    {
+        $record = static fn (string $id, array $aliases, string $modified): array => [
+            'id' => $id, 'aliases' => $aliases, 'summary' => $id, 'details' => '', 'published' => '2026-01-01T00:00:00Z', 'modified' => $modified,
+            'severity' => [], 'affected' => [], 'references' => [],
+        ];
+        $feed = json_encode([
+            'schema' => 'opennexus-vulnerability-feed/1', 'generatedAt' => gmdate('Y-m-d\TH:i:s\Z'),
+            'vulnerabilities' => [
+                $record('DSA-1-1', ['CVE-2026-0001'], '2026-02-01T00:00:00Z'),
+                $record('CVE-2026-0001', [], '2026-03-01T00:00:00Z'),
+                $record('GHSA-xxxx-yyyy', ['not-a-cve', 'CVE-2026-0001', 'CVE-2026-0002'], '2026-01-15T00:00:00Z'),
+            ],
+            'kev' => [], 'epss' => [],
+        ]);
+        openssl_sign($feed, $signature, $this->vendorKey, 0);
+        file_put_contents($this->feedDir.'/vulnerabilities.json', $feed);
+        file_put_contents($this->feedDir.'/vulnerabilities.json.sig', base64_encode($signature));
+
+        $result = static::getContainer()->get(FeedSync::class)->sync();
+
+        self::assertSame(['entries' => 1, 'changed' => 1, 'ok' => true, 'code' => null], $result);
+        self::assertSame('CVE-2026-0001', FeedSync::primaryId('GHSA-xxxx-yyyy', ['x', 'CVE-2026-0001', 'CVE-2026-0002']));
+        self::assertSame('CVE-2026-0003', FeedSync::primaryId('CVE-2026-0003', ['CVE-2026-0001']));
+        self::assertSame('GHSA-aaaa', FeedSync::primaryId('GHSA-aaaa', ['CVE-2026-1 ; drop', 'cve-2026-1']));
     }
 
     /** @param list<string> $command */

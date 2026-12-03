@@ -41,15 +41,30 @@ Repository → *Settings → Secrets and variables → Actions → New repositor
 |---|---|
 | `OPENNEXUS_RELEASE_SIGNING_KEY` | der **ganze Inhalt** der Datei `release-key` (mit den `-----BEGIN/END-----`-Zeilen) |
 | `NEXUS_STORE_SIGNING_KEY` | der ganze Inhalt von `store-key.pem` |
-| `OPENNEXUS_UPDATE_FEED_SIGNING_KEY` | der ganze Inhalt von `update-feed-key.pem` |
+| `OPENNEXUS_UPDATE_FEED_SIGNING_KEY` | der ganze Inhalt von `update-feed-key.pem` (nur `feeds.yml` liest ihn) |
 
-Fehlt `OPENNEXUS_UPDATE_FEED_SIGNING_KEY`, bricht `release.yml` mit einer klaren Meldung ab (ohne ihn gäbe es kein `update-feed-pubkey.pem` und keine Feeds). Der Workflow schreibt sie in eine 0700-Temp-Datei, baut, und löscht sie wieder; sie erscheinen nie im Log (GitHub maskiert Secrets).
+Dazu eine **Variable** (kein Secret; *Settings → Secrets and variables → Actions → Variables*): `OPENNEXUS_UPDATE_FEED_PUBKEY` = der öffentliche Teil des Feed-Schlüssels (`openssl pkey -in update-feed-key.pem -pubout`). `release-init.sh` setzt sie per `gh variable set` (wiederholbar, überschreibt). Der Release-Lauf bekommt den **privaten** Feed-Schlüssel nie, nur diesen öffentlichen Teil; er wird `update-feed-pubkey.pem` im Release.
+
+Fehlt ein Secret oder die Variable, bricht der Signier-Job mit einer klaren Meldung ab. Der Workflow schreibt die Schlüssel in eine 0700-Temp-Datei und löscht sie auf jedem Ausgang wieder; sie erscheinen nie im Log (GitHub maskiert Secrets).
+
+### Aufbau von `release.yml` und das Environment `release`
+
+`release.yml` trennt Bauen und Signieren, damit kein Schlüssel in der Nähe von Fremdcode (npm, composer, `go build`, `make`) liegt:
+
+1. **`build`** (ohne jedes Geheimnis, `contents: read`): Tests, UI, `scripts/build-release.sh --unsigned`; das ungesignte `dist/` geht als Artefakt an den nächsten Job.
+2. **`sign`** (`environment: release`, `contents: read`): lädt das Artefakt und führt nur `scripts/build-release.sh --sign-only` aus (openssl, ssh-keygen, sha256sum; kein npm, composer, go, make). Dort liegen die zwei Signaturschlüssel. Geprüft wird vor dem Signieren, dass `install.sh` dem Commit entspricht und das Panel aus demselben Commit stammt.
+3. **`publish`** (ohne Geheimnisse, `contents: write`): hängt das signierte `dist/` ans GitHub-Release.
+4. **`feeds`**: ruft `feeds.yml` direkt danach auf (damit `stable.json` am neuen Release nur Minuten fehlt; Ereignisse des `GITHUB_TOKEN` lösen keine Workflows aus, ein `workflow_call` schon).
+
+`workflow_dispatch` gibt es bei `release.yml` nicht mehr: ein Release entsteht nur durch einen `v*`-Tag. Alle fremden Actions sind auf einen vollen Commit-SHA festgelegt (Kommentar `# vX`); Aktualisierung bewusst und von Hand.
+
+**Environment `release` (optional, empfohlen):** Der Job `sign` läuft im GitHub-Environment `release`; GitHub legt es beim ersten Lauf automatisch an. Der Workflow läuft auch ohne weitere Einstellung. Als Besitzer unter *Settings → Environments → release* zusätzlich: **Required reviewers** (jeder Signierlauf braucht dann eine Freigabe), **Deployment branches and tags** auf `v*` begrenzen, und die zwei Signatur-Secrets lieber als *Environment secrets* dort ablegen statt als Repository-Secrets. Dazu eine Tag-Regel (*Settings → Rules → Rulesets*), die `v*`-Tags nur Berechtigten erlaubt: wer ein Tag setzen kann, löst ein Release aus.
 
 ## 4. Release bauen
 
-**Mit GitHub Actions** (empfohlen): `git tag v1.2.0 && git push origin v1.2.0`. `.github/workflows/release.yml` führt die Go-Tests, baut UI und Panel und ruft `scripts/build-release.sh` auf; `dist/*` wird dem GitHub-Release angehängt. Danach funktioniert `https://github.com/<org>/<repo>/releases/latest/download/install.sh`.
+**Mit GitHub Actions** (empfohlen): `git tag v1.2.0 && git push origin v1.2.0`. `.github/workflows/release.yml` baut ohne Geheimnisse (Go-Tests, UI, Panel), signiert in einem eigenen Job und hängt `dist/*` dem GitHub-Release an (Aufbau oben). Danach funktioniert `https://github.com/<org>/<repo>/releases/latest/download/install.sh`.
 
-**Von Hand** (Build-Maschine mit Go, PHP 8.4 + composer, Node 20, einigen GB RAM):
+**Von Hand** (ein Schritt mit allen Schlüsseln; `--unsigned` und `--sign-only` trennen Bauen und Signieren wie in CI; Build-Maschine mit Go, PHP 8.4 + composer, Node 20, einigen GB RAM):
 
 ```bash
 OPENNEXUS_RELEASE_SIGNING_KEY=$PWD/release-key NEXUS_STORE_SIGNING_KEY=$PWD/store-key.pem \
@@ -57,7 +72,7 @@ OPENNEXUS_RELEASE_SIGNING_KEY=$PWD/release-key NEXUS_STORE_SIGNING_KEY=$PWD/stor
 ls dist/
 ```
 
-`dist/` (mit `OPENNEXUS_UPDATE_FEED_SIGNING_KEY` zusätzlich `update-feed-pubkey.pem`): `install.sh`, `install.sh.sha256`, `opennexus-host-<v>-linux-{amd64,arm64}.tar.gz`, `opennexus-panel-<v>.tar.gz` (+ `.entry.json`, `.entry.json.sig`), `store-pubkey.pem`, `VERSION`, `SHA256SUMS`, `SHA256SUMS.sig`. Das Skript prüft am Ende selbst Signatur und Summen.
+`dist/` (mit `OPENNEXUS_UPDATE_FEED_PUBKEY_FILE=<pem>` oder `OPENNEXUS_UPDATE_FEED_SIGNING_KEY` zusätzlich `update-feed-pubkey.pem`): `install.sh`, `install.sh.sha256`, `opennexus-host-<v>-linux-{amd64,arm64}.tar.gz`, `opennexus-panel-<v>.tar.gz` (+ `.entry.json`, `.entry.json.sig`), `store-pubkey.pem`, `VERSION`, `SHA256SUMS`, `SHA256SUMS.sig`. Das Skript prüft am Ende selbst Signatur und Summen.
 
 ## 5. Prüfen wie ein Anwender
 
@@ -79,5 +94,5 @@ Ausgabe `Good "opennexus-release" signature …` = echt. (Änderungen an `SHA256
 
 - **Release-Text und Sicherheitsmarke:** `git tag -a v1.2.0` mit deutschem Text; optional eine Zeile `---en---` und der englische Text; `[security]` markiert ein Sicherheitsupdate (Panels spielen es im Wartungsfenster automatisch ein).
 - **Eigene Adresse:** Panels lesen `NEXUS_UPDATE_FEED=https://github.com/<org>/<repo>/releases/latest/download`; `install.sh` trägt es ein (`OPENNEXUS_UPDATE_FEED=https://…` im Aufruf für eine andere Quelle).
-- **Bestehende Installation:** den Feed-Schlüssel anlegen (`bash scripts/release-init.sh <org>/<repo>` ergänzt nur das Fehlende), ein neues Release taggen (es bringt `update-feed-pubkey.pem` mit), dann auf dem Host `install.sh` erneut ausführen: fehlende Zeilen in `panel.env` werden ergänzt, php-fpm und Worker neu gestartet.
+- **Bestehende Installation:** den Feed-Schlüssel anlegen (`bash scripts/release-init.sh <org>/<repo>` ergänzt nur das Fehlende), ein neues Release taggen (es bringt `update-feed-pubkey.pem` mit), dann auf dem Host `install.sh` erneut ausführen: fehlende Zeilen in `panel.env` werden ergänzt, `update.pub` wird aus dem verifizierten Release erneuert (so erreicht ein **rotierter Feed-Schlüssel** die Hosts), php-fpm und Worker starten nur bei einer Änderung neu.
 - **Prüfen:** `curl -fsSL <feed>/stable.json | jq .generatedAt`; im Panel verschwinden die Meldungen „Update-Feed ungültig“ und „Schwachstellen-Quelle nicht abgleichbar“ nach der nächsten Prüfung (stündlich, oder *Updates → Jetzt prüfen*).

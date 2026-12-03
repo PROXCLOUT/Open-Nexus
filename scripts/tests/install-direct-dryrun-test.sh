@@ -46,7 +46,7 @@ expect_out "ensure-env (Trockenlauf)"          'fehlende Zeilen NEXUS_UPDATE_FEE
 expect_fail "ensure-env braucht beide Angaben" bash "$IP" ensure-env --dry-run --update-feed https://feeds.example.org/x
 expect_fail "ensure-env lehnt http ab"         bash "$IP" ensure-env --dry-run --update-feed http://feeds.example.org/x --update-pubkey "$PEM"
 rm -f "$PEM"
-for pat in "grep -q '\^NEXUS_UPDATE_FEED=' <<<" "grep -q '\^NEXUS_UPDATE_PUBKEY=' <<<" 'ensure-env "\$\{FEED_ARGS\[@\]\}"'; do
+for pat in 'env_has NEXUS_UPDATE_FEED' 'env_has NEXUS_UPDATE_PUBKEY' 'ensure-env "\$\{FEED_ARGS\[@\]\}"'; do
   if grep -qE -- "$pat" "$IP" "$INST"; then ok "nur fehlende Zeilen / Update-Aufruf: $pat"; else fail "Muster fehlt: $pat"; fi
 done
 a="$(grep -n 'ensure-env "${FEED_ARGS' "$INST" | cut -d: -f1)"; u="$(grep -n 'run bash "$SC/update-panel.sh"' "$INST" | cut -d: -f1)"
