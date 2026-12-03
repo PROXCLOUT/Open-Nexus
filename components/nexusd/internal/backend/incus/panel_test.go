@@ -35,9 +35,21 @@ func TestPlatformPanelProvisioning(t *testing.T) {
 	if nic["ipv4.address"] != "10.77.0.7" || nic["security.port_isolation"] != nil {
 		t.Errorf("fixed address and no port isolation: %v", nic)
 	}
-	sock := devs["nexusd"].(map[string]any)
-	if sock["type"] != "proxy" || sock["bind"] != "instance" || sock["listen"] != "unix:/run/nexusd/nexusd.sock" || sock["connect"] != "unix:/run/nexusd/nexusd.sock" || sock["uid"] != "2000" || sock["mode"] != "0660" {
+	// the socket device is NOT part of the creation: its directory exists only after the provisioning (real VPS 2026-12-03:
+	// the proxy could not listen in /run/nexusd and the cell did not start); it is added last, in the persistent home
+	if _, ok := devs["nexusd"]; ok {
+		t.Errorf("the nexusd socket must not be created with the cell: %v", devs["nexusd"])
+	}
+	last := m.puts[len(m.puts)-1]["devices"].(map[string]any)
+	sock, _ := last["nexusd"].(map[string]any)
+	if sock["type"] != "proxy" || sock["bind"] != "instance" || sock["listen"] != "unix:/var/lib/opennexus-panel/nexusd.sock" || sock["connect"] != "unix:/run/nexusd/nexusd.sock" || sock["uid"] != "2000" || sock["mode"] != "0660" {
 		t.Errorf("nexusd socket proxy: %v", sock)
+	}
+	if cfg := string(m.files["p-panel\x00"+panelTmpfilesCfg]); !strings.Contains(cfg, "L+ /run/nexusd/nexusd.sock - - - - /var/lib/opennexus-panel/nexusd.sock") {
+		t.Errorf("the control plane's socket path must link to the device: %q", cfg)
+	}
+	if !strings.Contains(strings.Join(flatten(m.execs), " "), "/usr/bin/touch "+panelReadyMk) {
+		t.Errorf("the socket comes after the provisioning: %v", m.execLog())
 	}
 	if rel := devs["relay"].(map[string]any); rel["listen"] != "tcp:127.0.0.1:7720" || rel["connect"] != "tcp:127.0.0.1:7720" || rel["bind"] != "instance" {
 		t.Errorf("relay proxy: %v", rel)
@@ -88,5 +100,34 @@ func TestPlatformPanelNeedsSocketAndKeys(t *testing.T) {
 	}
 	if len(m.posts) != 0 {
 		t.Errorf("no cell may be created: %v", m.posts)
+	}
+}
+
+// A p-panel created by an older nexusd has its socket device at /run/nexusd/nexusd.sock and cannot start: ensure replaces
+// the device with the one in the persistent home before it starts the cell (the stopped p-panel of the first real VPS).
+func TestPlatformPanelMovesAnOldSocketDevice(t *testing.T) {
+	m, b, ctx := sshMockBackend(t)
+	b.Listen = []string{"unix:/run/nexusd/nexusd.sock"}
+	b.PanelKeysDir = t.TempDir()
+	if _, err := b.PlatformCellEnsure(ctx, panelArgs); err != nil {
+		t.Fatal(err)
+	}
+	in := m.instances["p-panel"]
+	old := map[string]string{"type": "proxy", "bind": "instance", "listen": "unix:/run/nexusd/nexusd.sock", "connect": "unix:/run/nexusd/nexusd.sock"}
+	in["expanded_devices"].(map[string]any)["nexusd"] = old
+	in["devices"].(map[string]any)["nexusd"] = map[string]any{"type": "proxy", "bind": "instance", "listen": "unix:/run/nexusd/nexusd.sock", "connect": "unix:/run/nexusd/nexusd.sock"}
+	in["status"] = "Stopped"
+	m.startFails = func(in map[string]any) string {
+		if d, ok := in["devices"].(map[string]any)["nexusd"].(map[string]any); ok && d["listen"] == "unix:/run/nexusd/nexusd.sock" {
+			return "Error occurred when starting proxy device: listen unix /run/nexusd/nexusd.sock: bind: no such file or directory"
+		}
+		return ""
+	}
+	res, err := b.PlatformCellEnsure(ctx, panelArgs)
+	if err != nil || !res.Changed {
+		t.Fatalf("%+v %v", res, err)
+	}
+	if got := in["expanded_devices"].(map[string]any)["nexusd"].(map[string]string)["listen"]; got != "unix:"+panelNexusdSock {
+		t.Errorf("socket device not moved: %s", got)
 	}
 }

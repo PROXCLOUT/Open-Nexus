@@ -24,12 +24,19 @@ import (
 // UNTESTED on a real host (auf echtem Host ungetestet): the steps are checked against the Incus mock.
 
 const (
-	panelName       = "p-panel"
-	panelUID        = 2000 // the user nexus-cp in the cell; the owner of the keys on the host
-	panelKeysDir    = "/etc/opennexus-cp"
-	panelNexusdSock = "/run/nexusd/nexusd.sock"
-	panelRelayPort  = 7720
-	panelReadyMk    = "/var/lib/opennexus-panel/ready"
+	panelName    = "p-panel"
+	panelUID     = 2000 // the user nexus-cp in the cell; the owner of the keys on the host
+	panelKeysDir = "/etc/opennexus-cp"
+	// in the persistent home of nexus-cp, not under /run: Incus starts the proxy before systemd in the cell, and /run/nexusd
+	// does not exist then (first real VPS, 2026-12-03: "listen unix /run/nexusd/nexusd.sock: bind: no such file or directory")
+	panelNexusdSock = "/var/lib/opennexus-panel/nexusd.sock"
+	panelSockDev    = "nexusd"
+	// the control plane keeps NEXUSD_URL=unix:///run/nexusd/nexusd.sock (the relay on the host gets that address, where it
+	// is the real socket); in the cell it is a link to panelNexusdSock, re-created at every boot by systemd-tmpfiles
+	panelSockLink    = "/run/nexusd/nexusd.sock"
+	panelTmpfilesCfg = "/etc/tmpfiles.d/opennexus-nexusd.conf"
+	panelRelayPort   = 7720
+	panelReadyMk     = "/var/lib/opennexus-panel/ready"
 )
 
 // panelLimits are the defaults of p-panel: PHP-FPM, the Messenger worker and PostgreSQL share it.
@@ -79,25 +86,55 @@ func (b *Backend) panelDevices() (map[string]map[string]string, error) {
 	}, nil
 }
 
-// provisionPanel installs the packages, the user and the directories once (marker file) and re-creates missing devices.
-// It reports whether it changed anything.
+// panelCreateDevices are the devices p-panel is created with: all but the nexusd socket, whose directory exists only after
+// the provisioning (an Incus proxy cannot listen in a missing directory, and a failing device stops the start).
+func (b *Backend) panelCreateDevices() (map[string]map[string]string, error) {
+	devs, err := b.panelDevices()
+	if err != nil {
+		return nil, err
+	}
+	delete(devs, panelSockDev)
+	return devs, nil
+}
+
+// dropStalePanelSocket removes a nexusd socket device that listens somewhere else than panelNexusdSock (p-panel created by
+// an older nexusd with /run/nexusd/nexusd.sock): it would stop the cell from starting. provisionPanel adds the right one.
+func (b *Backend) dropStalePanelSocket(ctx context.Context, in instance) (bool, error) {
+	d, ok := in.ExpandedDevices[panelSockDev]
+	if !ok || d["listen"] == "unix:"+panelNexusdSock {
+		return false, nil
+	}
+	return true, b.setDevice(ctx, panelName, panelSockDev, nil)
+}
+
+// provisionPanel installs the packages, the user and the directories once (marker file) and re-creates missing devices;
+// the nexusd socket comes last, when its directory exists. It reports whether it changed anything.
 func (b *Backend) provisionPanel(ctx context.Context, in instance) (bool, error) {
 	changed := false
 	devs, err := b.panelDevices()
 	if err != nil {
 		return false, err
 	}
-	for k, d := range devs {
-		if _, ok := in.ExpandedDevices[k]; ok {
-			continue
+	addMissing := func(socket bool) error {
+		for k, d := range devs {
+			if (k == panelSockDev) != socket {
+				continue
+			}
+			if cur, ok := in.ExpandedDevices[k]; ok && (k != panelSockDev || cur["listen"] == d["listen"]) {
+				continue
+			}
+			if err := b.setDevice(ctx, panelName, k, d); err != nil {
+				return err
+			}
+			changed = true
 		}
-		if err := b.setDevice(ctx, panelName, k, d); err != nil {
-			return false, err
-		}
-		changed = true
+		return nil
+	}
+	if err := addMissing(false); err != nil {
+		return false, err
 	}
 	if r, err := b.exec(ctx, panelName, []string{"/usr/bin/test", "-f", panelReadyMk}, execOpts{}); err == nil && r.Code == 0 {
-		return changed, nil
+		return changed, addMissing(true)
 	}
 	if err := b.waitNetwork(ctx, panelName); err != nil {
 		return false, err
@@ -122,11 +159,22 @@ func (b *Backend) provisionPanel(ctx context.Context, in instance) (bool, error)
 		{"/usr/bin/chown", "-R", "nexus-cp:nexus-cp", "/var/lib/opennexus-panel"},
 		{"/usr/bin/chown", "root:nexus-cp", "/etc/opennexus-panel"},
 		{"/usr/bin/chmod", "0750", "/etc/opennexus-panel"},
+	} {
+		if _, err := b.run(ctx, panelName, argv, execOpts{}); err != nil {
+			return false, err
+		}
+	}
+	link := fmt.Sprintf("d /run/nexusd 0755 root root -\nL+ %s - - - - %s\n", panelSockLink, panelNexusdSock)
+	if err := b.putFile(ctx, panelName, panelTmpfilesCfg, []byte(link), "0644", 0, 0); err != nil {
+		return false, err
+	}
+	for _, argv := range [][]string{
+		{"/usr/bin/systemd-tmpfiles", "--create", panelTmpfilesCfg},
 		{"/usr/bin/touch", panelReadyMk},
 	} {
 		if _, err := b.run(ctx, panelName, argv, execOpts{}); err != nil {
 			return false, err
 		}
 	}
-	return true, nil
+	return true, addMissing(true)
 }

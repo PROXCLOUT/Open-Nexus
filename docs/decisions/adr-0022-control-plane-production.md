@@ -24,7 +24,7 @@ Eine neue Plattformrolle `panel` (`platform.cell.ensure {role: "panel"}`, Zelle 
 
 | Gerät | Art | Zweck |
 |---|---|---|
-| `nexusd` | Proxy, lauscht **in der Zelle** auf `/run/nexusd/nexusd.sock` (Besitzer `nexus-cp`, 0660), verbindet mit dem Unix-Socket von nexusd auf dem Host | die Control Plane erreicht nexusd mit `NEXUSD_URL=unix:///run/nexusd/nexusd.sock`; nexusd braucht `--listen unix:…` (Pflicht, sonst klare Fehlermeldung) |
+| `nexusd` | Proxy, lauscht **in der Zelle** auf `/var/lib/opennexus-panel/nexusd.sock` (Besitzer `nexus-cp`, 0660; erst nach der Einrichtung angelegt, weil Incus das Gerät vor systemd startet und `/run/nexusd` dann fehlt), verbindet mit dem Unix-Socket von nexusd auf dem Host. `/run/nexusd/nexusd.sock` in der Zelle ist eine Verknüpfung dorthin (systemd-tmpfiles, bei jedem Start) | die Control Plane erreicht nexusd mit `NEXUSD_URL=unix:///run/nexusd/nexusd.sock`; nexusd braucht `--listen unix:…` (Pflicht, sonst klare Fehlermeldung) |
 | `relay` | Proxy `127.0.0.1:7720` (Zelle) zu `127.0.0.1:7720` (Host) | Terminal und binäre Datei-Übertragung über `nexus-relay`, das nur auf Loopback des Hosts lauscht |
 | `cpkeys` | Platte, `/etc/opennexus-cp` des Hosts, **nur lesend**, idmapped (`shift`) | Schlüssel der Control Plane (`nexusd-client.key`, `audit.key`, `update.pub`), auf dem Host Besitzer uid 2000 = `nexus-cp` in der Zelle, Modus 0400/0600 |
 

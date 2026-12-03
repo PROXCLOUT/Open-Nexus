@@ -104,7 +104,7 @@ func (b *Backend) PlatformCellEnsure(ctx context.Context, a ops.PlatformCellEnsu
 		}
 		var devs map[string]map[string]string
 		if a.Role == "panel" {
-			if devs, err = b.panelDevices(); err != nil {
+			if devs, err = b.panelCreateDevices(); err != nil {
 				return ops.PlatformCell{}, err
 			}
 		}
@@ -124,6 +124,15 @@ func (b *Backend) PlatformCellEnsure(ctx context.Context, a ops.PlatformCellEnsu
 	if !created && changed {
 		if err := b.patchConfig(ctx, name, map[string]string{keyPlatVersion: a.Version, keyPlatDigest: a.Image.Digest}); err != nil {
 			return ops.PlatformCell{}, err
+		}
+	}
+	if a.Role == "panel" && !created {
+		dropped, err := b.dropStalePanelSocket(ctx, in)
+		if err != nil {
+			return ops.PlatformCell{}, err
+		}
+		if dropped {
+			delete(in.ExpandedDevices, panelSockDev) // provisionPanel adds the device at the new path
 		}
 	}
 	if in.Status != "Running" {

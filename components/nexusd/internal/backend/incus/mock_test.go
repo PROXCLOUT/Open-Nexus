@@ -47,6 +47,7 @@ type mockIncus struct {
 	outputs    map[string]string
 	nextOp     int
 	puts       []map[string]any
+	startFails func(in map[string]any) string // optional: the error of a start (e.g. a proxy device that cannot listen)
 	opm        map[string]any
 	states     map[string]map[string]any // GET .../state per instance (metrics)
 	poolRes    map[string]any            // GET /1.0/storage-pools/<pool>/resources
@@ -253,6 +254,17 @@ func (m *mockIncus) instancePath(w http.ResponseWriter, r *http.Request, rest st
 		}
 		in["config"] = cfg
 		in["devices"] = body["devices"]
+		if devs, ok := body["devices"].(map[string]any); ok { // no profile devices in the mock: expanded = own devices
+			exp := map[string]any{}
+			for k, v := range devs {
+				e := map[string]string{}
+				for kk, vv := range v.(map[string]any) {
+					e[kk] = fmt.Sprint(vv)
+				}
+				exp[k] = e
+			}
+			in["expanded_devices"] = exp
+		}
 		m.puts = append(m.puts, body)
 		m.async(w, nil)
 	case sub == "" && r.Method == "DELETE":
@@ -269,6 +281,12 @@ func (m *mockIncus) instancePath(w http.ResponseWriter, r *http.Request, rest st
 		json.NewDecoder(r.Body).Decode(&body)
 		switch body["action"] {
 		case "start", "unfreeze":
+			if m.startFails != nil {
+				if err := m.startFails(in); err != "" { // like Incus: a device that cannot start keeps the cell stopped
+					http.Error(w, err, http.StatusInternalServerError)
+					return
+				}
+			}
 			in["status"] = "Running"
 		case "freeze":
 			in["status"] = "Frozen"
