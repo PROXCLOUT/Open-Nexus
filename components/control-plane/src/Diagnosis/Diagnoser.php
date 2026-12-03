@@ -134,7 +134,7 @@ final class Diagnoser
     public static function logEvidence(array $lines, int $max = 5): array
     {
         return array_map(
-            static fn (array $l) => ['source' => 'service:logs', 'time' => (string) ($l['time'] ?? ''), 'text' => mb_substr((string) ($l['text'] ?? ''), 0, 300)],
+            static fn (array $l) => ['source' => 'service:logs', 'time' => (string) ($l['time'] ?? ''), 'text' => mb_substr(\App\Service\SetupKeys::mask((string) ($l['text'] ?? '')), 0, 300)],
             array_slice($lines, -$max),
         );
     }

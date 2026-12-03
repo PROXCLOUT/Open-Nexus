@@ -16,7 +16,7 @@ final class LogScrubber
 
     public static function scrub(string $text, bool $maskIps): string
     {
-        $text = Redactor::scrub($text);
+        $text = \App\Service\SetupKeys::mask(Redactor::scrub($text)); // one-time setup keys never reach the assistant
         $text = (string) preg_replace('/\b((?:password|passwd|pwd|secret|token|api[_-]?key|apikey|authorization|cookie|private[_-]?key|access[_-]?key)["\']?\s*[:=]\s*["\']?)[^\s"\',;&]+/i', '$1'.Redactor::MASK, $text);
         $text = (string) preg_replace('/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/', '[email]', $text);
         $text = (string) preg_replace('/\b[0-9a-fA-F]{32,}\b/', Redactor::MASK, $text);

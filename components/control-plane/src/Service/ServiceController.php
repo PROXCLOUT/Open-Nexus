@@ -295,8 +295,14 @@ final class ServiceController extends ApiController
         }
 
         $result = $this->cells->call($service, 'workload.logs', $args);
+        $items = $result['lines'] ?? [];
+        if (!$this->access->can('service.manage', $service)) {
+            // one-time setup keys of installed programs (Lodestone: "First time setup key") let whoever reads them first claim the
+            // owner account: only roles that may manage the service see them (security review 2026-12-03, M1)
+            $items = array_map(static fn ($l) => is_array($l) && is_string($l['text'] ?? null) ? ['text' => SetupKeys::mask($l['text'])] + $l : $l, $items);
+        }
 
-        return $this->json(['items' => $result['lines'] ?? [], 'truncated' => count($result['lines'] ?? []) >= $lines]);
+        return $this->json(['items' => $items, 'truncated' => count($result['lines'] ?? []) >= $lines]);
     }
 
     #[Op('GET', '/services/{serviceId}/env', 'listServiceEnv', 'service.env.read')]
