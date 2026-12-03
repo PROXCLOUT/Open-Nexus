@@ -1028,6 +1028,7 @@
   "servers.token_valid_hint": "Después el token caduca y ya no se puede usar.",
   "servers.unhealthy": "Comprobaciones fallidas",
   "service.exists": "Ya existe un servicio con este nombre.",
+  "service.resources_insufficient": "Esta entrada necesita {need} MB de memoria y el entorno solo tiene {have} MB. Aumenta el límite o elige un plan mayor.",
   "service.kind_invalid": "Esta acción no corresponde a este tipo de servicio.",
   "service.not_found": "Servicio no encontrado.",
   "service.no_workload": "Este servicio de una plantilla local no tiene contenedor (solo un script de instalación). Iniciar, detener y reiniciar no se aplican; archivos y terminal abren el directorio del proyecto.",

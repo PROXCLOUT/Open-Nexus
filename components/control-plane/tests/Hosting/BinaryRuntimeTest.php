@@ -67,6 +67,8 @@ final class BinaryRuntimeTest extends HostingTestCase
         yield 'path without archive' => [['entrypoint' => 'bin/x']];
         yield 'NUL in args' => [['args' => ["a\0b"]]];
         yield 'newline in args' => [['args' => ["a\nb"]]];
+        yield 'escape in args' => [['args' => ["a\x1bb"]]];
+        yield 'DEL in args' => [['args' => ["a\x7fb"]]];
         yield 'args not a list of texts' => [['args' => [['x']]]];
         yield 'too many args' => [['args' => array_fill(0, 65, 'a')]];
         yield 'long arg' => [['args' => [str_repeat('a', 513)]]];
@@ -105,7 +107,7 @@ final class BinaryRuntimeTest extends HostingTestCase
     }
 
     /** @return array<string, mixed> the published store template of source binary */
-    private function storeItem(): array
+    private function storeItem(array $extra = []): array
     {
         $item = $this->api('POST', '/system/store/items', $this->operator, [
             'slug' => 'lodestone', 'name' => 'Lodestone Host', 'kind' => 'template', 'category' => 'other', 'visibility' => ['mode' => 'all', 'planIds' => []],
@@ -113,7 +115,7 @@ final class BinaryRuntimeTest extends HostingTestCase
             'source' => ['type' => 'binary', 'url' => 'https://github.com/Lodestone-Team/lodestone/releases/download/v0.5.1/lodestone_core', 'sha256' => self::SUM, 'entrypoint' => 'lodestone', 'args' => [], 'port' => 16662, 'healthPath' => '/', 'tls' => true],
             'inputs' => [['key' => 'LODESTONE_TOKEN', 'type' => 'password', 'label' => 'Token', 'required' => true], ['key' => 'MODE', 'type' => 'text', 'label' => 'Modus', 'required' => false, 'default' => 'prod']],
             'scripts' => [],
-        ]);
+        ] + $extra);
         self::assertSame(201, $this->statusCode(), json_encode($item));
         $this->api('POST', "/system/store/items/{$item['id']}/publish", $this->operator, ['confirm' => true]);
         self::assertSame(202, $this->statusCode());
@@ -141,6 +143,19 @@ final class BinaryRuntimeTest extends HostingTestCase
         $this->api('POST', '/services/'.$job['resource']['id'].'/restart', $this->owner);
         self::assertSame(202, $this->statusCode());
         self::assertSame(1, $this->nexusd->count('workload.restart'));
+    }
+
+    public function testTemplateNeedingMoreMemoryThanTheCellHasIsRefusedBeforeAnythingIsCreated(): void
+    {
+        $this->storeItem(['resources' => ['memoryMB' => 4096, 'diskGB' => 0, 'cpu' => 0]]); // Lodestone declares 4096 MB, the cell of the test plan has 1024
+        $problem = $this->api('POST', "/environments/{$this->environment->getId()}/services", $this->owner, [
+            'name' => 'lodestone', 'kind' => 'catalog', 'confirm' => true, 'catalog' => ['catalogId' => 'local.lodestone', 'inputs' => ['LODESTONE_TOKEN' => 'tok-SECRET-1']],
+        ]);
+        self::assertSame(409, $this->statusCode(), json_encode($problem));
+        self::assertSame('service.resources_insufficient', $problem['code'] ?? $problem['type'] ?? null);
+        self::assertSame(['memoryMB', 4096, 1024], [$problem['params']['resource'] ?? null, $problem['params']['need'] ?? null, $problem['params']['have'] ?? null]);
+        self::assertSame([], $this->nexusd->callsOf('workload.deploy'), 'nothing is created');
+        self::assertNull($this->em->getRepository(Service::class)->findOneBy(['name' => 'lodestone']));
     }
 
     public function testStoreEntryOfSourceBinaryIsValidatedWhenSaved(): void

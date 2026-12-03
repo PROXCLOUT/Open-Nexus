@@ -52,6 +52,7 @@
 "limit.exceeded": "La limite {limit} est atteinte (au maximum {max})."
 "service.not_found": "Service introuvable."
 "service.exists": "Un service portant ce nom existe déjà."
+"service.resources_insufficient": "Cette entrée nécessite {need} Mo de mémoire, l'environnement n'en a que {have} Mo. Augmentez la limite ou choisissez une offre plus grande."
 "service.kind_invalid": "Cette action ne correspond pas au type du service."
 "service.not_running": "Le service n'est pas en cours d'exécution."
 "catalog.not_found": "Élément du catalogue introuvable."

@@ -48,7 +48,7 @@ final class BinarySpec
 
         $args = [];
         foreach ($b->optionalList('args', 0, self::MAX_ARGS) ?? [] as $arg) {
-            is_string($arg) && strlen($arg) <= self::MAX_ARG_LENGTH && preg_match('/[\x00\r\n]/', $arg) !== 1 || throw ProblemException::invalid($field.'.args', 'list of texts without NUL or line breaks, up to '.self::MAX_ARG_LENGTH.' characters');
+            is_string($arg) && strlen($arg) <= self::MAX_ARG_LENGTH && preg_match('/[\x00-\x1f\x7f]/', $arg) !== 1 || throw ProblemException::invalid($field.'.args', 'list of texts without control characters, up to '.self::MAX_ARG_LENGTH.' characters');
             $args[] = $arg;
         }
 

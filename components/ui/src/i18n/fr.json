@@ -1028,6 +1028,7 @@
   "servers.token_valid_hint": "Ensuite le jeton expire et ne peut plus être utilisé.",
   "servers.unhealthy": "Vérifications en échec",
   "service.exists": "Un service portant ce nom existe déjà.",
+  "service.resources_insufficient": "Cette entrée nécessite {need} Mo de mémoire, l'environnement n'en a que {have} Mo. Augmentez la limite ou choisissez une offre plus grande.",
   "service.kind_invalid": "Cette action ne convient pas à ce type de service.",
   "service.not_found": "Service introuvable.",
   "service.no_workload": "Ce service issu d’un modèle local n’a pas de conteneur (seulement un script d’installation). Démarrer, arrêter et redémarrer ne s’appliquent pas ; fichiers et terminal ouvrent le dossier du projet.",

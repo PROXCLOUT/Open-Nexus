@@ -35,6 +35,8 @@ func binaryExec(argv []string) (int, string) {
 		return 0, argv[len(argv)-1] + "\n"
 	case argv[0] == "/usr/bin/readlink":
 		return 1, "" // no previous revision
+	case argv[0] == "/usr/bin/sha256sum":
+		return 0, binSum + "  " + argv[len(argv)-1] + "\n"
 	}
 	return 0, ""
 }
@@ -59,7 +61,16 @@ func TestDeployBinaryDownloadsVerifiesAndHardensTheUnit(t *testing.T) {
 		}
 		return -1
 	}
-	dl, sum, mv, ch := idx("/usr/bin/curl"), idx("sha256sum --check"), idx("/usr/bin/mv -T"), idx("/usr/bin/chmod 0755")
+	lastIdx := func(sub string) int {
+		n := -1
+		for i, l := range log {
+			if strings.Contains(l, sub) {
+				n = i
+			}
+		}
+		return n
+	}
+	dl, sum, mv, ch := idx("/usr/bin/curl"), idx("/usr/bin/sha256sum -- "), idx("/usr/bin/mv -T"), lastIdx("/usr/bin/chmod 0755 -- ")
 	if dl < 0 || !(dl < sum && sum < mv && mv < ch) {
 		t.Fatalf("download, checksum, unpack, chmod must happen in this order: %v", log)
 	}
@@ -74,7 +85,10 @@ func TestDeployBinaryDownloadsVerifiesAndHardensTheUnit(t *testing.T) {
 	}
 	unit := string(m.files[cellA+"\x00/etc/systemd/system/"+svcA+".service"])
 	for _, want := range []string{
-		"User=project", "NoNewPrivileges=true", "ProtectSystem=strict", "PrivateTmp=true", "ProtectHome=true", "PrivateDevices=true",
+		"User=project", "After=network-online.target", "NoNewPrivileges=true", "TemporaryFileSystem=/srv/project",
+		"BindReadOnlyPaths=/srv/project/.releases/" + svcA, "BindPaths=/srv/project/data/" + svcA, "RestrictNamespaces=yes", "LockPersonality=yes",
+		"ProtectProc=invisible", "ProtectKernelLogs=true", "ProtectClock=true", "ProtectHostname=true", "SystemCallFilter=@system-service", "UMask=0077",
+		"RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK", "NoNewPrivileges=true", "ProtectSystem=strict", "PrivateTmp=true", "ProtectHome=true", "PrivateDevices=true",
 		"ReadWritePaths=/srv/project/data/" + svcA, "WorkingDirectory=/srv/project/data/" + svcA, "Environment=PORT=16662",
 		`ExecStart="/srv/project/.releases/` + svcA + `/current/lodestone" "--flag" "a \"q\" $$HOME 100%%"`,
 	} {
@@ -82,9 +96,16 @@ func TestDeployBinaryDownloadsVerifiesAndHardensTheUnit(t *testing.T) {
 			t.Errorf("unit lacks %q:\n%s", want, unit)
 		}
 	}
-	if !m.saw("/usr/bin/install -d -o project -g project -m 0750 /srv/project/data /srv/project/data/"+svcA) || !m.saw("systemctl start "+svcA+"-cand.service") {
+	if strings.Contains(unit, "MemoryDenyWriteExecute") {
+		t.Error("MemoryDenyWriteExecute must stay off (JVM programs)")
+	}
+	if !m.saw("/usr/bin/mkdir -p -- /srv/project/data /srv/project/data/"+svcA) || !m.saw("systemctl start "+svcA+"-cand.service") {
 		t.Errorf("data dir and candidate: %v", log)
 	}
+	if !m.saw("-q --globoff --fail") {
+		t.Errorf("curl needs -q and --globoff: %s", log[dl])
+	}
+	assertNoRootWriteBelowProject(t, m)
 	if got := string(m.files[cellA+"\x00"+envDir+"/"+svcA+".env"]); got != "MODE=\"x\"\n" {
 		t.Errorf("env file: %q", got)
 	}
@@ -97,7 +118,7 @@ func TestDeployBinaryStopsWhenTheSumDoesNotMatch(t *testing.T) {
 	b.healthURL = healthServer(t, &status)
 	m.exec = func(argv []string) (int, string) {
 		if argv[0] == "/usr/bin/sha256sum" {
-			return 1, ""
+			return 0, strings.Repeat("f", 64) + "  " + argv[len(argv)-1] + "\n"
 		}
 		return binaryExec(argv)
 	}
@@ -105,9 +126,14 @@ func TestDeployBinaryStopsWhenTheSumDoesNotMatch(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "SHA-256") {
 		t.Fatalf("a wrong checksum must fail the deploy: %v", err)
 	}
-	for _, sub := range []string{"/usr/bin/mv -T", "/usr/bin/tar", "/usr/bin/chmod", "systemctl start", "systemctl enable"} {
+	for _, sub := range []string{"/usr/bin/mv -T", "/usr/bin/tar", "systemctl start", "systemctl enable"} {
 		if m.saw(sub) {
 			t.Errorf("nothing may be unpacked, made executable or started after a failed check (%s): %v", sub, m.execLog())
+		}
+	}
+	for _, l := range m.execLog() {
+		if strings.Contains(l, "/usr/bin/chmod 0755") && strings.HasSuffix(l, "/lodestone") {
+			t.Errorf("the entrypoint must not be made executable after a failed check: %s", l)
 		}
 	}
 	if _, ok := m.files[cellA+"\x00/etc/systemd/system/"+svcA+".service"]; ok {
@@ -248,6 +274,9 @@ func TestBinaryValidation(t *testing.T) {
 		"path without arc": func(b *ops.BinaryDeploy) { b.Entrypoint = "a/b" },
 		"nul arg":          func(b *ops.BinaryDeploy) { b.Args = []string{"a\x00b"} },
 		"newline arg":      func(b *ops.BinaryDeploy) { b.Args = []string{"a\nb"} },
+		"escape arg":       func(b *ops.BinaryDeploy) { b.Args = []string{"a\x1bb"} },
+		"del arg":          func(b *ops.BinaryDeploy) { b.Args = []string{"a\x7fb"} },
+		"tab arg":          func(b *ops.BinaryDeploy) { b.Args = []string{"a\tb"} },
 		"long arg":         func(b *ops.BinaryDeploy) { b.Args = []string{strings.Repeat("a", ops.MaxBinaryArg+1)} },
 		"many args":        func(b *ops.BinaryDeploy) { b.Args = make([]string, ops.MaxBinaryArgs+1) },
 	}
@@ -273,5 +302,96 @@ func TestBinaryValidation(t *testing.T) {
 	a.Source = &ops.Source{Git: "https://h.example/x.git", Ref: "main"}
 	if err := a.Validate(); err == nil {
 		t.Error("runtime binary with a source must be op.invalid")
+	}
+}
+
+// assertNoRootWriteBelowProject: root (uid 0) must not create, chown or write anything below /srv/project (H1: the project user
+// can plant a symlink there, root would follow it); directory creation and the digest run as the project user.
+func assertNoRootWriteBelowProject(t *testing.T, m *mockIncus) {
+	t.Helper()
+	for i, e := range m.execs {
+		root := int(m.execOpts[i]["user"].(float64)) == 0
+		argv := e[1:]
+		if !root {
+			continue
+		}
+		for _, a := range argv {
+			if strings.HasPrefix(a, projectRoot+"/") && (strings.Contains(argv[0], "install") || strings.Contains(argv[0], "chown") || strings.Contains(argv[0], "chmod") || strings.Contains(argv[0], "mkdir")) {
+				t.Errorf("root exec touches the project tree: %v", argv)
+			}
+		}
+	}
+	for key, hdr := range m.fileHdr {
+		p := key[strings.Index(key, "\x00")+1:]
+		if strings.HasPrefix(p, projectRoot+"/") && hdr.Get("X-Incus-uid") == "0" {
+			t.Errorf("root writes %s below the project tree", p)
+		}
+	}
+	for _, sub := range []string{"/usr/bin/mkdir -p -- /srv/project/data", "/usr/bin/sha256sum -- "} {
+		found := false
+		for i, e := range m.execs {
+			if strings.Contains(strings.Join(e, " "), sub) {
+				found = true
+				if int(m.execOpts[i]["user"].(float64)) != projectUID {
+					t.Errorf("%s must run as the project user", sub)
+				}
+			}
+		}
+		if !found {
+			t.Errorf("expected %s", sub)
+		}
+	}
+}
+
+func TestDeployBinaryChecksDirectoriesAsProject(t *testing.T) {
+	m, b := newMock(t)
+	createCell(t, b, cellA)
+	status := 200
+	b.healthURL = healthServer(t, &status)
+	m.exec = func(argv []string) (int, string) {
+		if argv[0] == "/usr/bin/test" && argv[1] == "-O" && strings.HasSuffix(argv[2], "/data") {
+			return 1, "" // the planted directory is not owned by the project user
+		}
+		return binaryExec(argv)
+	}
+	if _, err := b.WorkloadDeploy(context.Background(), binaryArgs(lodestone())); err == nil {
+		t.Fatal("a data directory that fails the ownership/symlink check must fail the deploy")
+	}
+	if m.saw("systemctl enable") {
+		t.Error("nothing may be started")
+	}
+	for i, e := range m.execs {
+		if e[1] == "/usr/bin/test" && int(m.execOpts[i]["user"].(float64)) != projectUID && strings.Contains(strings.Join(e, " "), "/srv/project/data") {
+			t.Errorf("directory checks run as the project user: %v", e)
+		}
+	}
+}
+
+func TestDeployBinaryRollsBackWhenTheSwitchFailsEarly(t *testing.T) {
+	for _, failing := range []string{"daemon-reload", "enable", "restart"} {
+		m, b := newMock(t)
+		createCell(t, b, cellA)
+		status := 200
+		b.healthURL = healthServer(t, &status)
+		switched := false
+		m.exec = func(argv []string) (int, string) {
+			if argv[0] == "/usr/bin/ln" {
+				switched = true
+			}
+			if argv[0] == "/usr/bin/readlink" && argv[1] != "-f" {
+				return 0, "/srv/project/.releases/old\n"
+			}
+			if argv[0] == "/usr/bin/systemctl" && argv[1] == failing && switched && !strings.HasSuffix(argv[len(argv)-1], "-cand.service") {
+				return 1, ""
+			}
+			return binaryExec(argv)
+		}
+		res, err := b.WorkloadDeploy(context.Background(), binaryArgs(lodestone()))
+		if err != nil || res.Outcome != "rolled_back" {
+			t.Fatalf("%s failing after the switch must roll back, got %+v %v", failing, res, err)
+		}
+		if !m.saw("/usr/bin/ln -sfn /srv/project/.releases/old") {
+			t.Errorf("%s: the previous link must be restored: %v", failing, m.execLog())
+		}
 	}
 }
