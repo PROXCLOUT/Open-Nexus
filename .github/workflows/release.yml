@@ -55,9 +55,11 @@ jobs:
           set -euo pipefail
           [ -n "$OPENNEXUS_RELEASE_SIGNING_KEY_DATA" ] || { echo "Secret OPENNEXUS_RELEASE_SIGNING_KEY fehlt"; exit 1; }
           [ -n "$NEXUS_STORE_SIGNING_KEY_DATA" ] || { echo "Secret NEXUS_STORE_SIGNING_KEY fehlt"; exit 1; }
-          keys="$(mktemp -d)"; chmod 700 "$keys"; umask 077
-          printf '%s\n' "$OPENNEXUS_RELEASE_SIGNING_KEY_DATA" >"$keys/release-key"
-          printf '%s\n' "$NEXUS_STORE_SIGNING_KEY_DATA" >"$keys/store-key.pem"
+          keys="$(mktemp -d)"; chmod 700 "$keys"
+          # umask 077 only for the key files: under it the whole release was built root-only (v0.1.9)
+          ( umask 077
+            printf '%s\n' "$OPENNEXUS_RELEASE_SIGNING_KEY_DATA" >"$keys/release-key"
+            printf '%s\n' "$NEXUS_STORE_SIGNING_KEY_DATA" >"$keys/store-key.pem" )
           version="${GITHUB_REF_NAME#v}"
           OPENNEXUS_RELEASE_SIGNING_KEY="$keys/release-key" NEXUS_STORE_SIGNING_KEY="$keys/store-key.pem" \
             bash scripts/build-release.sh --version "$version" --skip-ui-build --out dist

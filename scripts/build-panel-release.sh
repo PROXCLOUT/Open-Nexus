@@ -138,7 +138,7 @@ build() {
 
   # 6. deterministic tarball
   local ts; ts="$(epoch)"
-  tar -C "$stage" --sort=name --mtime="@$ts" --owner=0 --group=0 --numeric-owner --format=gnu -cf - "$name" | gzip -n -9 >"$tarball"
+  tar -C "$stage" --sort=name --mtime="@$ts" --owner=0 --group=0 --numeric-owner --mode=u+rwX,go+rX,go-w --format=gnu -cf - "$name" | gzip -n -9 >"$tarball"
   entry "$tarball"
 }
 
@@ -191,6 +191,8 @@ verify() {
     index($0, top "/") != 1 && $0 != top "/" { bad = 1 }
     END { exit bad }' || die "tarball contains paths outside $top/"
   if [ "$(tar -tvzf "$t" | cut -c1 | grep -cv '[-dlh]' || true)" != 0 ]; then die "tarball contains special files"; fi
+  # every entry readable for the user nexus-cp (a build under umask 077 made v0.1.9 root-only: "Could not open input file: bin/console")
+  if [ "$(tar -tvzf "$t" | cut -c1-10 | grep -cv '^[-dlh]......r' || true)" != 0 ]; then die "tarball contains entries others cannot read (umask of the build?)"; fi
   echo "build-panel-release: signature, hash and contents ok ($(jq -er .version "$e"))"
 }
 

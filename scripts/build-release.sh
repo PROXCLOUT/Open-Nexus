@@ -88,7 +88,7 @@ for arch in "${arch_list[@]}"; do
   cp "$ROOT/LICENSE.md" "$stage/$top/" 2>/dev/null || true
   cp -a "$ROOT/docs/betrieb" "$stage/$top/docs/betrieb"
   echo "$VERSION" >"$stage/$top/VERSION"
-  tar -C "$stage" --sort=name --mtime="@$TS" --owner=0 --group=0 --numeric-owner --format=gnu -cf - "$top" | gzip -n -9 >"$OUT/$top.tar.gz"
+  tar -C "$stage" --sort=name --mtime="@$TS" --owner=0 --group=0 --numeric-owner --mode=u+rwX,go+rX,go-w --format=gnu -cf - "$top" | gzip -n -9 >"$OUT/$top.tar.gz"
   rm -rf "$stage"
   echo "    $top.tar.gz"
 done
