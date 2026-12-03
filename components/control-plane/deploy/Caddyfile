@@ -9,9 +9,11 @@
 	# the admin API stays on loopback of the cell (project cells cannot reach it)
 	admin localhost:2019
 	auto_https off
-	servers {
-		trusted_proxies static {$PANEL_EDGE_IP}
-	}
+	# Debian 13 ships Caddy 2.6.2: no `servers { trusted_proxies }` and no `resolve_root_symlink` (first real VPS, 2026-12-03:
+	# caddy.service did not start). Only the edge may connect (@foreign below), FPM gets the edge as REMOTE_ADDR, and Symfony
+	# believes X-Forwarded-For only from it (NEXUS_TRUSTED_PROXIES). The PHP-FPM restart at every release switch empties the
+	# opcache, so the symlinked root (current -> releases/<v>) never serves an old release.
+	# Check against that version: caddy validate --adapter caddyfile --config Caddyfile (with PANEL_EDGE_IP set)
 }
 
 (panel) {
@@ -30,7 +32,6 @@
 	handle @api {
 		root * /opt/opennexus-panel/current/components/control-plane/public
 		php_fastcgi unix//run/php/opennexus.sock {
-			resolve_root_symlink
 			# GET /metrics/live is a server-sent event stream: never buffer
 			flush_interval -1
 			# a stream may last up to NEXUS_LIVE_MAX_SECONDS
