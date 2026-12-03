@@ -408,7 +408,7 @@ type HostInfo struct {
 }
 
 // UpdateStatus is the last installer-mode update run: State running|succeeded|failed, times RFC 3339 UTC. The output of
-// the run is in the journal of the unit opennexus-update-<version>.
+// the run is in the journal of the unit opennexus-update.service (one fixed name: one run at a time).
 type UpdateStatus struct {
 	State      string `json:"state"`
 	Version    string `json:"version"`
