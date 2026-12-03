@@ -164,14 +164,7 @@ func TestHostShellSessionIsRecordedAndSingle(t *testing.T) {
 		}
 	}
 	// the closing event is in the audit log, and the slot is free again
-	raw, _, _, _ := e.h.Events().Read(0, 1000)
-	closed := false
-	for _, m := range raw {
-		if strings.Contains(string(m), `"nexusd.host.shell.closed"`) && strings.Contains(string(m), res.SessionId) && strings.Contains(string(m), `"recording"`) {
-			closed = true
-		}
-	}
-	if !closed {
+	if !waitShellClosed(e, res.SessionId) {
 		t.Error("no closing event")
 	}
 	if r3 := e.openHostShell(k); !r3.OK {
@@ -182,13 +175,31 @@ func TestHostShellSessionIsRecordedAndSingle(t *testing.T) {
 	}
 }
 
+// waitShellClosed waits (up to 5 s) for the closing audit event of a session: the session ends in the background, after
+// the client saw the close (slow CI runners, v0.1.1 release run).
+func waitShellClosed(e *env, sessionID string) bool {
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		raw, _, _, _ := e.h.Events().Read(0, 1000)
+		for _, m := range raw {
+			if strings.Contains(string(m), `"nexusd.host.shell.closed"`) && strings.Contains(string(m), sessionID) && strings.Contains(string(m), `"recording"`) {
+				return true
+			}
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	return false
+}
+
 func TestHostShellTicketIsOneUse(t *testing.T) {
 	e, k, _ := hostShellEnv(t, true)
 	r := e.openHostShell(k)
-	var res struct{ Ticket string }
+	var res struct{ Ticket, SessionId string }
 	_ = json.Unmarshal(r.Result, &res)
 	c := dialTerminal(t, e, res.Ticket)
 	c.Close(ws.CloseNormal, "")
+	// the session ends in the background (recording, event); it must be done before the temp dir is removed
+	t.Cleanup(func() { waitShellClosed(e, res.SessionId) })
 	nc, _ := net.Dial("tcp", strings.TrimPrefix(e.srv.URL, "http://"))
 	defer nc.Close()
 	if _, err := ws.Dial(context.Background(), nc, "nexusd", "/v1/terminal/"+res.Ticket, nil, 1<<20); err == nil {
