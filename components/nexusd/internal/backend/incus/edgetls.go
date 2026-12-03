@@ -195,14 +195,16 @@ func newAccountKey() (string, error) {
 	return string(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: der})), nil
 }
 
-// envFileBody renders the environment file of the edge Caddy. Values are in double quotes (systemd C-style escapes).
+// envFileBody renders the environment file of the edge Caddy. Values are in double quotes; the PEM keeps its real line
+// breaks: systemd keeps "\n" literally (a broken key), but a newline inside double quotes is part of the value. PEM and
+// token characters (base64, A-Z a-z 0-9 _ -) need no escaping.
 func envFileBody(a acmeState) string {
 	var b strings.Builder
 	if a.Provider == "cloudflare" && a.CloudflareToken != "" {
 		fmt.Fprintf(&b, "%s=\"%s\"\n", caddy.EnvCloudflareToken, a.CloudflareToken)
 	}
 	if a.AccountKeyPEM != "" {
-		fmt.Fprintf(&b, "%s=\"%s\"\n", caddy.EnvACMEAccountKey, strings.ReplaceAll(strings.TrimSpace(a.AccountKeyPEM), "\n", `\n`))
+		fmt.Fprintf(&b, "%s=\"%s\"\n", caddy.EnvACMEAccountKey, strings.TrimSpace(a.AccountKeyPEM))
 	}
 	return b.String()
 }

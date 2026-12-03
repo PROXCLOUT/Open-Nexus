@@ -582,3 +582,55 @@ func TestParseAllowDropsPrivateDestinations(t *testing.T) {
 		t.Errorf("only the public address may stay: %+v", a)
 	}
 }
+
+// Real VPS 2026-12-03: Debian's Caddy in p-edge did not read the environment file, the TLS app failed with
+// "{env.NEXUS_ACME_ACCOUNT_KEY} is empty", and --environ would have printed the key into the journal. An edge provisioned
+// by an older nexusd gets the new drop-in at the next ensure, and Caddy restarts with it.
+func TestPlatformEdgeRefreshesAnOldDropIn(t *testing.T) {
+	m, b := newMock(t)
+	ctx := context.Background()
+	ready := false
+	m.exec = func(argv []string) (int, string) {
+		if len(argv) == 3 && argv[0] == "/usr/bin/test" && argv[2] == edgeReadyMk && !ready {
+			return 1, ""
+		}
+		return 0, ""
+	}
+	startCaddy(t, b, nil)
+	if _, err := b.PlatformCellEnsure(ctx, edgeArgs); err != nil {
+		t.Fatal(err)
+	}
+	got := string(m.files["p-edge\x00"+edgeDropIn])
+	if !strings.Contains(got, "EnvironmentFile=-/etc/opennexus/caddy.env") || strings.Contains(got, "--environ") {
+		t.Fatalf("drop-in must read the environment file and not print it: %s", got)
+	}
+	ready = true
+	m.files["p-edge\x00"+edgeDropIn] = []byte("[Service]\nExecStart=\nExecStart=/usr/bin/caddy run --environ --resume --config /etc/caddy/nexus.json\nExecReload=\n")
+	n := len(m.execs)
+	if _, err := b.PlatformCellEnsure(ctx, edgeArgs); err != nil {
+		t.Fatal(err)
+	}
+	if string(m.files["p-edge\x00"+edgeDropIn]) != edgeDropInBody {
+		t.Errorf("old drop-in not replaced: %s", m.files["p-edge\x00"+edgeDropIn])
+	}
+	if !strings.Contains(strings.Join(flatten(m.execs[n:]), " "), "/usr/bin/systemctl restart caddy") {
+		t.Errorf("caddy must restart with the new drop-in: %v", m.execs[n:])
+	}
+	n = len(m.execs)
+	if _, err := b.PlatformCellEnsure(ctx, edgeArgs); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(strings.Join(flatten(m.execs[n:]), " "), "restart caddy") {
+		t.Error("an up-to-date drop-in must not restart Caddy")
+	}
+}
+
+// systemd keeps "\n" in a double-quoted value literally (checked with systemd-run): the PEM keeps its real line breaks.
+func TestEdgeEnvFileKeepsThePEMLines(t *testing.T) {
+	pemKey := "-----BEGIN PRIVATE KEY-----\nMIGHAgEAMBM\n-----END PRIVATE KEY-----"
+	got := envFileBody(acmeState{AccountKeyPEM: pemKey + "\n", Provider: "cloudflare", CloudflareToken: "tok_abc-123"})
+	want := "NEXUS_CLOUDFLARE_API_TOKEN=\"tok_abc-123\"\nNEXUS_ACME_ACCOUNT_KEY=\"" + pemKey + "\"\n"
+	if got != want {
+		t.Errorf("env file:\n%s\nwant:\n%s", got, want)
+	}
+}

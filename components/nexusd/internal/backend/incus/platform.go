@@ -69,9 +69,13 @@ const edgeConfig = `{
 // The Debian unit runs "caddy run --config /etc/caddy/Caddyfile". Admin-API
 // changes would be lost at restart, so the drop-in uses our JSON config and
 // --resume (Caddy then prefers its autosaved config, i.e. the routes).
+// edgeDropInBody adapts Debian's caddy.service in p-edge. EnvironmentFile carries the ACME account key and the DNS token
+// (first real VPS, 2026-12-03: without it Caddy refused the TLS app, "{env.NEXUS_ACME_ACCOUNT_KEY} is empty"); no --environ,
+// it would print both into the journal.
 const edgeDropInBody = `[Service]
+EnvironmentFile=-/etc/opennexus/caddy.env
 ExecStart=
-ExecStart=/usr/bin/caddy run --environ --resume --config /etc/caddy/nexus.json
+ExecStart=/usr/bin/caddy run --resume --config /etc/caddy/nexus.json
 ExecReload=
 `
 
@@ -226,12 +230,35 @@ func (b *Backend) PlatformCellStatus(ctx context.Context, a ops.PlatformCellStat
 // build of components/edge-caddy: Coraza WAF, Cloudflare DNS-01) that binary is pushed into the cell after its hash was
 // checked against the signed entry; without it Debian's Caddy is installed from the packages (apt inside a cell is
 // allowed), which has neither module.
+// refreshEdgeDropIn brings the drop-in of Debian's Caddy of an edge provisioned by an older nexusd up to date and restarts
+// Caddy when it changed (the provisioning itself runs only once). The built edge Caddy has its own unit.
+func (b *Backend) refreshEdgeDropIn(ctx context.Context) error {
+	if b.CaddyBinary != "" {
+		return nil
+	}
+	if cur, err := b.readFile(ctx, edgeName, edgeDropIn); err == nil && string(cur) == edgeDropInBody {
+		return nil
+	}
+	if err := b.putFile(ctx, edgeName, edgeDropIn, []byte(edgeDropInBody), "0644", 0, 0); err != nil {
+		return err
+	}
+	for _, argv := range [][]string{{"/usr/bin/systemctl", "daemon-reload"}, {"/usr/bin/systemctl", "restart", "caddy"}} {
+		if _, err := b.run(ctx, edgeName, argv, execOpts{}); err != nil {
+			return err
+		}
+	}
+	if !waitFor(ctx, 30*time.Second, time.Second, func() bool { _, err := b.caddy.List(ctx, "pending"); return err == nil }) {
+		return ops.Errorf(ops.CodeBackend, "edge Caddy admin API does not answer after the restart")
+	}
+	return nil
+}
+
 func (b *Backend) provisionEdge(ctx context.Context) error {
 	if err := b.ensureAdminSocket(ctx); err != nil {
 		return err
 	}
 	if r, err := b.exec(ctx, edgeName, []string{"/usr/bin/test", "-f", edgeReadyMk}, execOpts{}); err == nil && r.Code == 0 {
-		return nil
+		return b.refreshEdgeDropIn(ctx)
 	}
 	if err := b.waitNetwork(ctx, edgeName); err != nil {
 		return err

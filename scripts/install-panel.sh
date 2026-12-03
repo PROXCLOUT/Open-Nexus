@@ -389,12 +389,14 @@ if [ "$DRY_RUN" = 1 ]; then
 else
   users="$(cexec nexus-console dbal:run-sql --force-fetch "SELECT count(*) FROM users" 2>/dev/null | grep -Eo '[0-9]+' | tail -1 || echo "")"
   if [ "${users:-}" != "" ] && [ "$users" -gt 0 ] 2>/dev/null; then
-    note "es gibt schon $users Benutzer: kein neuer Betreiber"
+    note "es gibt schon $users Benutzer: kein neuer Betreiber (Passwort verloren? sudo incus exec $CELL -- nexus-console nexus:user:reset-link <e-mail>)"
   else
     [ -n "$OPERATOR_EMAIL" ] || die "--operator-email fehlt (erster Betreiber)"
     OPERATOR_PASSWORD="$(openssl rand -base64 24 | tr -d '/+=' | cut -c1-24)"
     printf '%s\n' "$OPERATOR_PASSWORD" | cexec nexus-console nexus:user:create "$OPERATOR_EMAIL" "$OPERATOR_NAME" --operator --password-stdin >/dev/null
     note "Betreiber $OPERATOR_EMAIL angelegt"
+    # sofort zeigen, nicht erst am Ende: bricht ein spaeterer Schritt ab, waere es sonst verloren (echter VPS, 2026-12-03)
+    printf '\n    ** Einmalpasswort fuer %s: %s **\n    (jetzt notieren; es wird am Ende noch einmal gezeigt)\n\n' "$OPERATOR_EMAIL" "$OPERATOR_PASSWORD"
   fi
 fi
 
