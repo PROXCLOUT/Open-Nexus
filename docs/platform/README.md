@@ -14,6 +14,7 @@ Jeder Dienst läuft in einer **eigenen Plattformzelle** und wird ausschließlich
 | Identität | [identity.md](identity.md) | 1 |
 | Beobachtbarkeit | [observability.md](observability.md) | 1+ |
 | SSH/SFTP | [ssh.md](ssh.md) | 1 |
+| Öffentliche Ports von Diensten (Spieleserver) | [service-ports.md](service-ports.md) | 1 |
 | Build | [build.md](build.md) | 2 |
 | KI | [ai.md](ai.md) | 4 (A/B), 5 (C) |
 

@@ -181,5 +181,7 @@
   "limits.buildTimeoutMinutes_help": "A build is stopped after this.",
   "limits.maxCronJobs": "Cron jobs per environment",
   "limits.maxCronJobs_help": "How many cron jobs an environment may have at most. 0 blocks cron jobs. If unset, 10 applies.",
+  "limits.maxPublicPorts": "Public ports",
+  "limits.maxPublicPorts_help": "How many public TCP/UDP ports (for example for game servers) the subscription may publish at most. 0 turns the feature off. If unset, 0 applies.",
   "plan.stop_ai_runtime": "The AI cell p-ai is stopped and deleted."
 }

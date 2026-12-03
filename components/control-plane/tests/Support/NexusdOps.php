@@ -175,6 +175,9 @@ final class NexusdOps
             'store.script.cancel' => ['cell' => 'cell', 'runId' => 'any'],
             'ssh.user.delete' => ['cell' => 'cell', 'login' => 'any'],
             'cron.set' => ['cell' => 'cell', 'jobs' => 'list'],
+            'port.set' => $service + ['proto' => 'enum:tcp|udp', 'publicPort' => 'int', 'targetPort' => 'int', 'from?' => 'list'],
+            'port.delete' => $service + ['proto' => 'enum:tcp|udp', 'publicPort' => 'int'],
+            'port.list' => ['service?' => 'svc'],
             'cron.run' => ['cell' => 'cell', 'jobId' => 'str'],
             'ssh.gateway.set' => ['enabled' => 'any', 'port' => 'any', 'allowedKeyTypes' => 'any', 'rsaMinBits' => 'any', 'ftps' => 'any'],
         ];

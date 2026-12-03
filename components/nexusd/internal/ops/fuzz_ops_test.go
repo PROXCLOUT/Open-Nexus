@@ -226,6 +226,12 @@ func FuzzArgs_node_isolate(f *testing.F) { fuzzOp(f, "node.isolate") }
 
 func FuzzArgs_node_ports_set(f *testing.F) { fuzzOp(f, "node.ports.set") }
 
+func FuzzArgs_port_set(f *testing.F) { fuzzOp(f, "port.set") }
+
+func FuzzArgs_port_delete(f *testing.F) { fuzzOp(f, "port.delete") }
+
+func FuzzArgs_port_list(f *testing.F) { fuzzOp(f, "port.list") }
+
 func FuzzArgs_node_release(f *testing.F) { fuzzOp(f, "node.release") }
 
 func FuzzArgs_php_config_set(f *testing.F) { fuzzOp(f, "php.config.set") }

@@ -182,6 +182,9 @@ func New(b backend.Backend, keys []ed25519.PublicKey, log *slog.Logger, opt Opti
 		"host.keys.rotate":    bind(h.rotateKeys),
 		"system.update.apply": bind(b.SystemUpdateApply),
 		"node.ports.set":      bind(b.NodePortsSet),
+		"port.set":            bind(b.PortSet),
+		"port.delete":         bind(b.PortDelete),
+		"port.list":           bind(b.PortList),
 		"inventory.collect":   bind(b.InventoryCollect),
 		"wp.clone":            bind(b.WpClone),
 		"cell.create":         bind(b.CellCreate),
@@ -659,7 +662,7 @@ func severity(c *call, oe *ops.Error, result string) string {
 
 func category(op string) string {
 	switch {
-	case op == "cell.egress.set" || op == "database.access.set" || strings.HasPrefix(op, "route."):
+	case op == "cell.egress.set" || op == "database.access.set" || strings.HasPrefix(op, "route.") || strings.HasPrefix(op, "port."):
 		return "network"
 	case strings.HasPrefix(op, "snapshot."):
 		return "backup"

@@ -1,0 +1,37 @@
+# Öffentliche TCP/UDP-Ports eines Dienstes (Spieleserver und ähnliches)
+# Format: key|de|en|fr|es
+ports.title|Öffentliche Ports|Public ports|Ports publics|Puertos públicos
+ports.subtitle|Machen Sie einen Port Ihres Dienstes aus dem Internet erreichbar, zum Beispiel für einen Minecraft-Server.|Make a port of your service reachable from the internet, for example for a Minecraft server.|Rendez un port de votre service accessible depuis Internet, par exemple pour un serveur Minecraft.|Haga accesible un puerto de su servicio desde Internet, por ejemplo para un servidor de Minecraft.
+ports.off|Öffentliche Ports sind in Ihrem Tarif nicht enthalten. Bitten Sie Ihren Anbieter, sie freizuschalten.|Public ports are not part of your plan. Ask your provider to enable them.|Les ports publics ne sont pas inclus dans votre offre. Demandez à votre fournisseur de les activer.|Los puertos públicos no forman parte de su plan. Pida a su proveedor que los habilite.
+ports.empty|Noch kein öffentlicher Port.|No public port yet.|Aucun port public pour le moment.|Todavía no hay ningún puerto público.
+ports.usage|{used} von {max} Ports im Abonnement belegt|{used} of {max} ports used in the subscription|{used} ports sur {max} utilisés dans l'abonnement|{used} de {max} puertos usados en la suscripción
+ports.col_name|Bezeichnung|Name|Nom|Nombre
+ports.col_protocol|Protokoll|Protocol|Protocole|Protocolo
+ports.col_address|Adresse von außen|Address from outside|Adresse depuis l'extérieur|Dirección desde fuera
+ports.col_target|Port im Dienst|Port in the service|Port dans le service|Puerto en el servicio
+ports.add|Port freigeben|Publish a port|Publier un port|Publicar un puerto
+ports.add_title|Öffentlichen Port freigeben|Publish a public port|Publier un port public|Publicar un puerto público
+ports.protocol|Protokoll|Protocol|Protocole|Protocolo
+ports.target|Port im Dienst|Port in the service|Port dans le service|Puerto en el servicio
+ports.target_hint|Der Port, auf dem Ihr Dienst lauscht, zum Beispiel 25565.|The port your service listens on, for example 25565.|Le port sur lequel votre service écoute, par exemple 25565.|El puerto en el que escucha su servicio, por ejemplo 25565.
+ports.public|Öffentlicher Port|Public port|Port public|Puerto público
+ports.public_hint|Leer lassen für den nächsten freien Port. Erlaubt sind {min} bis {max}.|Leave empty for the next free port. Allowed: {min} to {max}.|Laissez vide pour le prochain port libre. Autorisé : {min} à {max}.|Déjelo vacío para el siguiente puerto libre. Permitido: {min} a {max}.
+ports.public_hint_any|Leer lassen für den nächsten freien Port. Als Betreiber dürfen Sie jeden Port ab 1024 vergeben, außer den reservierten.|Leave empty for the next free port. As an operator you may use any port from 1024 on, except the reserved ones.|Laissez vide pour le prochain port libre. En tant qu'opérateur, vous pouvez utiliser tout port à partir de 1024, sauf les ports réservés.|Déjelo vacío para el siguiente puerto libre. Como operador puede usar cualquier puerto desde 1024, salvo los reservados.
+ports.name|Bezeichnung (optional)|Name (optional)|Nom (facultatif)|Nombre (opcional)
+ports.name_example|Minecraft|Minecraft|Minecraft|Minecraft
+ports.listen_note|Ihr Dienst muss auf allen Adressen lauschen (0.0.0.0), nicht nur auf 127.0.0.1, sonst kommt keine Verbindung an.|Your service must listen on all addresses (0.0.0.0), not only on 127.0.0.1, or no connection will arrive.|Votre service doit écouter sur toutes les adresses (0.0.0.0), pas seulement sur 127.0.0.1, sinon aucune connexion n'arrivera.|Su servicio debe escuchar en todas las direcciones (0.0.0.0), no solo en 127.0.0.1, o no llegará ninguna conexión.
+ports.no_host|Der Betreiber hat noch keinen öffentlichen Namen für diesen Server eingetragen. Fragen Sie ihn nach der Adresse.|The operator has not entered a public name for this server yet. Ask them for the address.|L'opérateur n'a pas encore indiqué de nom public pour ce serveur. Demandez-lui l'adresse.|El operador aún no ha indicado un nombre público para este servidor. Pídale la dirección.
+ports.opened|Port freigegeben.|Port published.|Port publié.|Puerto publicado.
+ports.closed|Port geschlossen.|Port closed.|Port fermé.|Puerto cerrado.
+ports.remove|Schließen|Close|Fermer|Cerrar
+ports.remove_title|Port {port} schließen?|Close port {port}?|Fermer le port {port} ?|¿Cerrar el puerto {port}?
+ports.remove_text|Der Port ist danach aus dem Internet nicht mehr erreichbar. Sie können ihn später wieder freigeben, die Nummer kann dann aber eine andere sein.|The port can no longer be reached from the internet. You can publish it again later, but the number may be a different one.|Le port ne sera plus accessible depuis Internet. Vous pourrez le publier à nouveau plus tard, mais le numéro peut être différent.|El puerto dejará de ser accesible desde Internet. Puede publicarlo de nuevo más tarde, pero el número puede ser otro.
+ports.target_invalid|Geben Sie einen Port von 1 bis 65535 ein.|Enter a port from 1 to 65535.|Saisissez un port de 1 à 65535.|Introduzca un puerto de 1 a 65535.
+ports.public_invalid|Geben Sie einen Port von 1 bis 65535 ein oder lassen Sie das Feld leer.|Enter a port from 1 to 65535 or leave the field empty.|Saisissez un port de 1 à 65535 ou laissez le champ vide.|Introduzca un puerto de 1 a 65535 o deje el campo vacío.
+port.in_use|Dieser Port ist schon vergeben.|This port is already taken.|Ce port est déjà attribué.|Este puerto ya está asignado.
+port.exists|Dieser Zielport ist für das Protokoll schon freigegeben.|This target port is already published for the protocol.|Ce port cible est déjà publié pour ce protocole.|Este puerto de destino ya está publicado para el protocolo.
+port.exhausted|Im Bereich ist kein Port mehr frei.|No port is free in the range.|Aucun port n'est libre dans la plage.|No queda ningún puerto libre en el rango.
+port.not_found|Port nicht gefunden.|Port not found.|Port introuvable.|Puerto no encontrado.
+port.out_of_range|Der Port muss zwischen {min} und {max} liegen.|The port must be between {min} and {max}.|Le port doit être compris entre {min} et {max}.|El puerto debe estar entre {min} y {max}.
+port.reserved|Dieser Port ist reserviert und kann nicht freigegeben werden.|This port is reserved and cannot be published.|Ce port est réservé et ne peut pas être publié.|Este puerto está reservado y no se puede publicar.
+port.service_invalid|Für Datenbanken gibt es keine öffentlichen Ports, nutzen Sie den Zugriff von außen der Datenbank.|Databases have no public ports, use the external access of the database.|Les bases de données n'ont pas de ports publics, utilisez l'accès externe de la base de données.|Las bases de datos no tienen puertos públicos, use el acceso externo de la base de datos.

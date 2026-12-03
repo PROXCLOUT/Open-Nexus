@@ -29,7 +29,7 @@ final readonly class LocalStore
     private const INPUT_TYPES = ['text', 'password', 'number', 'bool', 'select'];
     private const SOURCES = ['script', 'compose', 'npm', 'apt', 'binary'];
     private const RESERVED_ENV = ['PATH', 'HOME', 'IFS', 'ENV', 'BASH_ENV', 'SHELL', 'USER', 'LOGNAME', 'PWD', 'OLDPWD', 'SHELLOPTS', 'PS4', 'CDPATH', 'GLOBIGNORE', 'LANG', 'LC_ALL'];
-    private const CODE_FIELDS = ['source', 'inputs', 'permissions', 'egress', 'resources', 'scripts', 'timeoutSeconds', 'stack'];
+    private const CODE_FIELDS = ['source', 'inputs', 'permissions', 'egress', 'resources', 'scripts', 'timeoutSeconds', 'stack', 'ports'];
     private const INPUT_TO_CATALOG = ['text' => 'string', 'password' => 'secret', 'number' => 'int', 'bool' => 'bool', 'select' => 'select'];
 
     public function __construct(private EntityManagerInterface $em, private ScriptChecker $checker, private StoreEntitlements $entitlements)
@@ -54,6 +54,7 @@ final readonly class LocalStore
         $b->has('scripts') && $out['scripts'] = $this->scripts($b->object('scripts'));
         $b->has('timeoutSeconds') && $out['timeoutSeconds'] = $b->int('timeoutSeconds', 1, 1800);
         $b->has('stack') && $out['stack'] = StackSpec::parse($b->optionalObject('stack'));
+        $b->has('ports') && $out['ports'] = $this->ports($b->optionalList('ports', 0, 10) ?? []);
 
         return $out;
     }
@@ -220,6 +221,32 @@ final readonly class LocalStore
         sort($out);
 
         return array_values(array_unique($out));
+    }
+
+    /**
+     * Public ports the template asks for at install (`ports[]`: `name`, `protocol`, `targetPort`, `preferredPublicPort?`): requested within the limits of the
+     * subscription, never forced (see `ServicePorts::requestAll`). At most 10.
+     *
+     * @param list<mixed> $list
+     *
+     * @return list<array{name: string, protocol: string, targetPort: int, preferredPublicPort?: int}>
+     */
+    private function ports(array $list): array
+    {
+        $out = [];
+        foreach ($list as $i => $entry) {
+            is_array($entry) && is_string($entry['name'] ?? null) && $entry['name'] !== '' && strlen($entry['name']) <= 60 || throw ProblemException::invalid("ports.{$i}.name", 'text of 1 to 60 characters');
+            in_array($entry['protocol'] ?? null, \App\Hosting\Ports\ServicePorts::PROTOCOLS, true) || throw ProblemException::invalid("ports.{$i}.protocol", 'tcp or udp');
+            is_int($entry['targetPort'] ?? null) && $entry['targetPort'] >= 1 && $entry['targetPort'] <= 65535 || throw ProblemException::invalid("ports.{$i}.targetPort", '1 to 65535');
+            $port = ['name' => $entry['name'], 'protocol' => $entry['protocol'], 'targetPort' => $entry['targetPort']];
+            if (isset($entry['preferredPublicPort'])) {
+                is_int($entry['preferredPublicPort']) && $entry['preferredPublicPort'] >= 1024 && $entry['preferredPublicPort'] <= 65535 || throw ProblemException::invalid("ports.{$i}.preferredPublicPort", '1024 to 65535');
+                $port['preferredPublicPort'] = $entry['preferredPublicPort'];
+            }
+            $out[] = $port;
+        }
+
+        return $out;
     }
 
     /** @param array<string, mixed> $r @return array{memoryMB: int, diskGB: int, cpu: float|int} */
@@ -401,7 +428,7 @@ final readonly class LocalStore
         $c = $v->getContent();
 
         return $this->versionSummary($v) + [
-            'source' => $c['source'], 'inputs' => $c['inputs'], 'resources' => $c['resources'], 'scripts' => $c['scripts'], 'timeoutSeconds' => $c['timeoutSeconds'], 'runAs' => 'project', 'stack' => $c['stack'] ?? null,
+            'source' => $c['source'], 'inputs' => $c['inputs'], 'resources' => $c['resources'], 'scripts' => $c['scripts'], 'timeoutSeconds' => $c['timeoutSeconds'], 'runAs' => 'project', 'stack' => $c['stack'] ?? null, 'ports' => $c['ports'] ?? [],
             'scriptSha256' => (object) array_map(static fn (string $s) => hash('sha256', $s), array_filter($c['scripts'], static fn (?string $s) => $s !== null)),
         ];
     }

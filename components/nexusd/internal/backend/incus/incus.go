@@ -116,6 +116,7 @@ type Backend struct {
 
 	storeMu   sync.Mutex // store.script.start: check-and-launch of one run id is atomic
 	dbadminMu sync.Mutex
+	portsMu   sync.Mutex                    // node.ports.set, port.set/delete and the cell purge change ports.json: read-modify-write is atomic
 	dbadmin   map[string]context.CancelFunc // "<cell>/<service>" -> session timer cancel
 
 	// stream tickets (terminal, file download/upload) and the dialer for the exec websockets
@@ -871,6 +872,9 @@ func (b *Backend) CellPurge(ctx context.Context, a ops.CellRef) (ops.Empty, erro
 	}
 	if t, err := time.Parse(time.RFC3339, after); err != nil || (time.Now().Before(t) && !ops.GraceWaived(ctx)) {
 		return ops.Empty{}, ops.Errorf(ops.CodeGracePeriodActive, "purge allowed after %s", after)
+	}
+	if err := b.dropCellPorts(ctx, a.Name); err != nil { // published service ports first: the address may be reused
+		return ops.Empty{}, err
 	}
 	if err := b.do(ctx, http.MethodDelete, "/1.0/instances/"+url.PathEscape(a.Name), nil, nil); err != nil {
 		return ops.Empty{}, err

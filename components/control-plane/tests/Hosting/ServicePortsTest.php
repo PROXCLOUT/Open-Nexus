@@ -1,0 +1,340 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Hosting;
+
+use App\Entity\Service;
+use App\Entity\ServicePort;
+use App\Hosting\Ports\PortReconciler;
+use App\Hosting\Ports\ServicePorts;
+use App\Nexusd\NexusdException;
+use App\System\Settings;
+
+/**
+ * Public TCP/UDP ports of a service: plan limit (default 0 = off), allocation inside the operator's range, operator grants outside it, conflicts,
+ * reserved ports, removal with the service, reconcile after a lost port table, and the ports a store template declares.
+ */
+final class ServicePortsTest extends HostingTestCase
+{
+    private Service $web;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->web = $this->service($this->environment);
+    }
+
+    private function base(?Service $service = null): string
+    {
+        return '/services/'.($service ?? $this->web)->getId().'/ports';
+    }
+
+    private function allow(int $max): void
+    {
+        $subscription = $this->managed($this->subscription);
+        $subscription->setLimitOverrides(['maxPublicPorts' => $max] + $subscription->getLimitOverrides());
+        $this->em->flush();
+    }
+
+    /** @param array<string, mixed> $body @return array<string, mixed> */
+    private function open(array $body, bool $operator = false): array
+    {
+        return $this->api('POST', $this->base(), $operator ? $this->operator : $this->owner, $body);
+    }
+
+    private function nexusdPorts(): array
+    {
+        return $this->nexusd->hosting->servicePorts;
+    }
+
+    public function testTheFeatureIsOffUntilThePlanAllowsPorts(): void
+    {
+        $r = $this->open(['protocol' => 'tcp', 'targetPort' => 25565]);
+        self::assertSame(409, $this->statusCode(), json_encode($r));
+        self::assertSame('limit.exceeded', $this->problemCode());
+        self::assertSame([], $this->nexusdPorts());
+        self::assertSame(0, $this->api('GET', $this->base(), $this->owner)['max']);
+    }
+
+    public function testNextFreePortOfTheRangeIsAllocatedAndNexusdGetsTheForward(): void
+    {
+        $this->allow(5);
+        $a = $this->open(['protocol' => 'tcp', 'targetPort' => 25565, 'name' => 'Minecraft']);
+        self::assertSame(201, $this->statusCode(), json_encode($a));
+        self::assertSame([20000, 25565, 'tcp', 'Minecraft'], [$a['publicPort'], $a['targetPort'], $a['protocol'], $a['name']]);
+        $b = $this->open(['protocol' => 'udp', 'targetPort' => 19132]);
+        self::assertSame(20000, $b['publicPort'], 'tcp and udp are separate numbers');
+        $c = $this->open(['protocol' => 'tcp', 'targetPort' => 25575]);
+        self::assertSame(20001, $c['publicPort']);
+
+        self::assertSame(['cell' => $this->environment->cellId(), 'service' => $this->web->getWorkload(), 'proto' => 'tcp', 'publicPort' => 20000, 'targetPort' => 25565], $this->nexusdPorts()['tcp/20000']);
+
+        $list = $this->api('GET', $this->base(), $this->owner);
+        self::assertSame([3, 5, 20000, 29999, false], [count($list['items']), $list['max'], $list['rangeMin'], $list['rangeMax'], $list['anyPort']]);
+        self::assertSame(3, $list['used']);
+    }
+
+    public function testHostIsTheNodesPublicAddress(): void
+    {
+        $this->allow(1);
+        $this->managed($this->environment)->getProject()->getNode()->setPublicAddress('203.0.113.9', null, 'play.example.org');
+        $this->em->flush();
+        $port = $this->open(['protocol' => 'tcp', 'targetPort' => 25565, 'publicPort' => 20123]);
+        self::assertSame(['play.example.org', 'play.example.org:20123'], [$port['host'], $port['address']]);
+    }
+
+    public function testCustomersStayInsideTheRangeOperatorsMayLeaveIt(): void
+    {
+        $this->allow(5);
+        $this->open(['protocol' => 'tcp', 'targetPort' => 25565, 'publicPort' => 30500]);
+        self::assertSame([422, 'port.out_of_range'], [$this->statusCode(), $this->problemCode()]);
+        $ok = $this->open(['protocol' => 'tcp', 'targetPort' => 25565, 'publicPort' => 21000]);
+        self::assertSame(21000, $ok['publicPort']);
+
+        $granted = $this->open(['protocol' => 'tcp', 'targetPort' => 25566, 'publicPort' => 30500], true);
+        self::assertSame(201, $this->statusCode(), json_encode($granted));
+        self::assertSame(30500, $granted['publicPort']);
+        self::assertTrue($this->api('GET', $this->base(), $this->operator)['anyPort']);
+    }
+
+    public function testReservedPortsAreRefusedForEveryone(): void
+    {
+        $this->allow(9);
+        foreach ([22, 25, 80, 443, 1023, 2222, 3306, 5432, 7701, 18080] as $port) {
+            foreach ([false, true] as $operator) {
+                $this->open(['protocol' => 'tcp', 'targetPort' => 25565, 'publicPort' => $port], $operator);
+                self::assertSame([422, 'port.reserved'], [$this->statusCode(), $this->problemCode()], "port {$port}");
+            }
+        }
+        self::assertSame([], $this->nexusdPorts());
+        self::assertSame(0, $this->em->getRepository(ServicePort::class)->count([]));
+    }
+
+    public function testNexusdMayRefuseAReservedPortAndNothingIsStored(): void
+    {
+        $this->allow(5);
+        $this->nexusd->failures['port.set'] = new NexusdException('ports.forbidden', 400);
+        $this->open(['protocol' => 'tcp', 'targetPort' => 25565, 'publicPort' => 21000]);
+        self::assertSame([422, 'port.reserved'], [$this->statusCode(), $this->problemCode()]);
+        self::assertSame(0, $this->em->getRepository(ServicePort::class)->count([]));
+    }
+
+    public function testInvalidInput(): void
+    {
+        $this->allow(5);
+        foreach ([['protocol' => 'sctp', 'targetPort' => 1], ['protocol' => 'tcp', 'targetPort' => 0], ['protocol' => 'tcp', 'targetPort' => 70000], ['protocol' => 'tcp'], ['targetPort' => 25565], ['protocol' => 'tcp', 'targetPort' => 25565, 'publicPort' => 0], ['protocol' => 'tcp', 'targetPort' => 25565, 'publicPort' => 70000]] as $body) {
+            $this->open($body);
+            self::assertSame(422, $this->statusCode(), json_encode($body));
+        }
+        self::assertSame([], $this->nexusdPorts());
+    }
+
+    public function testConflicts(): void
+    {
+        $this->allow(5);
+        $mine = $this->open(['protocol' => 'tcp', 'targetPort' => 25565, 'publicPort' => 21000]);
+        $this->open(['protocol' => 'tcp', 'targetPort' => 25565]);
+        self::assertSame([409, 'port.exists'], [$this->statusCode(), $this->problemCode()], 'the same target and protocol twice');
+
+        // another service of the same node cannot take the number
+        $second = $this->service($this->environment, 'second');
+        $this->api('POST', $this->base($second), $this->owner, ['protocol' => 'tcp', 'targetPort' => 8080, 'publicPort' => 21000]);
+        self::assertSame([409, 'port.in_use'], [$this->statusCode(), $this->problemCode()]);
+        $other = $this->api('POST', $this->base($second), $this->owner, ['protocol' => 'udp', 'targetPort' => 8080, 'publicPort' => 21000]);
+        self::assertSame(201, $this->statusCode(), json_encode($other));
+
+        // the node says no (a holder this table does not know): a chosen number is final, a drawn one is skipped
+        $this->nexusd->hosting->servicePorts['tcp/20000'] = ['cell' => 'c-'.str_repeat('0', 26), 'service' => 's-'.str_repeat('0', 26), 'proto' => 'tcp', 'publicPort' => 20000, 'targetPort' => 1];
+        $drawn = $this->api('POST', $this->base($second), $this->owner, ['protocol' => 'tcp', 'targetPort' => 9090]);
+        self::assertSame(20001, $drawn['publicPort']);
+        $this->nexusd->hosting->servicePorts['tcp/22000'] = $this->nexusd->hosting->servicePorts['tcp/20000'];
+        $this->api('POST', $this->base($second), $this->owner, ['protocol' => 'tcp', 'targetPort' => 9091, 'publicPort' => 22000]);
+        self::assertSame([409, 'port.in_use'], [$this->statusCode(), $this->problemCode()]);
+        self::assertSame(21000, $mine['publicPort']);
+    }
+
+    public function testRangeIsConfigurableAndCanRunOut(): void
+    {
+        $this->allow(5);
+        static::getContainer()->get(Settings::class)->setJson('ports.public', ['portMin' => 30000, 'portMax' => 30001]);
+        self::assertSame(30000, $this->open(['protocol' => 'tcp', 'targetPort' => 1])['publicPort']);
+        self::assertSame(30001, $this->open(['protocol' => 'tcp', 'targetPort' => 2])['publicPort']);
+        $this->open(['protocol' => 'tcp', 'targetPort' => 3]);
+        self::assertSame([409, 'port.exhausted'], [$this->statusCode(), $this->problemCode()]);
+        // a damaged setting falls back to the default range
+        static::getContainer()->get(Settings::class)->setJson('ports.public', ['portMin' => 80, 'portMax' => 90]);
+        self::assertSame([20000, 29999], static::getContainer()->get(ServicePorts::class)->range());
+    }
+
+    public function testTheLimitCountsPerSubscription(): void
+    {
+        $this->allow(1);
+        $this->open(['protocol' => 'tcp', 'targetPort' => 1]);
+        self::assertSame(201, $this->statusCode());
+        $this->open(['protocol' => 'udp', 'targetPort' => 2]);
+        self::assertSame([409, 'limit.exceeded'], [$this->statusCode(), $this->problemCode()]);
+        $this->allow(2);
+        $this->open(['protocol' => 'udp', 'targetPort' => 2]);
+        self::assertSame(201, $this->statusCode());
+    }
+
+    public function testDatabasesHaveNoPublicPorts(): void
+    {
+        $this->allow(5);
+        $db = new Service($this->managed($this->environment), 'db', 'database', ['engine' => 'mariadb', 'version' => '11', 'databaseName' => 'x', 'sizeMB' => null, 'passwordRotatedAt' => null]);
+        $this->em->persist($db);
+        $this->em->flush();
+        $this->api('POST', $this->base($db), $this->owner, ['protocol' => 'tcp', 'targetPort' => 3306]);
+        self::assertSame([422, 'port.service_invalid'], [$this->statusCode(), $this->problemCode()]);
+    }
+
+    public function testDeleteClosesThePortAndOthersCannotTouchIt(): void
+    {
+        $this->allow(5);
+        $port = $this->open(['protocol' => 'tcp', 'targetPort' => 25565]);
+        $url = $this->base().'/'.$port['id'];
+
+        $this->api('DELETE', $url, $this->other);
+        self::assertContains($this->statusCode(), [403, 404], 'a foreign customer');
+        self::assertCount(1, $this->nexusdPorts());
+
+        $second = $this->service($this->environment, 'second');
+        $this->api('DELETE', $this->base($second).'/'.$port['id'], $this->owner);
+        self::assertSame([404, 'port.not_found'], [$this->statusCode(), $this->problemCode()], 'a port of another service');
+
+        $this->api('DELETE', $url, $this->owner);
+        self::assertSame(204, $this->statusCode());
+        self::assertSame([], $this->nexusdPorts());
+        self::assertSame(0, $this->api('GET', $this->base(), $this->owner)['used']);
+        $this->api('DELETE', $url, $this->owner);
+        self::assertSame(404, $this->statusCode());
+    }
+
+    public function testDeleteKeepsTheRowWhenTheNodeCannotBeReached(): void
+    {
+        $this->allow(5);
+        $port = $this->open(['protocol' => 'tcp', 'targetPort' => 25565]);
+        $this->nexusd->failures['port.delete'] = new NexusdException('backend.error', 500);
+        $this->api('DELETE', $this->base().'/'.$port['id'], $this->owner);
+        self::assertGreaterThanOrEqual(500, $this->statusCode());
+        self::assertSame(1, $this->em->getRepository(ServicePort::class)->count([]));
+        unset($this->nexusd->failures['port.delete']);
+        $this->api('DELETE', $this->base().'/'.$port['id'], $this->owner);
+        self::assertSame(204, $this->statusCode());
+    }
+
+    public function testNothingIsStoredWhenTheNodeCannotBeReached(): void
+    {
+        $this->allow(5);
+        $this->nexusd->failures['port.set'] = new NexusdException('backend.error', 500);
+        $this->open(['protocol' => 'tcp', 'targetPort' => 25565]);
+        self::assertGreaterThanOrEqual(500, $this->statusCode());
+        self::assertSame(0, $this->em->getRepository(ServicePort::class)->count([]));
+    }
+
+    public function testTheServiceIsInvisibleToOtherCustomersAndSuspendedEnvironmentsCannotOpenPorts(): void
+    {
+        $this->allow(5);
+        $this->api('GET', $this->base(), $this->other);
+        self::assertContains($this->statusCode(), [403, 404]);
+        $this->api('POST', $this->base(), $this->other, ['protocol' => 'tcp', 'targetPort' => 25565]);
+        self::assertContains($this->statusCode(), [403, 404]);
+        self::assertSame([], $this->nexusdPorts());
+
+        $this->managed($this->environment)->setStatus('suspended');
+        $this->em->flush();
+        $this->open(['protocol' => 'tcp', 'targetPort' => 25565]);
+        self::assertSame(409, $this->statusCode());
+    }
+
+    public function testAuditEvents(): void
+    {
+        $this->allow(5);
+        $port = $this->open(['protocol' => 'tcp', 'targetPort' => 25565]);
+        $this->api('DELETE', $this->base().'/'.$port['id'], $this->owner);
+        $actions = $this->em->getConnection()->fetchFirstColumn("SELECT action FROM audit_events WHERE action LIKE 'service.port_%' ORDER BY seq");
+        self::assertSame(['service.port_opened', 'service.port_closed'], $actions);
+    }
+
+    public function testRemovingTheServiceClosesItsPorts(): void
+    {
+        $this->allow(5);
+        $this->open(['protocol' => 'tcp', 'targetPort' => 25565]);
+        $plan = $this->api('DELETE', '/services/'.$this->web->getId(), $this->owner, ['confirm' => true]);
+        self::assertContains($this->statusCode(), [200, 202], json_encode($plan));
+        self::assertSame([], $this->nexusdPorts());
+        self::assertSame(0, $this->em->getRepository(ServicePort::class)->count([]));
+    }
+
+    public function testReconcileRepairsALostPortTableAndClosesWhatNobodyWants(): void
+    {
+        $this->allow(5);
+        $this->open(['protocol' => 'tcp', 'targetPort' => 25565]);
+        $reconcile = static fn (): int => static::getContainer()->get(PortReconciler::class)->run();
+        self::assertSame(0, $reconcile(), 'nothing to do');
+
+        $this->nexusd->hosting->servicePorts = []; // node state lost
+        self::assertSame(1, $reconcile());
+        self::assertArrayHasKey('tcp/20000', $this->nexusdPorts());
+
+        $this->nexusd->hosting->servicePorts['udp/25000'] = ['cell' => $this->environment->cellId(), 'service' => 's-'.str_repeat('1', 26), 'proto' => 'udp', 'publicPort' => 25000, 'targetPort' => 1];
+        self::assertSame(1, $reconcile(), 'a port of a deleted service is closed');
+        self::assertArrayNotHasKey('udp/25000', $this->nexusdPorts());
+
+        // a suspended subscription, a quarantined or deleted environment keeps no port open
+        $this->managed($this->environment)->setStatus('pending_deletion');
+        $this->em->flush();
+        self::assertSame(1, $reconcile());
+        self::assertSame([], $this->nexusdPorts());
+        $this->managed($this->environment)->setStatus('active');
+        $this->em->flush();
+        self::assertSame(1, $reconcile());
+        self::assertArrayHasKey('tcp/20000', $this->nexusdPorts());
+    }
+
+    public function testStoreTemplateRequestsItsPortsWithinTheLimits(): void
+    {
+        $this->allow(1);
+        $ports = static::getContainer()->get(ServicePorts::class);
+        $declared = [
+            ['name' => 'Minecraft', 'protocol' => 'tcp', 'targetPort' => 25565, 'preferredPublicPort' => 30500],
+            ['name' => 'Voice', 'protocol' => 'udp', 'targetPort' => 24454],
+        ];
+        $skipped = $ports->requestAll($this->managed($this->web), $declared);
+        $all = $this->em->getRepository(ServicePort::class)->findAll();
+        self::assertCount(1, $all);
+        self::assertSame(20000, $all[0]->getPublicPort(), 'the wish 30500 is outside the range of a customer: the next free port is taken');
+        self::assertSame([['name' => 'Voice', 'reason' => 'limit.exceeded']], $skipped, 'the limit stops the second one, the install does not fail');
+        self::assertSame([], $ports->requestAll($this->managed($this->web), array_slice($declared, 0, 1)), 'an update asks again: nothing new');
+        $this->allow(3);
+        self::assertSame([], $ports->requestAll($this->managed($this->web), $declared));
+        self::assertCount(2, $this->em->getRepository(ServicePort::class)->findAll());
+    }
+
+    public function testATemplateDeclaresPortsInTheStoreAndTheInstallRequestsThem(): void
+    {
+        $body = ['slug' => 'mc-server', 'name' => 'Minecraft', 'kind' => 'template', 'category' => 'other', 'visibility' => ['mode' => 'all', 'planIds' => []], 'permissions' => [], 'egress' => [], 'inputs' => [],
+            'scripts' => ['install' => "echo ok\n", 'update' => null, 'uninstall' => null, 'healthcheck' => null],
+            'ports' => [['name' => 'Minecraft', 'protocol' => 'tcp', 'targetPort' => 25565, 'preferredPublicPort' => 25565], ['name' => 'Voice', 'protocol' => 'udp', 'targetPort' => 24454]]];
+        foreach ([['ports' => [['name' => 'x', 'protocol' => 'sctp', 'targetPort' => 1]]], ['ports' => [['name' => 'x', 'protocol' => 'tcp', 'targetPort' => 0]]], ['ports' => [['name' => 'x', 'protocol' => 'tcp', 'targetPort' => 1, 'preferredPublicPort' => 80]]], ['ports' => [['protocol' => 'tcp', 'targetPort' => 1]]]] as $bad) {
+            $this->api('POST', '/system/store/items', $this->operator, ['slug' => 'bad-one'] + $bad + $body);
+            self::assertSame(422, $this->statusCode(), json_encode($bad));
+        }
+        $item = $this->api('POST', '/system/store/items', $this->operator, $body);
+        self::assertSame(201, $this->statusCode(), json_encode($item));
+        $this->api('POST', "/system/store/items/{$item['id']}/publish", $this->operator);
+        $published = $this->api('POST', "/system/store/items/{$item['id']}/publish", $this->operator, ['confirm' => true]);
+        self::assertSame('succeeded', $published['status'], json_encode($published));
+
+        $this->allow(1); // room for one of the two: the install must not fail because of the other
+        $job = $this->api('POST', "/environments/{$this->environment->getId()}/services", $this->owner, ['name' => 'mc', 'kind' => 'catalog', 'catalog' => ['catalogId' => $item['id'], 'inputs' => []]]);
+        self::assertSame([202, 'succeeded'], [$this->statusCode(), $job['status']], json_encode($job));
+        $ports = $this->em->getRepository(ServicePort::class)->findAll();
+        self::assertCount(1, $ports);
+        self::assertSame(['Minecraft', 'tcp', 25565, 25565], [$ports[0]->getName(), $ports[0]->getProtocol(), $ports[0]->getTargetPort(), $ports[0]->getPublicPort()]);
+        $log = $this->api('GET', '/jobs/'.$job['id'].'/log', $this->owner);
+        $skipped = array_values(array_filter($log['entries'] ?? [], static fn (array $e) => str_starts_with((string) ($e['step'] ?? ''), 'port:')));
+        self::assertSame([['port:Voice', 'limit.exceeded']], array_map(static fn (array $e) => [$e['step'], $e['detail']], $skipped));
+    }
+}

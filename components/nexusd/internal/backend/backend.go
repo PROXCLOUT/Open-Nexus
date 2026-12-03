@@ -114,6 +114,9 @@ type Backend interface {
 	WpSearchReplace(context.Context, ops.WpSearchReplaceArgs) (ops.WpSearchReplaceResult, error)
 	WpClone(context.Context, ops.WpCloneArgs) (ops.WpCloneResult, error)
 	NodePortsSet(context.Context, ops.NodePortsSetArgs) (ops.NodePortsSetResult, error)
+	PortSet(context.Context, ops.PortSetArgs) (ops.PortSetResult, error)
+	PortDelete(context.Context, ops.PortDeleteArgs) (ops.Empty, error)
+	PortList(context.Context, ops.PortListArgs) (ops.PortList, error)
 	DatabaseAccessSet(context.Context, ops.DatabaseAccessSetArgs) (ops.DatabaseAccessSetResult, error)
 	InventoryCollect(context.Context, ops.InventoryCollectArgs) (ops.InventoryCollectResult, error)
 

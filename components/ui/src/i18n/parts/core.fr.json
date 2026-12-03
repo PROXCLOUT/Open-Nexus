@@ -181,5 +181,7 @@
   "limits.buildTimeoutMinutes_help": "Le build est interrompu au-delà.",
   "limits.maxCronJobs": "Tâches cron par environnement",
   "limits.maxCronJobs_help": "Combien de tâches cron un environnement peut avoir au maximum. 0 bloque les tâches cron. Sans valeur, 10 s'applique.",
+  "limits.maxPublicPorts": "Ports publics",
+  "limits.maxPublicPorts_help": "Combien de ports TCP/UDP publics (par exemple pour des serveurs de jeu) l'abonnement peut publier au maximum. 0 désactive la fonction. Sans valeur, 0 s'applique.",
   "plan.stop_ai_runtime": "La cellule IA p-ai est arrêtée et supprimée."
 }

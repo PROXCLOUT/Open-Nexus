@@ -99,6 +99,7 @@ type Backend struct {
 	wp            map[string]*wpSite      // simulated WordPress installations "<cell>|<service>|<path>" (memory only)
 	wpFail        map[string]bool         // components whose simulated update fails
 	ports         []ops.PortForward       // last node.ports.set (memory only)
+	svcPorts      []ops.ServicePort       // port.set (memory only)
 
 	// Test and dev hooks.
 	// restic simulation hooks (key: target identity, e.g. "ftp:host/path"): FailTargets maps to an error code every
@@ -408,6 +409,7 @@ func (b *Backend) CellPurge(ctx context.Context, a ops.CellRef) (ops.Empty, erro
 		return ops.Empty{}, ops.Errorf(ops.CodeGracePeriodActive, "purge allowed after %s", *c.PurgeAfter)
 	}
 	delete(b.st.Cells, a.Name)
+	b.dropSvcPorts(a.Name)
 	delete(b.st.Snapshots, a.Name)
 	delete(b.st.Services, a.Name)
 	delete(b.st.Hold, a.Name)

@@ -78,6 +78,7 @@ final class FakeHosting
             str_starts_with($op, 'files.') => $this->filesOp($op, $args),
             $op === 'terminal.open' => $this->terminal($args),
             str_starts_with($op, 'cron.') => $this->cronOp($op, $args),
+            str_starts_with($op, 'port.') => $this->portOp($op, $args),
             $op === 'store.script.run' => $this->storeScript($args),
             str_starts_with($op, 'store.script.') => $this->storeRun($op, $args),
             str_starts_with($op, 'dbadmin.') => $this->dbadmin($op, $args),
@@ -409,6 +410,38 @@ final class FakeHosting
         }
 
         throw new NexusdException('cron.not_found', 404);
+    }
+
+    /** @var array<string, array<string, mixed>> `proto/publicPort` => `{cell, service, proto, publicPort, targetPort}` (public service ports, `port.set`) */
+    public array $servicePorts = [];
+
+    /**
+     * Public service ports like the real nexusd: idempotent, a port of another service is `port.in_use` (409), reserved ones `ports.forbidden` (400).
+     *
+     * @param array<string, mixed> $args
+     *
+     * @return array<string, mixed>
+     */
+    private function portOp(string $op, array $args): array
+    {
+        if ($op === 'port.list') {
+            return ['ports' => array_values(array_filter($this->servicePorts, static fn (array $p) => !isset($args['service']) || $p['service'] === $args['service']))];
+        }
+        $key = $args['proto'].'/'.$args['publicPort'];
+        $have = $this->servicePorts[$key] ?? null;
+        $own = $have !== null && $have['cell'] === $args['cell'] && $have['service'] === $args['service'];
+        if ($op === 'port.delete') {
+            $have !== null && !$own && throw new NexusdException('port.in_use', 409);
+            unset($this->servicePorts[$key]);
+
+            return [];
+        }
+        $port = (int) $args['publicPort'];
+        ($port < 1024 || in_array($port, [2222, 3306, 5432], true) || ($port >= 7700 && $port <= 7799) || ($port >= 18000 && $port <= 18999)) && throw new NexusdException('ports.forbidden', 400);
+        $have !== null && !$own && throw new NexusdException('port.in_use', 409);
+        $this->servicePorts[$key] = ['cell' => $args['cell'], 'service' => $args['service'], 'proto' => $args['proto'], 'publicPort' => $port, 'targetPort' => $args['targetPort']];
+
+        return ['port' => $this->servicePorts[$key]];
     }
 
     /** @return array<string, mixed> */
