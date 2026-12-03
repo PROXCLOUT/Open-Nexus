@@ -1,20 +1,23 @@
 name: release
 
 # Baut und signiert ein Release, wenn ein Tag v* gepusht wird, und haengt dist/ an ein GitHub-Release.
-# Drei Jobs, damit kein Schluessel in der Naehe von Fremdcode (npm, composer, go build, make) liegt:
-#   build    OHNE jedes Geheimnis: Tests, UI, scripts/build-release.sh --unsigned; laedt das ungesignierte dist/ als Artefakt hoch.
-#   sign     NUR Signieren (environment "release"): laedt das Artefakt, fuehrt ausschliesslich scripts/build-release.sh --sign-only aus
-#            (openssl/ssh-keygen/sha256sum; kein npm, composer, go, make). Hier liegen die zwei Signaturschluessel.
-#   publish  OHNE Geheimnisse, contents: write: haengt das signierte dist/ an das GitHub-Release.
+# Vier Jobs, damit kein Schluessel in der Naehe von Fremdcode (npm, composer, make) liegt:
+#   build    OHNE jedes Geheimnis: Tests, UI, Panel (npm, composer), scripts/build-release.sh --unsigned --panel-only; laedt das
+#            ungesignte dist/ als Artefakt hoch. Dem Ergebnis dieses Jobs wird NICHT vertraut, ausser dem Panel-Tarball (Rest unten).
+#   sign     NUR Signieren (environment "release"), ohne Paketmanager: laedt das Artefakt nach $RUNNER_TEMP (vor und unabhaengig vom
+#            Checkout, es kann scripts/ nie ueberlagern), prueft die Dateinamen gegen eine Erlaubnisliste und die VERSION gegen das Tag,
+#            baut das Host-Bundle (nexusd, nexus, scripts/: nur Go, keine Abhaengigkeiten) AUS DEM TAG-CHECKOUT NEU, erzeugt den
+#            Panel-Eintrag (entry.json) neu gegen deploy/pins.json und signiert. Uebernommen wird nur der Panel-Tarball
+#            (Restrisiko: Vertrauen in den Build-Job fuer genau diese Datei, docs/betrieb/release-signieren.md).
+#   publish  OHNE Geheimnisse, contents: write: prueft das signierte dist/ erneut (Signatur mit dem im Repository eingebetteten
+#            RELEASE_PUBKEY, Summen, keine fremden Dateien) und haengt es an das GitHub-Release.
 #   feeds    ruft feeds.yml auf (der einzige Ort des Feed-Schluessels); der Release-Lauf sieht den privaten Feed-Schluessel nie.
-# Repository-Secrets (Settings > Secrets and variables > Actions); NIE einen Schluessel ins Repository legen:
-#   OPENNEXUS_RELEASE_SIGNING_KEY  OpenSSH-Ed25519-Privatschluessel (Datei-Inhalt) der Release-Signatur   (nur Job sign)
-#   NEXUS_STORE_SIGNING_KEY        Ed25519-PEM (PKCS#8) zum Signieren des Panel-Eintrags                  (nur Job sign)
-#   OPENNEXUS_UPDATE_FEED_SIGNING_KEY  Ed25519-PEM fuer stable.json/vulnerabilities.json                  (nur feeds.yml)
-# Repository-VARIABLE (oeffentlich, Settings > Secrets and variables > Actions > Variables):
-#   OPENNEXUS_UPDATE_FEED_PUBKEY   oeffentlicher Teil des Feed-Schluessels (PEM); wird update-feed-pubkey.pem im Release
-# Alle drei Geheimnisse und die Variable setzt scripts/release-init.sh. Der Besitzer kann am GitHub-Environment "release" Pflicht-Reviewer
-# und eine Tag-Regel (nur v*) einstellen; der Workflow laeuft auch ohne beides.
+# Schluessel NUR als Environment-Secrets (Settings > Environments), nie als Repository-Secrets, nie im Repository:
+#   Environment release:  OPENNEXUS_RELEASE_SIGNING_KEY  OpenSSH-Ed25519-Privatschluessel (Datei-Inhalt) der Release-Signatur
+#                         NEXUS_STORE_SIGNING_KEY        Ed25519-PEM (PKCS#8) zum Signieren des Panel-Eintrags   (nur Job sign; nur Tags v*)
+#   Environment feeds:    OPENNEXUS_UPDATE_FEED_SIGNING_KEY  Ed25519-PEM fuer stable.json/vulnerabilities.json   (nur feeds.yml)
+# Der oeffentliche Feed-Schluessel steht committet in release/update-feed-pubkey.pem (kein veraenderlicher Repository-Wert).
+# scripts/release-init.sh legt Environments, Tag-Regeln und Secrets an. Pflicht-Reviewer am Environment "release" sind optional.
 # Release-Text = Tag-Nachricht (git tag -a): deutscher Text, optional Zeile "---en---" und englischer Text; "[security]" markiert ein
 # Sicherheitsupdate (security: true im Update-Feed).
 # Anleitung: docs/betrieb/release-signieren.md
@@ -44,9 +47,7 @@ jobs:
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: "20"
-          cache: npm
-          cache-dependency-path: components/ui/package-lock.json
+          node-version: "20" # kein Cache bei Release-Builds
 
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
@@ -64,7 +65,7 @@ jobs:
       - name: Release bauen (ungesignt, ohne Geheimnisse)
         run: |
           set -euo pipefail
-          bash scripts/build-release.sh --version "${GITHUB_REF_NAME#v}" --skip-ui-build --unsigned --out dist
+          bash scripts/build-release.sh --version "${GITHUB_REF_NAME#v}" --skip-ui-build --unsigned --panel-only --out dist
 
       - name: ungesignte dist/ als Artefakt
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -78,41 +79,48 @@ jobs:
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    environment: release # optional: Pflicht-Reviewer und Tag-Regel in den GitHub-Einstellungen (docs/betrieb/release-signieren.md)
+    environment: release # Schluessel nur als Environment-Secrets; Tag-Regel v*, optional Pflicht-Reviewer (docs/betrieb/release-signieren.md)
     permissions:
       contents: read
-    env:
-      FEED_PUBKEY: ${{ vars.OPENNEXUS_UPDATE_FEED_PUBKEY }}
     steps:
-      # derselbe Commit; es laufen nur die Signier-Skripte aus dem Repository, kein Paketmanager, kein Build
+      # Artefakt ZUERST und nach $RUNNER_TEMP: es kann den Checkout (scripts/) nie ueberlagern
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: opennexus-release-unsigned
+          path: ${{ runner.temp }}/unsigned
+
+      # derselbe Commit; es laufen nur Signier- und Bau-Skripte aus dem Repository, kein Paketmanager
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
 
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
-          name: opennexus-release-unsigned
-          path: dist
+          go-version-file: components/nexusd/go.mod
+          cache: false # nexusd und CLI haben keine Abhaengigkeiten (kein go.sum)
 
       - name: Signieren
         env:
           OPENNEXUS_RELEASE_SIGNING_KEY_DATA: ${{ secrets.OPENNEXUS_RELEASE_SIGNING_KEY }}
           NEXUS_STORE_SIGNING_KEY_DATA: ${{ secrets.NEXUS_STORE_SIGNING_KEY }}
+          UNSIGNED: ${{ runner.temp }}/unsigned
         run: |
           set -euo pipefail
-          [ -n "$OPENNEXUS_RELEASE_SIGNING_KEY_DATA" ] || { echo "::error::Secret OPENNEXUS_RELEASE_SIGNING_KEY fehlt"; exit 1; }
-          [ -n "$NEXUS_STORE_SIGNING_KEY_DATA" ] || { echo "::error::Secret NEXUS_STORE_SIGNING_KEY fehlt"; exit 1; }
-          [ -n "$FEED_PUBKEY" ] || { echo "::error::Repository-Variable OPENNEXUS_UPDATE_FEED_PUBKEY fehlt (bash scripts/release-init.sh <org>/<repo>, docs/betrieb/release-signieren.md)"; exit 1; }
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Tag $GITHUB_REF_NAME ist nicht von der Form vN.N.N"; exit 1; }
+          version="${GITHUB_REF_NAME#v}"
+          [ -n "$OPENNEXUS_RELEASE_SIGNING_KEY_DATA" ] || { echo "::error::Environment-Secret OPENNEXUS_RELEASE_SIGNING_KEY (Environment release) fehlt"; exit 1; }
+          [ -n "$NEXUS_STORE_SIGNING_KEY_DATA" ] || { echo "::error::Environment-Secret NEXUS_STORE_SIGNING_KEY (Environment release) fehlt"; exit 1; }
+          feedpub="$GITHUB_WORKSPACE/release/update-feed-pubkey.pem"
+          [ -s "$feedpub" ] || { echo "::error::release/update-feed-pubkey.pem fehlt im Repository (bash scripts/release-init.sh <org>/<repo>, Datei committen; docs/betrieb/release-signieren.md)"; exit 1; }
           keys="$(mktemp -d)"; chmod 700 "$keys"
           trap 'shred -u "$keys"/* 2>/dev/null || rm -f "$keys"/*; rmdir "$keys" 2>/dev/null || true' EXIT
           # umask 077 only for the key files: under it the whole release was built root-only (v0.1.9)
           ( umask 077
             printf '%s\n' "$OPENNEXUS_RELEASE_SIGNING_KEY_DATA" >"$keys/release-key"
             printf '%s\n' "$NEXUS_STORE_SIGNING_KEY_DATA" >"$keys/store-key.pem" )
-          printf '%s\n' "$FEED_PUBKEY" >"$keys/feed-pub.pem"
           OPENNEXUS_RELEASE_SIGNING_KEY="$keys/release-key" NEXUS_STORE_SIGNING_KEY="$keys/store-key.pem" \
-            OPENNEXUS_UPDATE_FEED_PUBKEY_FILE="$keys/feed-pub.pem" OPENNEXUS_EXPECT_COMMIT="$GITHUB_SHA" \
-            bash scripts/build-release.sh --sign-only --out dist
+            OPENNEXUS_UPDATE_FEED_PUBKEY_FILE="$feedpub" OPENNEXUS_EXPECT_COMMIT="$GITHUB_SHA" \
+            bash scripts/build-release.sh --sign-only --version "$version" --from "$UNSIGNED" --out dist
           test -s dist/update-feed-pubkey.pem
 
       - name: signiertes dist/ als Artefakt
@@ -130,10 +138,22 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: opennexus-release-signed
-          path: dist
+          path: ${{ runner.temp }}/signed
+
+      # erneut pruefen, nicht dem Artefakt-Transport trauen: Signatur mit dem eingebetteten RELEASE_PUBKEY, Summen, keine fremden Dateien
+      - name: Signatur und Summen pruefen
+        run: |
+          set -euo pipefail
+          bash scripts/release-verify-dist.sh "$RUNNER_TEMP/signed" scripts/install.sh
+          mkdir dist
+          cp -a "$RUNNER_TEMP"/signed/. dist/
 
       - name: Release-Text aus der Tag-Nachricht
         env:
@@ -160,6 +180,4 @@ jobs:
     needs: publish
     permissions:
       contents: write
-    uses: ./.github/workflows/feeds.yml
-    secrets:
-      OPENNEXUS_UPDATE_FEED_SIGNING_KEY: ${{ secrets.OPENNEXUS_UPDATE_FEED_SIGNING_KEY }}
+    uses: ./.github/workflows/feeds.yml # der Feed-Schluessel kommt aus dem Environment "feeds" im aufgerufenen Job, nicht von hier

@@ -52,7 +52,7 @@ mkdir "$T/emptyosv"
 check_not "ohne OSV-Daten kein Feed" node "$GEN" vulnerabilities --key "$T/feed.pem" --out "$T/empty" --osv-dir "$T/emptyosv" --kev "$FX/kev.json" --epss "$FX/epss.csv"
 
 echo "== release-init: Idempotenz"
-mkdir -p "$T/repo/scripts" "$T/bin" "$T/home"
+mkdir -p "$T/repo/scripts" "$T/repo/release" "$T/bin" "$T/home"
 cp "$ROOT/scripts/release-init.sh" "$ROOT/scripts/install.sh" "$T/repo/scripts/"
 printf '#!/usr/bin/env bash\n[ "$1" = auth ] && exit 1\necho "gh $*" >>"%s/gh.log"\n' "$T" >"$T/bin/gh"; chmod +x "$T/bin/gh"   # nicht angemeldet: nichts wird gesetzt
 RI=(env PATH="$T/bin:$PATH" HOME="$T/home" bash "$T/repo/scripts/release-init.sh" example/repo --keys "$T/keys")
@@ -72,7 +72,7 @@ rm "$T/keys/update-feed-key.pem"; before="$(cd "$T/keys" && sha256sum release-ke
 # angemeldetes gh: alle drei Secrets, Schluessel nur ueber stdin
 printf '#!/usr/bin/env bash\n[ "$1" = auth ] && exit 0\necho "gh $*" >>"%s/gh.log"\ncat >/dev/null\n' "$T" >"$T/bin/gh"
 "${RI[@]}" >/dev/null 2>&1
-grep -q 'secret set OPENNEXUS_UPDATE_FEED_SIGNING_KEY --repo example/repo' "$T/gh.log" && ok "gh secret set OPENNEXUS_UPDATE_FEED_SIGNING_KEY" || fail "gh secret fehlt"
+grep -q 'secret set OPENNEXUS_UPDATE_FEED_SIGNING_KEY --env feeds --repo example/repo' "$T/gh.log" && ok "gh secret set OPENNEXUS_UPDATE_FEED_SIGNING_KEY" || fail "gh secret fehlt"
 
 echo
 echo "$N Pruefungen, $FAIL fehlgeschlagen"

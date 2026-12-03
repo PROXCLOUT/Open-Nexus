@@ -5,10 +5,14 @@
 #     bash scripts/build-release.sh [--version X.Y.Z] [--out dist] [--skip-ui-build] [--no-smoke] [--skip-panel] [--arch amd64,arm64]
 #
 # CI trennt Bauen und Signieren (release.yml): Das Bauen laeuft ohne jedes Geheimnis, nur das Signieren sieht die Schluessel.
-#   bash scripts/build-release.sh --unsigned [...]      nur bauen: ohne Schluessel; dist/ enthaelt KEINE Signatur, keinen oeffentlichen Schluessel
-#                                                       und kein SHA256SUMS (nicht installierbar)
+#   bash scripts/build-release.sh --unsigned [--panel-only] [...]   nur bauen: ohne Schluessel; dist/ enthaelt KEINE Signatur, keinen
+#                                                       oeffentlichen Schluessel und kein SHA256SUMS (nicht installierbar).
+#                                                       --panel-only: kein Host-Bundle (CI: das baut der Signier-Job selbst neu)
 #   OPENNEXUS_RELEASE_SIGNING_KEY=... NEXUS_STORE_SIGNING_KEY=... OPENNEXUS_UPDATE_FEED_PUBKEY_FILE=<pem> \
-#     bash scripts/build-release.sh --sign-only --out dist   signiert ein mit --unsigned gebautes dist/ (nichts wird gebaut)
+#     bash scripts/build-release.sh --sign-only --version X.Y.Z [--from <artefakt-dir>] --out dist
+#   Signiert ein mit --unsigned gebautes Panel. Vom Artefakt wird NUR der Panel-Tarball uebernommen (Dateinamen exakt auf eine
+#   Erlaubnisliste geprueft, VERSION muss --version entsprechen); Host-Bundle (nur Go: nexusd, CLI, scripts/), install.sh, VERSION,
+#   Panel-.entry.json (gegen deploy/pins.json festgenagelt) entstehen aus diesem Checkout neu. --version kommt in CI aus dem Tag.
 #   Der Feed-Schluessel (privat) wird hier nie gebraucht: nur sein oeffentlicher Teil (OPENNEXUS_UPDATE_FEED_PUBKEY_FILE).
 #
 # Erzeugt in dist/ (genau das haengt man an ein GitHub-Release oder legt es auf einen Webserver):
@@ -32,6 +36,8 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUT="$ROOT/dist"
 VERSION_ARG=""
 SKIP_PANEL=0
+SKIP_HOST=0
+FROM_DIR=""
 MODE=all   # all | build (--unsigned) | sign (--sign-only)
 PANEL_ARGS=()
 ARCHES="amd64,arm64"
@@ -46,6 +52,8 @@ while [ $# -gt 0 ]; do
     --out) OUT="${2:?--out braucht ein Verzeichnis}"; shift ;;
     --arch) ARCHES="${2:?--arch braucht amd64 und/oder arm64}"; shift ;;
     --skip-panel) SKIP_PANEL=1 ;;
+    --panel-only) SKIP_HOST=1 ;;
+    --from) FROM_DIR="${2:?--from braucht ein Verzeichnis}"; shift ;;
     --unsigned) MODE=build ;;
     --sign-only) MODE=sign ;;
     --skip-ui-build) PANEL_ARGS+=(--skip-ui-build) ;;
@@ -57,7 +65,7 @@ while [ $# -gt 0 ]; do
 done
 
 for t in tar gzip sha256sum jq; do need "$t"; done
-[ "$MODE" = sign ] || need go
+[ "$SKIP_HOST" = 1 ] && [ "$MODE" != sign ] || need go
 [ "$MODE" = build ] || need ssh-keygen
 [ "$MODE" = build ] || { [ -n "${OPENNEXUS_RELEASE_SIGNING_KEY:-}" ] && [ -f "$OPENNEXUS_RELEASE_SIGNING_KEY" ] || die "OPENNEXUS_RELEASE_SIGNING_KEY (Datei mit dem privaten OpenSSH-Schluessel) fehlt: docs/betrieb/release-signieren.md"; }
 if [ "$SKIP_PANEL" = 0 ] && [ "$MODE" != build ]; then
@@ -67,12 +75,13 @@ fi
 
 # Version: --version, sonst Datei VERSION, sonst Git-Tag
 VERSION="$VERSION_ARG"
-[ "$MODE" != sign ] || { [ -f "$OUT/VERSION" ] || die "--sign-only: $OUT/VERSION fehlt (dist/ aus --unsigned?)"; [ -n "$VERSION" ] || VERSION="$(tr -d '[:space:]' <"$OUT/VERSION")"; }
+[ "$MODE" != sign ] || [ -n "$VERSION" ] || die "--sign-only: --version X.Y.Z noetig (die Version kommt aus dem Tag, nie aus dem Artefakt)"
 [ -n "$VERSION" ] || { [ -f "$ROOT/VERSION" ] && VERSION="$(tr -d '[:space:]' <"$ROOT/VERSION")"; } || true
 [ -n "$VERSION" ] || VERSION="$(git -C "$ROOT" describe --tags --exact-match 2>/dev/null | sed 's/^v//')" || true
 [ -n "$VERSION" ] || die "keine Version: --version X.Y.Z angeben"
 VERSION="${VERSION#v}"
 [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?(\+[0-9A-Za-z.]+)?$ ]] || die "ungueltige Version: $VERSION"
+[ "$MODE" != sign ] || [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "--sign-only: nur Versionen der Form n.n.n werden signiert (nicht $VERSION)"
 
 # Der eingebettete Schluessel in install.sh muss der oeffentliche Teil des Signierschluessels sein
 INSTALL_SRC="$ROOT/scripts/install.sh"
@@ -89,19 +98,33 @@ if [ "$MODE" != sign ]; then rm -rf "$OUT"; mkdir -p "$OUT"; fi
 TS="$(git -C "$ROOT" log -1 --format=%ct 2>/dev/null || echo "${SOURCE_DATE_EPOCH:-0}")"
 
 if [ "$MODE" = sign ]; then
-  # Es wird nur signiert, was zum Stand dieses Checkouts passt: der Installer im dist/ muss der des Commits sein,
-  # und das Panel muss aus demselben Commit stammen (OPENNEXUS_EXPECT_COMMIT, in CI github.sha).
-  cmp -s "$INSTALL_SRC" "$OUT/install.sh" || die "--sign-only: $OUT/install.sh weicht von scripts/install.sh dieses Commits ab"
-  if [ -n "${OPENNEXUS_EXPECT_COMMIT:-}" ] && [ "$SKIP_PANEL" = 0 ]; then
-    [ "$(jq -er .commit "$OUT/opennexus-panel-$VERSION.entry.json")" = "$OPENNEXUS_EXPECT_COMMIT" ] || die "--sign-only: das Panel stammt nicht aus dem Commit $OPENNEXUS_EXPECT_COMMIT"
+  # Vom Artefakt der Build-Phase (nicht vertrauenswuerdig: dort liefen npm/composer) wird nur der Panel-Tarball genommen.
+  # Zuerst: exakte Erlaubnisliste der Dateinamen (nichts Zusaetzliches, keine Punktdateien, keine Unterverzeichnisse, nur regulaere Dateien).
+  SRC="${FROM_DIR:-$OUT}"
+  [ -d "$SRC" ] || die "--sign-only: $SRC fehlt (dist/ aus --unsigned?)"
+  allow=" install.sh install.sh.sha256 VERSION opennexus-host-$VERSION-linux-amd64.tar.gz opennexus-host-$VERSION-linux-arm64.tar.gz"
+  [ "$SKIP_PANEL" = 1 ] || allow="$allow opennexus-panel-$VERSION.tar.gz opennexus-panel-$VERSION.entry.json"
+  while IFS= read -r -d '' ent; do
+    typ="${ent%% *}"; name="${ent#* }"
+    [ "$typ" = f ] || die "--sign-only: '$name' im Artefakt ist keine regulaere Datei (Typ $typ)"
+    case "$allow " in *" $name "*) ;; *) die "--sign-only: unerwartete Datei im Artefakt: '$name' (Erlaubnisliste:$allow)" ;; esac
+  done < <(find "$SRC" -mindepth 1 -printf '%y %P\0')
+  [ -f "$SRC/VERSION" ] || die "--sign-only: $SRC/VERSION fehlt"
+  [ "$(tr -d '[:space:]' <"$SRC/VERSION")" = "$VERSION" ] || die "--sign-only: VERSION im Artefakt ($(tr -d '[:space:]' <"$SRC/VERSION")) entspricht nicht dem Tag ($VERSION)"
+  PANEL_STASH=""
+  if [ "$SKIP_PANEL" = 0 ]; then
+    [ -f "$SRC/opennexus-panel-$VERSION.tar.gz" ] || die "--sign-only: opennexus-panel-$VERSION.tar.gz fehlt im Artefakt"
+    PANEL_STASH="$(mktemp -d)"; cp "$SRC/opennexus-panel-$VERSION.tar.gz" "$PANEL_STASH/"
   fi
+  rm -rf "$OUT"; mkdir -p "$OUT"
+  [ -z "$PANEL_STASH" ] || { mv "$PANEL_STASH/opennexus-panel-$VERSION.tar.gz" "$OUT/"; rmdir "$PANEL_STASH"; }
 fi
 
 # 1. Host-Bundle je Architektur (Skripte + Go-Binaries). Der Aufbau spiegelt das Repository: host-setup.sh findet
 #    components/nexusd/bin/nexusd relativ zu scripts/.
-[ "$MODE" = sign ] || echo "==> Go-Binaries (nexusd, nexus-relay, nexus)"
+echo "==> Go-Binaries (nexusd, nexus-relay, nexus)"
 IFS=, read -r -a arch_list <<<"$ARCHES"
-[ "$MODE" != sign ] || arch_list=()
+[ "$SKIP_HOST" = 0 ] || [ "$MODE" = sign ] || arch_list=()
 for arch in "${arch_list[@]}"; do
   case "$arch" in amd64|arm64) ;; *) die "--arch: amd64 oder arm64" ;; esac
   stage="$(mktemp -d)"; top="opennexus-host-$VERSION-linux-$arch"
@@ -128,6 +151,22 @@ if [ "$SKIP_PANEL" = 0 ]; then
   [ "$MODE" != build ] || echo "==> Panel nicht signiert (--unsigned)"
 fi
 if [ "$SKIP_PANEL" = 0 ] && [ "$MODE" != build ]; then
+  echo "==> Panel-Eintrag neu erzeugen (nie den des Artefakts signieren) und gegen pins.json pruefen"
+  PINS_FILE="$ROOT/components/control-plane/deploy/pins.json"
+  rm -f "$OUT/opennexus-panel-$VERSION.entry.json"
+  bash "$ROOT/scripts/build-panel-release.sh" entry "$OUT/opennexus-panel-$VERSION.tar.gz"
+  ENTRY="$OUT/opennexus-panel-$VERSION.entry.json"
+  pinned() { # <Eintrag-Feld> <erwarteter Wert>
+    [ "$(jq -er ".$1" "$ENTRY")" = "$2" ] || die "Panel-Eintrag: Feld $1 ist '$(jq -r ".$1" "$ENTRY")', erwartet '$2'"
+  }
+  pinned kind platform-release
+  pinned name "$(jq -er .artifact.name "$PINS_FILE")"
+  pinned role "$(jq -er .artifact.role "$PINS_FILE")"
+  pinned installPath "$(jq -er .artifact.installPath "$PINS_FILE")"
+  pinned version "$VERSION"
+  pinned directory "opennexus-panel-$VERSION"
+  pinned sha256 "$(sha256sum "$OUT/opennexus-panel-$VERSION.tar.gz" | cut -d' ' -f1)"
+  [ -z "${OPENNEXUS_EXPECT_COMMIT:-}" ] || pinned commit "$OPENNEXUS_EXPECT_COMMIT"
   echo "==> Panel signieren"
   bash "$ROOT/scripts/build-panel-release.sh" sign "$OUT/opennexus-panel-$VERSION.tar.gz"
   openssl pkey -in "$NEXUS_STORE_SIGNING_KEY" -pubout -out "$OUT/store-pubkey.pem"
@@ -142,6 +181,7 @@ fi
 if [ "$MODE" != build ]; then
   if [ -n "${OPENNEXUS_UPDATE_FEED_PUBKEY_FILE:-}" ]; then
     [ -s "$OPENNEXUS_UPDATE_FEED_PUBKEY_FILE" ] || die "OPENNEXUS_UPDATE_FEED_PUBKEY_FILE ist leer oder fehlt"
+    grep -q 'PRIVATE KEY' "$OPENNEXUS_UPDATE_FEED_PUBKEY_FILE" && die "OPENNEXUS_UPDATE_FEED_PUBKEY_FILE enthaelt einen PRIVATEN Schluessel: nur der oeffentliche Teil gehoert hierher"
     openssl pkey -pubin -in "$OPENNEXUS_UPDATE_FEED_PUBKEY_FILE" -pubout -out "$OUT/update-feed-pubkey.pem" 2>/dev/null || die "oeffentlicher Feed-Schluessel unlesbar: $OPENNEXUS_UPDATE_FEED_PUBKEY_FILE"
     openssl pkey -pubin -in "$OUT/update-feed-pubkey.pem" -text -noout 2>/dev/null | grep -qi 'ED25519' || die "der Feed-Schluessel muss Ed25519 sein"
   elif [ -n "${OPENNEXUS_UPDATE_FEED_SIGNING_KEY:-}" ]; then
@@ -152,11 +192,10 @@ if [ "$MODE" != build ]; then
 fi
 
 # 3. Installer + Pruefsumme
-if [ "$MODE" != sign ]; then
-  cp "$INSTALL_SRC" "$OUT/install.sh"
-  echo "$VERSION" >"$OUT/VERSION"
-  ( cd "$OUT" && sha256sum install.sh >install.sh.sha256 )
-fi
+# immer aus diesem Checkout (auch beim Signieren: nie ein install.sh oder VERSION aus dem Artefakt)
+cp "$INSTALL_SRC" "$OUT/install.sh"
+echo "$VERSION" >"$OUT/VERSION"
+( cd "$OUT" && sha256sum install.sh >install.sh.sha256 )
 if [ "$MODE" = build ]; then
   echo "==> --unsigned fertig: $(find "$OUT" -maxdepth 1 -type f | wc -l) Dateien in $OUT (ohne Signatur, ohne SHA256SUMS; mit --sign-only signieren)"
   exit 0

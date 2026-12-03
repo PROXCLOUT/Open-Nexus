@@ -7,10 +7,10 @@
 #    signiert stable.json und vulnerabilities.json) in <verzeichnis> (Standard ~/.opennexus-release-keys, 0700),
 #    NUR wenn sie dort noch fehlen. Vorhandene Schluessel werden nie ersetzt.
 # 2. Traegt GH_ORG, GH_REPO und den oeffentlichen Release-Schluessel in scripts/install.sh ein.
-# 3. Setzt die GitHub-Secrets mit `gh secret set` und die oeffentliche Variable OPENNEXUS_UPDATE_FEED_PUBKEY (oeffentlicher Teil des
-#    Feed-Schluessels, `gh variable set`, idempotent) - falls gh angemeldet ist, sonst zeigt es, was zu tun ist.
-#    Der Inhalt der privaten Schluessel wird nie ausgegeben. Der Release-Lauf bekommt den privaten Feed-Schluessel NICHT;
-#    nur feeds.yml braucht ihn.
+# 3. Schreibt den oeffentlichen Feed-Schluessel nach release/update-feed-pubkey.pem (wird committet; der Signier-Job liest ihn von dort).
+# 4. Legt per `gh api` die GitHub-Environments an (idempotent): "release" (nur Tags v*) und "feeds" (Standard-Branch und Tags v*),
+#    setzt die Secrets mit `gh secret set --env` und loescht erst danach die alten Repository-Secrets. Ohne angemeldetes gh zeigt es, was zu tun ist.
+#    Der Inhalt der privaten Schluessel wird nie ausgegeben. Der Release-Lauf bekommt den privaten Feed-Schluessel NICHT; nur feeds.yml braucht ihn.
 set -euo pipefail
 
 die() { echo "Fehler: $*" >&2; exit 1; }
@@ -68,33 +68,64 @@ grep -q "^RELEASE_PUBKEY=\"$PUB\"" "$INSTALL" && grep -q "^GH_ORG=\"${REPO%%/*}\
 echo "scripts/install.sh: GH_ORG/GH_REPO = $REPO, RELEASE_PUBKEY gesetzt"
 echo "Fingerabdruck (auf einem zweiten Weg veroeffentlichen, z. B. README): $(ssh-keygen -lf "$KEYS/release-key.pub" | awk '{print $2}')"
 
+# Oeffentlicher Feed-Schluessel als COMMITTETE Datei (kein veraenderlicher Repository-Wert): der Signier-Job liest ihn aus dem Tag-Stand.
+mkdir -p "$ROOT/release"
+openssl pkey -in "$KEYS/update-feed-key.pem" -pubout -out "$ROOT/release/update-feed-pubkey.pem" || die "Feed-Schluessel unlesbar"
+echo "release/update-feed-pubkey.pem geschrieben (oeffentlich; mit install.sh committen)"
+
+# GitHub-Environments: release (Release- und Store-Schluessel, nur Tags v*) und feeds (Feed-Schluessel, Standard-Branch und Tags v*).
+# Die Schluessel liegen NUR in Environment-Secrets, nie als Repository-Secrets.
+gh_env() { # <name> <typ:muster>...: Environment anlegen (idempotent) und Bereitstellungsregeln setzen
+  local env="$1"; shift
+  printf '{"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}}' \
+    | gh api -X PUT "repos/$REPO/environments/$env" --input - >/dev/null || return 1
+  local rule type name existing
+  existing="$(gh api "repos/$REPO/environments/$env/deployment-branch-policies" --jq '.branch_policies[] | .type + ":" + .name' 2>/dev/null || true)"
+  for rule in "$@"; do
+    type="${rule%%:*}"; name="${rule#*:}"
+    grep -qxF "$rule" <<<"$existing" && continue
+    printf '{"name":"%s","type":"%s"}' "$name" "$type" | gh api -X POST "repos/$REPO/environments/$env/deployment-branch-policies" --input - >/dev/null || return 1
+  done
+}
+
 if command -v gh >/dev/null && gh auth status >/dev/null 2>&1; then
-  gh secret set OPENNEXUS_RELEASE_SIGNING_KEY --repo "$REPO" <"$KEYS/release-key"
-  gh secret set NEXUS_STORE_SIGNING_KEY --repo "$REPO" <"$KEYS/store-key.pem"
-  gh secret set OPENNEXUS_UPDATE_FEED_SIGNING_KEY --repo "$REPO" <"$KEYS/update-feed-key.pem"
-  # oeffentlicher Teil: Variable, kein Secret; `gh variable set` ueberschreibt, also idempotent
-  openssl pkey -in "$KEYS/update-feed-key.pem" -pubout | gh variable set OPENNEXUS_UPDATE_FEED_PUBKEY --repo "$REPO"
-  echo "GitHub-Secrets gesetzt (OPENNEXUS_RELEASE_SIGNING_KEY, NEXUS_STORE_SIGNING_KEY, OPENNEXUS_UPDATE_FEED_SIGNING_KEY) und Variable OPENNEXUS_UPDATE_FEED_PUBKEY."
+  DEFAULT_BRANCH="$(gh api "repos/$REPO" --jq .default_branch 2>/dev/null || true)"; DEFAULT_BRANCH="${DEFAULT_BRANCH:-main}"
+  POLICY_FAILED=0
+  gh_env release "tag:v*" || { POLICY_FAILED=1; echo "WARNUNG: Environment release/Bereitstellungsregel konnte nicht gesetzt werden (siehe unten)"; }
+  gh_env feeds "branch:$DEFAULT_BRANCH" "tag:v*" || { POLICY_FAILED=1; echo "WARNUNG: Environment feeds/Bereitstellungsregel konnte nicht gesetzt werden (siehe unten)"; }
+  gh secret set OPENNEXUS_RELEASE_SIGNING_KEY --env release --repo "$REPO" <"$KEYS/release-key"
+  gh secret set NEXUS_STORE_SIGNING_KEY --env release --repo "$REPO" <"$KEYS/store-key.pem"
+  gh secret set OPENNEXUS_UPDATE_FEED_SIGNING_KEY --env feeds --repo "$REPO" <"$KEYS/update-feed-key.pem"
+  echo "Environment-Secrets gesetzt: release (OPENNEXUS_RELEASE_SIGNING_KEY, NEXUS_STORE_SIGNING_KEY), feeds (OPENNEXUS_UPDATE_FEED_SIGNING_KEY)."
+  # alte Repository-Secrets erst jetzt loeschen, nachdem die Environment-Secrets da sind (Fehler = gab es nicht)
+  for s in OPENNEXUS_RELEASE_SIGNING_KEY NEXUS_STORE_SIGNING_KEY OPENNEXUS_UPDATE_FEED_SIGNING_KEY; do
+    if gh secret delete "$s" --repo "$REPO" >/dev/null 2>&1; then echo "altes Repository-Secret geloescht: $s"; fi
+  done
+  # die fruehere, veraenderliche Variable ist nicht mehr noetig
+  if gh variable delete OPENNEXUS_UPDATE_FEED_PUBKEY --repo "$REPO" >/dev/null 2>&1; then echo "alte Repository-Variable OPENNEXUS_UPDATE_FEED_PUBKEY geloescht"; fi
+  if [ "$POLICY_FAILED" = 1 ]; then
+    cat <<EOF
+
+Bereitstellungsregeln von Hand (github.com/$REPO > Settings > Environments):
+  release: Deployment branches and tags > "Selected branches and tags" > Add rule > Tag "v*"
+  feeds:   Deployment branches and tags > "Selected branches and tags" > Branch "$DEFAULT_BRANCH" und Tag "v*"
+EOF
+  fi
 else
   cat <<EOF
 
-GitHub-Secrets noch setzen (github.com/$REPO > Settings > Secrets and variables > Actions > New repository secret):
-  OPENNEXUS_RELEASE_SIGNING_KEY = ganzer Inhalt von $KEYS/release-key
-  NEXUS_STORE_SIGNING_KEY       = ganzer Inhalt von $KEYS/store-key.pem
-  OPENNEXUS_UPDATE_FEED_SIGNING_KEY = ganzer Inhalt von $KEYS/update-feed-key.pem
-Oder mit der GitHub-CLI (gh auth login), ohne die Schluessel anzuzeigen:
-  gh secret set OPENNEXUS_RELEASE_SIGNING_KEY --repo $REPO < $KEYS/release-key
-  gh secret set NEXUS_STORE_SIGNING_KEY --repo $REPO < $KEYS/store-key.pem
-  gh secret set OPENNEXUS_UPDATE_FEED_SIGNING_KEY --repo $REPO < $KEYS/update-feed-key.pem
-Dazu die oeffentliche VARIABLE (Settings > Secrets and variables > Actions > Variables), Inhalt = Ausgabe von
-  openssl pkey -in $KEYS/update-feed-key.pem -pubout
-oder: openssl pkey -in $KEYS/update-feed-key.pem -pubout | gh variable set OPENNEXUS_UPDATE_FEED_PUBKEY --repo $REPO
-Optional: Environment "release" (Settings > Environments) mit Pflicht-Reviewern und Tag-Regel v* (der Workflow laeuft auch ohne).
+Environments und Secrets noch setzen (github.com/$REPO > Settings > Environments > New environment: "release" und "feeds";
+je Environment unter "Deployment branches and tags": release = nur Tag "v*"; feeds = Standard-Branch und Tag "v*"):
+  Environment release, Environment secret OPENNEXUS_RELEASE_SIGNING_KEY = ganzer Inhalt von $KEYS/release-key
+  Environment release, Environment secret NEXUS_STORE_SIGNING_KEY       = ganzer Inhalt von $KEYS/store-key.pem
+  Environment feeds,   Environment secret OPENNEXUS_UPDATE_FEED_SIGNING_KEY = ganzer Inhalt von $KEYS/update-feed-key.pem
+Oder mit der GitHub-CLI (gh auth login) erneut: bash scripts/release-init.sh $REPO   (erledigt alles, ohne die Schluessel anzuzeigen)
+Keine Repository-Secrets verwenden (alte, falls vorhanden, danach loeschen).
 EOF
 fi
 cat <<EOF
 
 Wichtig: $KEYS sichern (Passwortmanager/Offline-Kopie). Ohne den Release-Schluessel akzeptieren vorhandene
 Installationen keine neuen Releases. Nie ins Repository, nie in einen Chat.
-Danach: git commit scripts/install.sh, git push, git tag v<version> && git push origin v<version>.
+Danach: git add scripts/install.sh release/update-feed-pubkey.pem && git commit, git push, git tag v<version> && git push origin v<version>.
 EOF
