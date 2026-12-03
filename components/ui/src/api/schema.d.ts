@@ -945,6 +945,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/subscriptions/{subscriptionId}/retry-provision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subscriptionId: components["parameters"]["subscriptionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Einrichtung erneut starten
+         * @description Startet eine fehlgeschlagene oder hängende Einrichtung neu: Das Abonnement steht auf `error`, oder auf `provisioning`, ohne dass ein Auftrag `subscription.provision` noch wartet oder läuft (der Auftrag ging verloren). Setzt `provisioning` und stellt `subscription.provision` mit den Daten des ursprünglichen Auftrags (auch `initialProject`) neu ein; der Auftrag ist wiederholbar und legt das erste Projekt nur an, wenn noch keines existiert. Das Feld `canRetryProvision` des Abonnements sagt, ob die Aktion angeboten wird. In jedem anderen Zustand, oder solange ein Einrichtungsauftrag noch läuft: `409 subscription.not_ready`.
+         */
+        post: operations["retrySubscriptionProvision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/subscriptions/{subscriptionId}/change-plan": {
         parameters: {
             query?: never;
@@ -12470,6 +12492,10 @@ export interface components {
             usage: components["schemas"]["Usage"];
             projectCount: number;
             permissions: string[];
+            /** @description `status` ist `error`, oder `provisioning` ohne laufenden Einrichtungsauftrag: `retrySubscriptionProvision` ist möglich (der Server entscheidet) */
+            canRetryProvision?: boolean;
+            /** @description `provisioning`, aber kein Auftrag `subscription.provision` wartet oder läuft mehr (hängende Einrichtung); `purgeSubscriptionNow` ist dann erlaubt */
+            provisionStuck?: boolean;
             /** Format: date-time */
             createdAt: string;
         };
@@ -25762,6 +25788,23 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    retrySubscriptionProvision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subscriptionId: components["parameters"]["subscriptionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     changeSubscriptionPlan: {

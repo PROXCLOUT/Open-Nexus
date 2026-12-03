@@ -127,7 +127,7 @@ final class SubscriptionController extends ApiController
     public function purgeNow(string $subscriptionId, Request $request, #[CurrentUser] User $user): JsonResponse
     {
         $subscription = $this->access->load(Subscription::class, $subscriptionId);
-        $subscription->getStatus() === 'provisioning' && throw ProblemException::conflict('subscription.not_ready');
+        $subscription->getStatus() === 'provisioning' && !$this->subscriptions->provisionStuck($subscription) && throw ProblemException::conflict('subscription.not_ready');
         $body = Body::from($request);
         $reason = PurgeNow::reason($body);
         PurgeNow::assertName($body, $subscription->getName());
@@ -145,6 +145,15 @@ final class SubscriptionController extends ApiController
                 return $this->job('subscription.purge_now', $user, $subscription, ['reason' => $reason, 'approvals' => $approvals]);
             },
         );
+    }
+
+    /** Restarts a failed or stuck provisioning (the job was lost); the provision action is idempotent. */
+    #[Op('POST', '/subscriptions/{subscriptionId}/retry-provision', 'retrySubscriptionProvision', 'subscription.create')]
+    public function retryProvision(string $subscriptionId, #[CurrentUser] User $user): JsonResponse
+    {
+        $subscription = $this->access->load(Subscription::class, $subscriptionId);
+
+        return $this->accepted($this->subscriptions->retryProvision($subscription, $user));
     }
 
     #[Op('POST', '/subscriptions/{subscriptionId}/change-plan', 'changeSubscriptionPlan', 'subscription.limits')]
@@ -228,7 +237,8 @@ final class SubscriptionController extends ApiController
     /** @return array<string, mixed> */
     private function view(Subscription $subscription): array
     {
-        return $subscription->toArray($this->usage->forApi($subscription), $this->access->permissions($subscription, self::PERMISSION_PREFIXES), $this->em->getRepository(Project::class)->count(['subscription' => $subscription]));
+        return $subscription->toArray($this->usage->forApi($subscription), $this->access->permissions($subscription, self::PERMISSION_PREFIXES), $this->em->getRepository(Project::class)->count(['subscription' => $subscription]))
+            + ['canRetryProvision' => $this->subscriptions->canRetryProvision($subscription), 'provisionStuck' => $this->subscriptions->provisionStuck($subscription)];
     }
 
     /** @param array<string, mixed> $payload */

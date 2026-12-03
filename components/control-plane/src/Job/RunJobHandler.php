@@ -11,24 +11,18 @@ use App\Nexusd\Actor;
 use App\Nexusd\NexusdException;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\LoggerInterface;
-use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
 
 #[AsMessageHandler]
 final class RunJobHandler
 {
-    /** @var array<string, JobAction>|null job type => action */
-    private ?array $byType = null;
-
-    /** @param iterable<JobAction> $actions */
     public function __construct(
         private readonly EntityManagerInterface $em,
         private readonly Audit $audit,
         private readonly LoggerInterface $logger,
         private readonly Actor $nexusdActor,
         private readonly BulkGuard $bulk,
-        #[AutowireIterator('nexus.job_action')]
-        private readonly iterable $actions,
+        private readonly JobActions $actions,
     ) {
     }
 
@@ -47,7 +41,7 @@ final class RunJobHandler
         }
         $job->start();
         $this->em->flush();
-        $action = $this->action($job->getType());
+        $action = $this->actions->for($job->getType());
 
         try {
             $result = $this->nexusdActor->as($job->getActorUserId(), $job->getActor(), static fn () => $action->run($job), $job->getNexusdActor());
@@ -63,23 +57,6 @@ final class RunJobHandler
         $job->succeed($result ?? []);
         $this->audit->recordIds($job->getActor(), $job->getType(), $job->getTarget(), $job->getPayload() + ($job->getParentJobId() === null ? [] : ['bulk_id' => $job->getParentJobId()]), $job->getCustomerId(), $job->getSubscriptionId(), $job->getProjectId());
         $this->em->flush();
-    }
-
-    private function action(string $type): JobAction
-    {
-        if ($this->byType === null) {
-            // built completely before it is kept: if one action cannot be created, the next job tries again instead of
-            // finding a half map ("No action for job type ..." for every type after the broken one, real VPS 2026-12-03)
-            $byType = [];
-            foreach ($this->actions as $action) {
-                foreach ($action::types() as $t) {
-                    $byType[$t] = $action;
-                }
-            }
-            $this->byType = $byType;
-        }
-
-        return $this->byType[$type] ?? throw new \LogicException("No action for job type '{$type}'");
     }
 
     /** Unexpected errors are retried like transient ones; the final attempt fails the job and runs the action's failure hook. */

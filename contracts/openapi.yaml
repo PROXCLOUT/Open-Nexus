@@ -1007,6 +1007,23 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /subscriptions/{subscriptionId}/retry-provision:
+    parameters: [ { $ref: '#/components/parameters/subscriptionId' } ]
+    post:
+      tags: [Subscriptions]
+      summary: Einrichtung erneut starten
+      description: >
+        Startet eine fehlgeschlagene oder hängende Einrichtung neu: Das Abonnement steht auf `error`, oder auf `provisioning`, ohne dass ein Auftrag `subscription.provision`
+        noch wartet oder läuft (der Auftrag ging verloren). Setzt `provisioning` und stellt `subscription.provision` mit den Daten des ursprünglichen Auftrags
+        (auch `initialProject`) neu ein; der Auftrag ist wiederholbar und legt das erste Projekt nur an, wenn noch keines existiert. Das Feld `canRetryProvision` des Abonnements sagt, ob die Aktion angeboten wird.
+        In jedem anderen Zustand, oder solange ein Einrichtungsauftrag noch läuft: `409 subscription.not_ready`.
+      operationId: retrySubscriptionProvision
+      x-capability: subscription.create
+      responses:
+        '202': { $ref: '#/components/responses/JobAccepted' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
   /subscriptions/{subscriptionId}/change-plan:
     parameters: [ { $ref: '#/components/parameters/subscriptionId' } ]
     post:
@@ -12627,6 +12644,8 @@ components:
         usage: { $ref: '#/components/schemas/Usage' }
         projectCount: { type: integer }
         permissions: { type: array, items: { type: string } }
+        canRetryProvision: { type: boolean, description: '`status` ist `error`, oder `provisioning` ohne laufenden Einrichtungsauftrag: `retrySubscriptionProvision` ist möglich (der Server entscheidet)' }
+        provisionStuck: { type: boolean, description: '`provisioning`, aber kein Auftrag `subscription.provision` wartet oder läuft mehr (hängende Einrichtung); `purgeSubscriptionNow` ist dann erlaubt' }
         createdAt: { type: string, format: date-time }
     SubscriptionMember:
       type: object

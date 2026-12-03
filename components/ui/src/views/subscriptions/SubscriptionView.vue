@@ -1,13 +1,14 @@
 <script setup lang="ts">
-import { computed, type Component } from 'vue'
+import { computed, ref, type Component } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { PauseCircle, PlayCircle } from 'lucide-vue-next'
+import { PauseCircle, PlayCircle, RotateCcw } from 'lucide-vue-next'
 import { api, unwrap, useLoad } from '@/composables/useApi'
 import { useAuth } from '@/composables/useAuth'
 import { useObjectContext } from '@/composables/useObjectContext'
 import { useDialogs } from '@/composables/useDialogs'
 import { useTabQuery } from '@/composables/useTabQuery'
 import { useToasts } from '@/composables/useToasts'
+import { useJobAction } from '@/composables/useJobAction'
 import { formatDate } from '@/utils/format'
 import PageHeader from '@/components/domain/PageHeader.vue'
 import LoadState from '@/components/domain/LoadState.vue'
@@ -36,6 +37,7 @@ const { t } = useI18n()
 const { can, simple, isOperator } = useAuth()
 const { confirmPlan } = useDialogs()
 const { push } = useToasts()
+const { run } = useJobAction()
 
 const { data: sub, loading, error, reload } = useLoad(() => unwrap(api.GET('/subscriptions/{subscriptionId}', { params: { path: { subscriptionId: props.id } } })))
 useObjectContext(computed(() => sub.value ? {
@@ -91,6 +93,18 @@ function toggle() {
     onDone: () => { push(suspend ? t('subscriptions.suspended') : t('subscriptions.resumed')); void reload() },
   })
 }
+
+/** Failed or stuck provisioning (the job was lost): the server decides (`canRetryProvision`); the job is followed like other actions. */
+const retrying = ref(false)
+async function retryProvision() {
+  const s = sub.value
+  if (!s || retrying.value) return
+  retrying.value = true
+  try {
+    await run(() => unwrap(api.POST('/subscriptions/{subscriptionId}/retry-provision', { params: { path: { subscriptionId: s.id } } })), t('subscriptions.provision_done'), () => void reload())
+  } finally { retrying.value = false }
+  void reload()
+}
 </script>
 
 <template>
@@ -114,6 +128,11 @@ function toggle() {
           </Button>
         </template>
       </PageHeader>
+
+      <Card v-if="sub.canRetryProvision && can('subscription.create')" tone="danger" :title="sub.provisionStuck ? t('subscriptions.provision_stuck') : t('subscriptions.provision_failed')" data-test="provision-retry">
+        <p class="muted">{{ t('subscriptions.provision_hint') }}</p>
+        <Button variant="primary" :icon="RotateCcw" :disabled="retrying" @click="retryProvision">{{ t('subscriptions.provision_retry') }}</Button>
+      </Card>
 
       <div v-if="tab === 'overview'" class="layout-side">
         <Card :title="simple ? t('subscriptions.usage.simple') : t('subscriptions.usage')">

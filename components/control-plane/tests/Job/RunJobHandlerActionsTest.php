@@ -6,11 +6,11 @@ namespace App\Tests\Job;
 
 use App\Entity\Job;
 use App\Job\JobAction;
-use App\Job\RunJobHandler;
+use App\Job\JobActions;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Real VPS 2026-12-03: one job action could not be created (its constructor threw), the handler kept the half-built map
+ * Real VPS 2026-12-03: one job action could not be created (its constructor threw), the lookup kept the half-built map
  * and every later job failed with "No action for job type ...". The map is kept only when it is complete.
  */
 final class RunJobHandlerActionsTest extends TestCase
@@ -23,20 +23,17 @@ final class RunJobHandlerActionsTest extends TestCase
             $broken && throw new \LogicException('NEXUS_UPDATE_PUBKEY is not set');
             yield new ProvisionAction();
         });
-        $handler = (new \ReflectionClass(RunJobHandler::class))->newInstanceWithoutConstructor();
-        \Closure::bind(function () use ($actions) {
-            $this->actions = new class($actions) implements \IteratorAggregate {
-                public function __construct(private \Closure $make)
-                {
-                }
+        $lookup = new JobActions(new class($actions) implements \IteratorAggregate {
+            public function __construct(private \Closure $make)
+            {
+            }
 
-                public function getIterator(): \Generator
-                {
-                    return ($this->make)();
-                }
-            };
-        }, $handler, RunJobHandler::class)();
-        $action = fn (string $type) => \Closure::bind(fn () => $this->action($type), $handler, RunJobHandler::class)();
+            public function getIterator(): \Generator
+            {
+                return ($this->make)();
+            }
+        });
+        $action = static fn (string $type) => $lookup->for($type);
 
         try {
             $action('subscription.provision');

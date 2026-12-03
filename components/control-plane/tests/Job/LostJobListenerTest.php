@@ -34,4 +34,30 @@ final class LostJobListenerTest extends ApiTestCase
         self::assertSame(['failed', 'job.lost'], [$lost->getStatus(), $lost->getErrorCode()]);
         self::assertStringContainsString('No action', $lost->getErrorParams()['reason']);
     }
+
+    public function testALostProvisionJobTurnsTheSubscriptionIntoError(): void
+    {
+        $subscription = new \App\Entity\Subscription($this->customer('Demo'), $this->plan('Starter'), 'demo');
+        $this->em->persist($subscription);
+        $job = new Job('subscription.provision', null, $subscription->getId(), ['subscriptionId' => $subscription->getId()], 'ops@example.test', null, 'demo');
+        $job->start();
+        $this->em->persist($job);
+        $this->em->flush();
+
+        static::getContainer()->get(EventDispatcherInterface::class)->dispatch(new WorkerMessageFailedEvent(new Envelope(new RunJob($job->getId())), 'test-receiver', new \LogicException('boom')));
+        $this->em->clear();
+        self::assertSame('error', $this->em->find(\App\Entity\Subscription::class, $subscription->getId())->getStatus());
+    }
+
+    public function testAFailingHookNeverEscapesTheListener(): void
+    {
+        $job = new Job('subscription.provision', null, null, ['subscriptionId' => 'missing'], 'ops@example.test', null, 'demo');
+        $job->start();
+        $this->em->persist($job);
+        $this->em->flush();
+
+        static::getContainer()->get(EventDispatcherInterface::class)->dispatch(new WorkerMessageFailedEvent(new Envelope(new RunJob($job->getId())), 'test-receiver', new \LogicException('boom')));
+        $this->em->clear();
+        self::assertSame('job.lost', $this->em->find(Job::class, $job->getId())->getErrorCode());
+    }
 }

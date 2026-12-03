@@ -43,6 +43,10 @@ Wer darf das ändern: Betreiber mit dem Recht „Kunden ändern“ und der **Inh
 3. Legen Sie die Sicherheitsstufe und die Isolation fest. Siehe [Servicepläne und Limits](serviceplaene-und-limits.md).
 4. Bestätigen Sie. Das Abonnement wird eingerichtet und wechselt auf „aktiv“, sobald die Einrichtung abgeschlossen ist.
 
+### Einrichtung hängt oder ist fehlgeschlagen
+
+Bleibt ein Abonnement auf „wird eingerichtet“ oder steht es auf „Fehler“ (zum Beispiel weil der Hintergrunddienst den Auftrag nach allen Wiederholungen verworfen hat, `job.lost`), zeigt die Abonnementseite den Hinweis „Die Einrichtung ist fehlgeschlagen.“ bzw. „Die Einrichtung hängt.“ mit der Schaltfläche **Einrichtung erneut starten**. Sie stellt den Einrichtungsauftrag mit den ursprünglichen Angaben (auch dem ersten Projekt) neu ein; der Auftrag ist wiederholbar. Solange noch ein Einrichtungsauftrag läuft, geht das nicht (`409 subscription.not_ready`). Ein hängendes Abonnement lässt sich außerdem über „Endgültig löschen“ entfernen (Betreiber) oder normal löschen.
+
 ## Plan wechseln, Limits anpassen
 
 - **Plan wechseln:** Wählen Sie den neuen Serviceplan und bestätigen Sie den Plan. Der Plan zeigt, ob Ihre aktuelle Nutzung in den neuen Plan passt. Passt sie nicht, wird der Wechsel abgelehnt.
