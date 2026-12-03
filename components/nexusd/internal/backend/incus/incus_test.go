@@ -623,6 +623,17 @@ func TestPlatformEdgeRefreshesAnOldDropIn(t *testing.T) {
 	if strings.Contains(strings.Join(flatten(m.execs[n:]), " "), "restart caddy") {
 		t.Error("an up-to-date drop-in must not restart Caddy")
 	}
+	// the installer skips platform.cell.ensure for an existing edge: edge.acme.set must fix the drop-in itself
+	m.files["p-edge\x00"+edgeDropIn] = []byte("[Service]\nExecStart=\nExecStart=/usr/bin/caddy run --environ --resume --config /etc/caddy/nexus.json\nExecReload=\n")
+	if _, err := b.EdgeAcmeSet(ctx, ops.EdgeAcmeSetArgs{Email: "ops@example.com", Staging: true, RenewBeforeDays: 30}); err != nil {
+		t.Fatal(err)
+	}
+	if string(m.files["p-edge\x00"+edgeDropIn]) != edgeDropInBody {
+		t.Errorf("edge.acme.set must bring the drop-in up to date: %s", m.files["p-edge\x00"+edgeDropIn])
+	}
+	if env := string(m.files["p-edge\x00"+edgeEnvFile]); !strings.Contains(env, "NEXUS_ACME_ACCOUNT_KEY=\"-----BEGIN PRIVATE KEY-----\n") {
+		t.Errorf("env file: %q", env)
+	}
 }
 
 // systemd keeps "\n" in a double-quoted value literally (checked with systemd-run): the PEM keeps its real line breaks.

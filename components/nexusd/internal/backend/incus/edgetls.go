@@ -211,6 +211,10 @@ func envFileBody(a acmeState) string {
 
 // applyEnv writes the environment file and restarts Caddy when its content changed. Only when the edge runs.
 func (b *Backend) applyEnv(ctx context.Context, a acmeState) (acmeState, error) {
+	// an edge provisioned by an older nexusd may run Caddy without the environment file: fix that first (restarts Caddy)
+	if err := b.refreshEdgeDropIn(ctx); err != nil {
+		return a, err
+	}
 	body := envFileBody(a)
 	sum := sha256.Sum256([]byte(body))
 	h := hex.EncodeToString(sum[:])
