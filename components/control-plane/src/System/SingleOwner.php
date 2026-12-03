@@ -28,7 +28,7 @@ final class SingleOwner
     private const UNLIMITED = [
         'cpu' => 1024, 'memoryMB' => 4194304, 'diskGB' => 1048576, 'maxServices' => 100000, 'maxDomains' => 100000, 'maxDatabases' => 100000, 'backupRetentionDays' => 365,
         'maxProjects' => 100000, 'maxEnvironmentsPerProject' => 1000, 'buildCpu' => 1024, 'buildMemoryMB' => 4194304, 'buildDiskGB' => 1048576, 'buildTimeoutMinutes' => 1440,
-        'maxTemporaryAddresses' => 100000, 'maxCronJobs' => 100000,
+        'maxTemporaryAddresses' => 100000, 'maxCronJobs' => 100000, 'maxPublicPorts' => 100000,
     ];
     /** What a new project gets when the request names no limits (the ceiling is unlimited, the node must have room for it) */
     private const PROJECT_DEFAULTS = ['cpu' => 2, 'memoryMB' => 2048, 'diskGB' => 20, 'buildCpu' => 2, 'buildMemoryMB' => 2048, 'buildDiskGB' => 10];

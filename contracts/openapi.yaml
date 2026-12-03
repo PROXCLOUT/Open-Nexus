@@ -2165,6 +2165,73 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /services/{serviceId}/ports:
+    parameters: [ { $ref: '#/components/parameters/serviceId' } ]
+    get:
+      tags: [Services]
+      summary: Öffentliche Ports eines Dienstes auflisten
+      description: >
+        Öffentliche TCP- und UDP-Ports des Dienstes (zum Beispiel ein Minecraft-Server auf 25565) mit dem Namen, unter dem sie erreichbar sind
+        (`host`: öffentlicher Hostname oder IPv4-Adresse des Nodes, `null`, wenn der Betreiber keinen eingetragen hat), dem Verbrauch des Tarifs
+        (`used` von `max`, Limit `maxPublicPorts`) und dem Bereich, aus dem Kunden Ports wählen (`rangeMin`–`rangeMax`). `anyPort: true` nur für
+        Betreiber (sie dürfen auch Ports außerhalb des Bereichs vergeben). Nur für Dienste, die keine Datenbank sind (`422 port.service_invalid`;
+        Datenbanken haben den eingeschränkten Zugriff von außen, ADR-0024).
+      operationId: listServicePorts
+      x-capability: service.read
+      responses:
+        '200': { description: Ports, content: { application/json: { schema: { $ref: '#/components/schemas/ServicePortList' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    post:
+      tags: [Services]
+      summary: Öffentlichen Port eines Dienstes freigeben
+      description: >
+        Macht `targetPort` des Dienstes (innerhalb seiner Zelle) auf einem öffentlichen Port des Nodes erreichbar. Ohne `publicPort` vergibt das
+        System den nächsten freien Port des Bereichs des Betreibers (Standard 20000–29999). Kunden dürfen nur Ports aus diesem Bereich wählen
+        (`422 port.out_of_range`); Betreiber dürfen jeden Port ab 1024 vergeben (zum Beispiel 25565), außer den reservierten (Systemports unter 1024,
+        Ports der Plattform, SSH-Gateway-Standard 2222, Datenbankfreigaben): `422 port.reserved`. Der Dienst muss auf der Adresse der Zelle lauschen
+        (`0.0.0.0`), nicht nur auf `127.0.0.1`. Limit `maxPublicPorts` (Standard 0 = Funktion aus): `409 limit.exceeded`. `409 port.in_use` (der
+        Port gehört einem anderen Dienst, einer Datenbankfreigabe oder der Plattform), `409 port.exists` (derselbe Zielport mit demselben Protokoll
+        ist schon freigegeben), `409 port.exhausted` (im Bereich ist nichts frei). Die Freigabe geschieht sofort (kein Auftrag); erreicht die
+        Control Plane den Node nicht, wird nichts gespeichert.
+      operationId: createServicePort
+      x-capability: service.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [protocol, targetPort]
+              properties:
+                protocol: { type: string, enum: [tcp, udp] }
+                targetPort: { type: integer, minimum: 1, maximum: 65535, description: 'Port des Dienstes in der Zelle' }
+                publicPort: { type: integer, minimum: 1, maximum: 65535, description: 'Gewünschter öffentlicher Port; fehlend = nächster freier im Bereich' }
+                name: { type: string, minLength: 1, maxLength: 60, description: 'Bezeichnung für die Liste, zum Beispiel „Minecraft“' }
+      responses:
+        '201': { description: Freigegeben, content: { application/json: { schema: { $ref: '#/components/schemas/ServicePort' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /services/{serviceId}/ports/{portId}:
+    parameters:
+      - { $ref: '#/components/parameters/serviceId' }
+      - { name: portId, in: path, required: true, schema: { type: string } }
+    delete:
+      tags: [Services]
+      summary: Öffentlichen Port eines Dienstes schließen
+      description: >
+        Schließt den Port auf dem Node und löscht den Eintrag. Ein Port, der schon geschlossen ist, ist kein Fehler; ist der Node nicht erreichbar,
+        bleibt der Eintrag stehen und der Aufruf kann wiederholt werden. `404 port.not_found`.
+      operationId: deleteServicePort
+      x-capability: service.manage
+      responses:
+        '204': { description: Geschlossen }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
   /services/{serviceId}/diagnose:
     parameters: [ { $ref: '#/components/parameters/serviceId' } ]
     post:
@@ -12341,6 +12408,7 @@ components:
         buildTimeoutMinutes: { type: integer, minimum: 1, maximum: 240 }
         maxTemporaryAddresses: { type: integer, minimum: 0, default: 5, description: 'Temporäre Adressen (ADR-0019), die ein Kunde selbst ausstellen darf; optional, fehlend = 5. Automatisch vergebene Adressen zählen nicht.' }
         maxCronJobs: { type: integer, minimum: 0, default: 10, description: 'Cron-Jobs je Umgebung; optional, fehlend = 10. 0 = keine Cron-Jobs.' }
+        maxPublicPorts: { type: integer, minimum: 0, default: 0, description: 'Öffentliche TCP/UDP-Ports von Diensten (zum Beispiel Spieleserver), ein Eintrag je Port; optional, fehlend = 0 = Funktion aus. Zählt je Abonnement.' }
     LimitOverrides:
       type: object
       description: 'Wie `Limits`, alle Felder optional; fehlend oder `null` = Wert des Serviceplans'
@@ -12360,6 +12428,7 @@ components:
         buildTimeoutMinutes: { type: [integer, 'null'], minimum: 1, maximum: 240 }
         maxTemporaryAddresses: { type: [integer, 'null'], minimum: 0 }
         maxCronJobs: { type: [integer, 'null'], minimum: 0 }
+        maxPublicPorts: { type: [integer, 'null'], minimum: 0 }
     AccessSwitches:
       type: object
       description: >
@@ -12382,6 +12451,31 @@ components:
         cron: { type: [boolean, 'null'] }
         externalDatabase: { type: [boolean, 'null'] }
         externalDatabaseAny: { type: [boolean, 'null'] }
+    ServicePort:
+      type: object
+      description: 'Öffentlicher TCP/UDP-Port eines Dienstes: `publicPort` des Nodes führt zu `targetPort` in der Zelle'
+      required: [id, serviceId, protocol, publicPort, targetPort, createdAt]
+      properties:
+        id: { type: string }
+        serviceId: { type: string }
+        name: { type: [string, 'null'], description: 'Bezeichnung (Store-Vorlage oder Kunde)' }
+        protocol: { type: string, enum: [tcp, udp] }
+        publicPort: { type: integer }
+        targetPort: { type: integer }
+        host: { type: [string, 'null'], description: 'Öffentlicher Hostname oder IPv4-Adresse des Nodes; null, wenn der Betreiber keinen eingetragen hat' }
+        address: { type: [string, 'null'], description: '`host:publicPort`, zum Kopieren; null ohne `host`' }
+        createdAt: { type: string, format: date-time }
+    ServicePortList:
+      type: object
+      required: [items, used, max, rangeMin, rangeMax, anyPort]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/ServicePort' } }
+        host: { type: [string, 'null'] }
+        used: { type: integer, description: 'Freigegebene Ports des Abonnements' }
+        max: { type: integer, description: 'Limit `maxPublicPorts` des Abonnements; 0 = Funktion aus' }
+        rangeMin: { type: integer }
+        rangeMax: { type: integer }
+        anyPort: { type: boolean, description: 'Der Aufrufer darf auch Ports außerhalb des Bereichs vergeben (Betreiber)' }
     DatabaseExternalAccess:
       type: object
       description: 'ADR-0024: Zugriff von außen auf einen Datenbankdienst. Nie das Passwort.'
@@ -15077,6 +15171,15 @@ components:
       properties:
         website: { oneOf: [ { type: 'null' }, { $ref: '#/components/schemas/StoreItemStackWebsite' } ] }
         requires: { type: array, maxItems: 3, items: { $ref: '#/components/schemas/StoreItemStackRequire' } }
+    StoreItemPort:
+      type: object
+      description: 'Öffentlicher Port, den eine Vorlage anfordert (zum Beispiel Minecraft: `tcp` 25565)'
+      required: [name, protocol, targetPort]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 60 }
+        protocol: { type: string, enum: [tcp, udp] }
+        targetPort: { type: integer, minimum: 1, maximum: 65535, description: 'Port des Dienstes in der Zelle' }
+        preferredPublicPort: { type: integer, minimum: 1024, maximum: 65535, description: 'Wunsch für den öffentlichen Port; passt er nicht (belegt, außerhalb des Bereichs, reserviert), vergibt das System den nächsten freien' }
     StoreItemResources:
       type: object
       properties:
@@ -15119,6 +15222,7 @@ components:
             scripts: { $ref: '#/components/schemas/StoreScripts' }
             scriptSha256: { type: object, additionalProperties: { type: string }, description: 'Phase → SHA-256 (hex) des Skripts; nexusd prüft sie' }
             stack: { oneOf: [ { type: 'null' }, { $ref: '#/components/schemas/StoreItemStack' } ], description: 'Nur Vorlagen; null = keine zusätzlichen Dienste' }
+            ports: { type: array, items: { $ref: '#/components/schemas/StoreItemPort' } }
             timeoutSeconds: { type: integer, minimum: 1, maximum: 1800 }
             runAs: { type: string, enum: [project] }
     StoreItemAdmin:
@@ -15194,6 +15298,7 @@ components:
         scripts: { $ref: '#/components/schemas/StoreScripts' }
         timeoutSeconds: { type: integer, minimum: 1, maximum: 1800, description: 'Zeitlimit je Skript in Sekunden (Standard 300)' }
         stack: { oneOf: [ { type: 'null' }, { $ref: '#/components/schemas/StoreItemStack' } ], description: 'Nur Vorlagen: zusätzliche Dienste (Datenbank, Website); null entfernt den Stack' }
+        ports: { type: array, maxItems: 10, items: { $ref: '#/components/schemas/StoreItemPort' }, description: 'Öffentliche Ports, die die Vorlage nach der Installation anfordert (nur Skript-Vorlagen); sie werden im Rahmen des Limits `maxPublicPorts` des Abonnements freigegeben, nie erzwungen: was nicht passt, wird übersprungen und steht im Auftragsprotokoll' }
         changelog: { type: [string, 'null'], maxLength: 2000 }
     StoreItemCreate:
       allOf:

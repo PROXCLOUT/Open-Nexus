@@ -26,6 +26,7 @@ use App\Entity\MailDomain;
 use App\Entity\MailServer;
 use App\Entity\Monitor;
 use App\Entity\Service;
+use App\Entity\ServicePort;
 use App\Entity\SshUser;
 use App\Entity\TerminalSession;
 use App\Entity\User;
@@ -313,6 +314,7 @@ final class TenantIsolationContractTest extends ApiTestCase
         $persist(
             $domain = new Domain($environment, "www.{$tag}.example", $service),
             $cron = new CronJob($environment, 'nightly', '0 3 * * *', 'php bin/console app:nightly'),
+            $port = new ServicePort($service, 'tcp', 25565, 25565, 'Minecraft'),
             $ssh = new SshUser($environment, 'deploy', [], false),
             $backup = new Backup($environment, 'manual', 'manual'),
             $deployment = new Deployment($service, 'main'),
@@ -375,7 +377,7 @@ final class TenantIsolationContractTest extends ApiTestCase
 
         return [
             'customerId' => $customer->getId(), 'subscriptionId' => $subscription->getId(), 'projectId' => $project->getId(), 'environmentId' => $environment->getId(),
-            'serviceId' => $service->getId(), 'databaseServiceId' => $database->getId(), 'domainId' => $domain->getId(), 'cronJobId' => $cron->getId(), 'sshUserId' => $ssh->getId(),
+            'serviceId' => $service->getId(), 'databaseServiceId' => $database->getId(), 'domainId' => $domain->getId(), 'cronJobId' => $cron->getId(), 'portId' => $port->getId(), 'sshUserId' => $ssh->getId(),
             'backupId' => $backup->getId(), 'deploymentId' => $deployment->getId(), 'terminalSessionId' => $terminal->getId(), 'installId' => $wordpress->getId(),
             'webhookId' => $webhook->getId(), 'jobId' => $job->getId(), 'certificateId' => $certificate->getId(), 'backupPolicyId' => $policy->getId(),
             'automationId' => $automation->getId(), 'monitorId' => $monitor->getId(), 'alertRuleId' => $alert->getId(), 'keyId' => $aiKey->getId(),

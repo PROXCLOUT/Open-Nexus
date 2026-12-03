@@ -181,5 +181,7 @@
   "limits.buildTimeoutMinutes_help": "El build se detiene después.",
   "limits.maxCronJobs": "Tareas cron por entorno",
   "limits.maxCronJobs_help": "Cuántas tareas cron puede tener como máximo un entorno. 0 bloquea las tareas cron. Sin valor se aplican 10.",
+  "limits.maxPublicPorts": "Puertos públicos",
+  "limits.maxPublicPorts_help": "Cuántos puertos TCP/UDP públicos (por ejemplo para servidores de juegos) puede publicar como máximo la suscripción. 0 desactiva la función. Sin valor se aplica 0.",
   "plan.stop_ai_runtime": "La celda de IA p-ai se detiene y se borra."
 }

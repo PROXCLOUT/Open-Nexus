@@ -146,6 +146,7 @@ func TestEveryOpHasASpec(t *testing.T) {
 	want = append(want, "host.shell.open") // break-glass system terminal (ADR-0027)
 	want = append(want, "ssh.user.set", "ssh.user.delete", "ssh.gateway.set")
 	want = append(want, "node.ports.set", "inventory.collect", "wp.clone")                                          // Q21
+	want = append(want, "port.set", "port.delete", "port.list")                                                     // public ports of services
 	want = append(want, "database.access.set")                                                                      // ADR-0024
 	want = append(want, "ai.runtime.set", "ai.runtime.status", "ai.model.pull", "ai.model.delete", "ai.model.list") // local AI in p-ai (ADR-0026)
 	want = append(want, "mail.webmail.set", "mail.webmail.login.set")                                               // webmail, calendar and contacts in the mail cell (ADR-0020)

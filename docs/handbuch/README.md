@@ -94,6 +94,7 @@ Die Produktbeschreibung stützt sich auf verbindliche Verträge. Wenn Sie ein De
 - [Umgebung zurücksetzen und löschen](kunden/umgebung-zuruecksetzen-loeschen.md)
 - [E-Mail](kunden/e-mail.md)
 - [Temporäre Adresse ausstellen](kunden/temporaere-adresse.md)
+- [Öffentliche Ports freigeben](kunden/oeffentliche-ports.md)
 - [Sicherungen und Zeitreise](kunden/sicherungen-und-zeitreise.md)
 - [Hilfe anfordern](kunden/hilfe-anfordern.md)
 - [KI nutzen](kunden/ki-nutzen.md)

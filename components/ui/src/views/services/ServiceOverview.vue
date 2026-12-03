@@ -18,6 +18,7 @@ import DiagnosisCard from '@/components/domain/DiagnosisCard.vue'
 import StoreUpdateCard from '@/components/store/StoreUpdateCard.vue'
 import DatabaseAdminPanel from '@/components/domain/DatabaseAdminPanel.vue'
 import DatabaseExternalAccess from '@/components/domain/DatabaseExternalAccess.vue'
+import ServicePortsPanel from '@/components/domain/ServicePortsPanel.vue'
 import type { Service } from '@/api/types'
 
 const props = defineProps<{ service: Service }>()
@@ -126,6 +127,8 @@ function rotate() {
       <DatabaseExternalAccess :service-id="service.id" :disabled="service.status !== 'online'" @changed="emit('changed')" />
       <DatabaseAdminPanel v-if="can('database.admin')" :service-id="service.id" :engine="service.database.engine" :disabled="service.status !== 'online'" />
     </Card>
+    <!-- public TCP/UDP ports (game servers): not for databases, they have the restricted external access above -->
+    <Card v-if="!service.database && can('service.read')"><ServicePortsPanel :service-id="service.id" :disabled="service.status === 'deploying' || service.status === 'provisioning'" /></Card>
     <TemporaryAddressDialog v-if="issuing" :service-id="service.id" :project-id="service.projectId" :simple="simple" @close="issuing = false" @issued="emit('changed')" />
   </div>
 </template>

@@ -1986,6 +1986,55 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/services/{serviceId}/ports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serviceId: components["parameters"]["serviceId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Öffentliche Ports eines Dienstes auflisten
+         * @description Öffentliche TCP- und UDP-Ports des Dienstes (zum Beispiel ein Minecraft-Server auf 25565) mit dem Namen, unter dem sie erreichbar sind (`host`: öffentlicher Hostname oder IPv4-Adresse des Nodes, `null`, wenn der Betreiber keinen eingetragen hat), dem Verbrauch des Tarifs (`used` von `max`, Limit `maxPublicPorts`) und dem Bereich, aus dem Kunden Ports wählen (`rangeMin`–`rangeMax`). `anyPort: true` nur für Betreiber (sie dürfen auch Ports außerhalb des Bereichs vergeben). Nur für Dienste, die keine Datenbank sind (`422 port.service_invalid`; Datenbanken haben den eingeschränkten Zugriff von außen, ADR-0024).
+         */
+        get: operations["listServicePorts"];
+        put?: never;
+        /**
+         * Öffentlichen Port eines Dienstes freigeben
+         * @description Macht `targetPort` des Dienstes (innerhalb seiner Zelle) auf einem öffentlichen Port des Nodes erreichbar. Ohne `publicPort` vergibt das System den nächsten freien Port des Bereichs des Betreibers (Standard 20000–29999). Kunden dürfen nur Ports aus diesem Bereich wählen (`422 port.out_of_range`); Betreiber dürfen jeden Port ab 1024 vergeben (zum Beispiel 25565), außer den reservierten (Systemports unter 1024, Ports der Plattform, SSH-Gateway-Standard 2222, Datenbankfreigaben): `422 port.reserved`. Der Dienst muss auf der Adresse der Zelle lauschen (`0.0.0.0`), nicht nur auf `127.0.0.1`. Limit `maxPublicPorts` (Standard 0 = Funktion aus): `409 limit.exceeded`. `409 port.in_use` (der Port gehört einem anderen Dienst, einer Datenbankfreigabe oder der Plattform), `409 port.exists` (derselbe Zielport mit demselben Protokoll ist schon freigegeben), `409 port.exhausted` (im Bereich ist nichts frei). Die Freigabe geschieht sofort (kein Auftrag); erreicht die Control Plane den Node nicht, wird nichts gespeichert.
+         */
+        post: operations["createServicePort"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/services/{serviceId}/ports/{portId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serviceId: components["parameters"]["serviceId"];
+                portId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Öffentlichen Port eines Dienstes schließen
+         * @description Schließt den Port auf dem Node und löscht den Eintrag. Ein Port, der schon geschlossen ist, ist kein Fehler; ist der Node nicht erreichbar, bleibt der Eintrag stehen und der Aufruf kann wiederholt werden. `404 port.not_found`.
+         */
+        delete: operations["deleteServicePort"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/services/{serviceId}/diagnose": {
         parameters: {
             query?: never;
@@ -12164,6 +12213,11 @@ export interface components {
              * @default 10
              */
             maxCronJobs: number;
+            /**
+             * @description Öffentliche TCP/UDP-Ports von Diensten (zum Beispiel Spieleserver), ein Eintrag je Port; optional, fehlend = 0 = Funktion aus. Zählt je Abonnement.
+             * @default 0
+             */
+            maxPublicPorts: number;
         };
         /** @description Wie `Limits`, alle Felder optional; fehlend oder `null` = Wert des Serviceplans */
         LimitOverrides: {
@@ -12182,6 +12236,7 @@ export interface components {
             buildTimeoutMinutes?: number | null;
             maxTemporaryAddresses?: number | null;
             maxCronJobs?: number | null;
+            maxPublicPorts?: number | null;
         };
         /** @description Zugangsschalter eines Abonnements (Plan-Vorgabe und Überschreibung je Abonnement): `ssh` (SSH/SFTP-Zugang), `files` (Dateibrowser und Editor), `terminal` (Web-Terminal), `cron` (Cron-Jobs). Ein abgeschalteter Bereich antwortet für Kunden mit `403 feature.disabled_for_subscription`; Betreiber sind nicht eingeschränkt. Fehlend = eingeschaltet. */
         AccessSwitches: {
@@ -12224,6 +12279,35 @@ export interface components {
             cron?: boolean | null;
             externalDatabase?: boolean | null;
             externalDatabaseAny?: boolean | null;
+        };
+        /** @description Öffentlicher TCP/UDP-Port eines Dienstes: `publicPort` des Nodes führt zu `targetPort` in der Zelle */
+        ServicePort: {
+            id: string;
+            serviceId: string;
+            /** @description Bezeichnung (Store-Vorlage oder Kunde) */
+            name?: string | null;
+            /** @enum {string} */
+            protocol: "tcp" | "udp";
+            publicPort: number;
+            targetPort: number;
+            /** @description Öffentlicher Hostname oder IPv4-Adresse des Nodes; null, wenn der Betreiber keinen eingetragen hat */
+            host?: string | null;
+            /** @description `host:publicPort`, zum Kopieren; null ohne `host` */
+            address?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        ServicePortList: {
+            items: components["schemas"]["ServicePort"][];
+            host?: string | null;
+            /** @description Freigegebene Ports des Abonnements */
+            used: number;
+            /** @description Limit `maxPublicPorts` des Abonnements; 0 = Funktion aus */
+            max: number;
+            rangeMin: number;
+            rangeMax: number;
+            /** @description Der Aufrufer darf auch Ports außerhalb des Bereichs vergeben (Betreiber) */
+            anyPort: boolean;
         };
         /** @description ADR-0024: Zugriff von außen auf einen Datenbankdienst. Nie das Passwort. */
         DatabaseExternalAccess: {
@@ -15649,6 +15733,16 @@ export interface components {
             website?: null | components["schemas"]["StoreItemStackWebsite"];
             requires?: components["schemas"]["StoreItemStackRequire"][];
         };
+        /** @description Öffentlicher Port, den eine Vorlage anfordert (zum Beispiel Minecraft: `tcp` 25565) */
+        StoreItemPort: {
+            name: string;
+            /** @enum {string} */
+            protocol: "tcp" | "udp";
+            /** @description Port des Dienstes in der Zelle */
+            targetPort: number;
+            /** @description Wunsch für den öffentlichen Port; passt er nicht (belegt, außerhalb des Bereichs, reserviert), vergibt das System den nächsten freien */
+            preferredPublicPort?: number;
+        };
         StoreItemResources: {
             memoryMB?: number;
             diskGB?: number;
@@ -15704,6 +15798,7 @@ export interface components {
             };
             /** @description Nur Vorlagen; null = keine zusätzlichen Dienste */
             stack?: null | components["schemas"]["StoreItemStack"];
+            ports?: components["schemas"]["StoreItemPort"][];
             timeoutSeconds: number;
             /** @enum {string} */
             runAs: "project";
@@ -15778,6 +15873,8 @@ export interface components {
             timeoutSeconds?: number;
             /** @description Nur Vorlagen: zusätzliche Dienste (Datenbank, Website); null entfernt den Stack */
             stack?: null | components["schemas"]["StoreItemStack"];
+            /** @description Öffentliche Ports, die die Vorlage nach der Installation anfordert (nur Skript-Vorlagen); sie werden im Rahmen des Limits `maxPublicPorts` des Abonnements freigegeben, nie erzwungen: was nicht passt, wird übersprungen und steht im Auftragsprotokoll */
+            ports?: components["schemas"]["StoreItemPort"][];
             changelog?: string | null;
         };
         StoreItemCreate: components["schemas"]["StoreItemContent"] & {
@@ -27287,6 +27384,94 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    listServicePorts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serviceId: components["parameters"]["serviceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ports */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServicePortList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    createServicePort: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serviceId: components["parameters"]["serviceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    protocol: "tcp" | "udp";
+                    /** @description Port des Dienstes in der Zelle */
+                    targetPort: number;
+                    /** @description Gewünschter öffentlicher Port; fehlend = nächster freier im Bereich */
+                    publicPort?: number;
+                    /** @description Bezeichnung für die Liste, zum Beispiel „Minecraft“ */
+                    name?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Freigegeben */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServicePort"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    deleteServicePort: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serviceId: components["parameters"]["serviceId"];
+                portId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Geschlossen */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     diagnoseService: {

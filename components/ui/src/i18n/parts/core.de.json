@@ -181,5 +181,7 @@
   "limits.buildTimeoutMinutes_help": "Danach wird ein Build abgebrochen.",
   "limits.maxCronJobs": "Cron-Jobs je Umgebung",
   "limits.maxCronJobs_help": "Wie viele Cron-Jobs eine Umgebung höchstens haben darf. 0 sperrt Cron-Jobs. Fehlt der Wert, gelten 10.",
+  "limits.maxPublicPorts": "Öffentliche Ports",
+  "limits.maxPublicPorts_help": "Wie viele öffentliche TCP/UDP-Ports (zum Beispiel für Spieleserver) das Abonnement höchstens freigeben darf. 0 schaltet die Funktion aus. Fehlt der Wert, gilt 0.",
   "plan.stop_ai_runtime": "Die KI-Zelle p-ai wird gestoppt und gelöscht."
 }

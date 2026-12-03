@@ -45,6 +45,7 @@ final readonly class DeployRunner
         private StackEnv $stack,
         private JobLog $log,
         private \App\Store\StoreScriptRuns $scriptRuns,
+        private \App\Hosting\Ports\ServicePorts $ports,
     ) {
     }
 
@@ -322,6 +323,10 @@ final readonly class DeployRunner
         $service->setDiagnosis(null);
         $service->setCurrentDeploymentId($deployment->getId());
         $this->em->flush();
+        // public ports the template declares: within the limits of the subscription, never a reason to fail the install
+        foreach ($this->ports->requestAll($service, $content['ports'] ?? []) as $skipped) {
+            $this->log->skip($job, 'port:'.$skipped['name'], $skipped['reason']);
+        }
         $this->events->publish('service.deployed', ['service' => $service->getName(), 'subscription' => $service->getSubscription()->getName(), 'revision' => $deployment->getRevision()], $this->ids($service), 'service.deployed:'.$deployment->getId());
     }
 

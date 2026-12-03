@@ -16,6 +16,7 @@ use App\Entity\Subscription;
 use App\Event\Events;
 use App\Hosting\DbAdmin\DatabaseAdminSessions;
 use App\Hosting\Dns\DnsReconcileSchedule;
+use App\Hosting\Ports\PortReconciler;
 use App\Nexusd\Cells;
 use App\Nexusd\NexusdException;
 use App\Node\CellScanner;
@@ -50,6 +51,7 @@ final class Reconciler
         private DatabaseAdminSessions $dbAdmin,
         private DnsReconcileSchedule $dnsReconcile,
         private RouteReconciler $routes,
+        private PortReconciler $ports,
         private LoggerInterface $logger,
     ) {
     }
@@ -76,6 +78,7 @@ final class Reconciler
         $this->step('temporary-addresses', fn () => $this->temporary->expire());
         $this->step('nodes', fn () => $this->nodes->poll());
         $this->step('routes', fn () => $this->routes->run());
+        $this->step('ports', fn () => $this->ports->run());
         $this->step('services', fn () => $this->probeServices());
         $this->step('retention', fn () => $this->applyRetention());
         $this->step('capacity', fn () => $this->capacity->notify());

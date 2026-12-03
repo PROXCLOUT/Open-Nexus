@@ -13,6 +13,7 @@ use App\Entity\EnvVar;
 use App\Entity\Job;
 use App\Billing\StoreBilling;
 use App\Entity\Service;
+use App\Hosting\Ports\ServicePorts;
 use App\Job\JobAction;
 use App\Job\JobFailure;
 use App\Nexusd\Cells;
@@ -37,6 +38,7 @@ final readonly class ServiceJobs implements JobAction
         private StoreScripts $scripts,
         private TemplateRuns $templateRuns,
         private LocalStore $local,
+        private ServicePorts $ports,
     ) {
     }
 
@@ -247,6 +249,7 @@ final readonly class ServiceJobs implements JobAction
             $domain->routeTo(null); // domains stay, without a route
             $this->router->sync($domain, $job);
         }
+        $this->ports->forget($service); // public ports first: the cell may be purged right after, and its address reused
         $service->isDatabase()
             ? $this->cells->idempotent($service, 'database.delete', [], $job->step($step))
             : $this->cells->idempotent($service, 'workload.delete', ['purgeData' => true], $job->step($step));

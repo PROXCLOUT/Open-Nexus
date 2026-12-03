@@ -359,6 +359,7 @@ Die Produktbeschreibung stützt sich auf verbindliche Verträge. Wenn Sie ein De
 - Umgebung zurücksetzen und löschen (siehe kunden/umgebung-zuruecksetzen-loeschen)
 - E-Mail (siehe kunden/e-mail)
 - Temporäre Adresse ausstellen (siehe kunden/temporaere-adresse)
+- Öffentliche Ports freigeben (siehe kunden/oeffentliche-ports)
 - Sicherungen und Zeitreise (siehe kunden/sicherungen-und-zeitreise)
 - Hilfe anfordern (siehe kunden/hilfe-anfordern)
 - KI nutzen (siehe kunden/ki-nutzen)
@@ -441,6 +442,7 @@ Alle Seiten des Handbuchs nach Zielgruppe, jeweils mit einer Zeile Zusammenfassu
 - Erste Schritte (siehe kunden/erste-schritte) [Stand: verfügbar (Entwicklungsstand)]: So melden Sie sich zum ersten Mal an, finden sich im Panel zurecht und legen Ihre erste Website an.
 - Hilfe anfordern (siehe kunden/hilfe-anfordern) [Stand: verfügbar (Entwicklungsstand)]: So schicken Sie eine Anfrage an den Betreiber, die den technischen Kontext gleich mitliefert.
 - KI nutzen (siehe kunden/ki-nutzen) [Stand: verfügbar (Entwicklungsstand)]: So nutzen Sie die KI-Modelle, die Ihnen zugewiesen sind, und verstehen, wo Ihre Daten bleiben.
+- Öffentliche Ports freigeben (siehe kunden/oeffentliche-ports) [Stand: verfügbar (Entwicklungsstand, auf einem echten Host noch nicht geprüft)]: So machen Sie einen TCP- oder UDP-Port Ihres Dienstes aus dem Internet erreichbar, zum Beispiel für einen Minecraft-Server.
 - Passwort zurücksetzen und Passwort-Links (siehe kunden/passwort-zuruecksetzen) [Stand: verfügbar (Entwicklungsstand)]: So setzen Sie ein neues Passwort, wenn Sie das alte vergessen haben, oder wie Sie es über einen Einmal-Link einrichten, den ein Inhaber oder der Betreiber schickt.
 - Rechnungen und Zahlung (siehe kunden/rechnungen-und-zahlung) [Stand: umgesetzt, bisher nur gegen simulierte Antworten des Zahlungsdienstes getestet (Entwicklungsstand 2026-11)]: Wie Ihr Abonnement bezahlt wird, wo Sie Rechnungen finden und was bei einer ausbleibenden Zahlung passiert.
 - Service-Einstellungen (siehe kunden/service-einstellungen) [Stand: verfügbar (Entwicklungsstand)]: Hier stellen Sie Startverzeichnis, PHP, Webserver, Adressen und Ressourcen eines Services ein: Service › Einstellungen.
@@ -4135,7 +4137,7 @@ Sie möchten mehrere Kunden oder Abonnements gleichzeitig sperren oder einem Pla
 
 ## Personen eines Kunden
 
-Unter **Kunden › Benutzer** sehen Sie die Personen eines Kunden. Ein Klick auf die Zeile öffnet die Person (Rolle, Status, zweiter Faktor, letzte Anmeldung) mit Namen und Rolle ändern, deaktivieren/reaktivieren, **Passwort-Link senden/kopieren** und entfernen; mit den Häkchen bearbeiten Sie mehrere zugleich. Wie bei allen Kundenbenutzern brauchen Betreiber ohne Kundeninhalts-Recht die Support-Freigabe; der Vorgang steht im Protokoll und ist für den Kunden sichtbar. Für Betreiber selbst gibt es **Passwort-Link** in Einstellungen › Team und Rollen (nur Administratoren). Den Link erzeugt, wer das Recht zur Benutzerverwaltung hat; er nützt nur der Person, die ihn öffnet, und ersetzt keinen zweiten Faktor.
+Unter **Kunden › Benutzer** sehen Sie die Personen eines Kunden. Ein Klick auf die Zeile öffnet die Person (Rolle, Status, zweiter Faktor, letzte Anmeldung) mit Namen und Rolle ändern, deaktivieren/reaktivieren, **Passwort-Link senden/kopieren** und entfernen; mit den Häkchen bearbeiten Sie mehrere zugleich. Wie bei allen Kundenbenutzern brauchen Betreiber ohne Kundeninhalts-Recht die Support-Freigabe; der Vorgang steht im Protokoll und ist für den Kunden sichtbar. Für Betreiber selbst gibt es **Einstellungen › Team und Rollen**: Ein Klick auf die Zeile eines Betreibers öffnet ihn im Seitenfenster (Rolle, Status, zweiter Faktor, letzte Anmeldung) mit Rolle ändern, **deaktivieren/reaktivieren** (Zugang sofort gesperrt, Konto und Rolle bleiben), **Passwort-Link** und **entfernen** (nimmt nur die Betreiberrolle, das Konto bleibt); mit den Häkchen deaktivieren oder entfernen Sie mehrere zugleich. Ändern dürfen nur Administratoren. **Der letzte aktive Administrator kann nie deaktiviert, entfernt oder herabgestuft werden, und niemand deaktiviert oder entfernt sich selbst**; bei Sammelaktionen werden diese Zeilen übersprungen. Jede Änderung steht im Protokoll (`operator.status.changed`, `operator.removed`, `operator.role.assigned`). Den Link erzeugt, wer das Recht zur Benutzerverwaltung hat; er nützt nur der Person, die ihn öffnet, und ersetzt keinen zweiten Faktor.
 
 # Seite: admin/loeschen-und-bestaetigung (Quelle: docs/handbuch/admin/loeschen-und-bestaetigung.md; Zielgruppe: admin)
 
@@ -6540,6 +6542,49 @@ Eine schnelle Einschätzung bekommen Sie auch auf der Log-Seite eines Services (
 
 Für Betreiber: KI verwalten (siehe admin/ki-verwalten).
 
+# Seite: kunden/oeffentliche-ports (Quelle: docs/handbuch/kunden/oeffentliche-ports.md; Zielgruppe: kunden)
+
+## Öffentliche Ports freigeben
+
+So machen Sie einen TCP- oder UDP-Port Ihres Dienstes aus dem Internet erreichbar, zum Beispiel für einen Minecraft-Server.
+
+[Stand: verfügbar (Entwicklungsstand, auf einem echten Host noch nicht geprüft). Ob Sie öffentliche Ports freigeben dürfen, hängt von Ihrem Abonnement ab: Im Standard ist die Funktion aus (Limit 0).]
+
+## Worum geht es?
+
+Websites erreichen Besucher über Ihren Domainnamen (HTTP und HTTPS). Spieleserver und andere Dienste sprechen ein eigenes Protokoll auf einem eigenen Port. Dafür gibt es **öffentliche Ports**: Ein Port des Servers leitet Verbindungen an einen Port in Ihrem Dienst weiter. Ihr Dienst sieht dabei die echte Adresse des Spielers.
+
+## Schritt für Schritt
+
+1. Öffnen Sie Ihren **Service** und scrollen Sie zur Karte **Öffentliche Ports**.
+2. Klicken Sie auf **Port freigeben**.
+3. Wählen Sie das **Protokoll** (Minecraft Java nutzt TCP, Minecraft Bedrock UDP).
+4. Tragen Sie den **Port im Dienst** ein, auf dem Ihr Dienst lauscht (bei Minecraft 25565).
+5. Lassen Sie den **öffentlichen Port** leer, dann bekommen Sie den nächsten freien Port des Betreibers (Standard 20000 bis 29999), oder wünschen Sie sich eine Nummer aus diesem Bereich.
+6. Klicken Sie auf **Port freigeben**. Die Liste zeigt die Adresse `Servername:Port` mit einem Kopieren-Knopf; diese Adresse tragen Spieler ein.
+
+Zum Schließen klicken Sie in der Liste auf **Schließen**. Wird der Dienst gelöscht, schließen sich seine Ports von selbst.
+
+## Wichtig
+
+- Ihr Dienst muss auf **allen Adressen (`0.0.0.0`)** lauschen, nicht nur auf `127.0.0.1`. Sonst kommt keine Verbindung an.
+- Steht in der Liste nur eine Nummer ohne Servernamen, hat der Betreiber noch keinen öffentlichen Namen für den Server eingetragen. Fragen Sie ihn nach der Adresse.
+- Ports unter 1024 und Ports der Plattform sind immer gesperrt. Möchten Sie eine bestimmte Nummer außerhalb des Bereichs (zum Beispiel einen festen Standardport), muss der Betreiber den Port für Sie vergeben.
+- Wird der Server ausgesetzt oder die Umgebung gelöscht, sind die Ports geschlossen; sie öffnen sich wieder, wenn der Dienst wieder läuft.
+
+## Grenzen
+
+Wie viele Ports Sie freigeben dürfen, steht in Ihrem Abonnement unter **Limits** (`maxPublicPorts`, Standard 0). Ist das Limit erreicht, zeigt die Oberfläche das an; bitten Sie den Betreiber um mehr.
+
+## Store-Vorlagen
+
+Eine Vorlage aus dem Store kann Ports **vorschlagen** (zum Beispiel TCP 25565). Sie werden nach der Installation im Rahmen Ihres Limits freigegeben; was nicht passt, wird übersprungen, die Installation scheitert deshalb nie. Sie können den Port dann von Hand freigeben.
+
+## Siehe auch
+
+- Temporäre Adresse ausstellen (siehe kunden/temporaere-adresse) für Websites
+- Service-Einstellungen (siehe kunden/service-einstellungen)
+
 # Seite: kunden/passwort-zuruecksetzen (Quelle: docs/handbuch/kunden/passwort-zuruecksetzen.md; Zielgruppe: kunden)
 
 ## Passwort zurücksetzen und Passwort-Links
@@ -7020,7 +7065,9 @@ Vergessenes Passwort, neues Gerät, Einladung verloren: Öffnen Sie die **Person
 
 ## Die Personenliste
 
-Klicken Sie eine Zeile an, sehen Sie die Person im Seitenfenster: Rolle, Status, zweiter Faktor (Authenticator-App, Passkeys), letzte Anmeldung. Dort ändern Sie Namen und Rolle, **deaktivieren** und reaktivieren die Person (sie verliert den Zugang sofort, nichts wird gelöscht), senden einen Passwort-Link oder entfernen sie. Mit den Häkchen wählen Sie mehrere Personen und deaktivieren, aktivieren oder entfernen sie gemeinsam. Der letzte aktive Inhaber kann weder deaktiviert noch herabgestuft noch entfernt werden.
+Klicken Sie eine Zeile an, sehen Sie die Person im Seitenfenster: Rolle, Status, zweiter Faktor (Authenticator-App, Passkeys), letzte Anmeldung. Dort ändern Sie Namen und Rolle, **deaktivieren** und reaktivieren die Person (sie verliert den Zugang sofort, nichts wird gelöscht), senden einen Passwort-Link oder entfernen sie. Mit den Häkchen wählen Sie mehrere Personen und deaktivieren, aktivieren oder entfernen sie gemeinsam. Der letzte **aktive** Inhaber kann weder deaktiviert noch herabgestuft noch entfernt werden; ein deaktivierter Inhaber zählt nicht als der, der bleibt.
+
+Das Team eines Abonnements (Entwickler, Redakteur, Nur lesen) funktioniert genauso: Die Zeile öffnet die Person mit Rolle, Status, zweitem Faktor und letzter Anmeldung; **Deaktivieren** sperrt den Zugang zu diesem Abonnement sofort, **Wieder aktivieren** stellt ihn zurück (Rolle und Konto bleiben). Die Änderung steht im Protokoll des Abonnements (`member.updated`).
 
 ## Passwort vergessen
 
@@ -7750,6 +7797,7 @@ ADR-0014/0015. Kategorien wie angegeben; `metadata` enthält nur Kennungen, Name
 - `mail.queue.action` (Aktion, Anzahl betroffener Nachrichten; nie Absender, Empfänger, Betreff oder Inhalt), `mail.quarantine.released` (Domain, Kennung, Grund; nie Inhalt oder Adressen), `mail.webmail.session.created` (Postfach-Adresse, bei Betreiberzugriff der Grund der Freigabe; **nie Token, Hash oder Passwort**; ADR-0020);
 - `node.public_address.changed` (Vorher/Nachher der öffentlichen Adressen und des Hostnamens; Kategorie `configuration`), `mail.relay.updated` (Modus, Host, Port, `passwordChanged`; **nie das Passwort**), `mail.relay.tested` (Host, Port);
 - `mail.server.created|updated|deleted|checked`, `mail.replication.set` (Server, Peer), `mail.domain.enabled|disabled|dkim_rotated|updated`, `mail.mailbox.created|updated|deleted|password_set|quota_changed` (Adresse; `password_set` mit `method: password|one_time`, **nie das Passwort oder der Hash**), `mail.app_password.created|revoked` (Präfix und ID), `mail.alias.created|updated|deleted`, `mail.autoresponder.changed` (nur `enabled`), `mail.spam.changed` (Stufe, Aktion), `mail.purge` (Domain/Postfach, zweite Signatur), `mail.domain.purged|mail.mailbox.purged`;
+- `service.port_opened|port_closed` (Service, Umgebung, Protokoll, `publicPort`, `targetPort`; Kategorie `network`; öffentliche TCP/UDP-Ports eines Dienstes)
 - `runtime.version_changed` (Service, von/nach), `runtime.settings_changed` (Feldnamen, Vorher/Nachher der Zahlen/Schalter; Befehle nur Länge und erstes Programm), `sftp`/`ssh`: `ssh.user.created|updated|deleted|enabled|disabled`, `ssh.key_added|removed` (Fingerabdruck, Typ; nie der Schlüsseltext), `ssh.shell_enabled|disabled`, `ssh.gateway.changed` (Kategorie `access_control`);
 - `files.saved` (Pfad, Größe, `snapshot_id`, `ephemeral`; **nie der Inhalt**), `files.uploaded|deleted|moved|copied|extracted|compressed|chmod|downloaded` (Pfade und Zahlen; Kategorie `data_export` bei `downloaded`), `files.listed` wird nicht einzeln protokolliert; Betreiber auf Kundendateien: zusätzlich `support_access.used`;
 - `terminal.session.started|ended|killed` (Umgebung, Service, Grund, Dauer, `recording: bool`; **nie Ein- oder Ausgaben**; Kategorie `access_control`), `terminal.recording.changed` (Einstellung);
@@ -7764,7 +7812,7 @@ nexusd-Ereignisse folgen dem Schema `nexusd.<op>` (z. B. `nexusd.dns.record.set`
 
 ## Aktionen von „Als Kunde ansehen“
 
-`operator.destructive.requested` (Kategorie `access_control`; ein Betreiber bestätigt Löschen, Zurücksetzen, Bereinigen oder „Jetzt endgültig löschen“, **bevor** die Aktion läuft; `metadata`: `operation` (operationId), `method` (`password`, `totp`, `passkey`), `reason` (Grund, wenn angegeben; Pflicht, solange `settings.deletion.requireReason` gilt); Löschrichtlinie, siehe ADR-0017 Nachtrag 4), `operator.content_access` (Kategorie `support`; Operator greift per Rolle mit `content.access` ohne Freigabe auf Kundeninhalt zu; `metadata`: `operation`, `content_type`, `scope`, `operator_role`; **nie der Inhalt**; für den Kunden im Zugriffsprotokoll sichtbar), `operator.role.created|updated|deleted|assigned` (Kategorie `access_control`; `metadata`: Name, hinzugefügte/entfernte Fähigkeiten bzw. von → nach, `content_access`), `support.impersonation.requested|approved|denied|started|ended|expired|revoked` (Kategorie `support`; `metadata`: `impersonation_id`, `mode`, `target_user_id`, `duration_minutes`, `reason` als Text des Betreibers). In `act` trägt **jede Anfrage** der Sitzung `actor: {type: support, id: <operator>, on_behalf_of: <zielbenutzer>}` und `metadata.impersonation_id`; in `view` jede Anfrage auf `x-content`-Daten. Details: support-access.md (siehe contracts/support-access).
+`operator.destructive.requested` (Kategorie `access_control`; ein Betreiber bestätigt Löschen, Zurücksetzen, Bereinigen oder „Jetzt endgültig löschen“, **bevor** die Aktion läuft; `metadata`: `operation` (operationId), `method` (`password`, `totp`, `passkey`), `reason` (Grund, wenn angegeben; Pflicht, solange `settings.deletion.requireReason` gilt); Löschrichtlinie, siehe ADR-0017 Nachtrag 4), `operator.content_access` (Kategorie `support`; Operator greift per Rolle mit `content.access` ohne Freigabe auf Kundeninhalt zu; `metadata`: `operation`, `content_type`, `scope`, `operator_role`; **nie der Inhalt**; für den Kunden im Zugriffsprotokoll sichtbar), `operator.role.created|updated|deleted|assigned` (Kategorie `access_control`; `metadata`: Name, hinzugefügte/entfernte Fähigkeiten bzw. von → nach, `content_access`), `operator.status.changed` (Betreiber deaktiviert oder reaktiviert; `metadata`: `status`, `role`), `operator.removed` (Betreiberrolle entfernt, Konto bleibt; `metadata`: `role`), `support.impersonation.requested|approved|denied|started|ended|expired|revoked` (Kategorie `support`; `metadata`: `impersonation_id`, `mode`, `target_user_id`, `duration_minutes`, `reason` als Text des Betreibers). In `act` trägt **jede Anfrage** der Sitzung `actor: {type: support, id: <operator>, on_behalf_of: <zielbenutzer>}` und `metadata.impersonation_id`; in `view` jede Anfrage auf `x-content`-Daten. Details: support-access.md (siehe contracts/support-access).
 
 ## Schwärzen an der Quelle („nie protokolliert“)
 
@@ -8525,7 +8573,7 @@ Das Panel ist ein Produkt mit Rollen-Modi (ADR-0007 (siehe adr/adr-0007-panel-st
 
 ## Fehlercodes (Problem `code`)
 
-Allgemein (unverändert): `auth.invalid_credentials` (401), `auth.unauthorized` (401), `auth.forbidden` (403, `params.capability`), `auth.too_many_attempts` (429, `params.retryAfter`), `validation.failed` (422, `params.field`), `request.invalid`, `request.invalid_json` (400), `internal.error` (500), `route.not_found` (404), `route.method_not_allowed` (405), `job.not_found`, `notification.not_found`, `helprequest.not_found`, `webhook.not_found`, `webhook.url_forbidden` (422), `webhook.limit_reached` (409), `update.none_available` (404), `update.version_changed` (409), `cell.not_found`, `deployment.not_found`, `deployment.in_progress` (409), `deployment.no_snapshot` (409; Rollback-Punkt fehlt), `deployment.is_current` (409), `domain.not_found`, `domain.exists` (409), `domain.reserved` (422), `domain.already_verified` (409), `domain.not_temporary` (409; Adresse ist keine temporäre), Server-Domains (ADR-0019): `serverdomain.not_found` (404), `serverdomain.exists` (409; schon verbunden oder überschneidet sich), `serverdomain.not_ready` (409), `serverdomain.not_available` (422; nicht auf dem Node des Services oder nicht für Kunden freigegeben), `serverdomain.default_required` (409), `serverdomain.disconnecting` (409), Job-Fehler `serverdomain.verification_failed`, `serverdomain.dns_failed`, `serverdomain.certificate_failed`, `serverdomain.record_missing` (`params.hostname`); Plan-Schlüssel `plan.serverdomain_verify_txt|verify_provider|record|record_manual|certificate|ready|disconnect_addresses|disconnect_certificate|disconnect_record`; Limit `limit.exceeded` mit `params.limit: maxTemporaryAddresses`; `op.invalid`, `nexusd.unavailable` (503), `nexusd.key_missing`, `nexusd.error`, Wartungsfenster `window.weekday`, `window.start`, `window.timezone` (422).
+Allgemein (unverändert): `auth.invalid_credentials` (401), `auth.unauthorized` (401), `auth.forbidden` (403, `params.capability`), `auth.too_many_attempts` (429, `params.retryAfter`), `validation.failed` (422, `params.field`), `request.invalid`, `request.invalid_json` (400), `internal.error` (500), `route.not_found` (404), `route.method_not_allowed` (405), `job.not_found`, `notification.not_found`, `helprequest.not_found`, `webhook.not_found`, `webhook.url_forbidden` (422), `webhook.limit_reached` (409), `update.none_available` (404), `update.version_changed` (409), `cell.not_found`, `deployment.not_found`, `deployment.in_progress` (409), `deployment.no_snapshot` (409; Rollback-Punkt fehlt), `deployment.is_current` (409), `domain.not_found`, `domain.exists` (409), `domain.reserved` (422), `domain.already_verified` (409), `domain.not_temporary` (409; Adresse ist keine temporäre), Server-Domains (ADR-0019): `serverdomain.not_found` (404), `serverdomain.exists` (409; schon verbunden oder überschneidet sich), `serverdomain.not_ready` (409), `serverdomain.not_available` (422; nicht auf dem Node des Services oder nicht für Kunden freigegeben), `serverdomain.default_required` (409), `serverdomain.disconnecting` (409), Job-Fehler `serverdomain.verification_failed`, `serverdomain.dns_failed`, `serverdomain.certificate_failed`, `serverdomain.record_missing` (`params.hostname`); Plan-Schlüssel `plan.serverdomain_verify_txt|verify_provider|record|record_manual|certificate|ready|disconnect_addresses|disconnect_certificate|disconnect_record`; Limit `limit.exceeded` mit `params.limit: maxTemporaryAddresses`; `op.invalid`, `nexusd.unavailable` (503), `nexusd.op_timeout` (Vorgang länger als 140 s von nexusd abgebrochen; Job-Fehler), `store.script_lost` (Job-Fehler; Skriptlauf ohne Ergebnis verschwunden, `params.phase`), `nexusd.key_missing`, `nexusd.error`, Wartungsfenster `window.weekday`, `window.start`, `window.timezone` (422).
 
 Neu oder umbenannt (ersetzt `project.*`, `site.*`, `snapshot.*`):
 
@@ -9594,6 +9642,18 @@ Plattformdienste laufen in **Plattformzellen**, nicht auf dem Host. Namen: `p-ed
 
 **Umsetzung auf Incus (`node.ports.set`, Q21):** nexusd besitzt eine zweite nftables-Tabelle `inet opennexus_ports` (neben `inet opennexus` der Zellen) und lädt sie über die `hostexec`-Positivliste (`nft -c -f -`, dann `nft -f -`, Skript nur aus getypten Werten). Sie enthält je Weiterleitung **eine DNAT-Regel** im `prerouting`-Haken: Pakete, die weder aus der Zellenbrücke noch von `lo` kommen, an `<Host>:<hostPort>` (optional nur von den IPv4-Netzen aus `from`) gehen als `<Adresse der Plattformzelle>:<cellPort>` weiter und tragen die Conntrack-Marke `0x6f6e`. Die Tabelle `inet opennexus_host` des Host-Setups (`policy drop` im Eingang) bleibt unberührt: weitergeleitete Pakete erreichen den Eingangshaken des Hosts nie, es öffnet sich also genau, was in der Liste steht (ein Proxy-Gerät mit lauschendem Socket bräuchte eine Annahmeregel in der Host-Tabelle, die nexusd nicht schreiben darf; ein Proxy auf `:53` scheitert zudem am dnsmasq der Brücke). Die Weiterleitungstabelle der Zellen (`inet opennexus`) lässt neue Verbindungen in die Brücke **nur** mit dieser Marke zu (nach den Quarantäneregeln; eine Zelle kann die Marke nicht setzen). Die Plattformzelle sieht die echte Client-Adresse (Edge-WAF, Einbruchsabwehr, Mail-Reputation). Nur IPv4 (das Zellennetz hat kein IPv6); `from` nimmt nur IPv4-CIDRs. Zusätzlich zur Tabelle der Pfade lehnt `ports.forbidden` für `ssh` Host-Ports unter 1024, 7700–7799 (nexusd, Entwicklungsstack), 18000–18999 (Tunnel-Ursprung), 20241 und 5173 ab, weil das DNAT auch Verbindungen zu eigenen Diensten des Hosts auf diesem Port abfangen würde. Die Liste liegt in `<state-dir>/ports.json` (Prüfung beim Laden wie bei einem neuen Aufruf) und wird beim Start von nexusd wieder geladen; die Regeldatei liegt daneben (`nft-opennexus-ports.nft`). Eine leere Liste lädt eine leere Tabelle (alles zu). **Mock- und Fake-getestet, auf echtem Host ungetestet** (offen: DNAT von außen, Marke in der Weiterleitungstabelle, UDP/443, Verhalten nach Neustart).
 
+**Öffentliche Ports von Diensten (`port.set`, `port.delete`, `port.list`):** ein Dienst einer Projektzelle (z. B. ein Minecraft-Server auf TCP 25565) wird auf einem Host-Port erreichbar, ohne dass die gesamte Liste von `node.ports.set` angefasst wird.
+
+| op | args | result |
+|---|---|---|
+| `port.set` | `{cell, service, proto:"tcp"\|"udp", publicPort, targetPort, from?:[cidr]}` | `{port:{cell, service, proto, publicPort, targetPort, from?}}` (leitet `<Host>:publicPort` an `<Adresse der Zelle>:targetPort` weiter; **idempotent**: derselbe Aufruf ändert nichts, derselbe Port des **selben** Dienstes mit anderem Ziel ersetzt den Eintrag; ein Port, den ein anderer Dienst oder die Plattform (`node.ports.set`) hält: `port.in_use` (409); `from` nur IPv4-Netze; reservierte Ports und ungeeignete Zellen: `ports.forbidden` (400); höchstens 1024 Einträge je Node) |
+| `port.delete` | `{cell, service, proto, publicPort}` | `{}` (**idempotent**: ein nicht vorhandener Port ist kein Fehler; gehört der Port einem anderen Dienst: `port.in_use`, 409, damit kein Dienst den Port eines Nachbarn schließt) |
+| `port.list` | `{service?}` | `{ports:[{cell, service, proto, publicPort, targetPort, from?}]}` (lesend, sortiert nach Protokoll und Port) |
+
+Reserviert (immer `ports.forbidden`): alle Ports unter 1024 (damit auch 22, 25, 53, 80, 443, 465, 587, 993), 7700–7799 (nexusd und Entwicklungsstack), 18000–18999 (Tunnel-Ursprung), 20241, 5173, 2222 (Standard des SSH-Gateways), 3306 und 5432 (Datenbankfreigaben). Es gibt keine Bereiche und keine Platzhalter: **ein** Port je Aufruf, nur `tcp` und `udp`. Welche Ports ein Kunde bekommt, entscheidet die Control Plane (Bereich, Tarifgrenze); nexusd prüft nur die harten Grenzen.
+
+**Umsetzung auf Incus (`port.*`):** dieselbe nftables-Tabelle `inet opennexus_ports` wie `node.ports.set`, Rolle `service`, eine DNAT-Regel je Port. Gewählt wurde **kein Incus-Proxy-Gerät** (`listen=tcp:0.0.0.0:<p>`), weil ein lauschender Socket auf dem Host eine Annahmeregel in der Host-Tabelle `opennexus_host` (`policy drop`, gehört `scripts/host-setup.sh`) bräuchte, die nexusd nicht schreiben darf, die echte Client-Adresse verbirgt (Einbruchsabwehr, Sperren im Spiel) und je Port einen Prozess kostet. Mit DNAT bleibt die Host-Tabelle unberührt, und es ist genau das offen, was in der Liste steht; die Weiterleitungstabelle der Zellen lässt nur die markierten Flüsse in die Brücke (nach den Quarantäneregeln). Die Dienstliste liegt in `<state-dir>/ports.json` (Feld `servicePorts`, neben `forwards`) und wird beim Start mit geladen und wie ein neuer Aufruf geprüft; `node.ports.set` verwirft sie nie und darf keinen ihrer Ports überdecken (`port.in_use`). Die Regel zeigt auf die **Adresse der Zelle**: der Dienst muss auf der Zellenadresse (`0.0.0.0`) lauschen, nicht nur auf `127.0.0.1`. Beim endgültigen Löschen der Zelle (`cell.purge`) entfallen ihre Ports zuerst, weil die Adresse neu vergeben werden könnte; nach einem Neustart entfällt die Weiterleitung einer inzwischen gelöschten Zelle. Eine unter Quarantäne gestellte Zelle bleibt abgeschnitten. Nur IPv4. **Mock- und Fake-getestet, auf echtem Host ungetestet** (offen: DNAT von außen, UDP, Verhalten nach Neustart von Zelle und Host).
+
 **Ausgangsregeln, konsistent mit „Ausgangssperre“:** Port 25 **ausgehend** ist für **alle** Zellen gesperrt, **außer** `p-mail` (Ausgang zu beliebigen Zielen, Zustellung); bei `relay.mode: smarthost` (Port 587/465) darf `p-mail` zusätzlich nur den Smarthost erreichen. `p-mail` darf sonst nur DNS, die ACME-/Spiegelziele und die Replikation (WireGuard-Peer) erreichen. `cell.egress.set` verhält sich für Projektzellen unverändert; ein Eintrag mit Port 25 bleibt `egress.port25_forbidden`. Die Regel gilt unabhängig von der Control Plane (nftables auf dem Node); ein Test pro Rolle belegt „25 aus Projektzelle: gesperrt, aus `p-mail`: erlaubt, ein: nur zu `p-mail`“.
 
 ### Edge (Caddy in `p-edge`)
@@ -9807,10 +9867,23 @@ Alles andere (falsches Token, abgelaufen, falsche Art, schon benutzt): `401 auth
 | op | args | result |
 |---|---|---|
 | `store.script.run` | `{cell, service\|null, itemId, version, phase:"install"\|"update"\|"uninstall"\|"healthcheck", script (UTF-8, 1 Byte–64 KiB), scriptSha256 (hex), env:{NAME:wert} (höchstens 64, Namen `^[A-Z][A-Z0-9_]{0,63}$`, nicht `PATH`/`HOME`/`IFS`/`ENV`/`LD_*`/`NEXUS_*` u. a.; Wert höchstens 8 KiB), secretKeys:[NAME] (Teilmenge von `env`), timeoutSeconds (1–1800)}` | `{exitCode, stdout, stderr (je höchstens 64 KiB, Ende bleibt), truncated, timedOut, durationMs, scriptPath}` |
+| `store.script.start` | `{cell, service\|null, itemId, version, phase:"install"\|"update"\|"uninstall"\|"healthcheck", script (UTF-8, 1 Byte–64 KiB), scriptSha256 (hex), env:{NAME:wert} (höchstens 64, Namen `^[A-Z][A-Z0-9_]{0,63}$`, nicht `PATH`/`HOME`/`IFS`/`ENV`/`LD_*`/`NEXUS_*` u. a.; Wert höchstens 8 KiB), secretKeys:[NAME] (Teilmenge von `env`), timeoutSeconds (1–1800), runId (`^[a-z0-9][a-z0-9-]{7,63}$`, vom Aufrufer je Auftragsschritt gewählt)}` | `{runId, state:"running"\|"finished", attached, scriptPath}` |
+| `store.script.status` | `{cell, runId, env:{NAME:wert}, secretKeys:[NAME]}` (`env`/`secretKeys` nur, um Geheimnisse in der Ausgabe zu schwärzen; nexusd behält keine) | `{runId, state:"running"\|"finished", exitCode, stdout, stderr (je höchstens 64 KiB, Ende bleibt), truncated, timedOut, durationMs, scriptPath, error?}` |
+| `store.script.cancel` | `{cell, runId}` | `{runId, cancelled}` |
 
 Ein von 0 verschiedener `exitCode` ist **kein** Operationsfehler: die Control Plane entscheidet (Job schlägt fehl, `store.script.run_failed`). Die Operation ist `async` (hält die globale Sperre nicht) und nicht lesend. Vor `phase: "uninstall"` legt nexusd selbst einen geschützten Schnappschuss `auto:store.script.run` an (ADR-0017 Nr. 2).
 
 **Begründung der zweiten Ausnahme „Shell“ (neben dem Terminal):** nexusd führt keine Shell auf dem Host aus. `store.script.run` prüft `sha256(script) == scriptSha256` (`store.script_hash_mismatch`, 400), schreibt das Skript über die Incus-Datei-API nach `/opt/opennexus/store/<itemId>/<version>/<phase>.sh` (Eigentümer root, Modus 0755: lesbar und ausführbar, für den Projektbenutzer nicht änderbar) und startet über Incus-Exec in der Zelle den **festen Argumentvektor** `["/usr/bin/timeout","-k","10","<timeoutSeconds>","/bin/sh","-eu","<pfad>"]` als **unprivilegierten Projektbenutzer** (uid/gid der Zelle, nie root) mit der Umgebung des Aufrufers (nur die validierten `env`-Einträge zusätzlich zu `HOME`, `PATH`, `LC_ALL`; keine Variablen, die Shell oder Lader beeinflussen). Erlaubt, weil (1) die Zelle die eigene, isolierte Umgebung des Kunden ist (ADR-0002), (2) Host, Verwaltungsverbindung und Nachbarzellen von dort nicht erreichbar sind (Ausgangssperre), (3) der Inhalt per Prüfsumme an die vom Betreiber veröffentlichte Version gebunden und in der Control Plane auditiert ist. Verboten bleibt jede Variante, bei der Eingaben Argumentvektor, Benutzer, Pfad oder Interpreter bestimmen. Werte aus `secretKeys` ersetzt nexusd in `stdout`/`stderr` durch `***`; sie erscheinen nie im Ereignis (Metadaten: `cell`, `service`, `item_id`, `phase`, `script_sha256`, `exit_code`, `timed_out`, `duration_ms`). Die Incus-Umsetzung ist bisher nur gegen den Mock getestet.
+
+**Lange Skripte laufen abgelöst (`store.script.start` / `.status` / `.cancel`, Nachtrag 2026-11-29).** Eine einzelne Operation darf höchstens 140 s dauern (`opTimeout`, Server-`WriteTimeout` 150 s); `composer install` plus `npm build` brauchen länger (echter Host, KIWI: `backend.error` nach 140 s, Skript lief danach von vorn). Deshalb gibt es neben `run` (bleibt, für kurze Skripte und Altbestand) den abgelösten Weg:
+
+- `start` schreibt das Skript wie `run` (root-eigen, 0755), legt das Laufverzeichnis `/var/lib/opennexus/store-runs/<runId>` in der Zelle an (Eigentümer Projektbenutzer, 0700) und startet **fest** `["/usr/bin/setsid","-f","/bin/sh","-c",<eingebetteter Läufer storerun.sh>,"sh","<laufverzeichnis>","<timeoutSeconds>","/bin/sh","<pfad>"]` als Projektbenutzer mit der `env` des Aufrufers. Der Läufer ist ein fester Text (nie aus Eingaben gebaut): er schreibt `pid`, `stdout`, `stderr` und zuletzt atomar `exit` (`<code> <ende-ms>`) und führt das Skript mit `timeout -k 10 <timeoutSeconds> /bin/sh -eu <pfad>` aus, wie `run`. `start` kehrt sofort zurück (`state: "running"`).
+- **Idempotent über `runId`:** gibt es das Laufverzeichnis schon (gleiche Prüfsumme), hängt sich `start` an den Lauf an (`attached: true`, laufend oder schon beendet); das Skript startet **nicht** noch einmal. Anderes Skript unter derselben `runId`: `store.run_conflict` (409). Eine fehlgeschlagene Auslösung (Exec-Fehler) vergisst den Lauf, ein erneutes `start` startet ihn. Auditiert wie `run` (`store.script.start` mit `phase`, `script_sha256`; nie `env`, Skript oder Ausgabe); vor `uninstall` der geschützte Schnappschuss (ADR-0017 Nr. 2).
+- `status` liest das Laufverzeichnis (Ausgabeenden mit `tail -c` als Projektbenutzer, geschwärzt wie bei `run`, je 64 KiB): `running` (mit der Ausgabe bis jetzt als Fortschritt) oder `finished` mit `exitCode`, `timedOut` (124/137), `durationMs`. Ein Lauf, dessen Prozess ohne `exit`-Datei verschwunden ist (Zelle neu gestartet, Prozess beendet; ohne `pid` nach 20 s; Zelle gestoppt), ist `finished` mit `error: "store.script_lost"` und `exitCode: -1`; nach `cancel` `error: "store.script_cancelled"`, `exitCode: 143`. Unbekannter Lauf: `store.run_not_found` (404). Lesend.
+- `cancel` beendet die Sitzung des Laufs (`pkill -TERM -s <pid>`, nach 10 s `-KILL`); ein schon beendeter Lauf bleibt, wie er ist (`cancelled: false`).
+- Der Zustand liegt **in der Zelle**, nicht in nexusd: ein Neustart von nexusd verliert nichts. Laufverzeichnisse werden beim nächsten Start nach 7 Tagen entfernt. Ausgabedateien sind beim Schreiben nicht begrenzt (eine Grenze würde einen gesprächigen Build töten), gelesen werden nur die letzten 64 KiB (plus Rand für Geheimnisse am Schnitt).
+- Alle drei sind `async` und halten die globale Sperre nicht (`status` dazu lesend); kein Aufruf dauert länger als wenige Sekunden. Die Control Plane fragt `status` alle 4 s (nach einer Minute alle 12 s) und hält `timeoutSeconds` + 90 s Reserve ein.
+- Antwortet eine Operation nach ≥ 138 s mit `backend.error`, meldet die Control Plane sie als `nexusd.op_timeout` (nicht mehr als allgemeinen Fehler).
 
 ### SSH-Gateway (`p-ssh`)
 
@@ -9844,7 +9917,7 @@ Dienste in Plattform- und Projektzellen werden über die **Incus-API** (`POST /1
 
 ### Fehlercodes dieser Operationen
 
-`platform.cell_protected` (409), `platform.image_unpinned` (400), `platform.image_unverified` (400), `platform.role_invalid` (400), `ports.forbidden` (400), `update.unsupported_host` (409), `update.in_progress` (409), `exec.forbidden` (400), `route.challenge_unavailable` (400), `dns.zone_not_found` (404), `dns.zone_exists` (409), `dns.record_invalid` (400), `mail.domain_not_found` (404), `mail.mailbox_not_found` (404), `mail.quarantine_not_found` (404), `mail.password_hash_invalid` (400), `mail.grace_period_active` (409), `ingress.origin_forbidden` (400), `runtime.version_unavailable` (404), `runtime.version_eol` (400), `runtime.extension_forbidden` (400), `runtime.command_invalid` (400), `package.integrity_mismatch` (409), `package.snapshot_unknown` (400), `package.not_deactivated` (409), `package.not_found` (404), `files.*` (siehe oben), `ssh.key_invalid` (400), `ssh.login_exists` (409), `terminal.limit` (409), `store.script_hash_mismatch` (400), `hostshell.disabled` (403), `hostshell.busy` (409).
+`platform.cell_protected` (409), `platform.image_unpinned` (400), `platform.image_unverified` (400), `platform.role_invalid` (400), `ports.forbidden` (400), `port.in_use` (409), `update.unsupported_host` (409), `update.in_progress` (409), `exec.forbidden` (400), `route.challenge_unavailable` (400), `dns.zone_not_found` (404), `dns.zone_exists` (409), `dns.record_invalid` (400), `mail.domain_not_found` (404), `mail.mailbox_not_found` (404), `mail.quarantine_not_found` (404), `mail.password_hash_invalid` (400), `mail.grace_period_active` (409), `ingress.origin_forbidden` (400), `runtime.version_unavailable` (404), `runtime.version_eol` (400), `runtime.extension_forbidden` (400), `runtime.command_invalid` (400), `package.integrity_mismatch` (409), `package.snapshot_unknown` (400), `package.not_deactivated` (409), `package.not_found` (404), `files.*` (siehe oben), `ssh.key_invalid` (400), `ssh.login_exists` (409), `terminal.limit` (409), `store.script_hash_mismatch` (400), `store.run_not_found` (404), `store.run_conflict` (409), `hostshell.disabled` (403), `hostshell.busy` (409).
 
 ### Offene Fragen (Plattform-Zellen)
 
@@ -11448,6 +11521,9 @@ Websites, Apps, Datenbanken, Katalogdienste einer Umgebung; Deployments, Logs, U
 | `rotateDatabasePassword` | POST | `/services/{serviceId}/database/rotate-password` | Datenbankpasswort erneuern (Plan, dann bestätigen) | `service.manage` | content |
 | `getDatabaseExternalAccess` | GET | `/services/{serviceId}/database/external-access` | Zugriff von außen auf eine Datenbank lesen | `service.read` |  |
 | `setDatabaseExternalAccess` | PUT | `/services/{serviceId}/database/external-access` | Zugriff von außen ein- oder ausschalten (Plan, dann bestätigen) | `service.manage` | content |
+| `listServicePorts` | GET | `/services/{serviceId}/ports` | Öffentliche Ports eines Dienstes auflisten | `service.read` |  |
+| `createServicePort` | POST | `/services/{serviceId}/ports` | Öffentlichen Port eines Dienstes freigeben | `service.manage` |  |
+| `deleteServicePort` | DELETE | `/services/{serviceId}/ports/{portId}` | Öffentlichen Port eines Dienstes schließen | `service.manage` |  |
 | `updateServiceDocumentRoot` | PUT | `/services/{serviceId}/document-root` | Startverzeichnis einer Website ändern (Plan, dann bestätigen) | `service.manage` |  |
 | `getServiceWebSettings` | GET | `/services/{serviceId}/web-settings` | Webserver-Einstellungen eines Services | `service.read` |  |
 | `updateServiceWebSettings` | PUT | `/services/{serviceId}/web-settings` | Webserver-Einstellungen ändern (Plan, dann bestätigen) | `service.manage` |  |
@@ -11554,7 +11630,8 @@ Abonnements = Berechtigungs-, Kontingent- und Abrechnungsgrenze (Decke); Team, S
 | `listSubscriptionMembers` | GET | `/subscriptions/{subscriptionId}/members` | Team des Abonnements auflisten | `subscription.members.manage` |  |
 | `addSubscriptionMember` | POST | `/subscriptions/{subscriptionId}/members` | Mitglied hinzufügen oder einladen | `subscription.members.manage` | reauth |
 | `createSubscriptionMemberPasswordLink` | POST | `/subscriptions/{subscriptionId}/members/{userId}/password-link` | Passwort-Link für ein Teammitglied senden oder kopieren | `subscription.members.manage` | reauth |
-| `updateSubscriptionMember` | PATCH | `/subscriptions/{subscriptionId}/members/{userId}` | Rolle eines Mitglieds ändern | `subscription.members.manage` | reauth |
+| `getSubscriptionMember` | GET | `/subscriptions/{subscriptionId}/members/{userId}` | Ein Teammitglied ansehen (Rolle, Status, zweiter Faktor, letzte Anmeldung) | `subscription.members.manage` |  |
+| `updateSubscriptionMember` | PATCH | `/subscriptions/{subscriptionId}/members/{userId}` | Teammitglied ändern: Rolle, deaktivieren / reaktivieren | `subscription.members.manage` | reauth |
 | `removeSubscriptionMember` | DELETE | `/subscriptions/{subscriptionId}/members/{userId}` | Mitglied entfernen (Plan, dann bestätigen) | `subscription.members.manage` | reauth |
 | `getSubscriptionSecuritySettings` | GET | `/subscriptions/{subscriptionId}/security-settings` | Sicherheitseinstellungen des Abonnements | `subscription.security.manage` |  |
 | `setSubscriptionSecuritySettings` | PUT | `/subscriptions/{subscriptionId}/security-settings` | Sicherheitseinstellungen setzen | `subscription.security.manage` | reauth |
@@ -11590,6 +11667,9 @@ Betreiber-Team und Rollen (ADR-0021): Rollen, Fähigkeitenkatalog, Rollenzuweisu
 | `updateOperatorRole` | PATCH | `/system/operator-roles/{roleId}` | Eigene Betreiberrolle ändern (nur Administratoren) | `operator.team.manage` | reauth |
 | `deleteOperatorRole` | DELETE | `/system/operator-roles/{roleId}` | Eigene Betreiberrolle löschen (nur Administratoren) | `operator.team.manage` | reauth |
 | `listOperators` | GET | `/system/operators` | Betreiber mit ihrer Rolle | `operator.team.read` |  |
+| `getOperator` | GET | `/system/operators/{userId}` | Einen Betreiber ansehen (Rolle, Status, zweiter Faktor, letzte Anmeldung) | `operator.team.read` |  |
+| `updateOperator` | PATCH | `/system/operators/{userId}` | Betreiber deaktivieren oder reaktivieren (nur Administratoren) | `operator.team.manage` | reauth |
+| `removeOperator` | DELETE | `/system/operators/{userId}` | Betreiber aus dem Team entfernen (nur Administratoren) | `operator.team.manage` | reauth |
 | `createOperatorPasswordLink` | POST | `/system/operators/{userId}/password-link` | Passwort-Link für einen Betreiber senden oder kopieren (nur Administratoren) | `operator.team.manage` | reauth |
 | `assignOperatorRole` | PUT | `/system/operators/{userId}/role` | Rolle eines Betreibers setzen (nur Administratoren) | `operator.team.manage` | reauth |
 

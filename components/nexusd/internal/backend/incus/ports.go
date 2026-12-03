@@ -43,7 +43,8 @@ const (
 )
 
 type portsState struct {
-	Forwards  []ops.PortForward `json:"forwards"`
+	Forwards  []ops.PortForward `json:"forwards"`               // node.ports.set: platform roles and db forwards (whole list)
+	Services  []ops.ServicePort `json:"servicePorts,omitempty"` // port.set/port.delete: public ports of services (svcports.go)
 	AppliedAt string            `json:"appliedAt"`
 }
 
@@ -72,29 +73,74 @@ func (b *Backend) NodePortsSet(ctx context.Context, a ops.NodePortsSetArgs) (ops
 	if err := a.Validate(); err != nil { // the pipeline validated already; the script never trusts that
 		return ops.NodePortsSetResult{}, err
 	}
-	st := portsState{Forwards: a.Normalize(), AppliedAt: time.Now().UTC().Format(time.RFC3339)}
+	b.portsMu.Lock()
+	defer b.portsMu.Unlock()
+	old, err := b.readPortsState()
+	if err != nil {
+		return ops.NodePortsSetResult{}, ops.Errorf(ops.CodeBackend, "cannot read the stored port list")
+	}
+	// the service ports stay; a platform forward may not shadow one of them (a duplicate dport would silently lose)
+	st := portsState{Forwards: a.Normalize(), Services: old.Services}
+	for _, f := range st.Forwards {
+		for _, sp := range st.Services {
+			if sp.Proto == f.Proto && sp.PublicPort == f.HostPort {
+				return ops.NodePortsSetResult{}, ops.Errorf(ops.CodePortInUse, "host port %d/%s belongs to a service", f.HostPort, f.Proto)
+			}
+		}
+	}
 	if _, err := b.dbForwardTargets(ctx, st.Forwards, true); err != nil {
 		return ops.NodePortsSetResult{}, err
 	}
-	if err := b.loadPorts(ctx, st); err != nil {
+	if err := b.commitPorts(ctx, &st); err != nil {
 		return ops.NodePortsSetResult{}, err
-	}
-	data, _ := json.Marshal(st)
-	if err := fsutil.WriteAtomic(b.portsPath(portsFile), data, 0o600); err != nil {
-		return ops.NodePortsSetResult{}, ops.Errorf(ops.CodeBackend, "cannot persist the port list")
 	}
 	return ops.NodePortsSetResult{Forwards: st.Forwards, AppliedAt: st.AppliedAt}, nil
 }
 
-// loadPorts checks, writes the script file and loads it.
+// readPortsState reads ports.json; no file is an empty state.
+func (b *Backend) readPortsState() (portsState, error) {
+	var st portsState
+	data, err := os.ReadFile(b.portsPath(portsFile))
+	if os.IsNotExist(err) {
+		return st, nil
+	} else if err != nil {
+		return st, err
+	}
+	if err := json.Unmarshal(data, &st); err != nil {
+		return st, fmt.Errorf("%s: %w", portsFile, err)
+	}
+	if st.Forwards == nil { // an empty list closes everything; a missing one is refused by Validate
+		st.Forwards = []ops.PortForward{}
+	}
+	return st, nil
+}
+
+// commitPorts loads the state and, only when nft accepted it, persists it. The caller holds portsMu.
+func (b *Backend) commitPorts(ctx context.Context, st *portsState) error {
+	st.AppliedAt = time.Now().UTC().Format(time.RFC3339)
+	if err := b.loadPorts(ctx, *st); err != nil {
+		return err
+	}
+	data, _ := json.Marshal(st)
+	if err := fsutil.WriteAtomic(b.portsPath(portsFile), data, 0o600); err != nil {
+		return ops.Errorf(ops.CodeBackend, "cannot persist the port list")
+	}
+	return nil
+}
+
+// loadPorts checks, writes the script file and loads it. The platform forwards and the service ports share ONE table.
 func (b *Backend) loadPorts(ctx context.Context, st portsState) error {
-	targets, err := b.dbForwardTargets(ctx, st.Forwards, false)
+	all := append([]ops.PortForward{}, st.Forwards...)
+	for _, sp := range st.Services {
+		all = append(all, ops.PortForward{Role: serviceRole, Proto: sp.Proto, HostPort: sp.PublicPort, CellPort: sp.TargetPort, From: sp.From, Cell: sp.Cell})
+	}
+	targets, err := b.dbForwardTargets(ctx, all, false)
 	if err != nil {
 		return err
 	}
-	st.Forwards = withoutUnresolved(st.Forwards, targets)
-	script := []byte(buildPortsRuleset(b.bridge(), st.Forwards, func(f ops.PortForward) string {
-		if f.Role == "db" {
+	all = ops.NodePortsSetArgs{Forwards: withoutUnresolved(all, targets)}.Normalize()
+	script := []byte(buildPortsRuleset(b.bridge(), all, func(f ops.PortForward) string {
+		if leadsToProjectCell(f) {
 			return targets[f.Cell]
 		}
 		return b.platformIP(f.Role)
@@ -113,31 +159,33 @@ func (b *Backend) loadPorts(ctx context.Context, st portsState) error {
 
 // RestorePorts loads the persisted list again (start-up). No file: nothing is forwarded and no table exists.
 func (b *Backend) RestorePorts(ctx context.Context) error {
-	data, err := os.ReadFile(b.portsPath(portsFile))
-	if os.IsNotExist(err) {
+	if _, err := os.Stat(b.portsPath(portsFile)); os.IsNotExist(err) {
 		return nil
-	} else if err != nil {
-		return err
 	}
-	var st portsState
-	if err := json.Unmarshal(data, &st); err != nil {
-		return fmt.Errorf("%s: %w", portsFile, err)
+	b.portsMu.Lock()
+	defer b.portsMu.Unlock()
+	st, err := b.readPortsState()
+	if err != nil {
+		return err
 	}
 	// the stored list is checked like a new one: a damaged or edited file must not open anything the contract forbids
 	if err := (ops.NodePortsSetArgs{Forwards: st.Forwards}).Validate(); err != nil {
 		return fmt.Errorf("%s: %w", portsFile, err)
 	}
+	if err := checkServicePorts(st); err != nil {
+		return fmt.Errorf("%s: %w", portsFile, err)
+	}
 	return b.loadPorts(ctx, st)
 }
 
-// dbForwardTargets maps the cell names of the `db` forwards to their addresses. strict (a new list): a missing cell, a
+// dbForwardTargets maps the cell names of the `db` and `service` forwards to their addresses. strict (a new list): a missing cell, a
 // platform cell or a cell without an address is an error. Not strict (start-up): such a forward is left out, so a cell
 // deleted in the meantime never keeps the whole restore from opening the other ports (fail closed for that one port).
 func (b *Backend) dbForwardTargets(ctx context.Context, fw []ops.PortForward, strict bool) (map[string]string, error) {
 	targets := map[string]string{}
 	need := false
 	for _, f := range fw {
-		need = need || f.Role == "db"
+		need = need || leadsToProjectCell(f)
 	}
 	if !need {
 		return targets, nil
@@ -147,7 +195,7 @@ func (b *Backend) dbForwardTargets(ctx context.Context, fw []ops.PortForward, st
 		return nil, err
 	}
 	for _, f := range fw {
-		if f.Role != "db" {
+		if !leadsToProjectCell(f) {
 			continue
 		}
 		ok := false
@@ -161,7 +209,7 @@ func (b *Backend) dbForwardTargets(ctx context.Context, fw []ops.PortForward, st
 			}
 		}
 		if !ok && strict {
-			return nil, ops.Errorf(ops.CodePortsForbidden, "cell '%s' is not a usable project cell for a db forward", f.Cell)
+			return nil, ops.Errorf(ops.CodePortsForbidden, "cell '%s' is not a usable project cell for a %s forward", f.Cell, f.Role)
 		}
 	}
 	return targets, nil
@@ -171,7 +219,7 @@ func (b *Backend) dbForwardTargets(ctx context.Context, fw []ops.PortForward, st
 func withoutUnresolved(fw []ops.PortForward, targets map[string]string) []ops.PortForward {
 	out := make([]ops.PortForward, 0, len(fw))
 	for _, f := range fw {
-		if f.Role == "db" && targets[f.Cell] == "" {
+		if leadsToProjectCell(f) && targets[f.Cell] == "" {
 			continue
 		}
 		out = append(out, f)
