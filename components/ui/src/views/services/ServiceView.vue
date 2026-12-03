@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { hasNoWorkload } from './workload'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Play, Square, RotateCw, CornerDownRight } from 'lucide-vue-next'
@@ -49,8 +50,8 @@ function changed() { reload(); void website.reload(); void database.reload() }
 const allowed = computed(() => serviceTabs(service.value, { can, simple: simple.value }))
 const tab = useTabQuery(allowed)
 
-/** A service of a local store template runs no workload: no start/stop/restart (the API answers 409 service.no_workload) */
-const noWorkload = computed(() => service.value?.kind === 'catalog' && (service.value.catalog?.catalogId ?? '').startsWith('local.'))
+/** No start/stop/restart for a script template (see workload.ts) */
+const noWorkload = computed(() => hasNoWorkload(service.value))
 
 function control(action: 'start' | 'stop' | 'restart') {
   const paths = { start: '/services/{serviceId}/start', stop: '/services/{serviceId}/stop', restart: '/services/{serviceId}/restart' } as const

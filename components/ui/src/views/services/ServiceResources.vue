@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { hasNoWorkload } from './workload'
 import { computed, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RotateCw, Wrench } from 'lucide-vue-next'
@@ -63,7 +64,7 @@ const limitsChanged = computed(() => {
 })
 const canLimits = computed(() => can('project.manage') && props.service.status !== 'provisioning')
 const canControl = computed(() => can('service.control') && ['online', 'error'].includes(props.service.status) && props.service.kind !== 'database')
-const noWorkload = computed(() => props.service.kind === 'catalog' && (props.service.catalog?.catalogId ?? '').startsWith('local.'))
+const noWorkload = computed(() => hasNoWorkload(props.service))
 const confirming = ref<'limits' | 'restart' | null>(null)
 
 const saveLimits = () => unwrap(api.PATCH('/environments/{environmentId}', { params: { path: { environmentId: props.service.environmentId } }, body: { limits: parsed.value } }))

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { hasNoWorkload } from './workload'
 import { computed, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
@@ -38,7 +39,7 @@ const { confirmPlan } = useDialogs()
 const { push } = useToasts()
 
 const isDatabase = computed(() => props.service.kind === 'database')
-const noWorkload = computed(() => props.service.kind === 'catalog' && (props.service.catalog?.catalogId ?? '').startsWith('local.'))
+const noWorkload = computed(() => hasNoWorkload(props.service))
 const routed = computed(() => !isDatabase.value && !noWorkload.value)
 const hasPhp = computed(() => isPhpWebsite(props.service) && can('php.read'))
 // no web server: say why instead of leaving the document root and PHP out silently
