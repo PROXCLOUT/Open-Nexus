@@ -480,7 +480,8 @@ final class ServicePortsTest extends HostingTestCase
         $job = $install();
         self::assertSame([202, 'succeeded'], [$this->statusCode(), $job['status']], json_encode($job));
 
-        $deploy = $this->nexusd->callsOf('workload.deploy')[0];
+        // the entry also brings the dashboard website (stack), deployed first; the program is the deployment of runtime binary (more in BinaryStackTest)
+        $deploy = array_values(array_filter($this->nexusd->callsOf('workload.deploy'), static fn (array $d) => ($d['runtime'] ?? '') === 'binary'))[0];
         self::assertSame(['binary', 16662, false, '/api/v1/info'], [$deploy['runtime'], $deploy['port'], $deploy['binary']['tls'], $deploy['healthCheck']['path']], 'Lodestone speaks plain HTTP on 16662 (TLS ends at the edge)');
         self::assertMatchesRegularExpression('/^[0-9a-f]{64}$/', $deploy['binary']['sha256']);
         $ports = $this->em->getRepository(ServicePort::class)->findAll();

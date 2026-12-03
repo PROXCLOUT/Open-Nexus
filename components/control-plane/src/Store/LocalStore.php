@@ -300,6 +300,15 @@ final readonly class LocalStore
     {
         ($kind !== 'template' || in_array($content['source']['type'] ?? '', ['script', 'binary'], true)) || throw ProblemException::invalid('source.type', 'script or binary required for a template');
         ($kind === 'template' || ($content['stack'] ?? null) === null) || throw ProblemException::invalid('stack', 'only for a template');
+        if (($content['source']['type'] ?? '') === 'binary') {
+            // a program has no script of its own; scripts are allowed only to build the website of its stack (Lodestone dashboard): they run in the website cell
+            // before the program is deployed. A database cannot be linked (the program gets no connection string).
+            $scripts = array_filter($content['scripts'] ?? []);
+            $website = ($content['stack'] ?? null)['website'] ?? null;
+            ($content['stack']['requires'] ?? []) === [] || throw ProblemException::invalid('stack.requires', 'empty for source binary');
+            $scripts === [] || $website !== null || throw ProblemException::invalid('scripts', 'only with stack.website for source binary');
+            $website === null || isset($scripts['install']) || throw ProblemException::invalid('scripts.install', 'required for a stack website of source binary');
+        }
     }
 
     /** Errors block (422 `storeitem.script_invalid`), warnings are returned. @param array<string, mixed> $content @return list<array<string, mixed>> */

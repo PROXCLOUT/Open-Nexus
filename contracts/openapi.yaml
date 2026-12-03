@@ -1720,7 +1720,8 @@ paths:
         wird (Datenbank, Website, Vorlagendienst); Grenzen und eine gewählte vorhandene Datenbank
         (`catalog.stack.reuseDatabaseId`, `422 stack.database_incompatible`) werden schon dort geprüft, nichts wird angelegt.
         Mit `confirm: true` `202` mit dem Auftrag `stack.install` (Kindaufträge `service.create` je Dienst; `Job.resource` =
-        Vorlagendienst); bei einem endgültigen Fehlschlag werden die angelegten Dienste zurückgebaut.
+        Vorlagendienst); bei einem endgültigen Fehlschlag werden die angelegten Dienste zurückgebaut. Das gilt auch für Vorlagen
+        der Quelle `binary` mit Stack-Website (Programm samt Dashboard in einer Installation, ein Plan, eine Bestätigung).
         Deklariert eine Vorlage mehr Arbeitsspeicher (`resources.memoryMB`), als das Zellenlimit der Umgebung hat, endet der Aufruf
         vor Plan, Abbuchung und Anlage mit `409 service.resources_insufficient` (`params.resource` = `memoryMB`, `params.need`,
         `params.have` in MB).
@@ -15174,6 +15175,11 @@ components:
         Stack einer Vorlage: zusätzliche Dienste, die die Installation in derselben Umgebung anlegt und verknüpft (ADR-0018, Nachtrag Stack).
         Plan, Bestätigung und ein Auftrag `stack.install` mit je einem Kindauftrag je Dienst; bei einem Fehlschlag werden die angelegten Dienste zurückgebaut
         und Store-Gebühren freigegeben. Grenzen des Abonnements werden schon im Plan geprüft.
+        `requires` darf leer sein (nur eine Website). Bei einer Vorlage mit Quelle `binary` (zum Beispiel Lodestone mit seinem Dashboard) gilt: der Stack hat **nur** eine
+        Website (`requires` leer, sonst `422 validation.failed`) und `scripts.install` ist Pflicht. Der Vorlagendienst selbst wird als Programm (`runtime: binary`)
+        bereitgestellt. Reihenfolge der Kette: Website anlegen, dann `install` (danach `healthcheck`) in der Zelle der Website, dann das Programm; der Plan nennt die Schritte
+        `plan.stack_website_create`, `plan.stack_address`, `plan.stack_script`, `plan.stack_binary`, `plan.stack_rollback`. Das Skript läuft nur bei der ersten Bereitstellung, nie bei
+        einem erneuten Deployment des Programms. Die Adresse des Vorlagendienstes bleibt die des Programms (Port der Quelle), die Website hat ihre eigene automatische Adresse.
       properties:
         website: { oneOf: [ { type: 'null' }, { $ref: '#/components/schemas/StoreItemStackWebsite' } ] }
         requires: { type: array, maxItems: 3, items: { $ref: '#/components/schemas/StoreItemStackRequire' } }
@@ -15203,9 +15209,10 @@ components:
     StoreItemSourceBinary:
       type: object
       description: >
-        Vorlage, die als Dienst mit `runtime: binary` installiert wird (kein Skript; `scripts` bleibt leer): ein fertiges Release-Programm, das nexusd in der Zelle
+        Vorlage, die als Dienst mit `runtime: binary` installiert wird (das Programm selbst braucht kein Skript): ein fertiges Release-Programm, das nexusd in der Zelle
         herunterlädt, per SHA-256 prüft und dauerhaft ausführt (siehe `BinarySettings`). Die Download-Adresse gehört in `egress` des Eintrags. Eingaben (`inputs`)
-        werden zur Umgebung des Programms.
+        werden zur Umgebung des Programms. `scripts` bleibt leer, außer der Eintrag hat einen `stack` mit Website (`StoreItemStack`): dann ist `scripts.install` Pflicht
+        (optional `update`, `healthcheck`) und baut die Website, siehe dort; ohne Stack-Website sind Skripte bei dieser Quellenart `422 validation.failed`.
       required: [type, url, sha256, port]
       properties:
         type: { type: string, enum: [binary] }

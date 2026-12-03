@@ -72,6 +72,7 @@ final readonly class StackInstaller
             $steps[] = ['plan.stack_address', ['name' => $webName]];
         }
         $steps[] = ['plan.stack_script', ['name' => $name]];
+        isset($parsed['spec']['binary']) && $steps[] = ['plan.stack_binary', ['name' => $name]]; // a program: deployed as a workload after the script
         $steps[] = ['plan.stack_rollback', []];
 
         // limits first: nothing is created, the customer reads a clear error in the plan (the carrier and the website are services, a new database counts on `maxDatabases`)

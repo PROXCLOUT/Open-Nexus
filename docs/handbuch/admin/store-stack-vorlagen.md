@@ -83,10 +83,27 @@ Skripte dürfen keine Hintergrundprozesse hinterlassen. Für ein dauerhaft laufe
 - **Kunden-Seite:** Dasselbe geht ohne Store-Eintrag als Dienst „Fertiges Programm“ (App mit Laufzeit `binary`).
 - **Grenzen:** Ein Testlauf im Store-Editor gibt es für diese Quellenart nicht (er führt Skripte aus). Die Bereitstellung ist bisher nur gegen Mock-Tests geprüft, **auf echtem Host ungetestet**.
 
+### Programm mit Website: Lodestone und sein Dashboard (Quelle `binary` mit Stack)
+
+Eine Vorlage mit Quelle `binary` darf zusätzlich einen **Stack nur mit Website** haben. Der Vorlagendienst selbst läuft dann als Programm, die Website liefert eine dazugehörige Oberfläche, die gebaut werden muss. Beispiel ist [Lodestone](../../superpowers/specs/store-scripts/lodestone/store-item.json): der Core (fertiges Programm, Port 16662) plus das Dashboard (statischer Next.js-Export, kein Release-Anhang des Projekts).
+
+- **Eine Installation, ein Plan:** Website anlegen (mit eigener Adresse), Skript `install` in der Zelle der Website mit anschließender `healthcheck`, dann das Programm mit seinen öffentlichen Ports. Der Plan nennt jeden Schritt (`plan.stack_website_create`, `plan.stack_address`, `plan.stack_script`, `plan.stack_binary`); bestätigt wird einmal.
+- **Regeln beim Anlegen des Eintrags:** `stack.requires` bleibt leer (das Programm bekommt keine Datenbank-Verbindung), und mit einer Stack-Website ist `scripts.install` Pflicht. Skripte ohne Stack-Website sind bei `binary` nicht erlaubt (sie würden nie laufen).
+- **Reihenfolge und Fehler:** Das Skript läuft **vor** dem Start des Programms, nur bei der ersten Bereitstellung, nie bei einem Neustart oder erneuten Deployment des Programms. Scheitert es, werden die Website und der Vorlagendienst samt Adresse wieder entfernt, das Programm wird nie gestartet, eine Gebühr wird freigegeben (wie bei jedem Stack).
+- **Adressen:** Die Adresse des Vorlagendienstes bleibt der Core (Port der Quelle). Die Website hat ihre eigene automatische Adresse und ist das Dashboard. Im Dashboard wird der Core mit der Adresse des Dienstes, Port 443 und Protokoll https hinzugefügt.
+- **Update:** Das Programm wird über eine neue Version des Eintrags und Neuinstallation aktualisiert. Das Skript `update.sh` liegt für das Dashboard bereit, der Store-Update-Ablauf (`service.store_update`) führt es für diese Quellenart **bisher nicht** aus.
+
+**Das Dashboard bauen (Lodestone):** `install.sh` klont den öffentlichen Quelltext flach über https beim Tag `v0.5.1`, **prüft, dass `git rev-parse HEAD` genau dem festgelegten Commit entspricht** (sonst Abbruch ohne Bau und ohne Veröffentlichung), führt `npm ci --legacy-peer-deps` aus (die Skripte der Pakete laufen mit, denn `postinstall` ist `patch-package`; die Patches des Projekts gehören zum Build) und `npm run build` (`next build && next export`) mit `NODE_OPTIONS=--max-old-space-size=2560`. Das Ergebnis `out/` wird zusammen mit der Gesundheitsdatei atomar (ein `mv`) zur Dokumentenwurzel der Website. Bauverzeichnis, npm-Zwischenspeicher und Bauprotokoll werden immer entfernt, auch bei Fehlern. Die Ausgabe der Werkzeuge landet in einer Datei, im Auftragsprotokoll stehen nur die letzten 25 Zeilen eines Fehlers. Zwei bewusste Änderungen am Quelltext des Projekts: die Zeile, die im Produktionsbau Google Analytics startet, wird entfernt (kein Aufruf beim Besuch des Dashboards); und `index.php` liefert `index.html` für Pfade ohne eigene Datei (Single-Page-App auf einer PHP-Website, damit ein direkter Aufruf einer Unterseite nicht ins Leere läuft).
+
+- **Node.js:** Der Stack bietet Node.js 22 und 24 (nexusd). Gewählt ist **22**, die Version, die der Upstream-Dockerfile (Node 21) am nächsten hat und die Next 13.2 baut (auf einem echten Host noch nicht bestätigt).
+- **Arbeitsspeicher:** Der Build braucht grob 2 bis 3 GB. Website und Programm teilen die Zelle der Umgebung (Mindestgröße des Eintrags 4096 MB, `resources.memoryMB`); bei der Erstinstallation läuft das Programm noch nicht, der Build hat die Zelle für sich. Eine spätere Wiederholung des Builds bei laufenden Minecraft-Servern kann knapp werden.
+- **Netzfreigaben:** zusätzlich zu den Download-Zielen des Programms `github.com:443` (Klon), `codeload.github.com:443` (Rückfall) und `registry.npmjs.org:443` (Pakete und die SWC-Binärdatei von Next). Schriftarten kommen aus dem Paket (`@next/font/local`), die Telemetrie von Next ist abgeschaltet (`NEXT_TELEMETRY_DISABLED=1`).
+- **Stand:** simuliert getestet (PHPUnit `BinaryStackTest`); der Bau selbst (`npm ci`, `next build` mit Node 22, Speicherbedarf, Laufzeit) und der SPA-Rückfall über `index.php` sind **auf echtem Host ungetestet**.
+
 ## Grenzen
 
 - Das **Update-Skript** läuft beim Aktualisieren eines Services (siehe unten), das **Deinstallationsskript** beim Löschen eines Services; ein fehlschlagendes Deinstallationsskript hält das Löschen nie auf.
-- Eine Datenbank je Stack. Der Vorlagendienst selbst zählt als Dienst auf dem Limit.
+- Eine Datenbank je Stack (bei Quelle `binary` keine). Der Vorlagendienst selbst zählt als Dienst auf dem Limit.
 - Löscht der Kunde den Vorlagendienst später, bleiben Website und Datenbank als eigene Dienste bestehen.
 - PHP-Erweiterungen außerhalb der Grundausstattung (zum Beispiel `imagick`) werden beim Bereitstellen der Website als Debian-Pakete installiert; die Zelle braucht dafür Zugriff auf die Paketquellen.
 

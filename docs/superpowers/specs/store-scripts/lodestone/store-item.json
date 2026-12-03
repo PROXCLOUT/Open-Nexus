@@ -4,7 +4,7 @@
   "kind": "template",
   "category": "other",
   "icon": "gamepad-2",
-  "description": "Lodestone Host (früher Lodestone Core) verwaltet Minecraft-Server: Vanilla, Fabric, Forge und Paper, Modpacks von Modrinth, Konsole, Dateien, Spieler und Benutzerrechte im Browser. OpenNexus installiert das offizielle Linux-Programm (v0.5.1, Prüfsumme festgelegt) als eigenen Dienst und gibt einen öffentlichen Spiel-Port frei, wenn dein Tarif öffentliche Ports enthält.\n\nSo geht es weiter: (1) Im Protokoll des Dienstes steht nach dem Start der einmalige Einrichtungsschlüssel (\"First time setup key\"); sichtbar nur für Rollen, die den Dienst verwalten dürfen. Lege das Besitzerkonto sofort an: bis dahin kann jeder mit dem Schlüssel das Konto übernehmen. Ein Neustart ohne Besitzerkonto erzeugt einen neuen Schlüssel. (2) Öffne die Oberfläche von Lodestone unter https://www.lodestone.cc/host/app (ein Angebot des Lodestone-Teams, nicht von OpenNexus: Schlüssel und Zugangsdaten gibst du dort ein), verbinde dich mit der Adresse des Dienstes (Port 443) und lege mit dem Schlüssel das Besitzerkonto an. (3) Lege in Lodestone einen Server mit Port 25565 an. Spieler verbinden sich mit Host und öffentlichem Port, die unter \"Öffentliche Ports\" am Dienst stehen. Minecraft braucht je Server 2 bis 4 GB Arbeitsspeicher. Hinweis: Die Netzfreigaben erlauben GitHub und die Download-Server von Minecraft, Java und Mods; darüber kann der Dienst beliebige Dateien laden.",
+  "description": "Lodestone Host (früher Lodestone Core) verwaltet Minecraft-Server: Vanilla, Fabric, Forge und Paper, Modpacks von Modrinth, Konsole, Dateien, Spieler und Benutzerrechte im Browser. OpenNexus installiert das offizielle Linux-Programm (v0.5.1, Prüfsumme festgelegt) als eigenen Dienst und gibt einen öffentlichen Spiel-Port frei, wenn dein Tarif öffentliche Ports enthält. Das Lodestone-Dashboard (die Weboberfläche) gehört dazu: OpenNexus baut es in derselben Installation aus dem öffentlichen Quelltext von v0.5.1 (der Commit wird geprüft) auf einer eigenen Website. Das dauert beim ersten Mal einige Minuten und braucht kurzzeitig 2 bis 3 GB Arbeitsspeicher. Den Google-Analytics-Aufruf des Dashboards entfernt OpenNexus dabei.\n\nSo geht es weiter: (1) Im Protokoll des Dienstes steht nach dem Start der einmalige Einrichtungsschlüssel (\"First time setup key\"); sichtbar nur für Rollen, die den Dienst verwalten dürfen. Lege das Besitzerkonto sofort an: bis dahin kann jeder mit dem Schlüssel das Konto übernehmen. Ein Neustart ohne Besitzerkonto erzeugt einen neuen Schlüssel. (2) Öffne das Dashboard unter der Adresse der Website dieser Installation (der Dienst mit der Endung \"-web\", Adresse unter \"Domains\"). Füge dort einen Core hinzu mit Adresse = Adresse des Dienstes selbst (ohne \"-web\"), Port 443 und Protokoll https, und lege mit dem Schlüssel das Besitzerkonto an. Statt des eigenen Dashboards geht auch https://www.lodestone.cc/host/app (ein Angebot des Lodestone-Teams, nicht von OpenNexus: Schlüssel und Zugangsdaten gibst du dort ein). (3) Lege in Lodestone einen Server mit Port 25565 an. Spieler verbinden sich mit Host und öffentlichem Port, die unter \"Öffentliche Ports\" am Dienst stehen. Minecraft braucht je Server 2 bis 4 GB Arbeitsspeicher. Hinweis: Die Netzfreigaben erlauben GitHub, die Paketquelle npm (nur für den Bau des Dashboards) und die Download-Server von Minecraft, Java und Mods; darüber kann der Dienst beliebige Dateien laden.",
   "visibility": {
     "mode": "operators",
     "planIds": []
@@ -21,10 +21,19 @@
     "tls": false,
     "exclusiveVolume": true
   },
+  "stack": {
+    "website": {
+      "documentRoot": ".",
+      "node": "22"
+    },
+    "requires": []
+  },
   "inputs": [],
   "permissions": [],
   "egress": [
     "github.com:443",
+    "codeload.github.com:443",
+    "registry.npmjs.org:443",
     "objects.githubusercontent.com:443",
     "release-assets.githubusercontent.com:443",
     "piston-meta.mojang.com:443",
@@ -42,10 +51,10 @@
   ],
   "resources": {
     "memoryMB": 4096,
-    "diskGB": 10,
+    "diskGB": 12,
     "cpu": 2
   },
-  "timeoutSeconds": 900,
+  "timeoutSeconds": 1800,
   "ports": [
     {
       "name": "Minecraft",

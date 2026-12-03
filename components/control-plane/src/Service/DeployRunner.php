@@ -79,6 +79,10 @@ final readonly class DeployRunner
 
             return;
         }
+        if (($stackScript = $this->binaryStackScript($service)) !== null) {
+            // a program with a stack (Lodestone + its dashboard): the install script builds the website first, in the cell of the website; the program is deployed afterwards
+            $this->runTemplateScripts($deployment, $service, $job, $stackScript);
+        }
         $this->runtimes->install($service, $job);
         $result = $this->log->step($job, 'deploy', 'workload.deploy', $service->getWorkload(), fn () => $this->cells->call($service, 'workload.deploy', $this->payload($service, $deployment->getRef()), $job->step('workload.deploy')));
         $this->php->configure($service, $job);
@@ -313,6 +317,28 @@ final readonly class DeployRunner
         return ['item' => $id, 'version' => $version, 'content' => $this->local->version($id, $version)->getContent()];
     }
 
+    /**
+     * The install script of a store template of source `binary` that brings a stack with a website (e.g. the Lodestone dashboard, built from source):
+     * it runs before the first deployment of the program, never on a redeploy (a restart must not rebuild the website). Null for everything else.
+     *
+     * @return array{item: string, version: string, content: array<string, mixed>}|null
+     */
+    private function binaryStackScript(Service $service): ?array
+    {
+        $id = (string) ($service->getSpec()['catalogId'] ?? '');
+        if ($service->getKind() !== 'catalog' || !str_starts_with($id, 'local.') || $service->getCurrentDeploymentId() !== null) {
+            return null;
+        }
+        $template = $this->catalog->template($id);
+        if ($template === null || ($template['source']['type'] ?? '') !== 'binary') {
+            return null;
+        }
+        $version = (string) ($service->getSpec()['version'] ?? $template['version']);
+        $content = $this->local->version($id, $version)->getContent();
+
+        return ($content['stack']['website'] ?? null) !== null && ($content['scripts']['install'] ?? null) !== null ? ['item' => $id, 'version' => $version, 'content' => $content] : null;
+    }
+
     /** @return list<array<string, mixed>> the public ports a local store template of source `binary` declares (empty for everything else) */
     private function binaryTemplatePorts(Service $service): array
     {
@@ -327,6 +353,31 @@ final readonly class DeployRunner
 
     /** Runs the `install` script of a local template in the cell (inputs as environment, `password` inputs from the managed environment), then the healthcheck. */
     private function deployScriptTemplate(Deployment $deployment, Service $service, Job $job, array $script): void
+    {
+        $content = $script['content'];
+        $this->runTemplateScripts($deployment, $service, $job, $script);
+        $deployment->recordHealth(['checkPath' => '-', 'observeSeconds' => 0, 'observedFor' => 0, 'restarts' => 0, 'status' => 'passing']);
+        $deployment->finish('succeeded', null);
+        $service->setStatus('online');
+        $service->setDiagnosis(null);
+        $service->setCurrentDeploymentId($deployment->getId());
+        $this->em->flush();
+        // public ports the template declares: within the limits of the subscription, never a reason to fail the install
+        foreach ($this->ports->requestAll($service, $content['ports'] ?? []) as $skipped) {
+            $this->log->skip($job, 'port:'.$skipped['name'], $skipped['reason']);
+        }
+        $this->events->publish('service.deployed', ['service' => $service->getName(), 'subscription' => $service->getSubscription()->getName(), 'revision' => $deployment->getRevision()], $this->ids($service), 'service.deployed:'.$deployment->getId());
+    }
+
+    /**
+     * The scripts of the install: `install`, then the `healthcheck`, in the cell of the environment (the stack website lives there). Environment as
+     * for any template script plus the values of the stack; secrets are redacted everywhere. A failure marks the deployment and throws `store.script_failed`.
+     *
+     * @param array{item: string, version: string, content: array<string, mixed>} $script
+     *
+     * @throws JobFailure
+     */
+    private function runTemplateScripts(Deployment $deployment, Service $service, Job $job, array $script): void
     {
         $content = $script['content'];
         $plain = $service->getSpec()['inputs'] ?? [];
@@ -377,17 +428,6 @@ final readonly class DeployRunner
 
             throw new JobFailure('store.script_failed', ['phase' => 'install', 'exitCode' => (int) ($result['exitCode'] ?? 1), 'output' => self::tail($clean((string) ($result['stderr'] ?? '')), $clean((string) ($result['stdout'] ?? '')))]);
         }
-        $deployment->recordHealth(['checkPath' => '-', 'observeSeconds' => 0, 'observedFor' => 0, 'restarts' => 0, 'status' => 'passing']);
-        $deployment->finish('succeeded', null);
-        $service->setStatus('online');
-        $service->setDiagnosis(null);
-        $service->setCurrentDeploymentId($deployment->getId());
-        $this->em->flush();
-        // public ports the template declares: within the limits of the subscription, never a reason to fail the install
-        foreach ($this->ports->requestAll($service, $content['ports'] ?? []) as $skipped) {
-            $this->log->skip($job, 'port:'.$skipped['name'], $skipped['reason']);
-        }
-        $this->events->publish('service.deployed', ['service' => $service->getName(), 'subscription' => $service->getSubscription()->getName(), 'revision' => $deployment->getRevision()], $this->ids($service), 'service.deployed:'.$deployment->getId());
     }
 
     /** @return array<string, string> catalog inputs of type secret, taken from the managed environment */
