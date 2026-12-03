@@ -37,6 +37,12 @@ has   "--swap-gb"                              '--swap-gb'
 has   "opennexus installiert"                  '/usr/local/sbin/opennexus'
 has   "Vervollstaendigung installiert"         '/etc/bash_completion\.d/opennexus'
 has   "Relay Speichergrenze"                   '^MemoryMax=512M'
+echo "== Speicherpool (VPS 2026-12-03: fest 20 GB, kein Tarif passte)"
+has   "Pool-Groesse auto ist Standard"         '^POOL_SIZE_GB=auto'
+has   "auto: freier Platz minus Reserve"       'POOL_SIZE_GB=\$\(\( \$\{_avail:-0\} \+ \$\{_held:-0\} - POOL_RESERVE_GB \)\)'
+has   "bestehender Pool waechst mit"           'btrfs filesystem resize max'
+has   "Loop-Geraet uebernimmt die neue Groesse" 'losetup -c'
+hasnt "keine feste 20-GB-Vorgabe mehr"         '^POOL_SIZE_GB=20 '
 
 echo "== Rueckwaertsprobe: Trockenlauf bricht ohne root sauber ab"
 out="$(bash "$HS" --dry-run 2>&1 || true)"

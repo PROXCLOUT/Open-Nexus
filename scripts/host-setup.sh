@@ -23,7 +23,8 @@ set -euo pipefail
 # --------------------------------------------------------------------------
 DRY_RUN=0
 TRUST_KEY=""              # Pflicht: oeffentlicher Schluessel der Control Plane (PEM, Ed25519)
-POOL_SIZE_GB=20           # Groesse des btrfs-Loop-Pools
+POOL_SIZE_GB=auto         # Groesse des btrfs-Loop-Pools: auto = freier Platz minus POOL_RESERVE_GB (mind. 20)
+POOL_RESERVE_GB=20        # auto: so viel bleibt auf der Platte frei (System, Logs, Releases)
 POOL_NAME="default"       # Name des Incus-Speicherpools
 POOL_DRIVER="auto"        # auto | zfs | btrfs
 BRIDGE="nexusbr0"         # Bruecke der Zellen
@@ -70,7 +71,8 @@ usage() {
 Optionen:
   --dry-run               nur anzeigen, nichts veraendern
   --trust-key <pfad>      oeffentlicher Control-Plane-Schluessel (PEM). Pflicht.
-  --pool-size <GB>        Groesse des btrfs-Loop-Pools (Standard 20)
+  --pool-size <GB|auto>   Groesse des btrfs-Loop-Pools (Standard auto: freier Platz minus 20 GB; ein bestehender
+                          auto-Pool waechst mit, er schrumpft nie)
   --pool-driver <d>       auto | zfs | btrfs (Standard auto: ZFS nur, wenn es sich laden laesst)
   --bridge-addr <cidr>    Adresse der Zellenbruecke (Standard 10.77.0.1/24, nur IPv4, /16-/28)
   --allow-tcp <port>      weiteren TCP-Port eingehend oeffnen (wiederholbar; 22 ist immer offen)
@@ -202,7 +204,18 @@ grep -q 'PRIVATE KEY' "$TRUST_KEY" && die "$TRUST_KEY enthaelt einen PRIVATEN Sc
 [[ "$LOGIN_ORIGIN" =~ ^https?://[A-Za-z0-9.-]+(:[0-9]+)?$ ]] || die "--login-origin: Form http(s)://host[:port] ohne Pfad erwartet"
 [ -z "$CLOUDFLARED_VERSION" ] || [[ "$CLOUDFLARED_VERSION" =~ ^[0-9A-Za-z.+~:-]+$ ]] || die "--cloudflared-version: ungueltige Versionsangabe"
 case "$SWAP_GB" in ''|*[!0-9]*) die "--swap-gb muss eine Zahl sein" ;; esac
-case "$POOL_SIZE_GB" in ''|*[!0-9]*) die "--pool-size muss eine Zahl sein" ;; esac
+POOL_AUTO=0
+if [ "$POOL_SIZE_GB" = auto ]; then
+  # freier Platz auf dem Dateisystem von STATE_DIR plus das, was eine vorhandene Pool-Datei schon belegt, minus Reserve.
+  # Vorher fest 20 GB: auf einem VPS mit 200 GB passte kein Tarif (Kapazitaet "disk wuerde um 15 GB ueberschritten", 2026-12-03).
+  POOL_AUTO=1
+  _fs="$STATE_DIR"; while [ ! -d "$_fs" ]; do _fs="$(dirname "$_fs")"; done
+  _avail="$(df --output=avail -BG "$_fs" | sed -n 2p | tr -dc 0-9)"
+  _held=0; [ -f "$STATE_DIR/pool.img" ] && _held="$(du -BG "$STATE_DIR/pool.img" | cut -f1 | tr -dc 0-9)"
+  POOL_SIZE_GB=$(( ${_avail:-0} + ${_held:-0} - POOL_RESERVE_GB ))
+  [ "$POOL_SIZE_GB" -ge 20 ] || POOL_SIZE_GB=20
+fi
+case "$POOL_SIZE_GB" in ''|*[!0-9]*) die "--pool-size muss eine Zahl oder auto sein" ;; esac
 [ "$POOL_SIZE_GB" -ge 5 ] || die "--pool-size: mindestens 5 GB"
 case "$POOL_DRIVER" in auto|zfs|btrfs) ;; *) die "--pool-driver: auto | zfs | btrfs" ;; esac
 case "$SSH_GATEWAY_PORT" in ''|*[!0-9]*) die "--ssh-gateway-port muss eine Zahl sein" ;; esac
@@ -311,7 +324,19 @@ note ">>> Gewaehlt: $CHOSEN"
 
 pool_exists() { have incus && incus storage show "$POOL_NAME" >/dev/null 2>&1; }
 if pool_exists; then
-  note "Incus-Pool '$POOL_NAME' existiert schon - bleibt unveraendert"
+  note "Incus-Pool '$POOL_NAME' existiert schon"
+  # btrfs-Loop-Pool mit auto-Groesse: waechst mit der Platte (nie kleiner; die Datei ist duenn, belegt wird nur, was Zellen schreiben)
+  IMG="$STATE_DIR/pool.img"
+  if [ "$POOL_AUTO" = 1 ] && [ -f "$IMG" ] && mountpoint -q "$STATE_DIR/pool"; then
+    _cur="$(( $(stat -c %s "$IMG") / 1073741824 ))"
+    if [ "$POOL_SIZE_GB" -gt $(( _cur + 1 )) ]; then
+      note "Pool-Datei waechst: ${_cur} GB -> ${POOL_SIZE_GB} GB"
+      run truncate -s "${POOL_SIZE_GB}G" "$IMG"
+      _loop="$(losetup -j "$IMG" | cut -d: -f1 | sed -n 1p)"
+      [ -z "$_loop" ] || run losetup -c "$_loop"
+      run btrfs filesystem resize max "$STATE_DIR/pool"
+    fi
+  fi
 elif [ "$CHOSEN" = zfs ]; then
   run incus storage create "$POOL_NAME" zfs size="${POOL_SIZE_GB}GiB"
 else
