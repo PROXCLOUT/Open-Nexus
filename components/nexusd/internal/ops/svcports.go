@@ -18,7 +18,32 @@ const CodePortInUse = "port.in_use"
 // MaxServicePorts bounds the list of one node (the rule set is rebuilt completely at every change).
 const MaxServicePorts = 1024
 
-func init() { securityStatus[CodePortInUse] = 409 }
+// CodePortTargetForbidden answers a target port inside the cell that the platform itself uses (400): publishing it
+// raw would bypass the edge (TLS, WAF) or open an internal tool.
+const CodePortTargetForbidden = "port.target_forbidden"
+
+func init() {
+	securityStatus[CodePortInUse] = 409
+	securityStatus[CodePortTargetForbidden] = 400
+}
+
+// TargetPortForbidden lists ports inside a project cell that belong to the platform. A service port may never lead
+// to one of them, otherwise a customer could publish the listener raw and bypass the edge (TLS, WAF, rate limits)
+// or reach an internal tool: 22 (the cell's sshd, only reachable from p-ssh), 80 and 443 (the cell's website server,
+// routed by the edge), 3306/5432/6379 (database engines and cache, ADR-0024 has its own restricted access),
+// 19000-19999 (session port of the database admin tool, dbAdminPort) and 40000-59999 (candidate ports of a deploy
+// before the switch-over, 40000 + port%20000); the two ranges are TCP only (UDP 19132 is Minecraft Bedrock). The port of the service itself (its HTTP port routed by the edge) is
+// checked by the backend, which knows the services of the cell. Keep in sync with ServicePorts::targetForbidden.
+func TargetPortForbidden(proto string, p int) bool {
+	switch p {
+	case 22, 80, 443, 3306, 5432, 6379:
+		return true
+	}
+	return proto == "tcp" && ((p >= 19000 && p <= 19999) || (p >= 40000 && p <= 59999))
+}
+
+// ReservedPublicPort exports the static reserved list (the backend adds what it learns from its configuration).
+func ReservedPublicPort(p int) bool { return reservedPublicPort(p) }
 
 // ServicePort is one published port of a service.
 type ServicePort struct {
@@ -61,6 +86,9 @@ func (p ServicePort) Validate() error {
 	}
 	if reservedPublicPort(p.PublicPort) {
 		return Errorf(CodePortsForbidden, "public port %d is reserved", p.PublicPort)
+	}
+	if TargetPortForbidden(p.Proto, p.TargetPort) {
+		return Errorf(CodePortTargetForbidden, "target port %d is used by the platform inside the cell", p.TargetPort)
 	}
 	return nil
 }

@@ -1,10 +1,18 @@
 package incus
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
+	"log/slog"
+	"net"
 	"net/netip"
+	"os"
+	"strconv"
+	"strings"
 
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/hostexec"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/ops"
 )
 
@@ -31,31 +39,182 @@ const serviceRole = "service"
 // leadsToProjectCell: the forward targets a project cell by name (db forwards and service ports).
 func leadsToProjectCell(f ops.PortForward) bool { return f.Role == "db" || f.Role == serviceRole }
 
-// checkServicePorts validates the stored service list like a new call and refuses duplicates and clashes with the
-// platform list (a damaged or edited ports.json must not open anything port.set would refuse).
-func checkServicePorts(st portsState) error {
-	if len(st.Services) > ops.MaxServicePorts {
-		return fmt.Errorf("too many service ports")
+// forwardHolds: does a platform forward of the list take this host port?
+func forwardHolds(fw []ops.PortForward, proto string, port int) bool {
+	for _, f := range fw {
+		if f.Proto == proto && f.HostPort == port {
+			return true
+		}
 	}
+	return false
+}
+
+// reservedHostPorts are the host ports nexusd learns from its own configuration and state, on top of the static list
+// of ops.ReservedPublicPort: the port of the approval page (--approval-listen), the ports nexusd listens on
+// (--listen), the ports declared as expected listeners (--expected-ports, which host-setup.sh opens with
+// --allow-tcp) and the port of the SSH gateway as configured in p-ssh. A service port on one of them would catch
+// connections to those listeners with the DNAT in the prerouting hook.
+func (b *Backend) reservedHostPorts(ctx context.Context) map[int]string {
+	r := map[int]string{}
+	if b.ApprovalPort > 0 {
+		r[b.ApprovalPort] = "approval page"
+	}
+	for _, p := range b.ExpectedPorts {
+		r[p] = "expected port"
+	}
+	for _, l := range b.Listen {
+		if _, port, err := net.SplitHostPort(l); err == nil {
+			if n, err := strconv.Atoi(port); err == nil && n > 0 {
+				r[n] = "nexusd listener"
+			}
+		}
+	}
+	if gw, ok := b.sshLoadGateway(ctx); ok && gw.Port > 0 {
+		r[gw.Port] = "ssh gateway"
+	}
+	return r
+}
+
+// checkTarget refuses a target port the platform uses inside the cell: the static list (ops.TargetPortForbidden)
+// and the HTTP port of every service of the cell (the edge routes it with TLS and WAF; published raw it would bypass
+// both). port.target_forbidden (400).
+func checkTarget(in instance, p ops.ServicePort) error {
+	if ops.TargetPortForbidden(p.Proto, p.TargetPort) {
+		return ops.Errorf(ops.CodePortTargetForbidden, "target port %d is used by the platform inside the cell", p.TargetPort)
+	}
+	for k, raw := range in.Config {
+		svc, ok := strings.CutPrefix(k, keySvcPre)
+		if !ok || raw == "" {
+			continue
+		}
+		var m svcMeta
+		if json.Unmarshal([]byte(raw), &m) == nil && m.Port == p.TargetPort {
+			return ops.Errorf(ops.CodePortTargetForbidden, "target port %d is the web port of service %s (the edge serves it)", p.TargetPort, svc)
+		}
+	}
+	return nil
+}
+
+// sanitizePorts checks the stored lists like new calls, ENTRY BY ENTRY (start-up): an invalid entry, a duplicate, a
+// clash with the platform list or a port the configuration reserves is skipped and logged, never fatal for the rest
+// (all-or-nothing would turn one damaged line into "nothing is forwarded"). Cells are checked later (not strict
+// resolution in loadPorts), the static target rules here.
+func (b *Backend) sanitizePorts(ctx context.Context, st portsState) portsState {
 	type key struct {
 		proto string
 		port  int
 	}
 	seen := map[key]bool{}
+	var fw []ops.PortForward
 	for _, f := range st.Forwards {
-		seen[key{f.Proto, f.HostPort}] = true
-	}
-	for _, sp := range st.Services {
-		if err := sp.Validate(); err != nil {
-			return err
-		}
-		k := key{sp.Proto, sp.PublicPort}
-		if seen[k] {
-			return fmt.Errorf("host port %d/%s is forwarded twice", sp.PublicPort, sp.Proto)
+		k := key{f.Proto, f.HostPort}
+		if err := (ops.NodePortsSetArgs{Forwards: []ops.PortForward{f}}).Validate(); err != nil || seen[k] {
+			slog.Warn("stored forward skipped", "role", f.Role, "proto", f.Proto, "hostPort", f.HostPort, "err", err)
+			continue
 		}
 		seen[k] = true
+		fw = append(fw, f)
+	}
+	st.Forwards = fw
+	reserved := b.reservedHostPorts(ctx)
+	var sv []ops.ServicePort
+	for _, sp := range st.Services {
+		k := key{sp.Proto, sp.PublicPort}
+		err := sp.Validate()
+		if err == nil && reserved[sp.PublicPort] != "" {
+			err = fmt.Errorf("host port is reserved (%s)", reserved[sp.PublicPort])
+		}
+		if err == nil && seen[k] {
+			err = fmt.Errorf("host port forwarded twice")
+		}
+		if err == nil && len(sv) >= ops.MaxServicePorts {
+			err = fmt.Errorf("too many service ports")
+		}
+		if err != nil {
+			slog.Warn("stored service port skipped", "cell", sp.Cell, "service", sp.Service, "proto", sp.Proto, "port", sp.PublicPort, "err", err)
+			continue
+		}
+		seen[k] = true
+		sv = append(sv, sp)
+	}
+	st.Services = sv
+	return st
+}
+
+// closeFlows deletes the tracked flows of a closed (or replaced) service port, so an open connection does not
+// outlive the port: conntrack keeps a flow alive after its DNAT rule is gone. Only through the hostexec allowlist
+// (flows of ONE port with the mark of this table); best effort, because "nothing to delete" is an error exit of
+// conntrack and the port is closed for new flows either way. NOT TESTED ON A REAL HOST.
+func (b *Backend) closeFlows(ctx context.Context, proto string, port int) {
+	if _, err := b.Exec.Run(ctx, hostexec.Conntrack, []string{"-D", "-p", proto, "--orig-port-dst", strconv.Itoa(port), "--mark", portsMark}, nil); err != nil {
+		slog.Debug("conntrack flush of a closed port", "proto", proto, "port", port, "err", err)
+	}
+}
+
+// refreshPorts keeps the port table in step with the cells that exist (applyNft calls it after every change of the
+// cell table). A service port whose cell is gone is dropped (the address may be handed to a NEW cell by allocIP, a
+// stale rule would publish that cell's ports), and the table is loaded again when an address changed. It only acts
+// when there is a service port or a db forward: no nft call otherwise. Best effort (the caller logs).
+func (b *Backend) refreshPorts(ctx context.Context) error {
+	b.portsMu.Lock()
+	defer b.portsMu.Unlock()
+	st, err := b.readPortsState()
+	if err != nil {
+		return err
+	}
+	if len(st.Services) == 0 && !hasCellForward(st.Forwards) {
+		return nil
+	}
+	all, err := b.instances(ctx)
+	if err != nil {
+		return err
+	}
+	alive := map[string]bool{}
+	for _, in := range all {
+		if in.Config[keyRole] == "" && in.Config[keyPurge] == "" {
+			alive[in.Name] = true
+		}
+	}
+	keep := make([]ops.ServicePort, 0, len(st.Services))
+	var gone []ops.ServicePort
+	for _, sp := range st.Services {
+		if alive[sp.Cell] {
+			keep = append(keep, sp)
+		} else {
+			gone = append(gone, sp)
+		}
+	}
+	if len(gone) == 0 {
+		// no port to drop: reload only when the rendered rules differ from the loaded ones (an address changed)
+		script, err := b.renderPorts(ctx, st)
+		if err != nil {
+			return err
+		}
+		if old, rerr := os.ReadFile(b.portsPath(PortsRulesFile)); rerr == nil && bytes.Equal(old, script) {
+			return nil
+		}
+		return b.commitPorts(ctx, &st)
+	}
+	for _, sp := range gone {
+		slog.Warn("service port dropped: its cell is gone", "cell", sp.Cell, "service", sp.Service, "proto", sp.Proto, "port", sp.PublicPort)
+	}
+	st.Services = keep
+	if err := b.commitPorts(ctx, &st); err != nil {
+		return err
+	}
+	for _, sp := range gone {
+		b.closeFlows(ctx, sp.Proto, sp.PublicPort)
 	}
 	return nil
+}
+
+func hasCellForward(fw []ops.PortForward) bool {
+	for _, f := range fw {
+		if leadsToProjectCell(f) {
+			return true
+		}
+	}
+	return false
 }
 
 func sameServicePort(a, b ops.ServicePort) bool {
@@ -77,6 +236,9 @@ func (b *Backend) PortSet(ctx context.Context, a ops.PortSetArgs) (ops.PortSetRe
 		return ops.PortSetResult{}, err
 	}
 	p := a.Port().Normalized()
+	if why := b.reservedHostPorts(ctx)[p.PublicPort]; why != "" { // what the static list cannot know: nexusd's own configuration
+		return ops.PortSetResult{}, ops.Errorf(ops.CodePortsForbidden, "public port %d is reserved (%s)", p.PublicPort, why)
+	}
 	b.portsMu.Lock()
 	defer b.portsMu.Unlock()
 	st, err := b.readPortsState()
@@ -109,6 +271,13 @@ func (b *Backend) PortSet(ctx context.Context, a ops.PortSetArgs) (ops.PortSetRe
 	if _, perr := netip.ParseAddr(in.Config[keyIP]); perr != nil || in.Config[keyRole] != "" || in.Config[keyPurge] != "" {
 		return ops.PortSetResult{}, ops.Errorf(ops.CodePortsForbidden, "cell '%s' is not a usable project cell for a service port", p.Cell)
 	}
+	if err := checkTarget(in, p); err != nil {
+		return ops.PortSetResult{}, err
+	}
+	oldTarget := 0
+	if at >= 0 {
+		oldTarget = st.Services[at].TargetPort
+	}
 	if at < 0 {
 		if len(st.Services) >= ops.MaxServicePorts {
 			return ops.PortSetResult{}, ops.Errorf(ops.CodePortsForbidden, "at most %d service ports per node", ops.MaxServicePorts)
@@ -120,6 +289,9 @@ func (b *Backend) PortSet(ctx context.Context, a ops.PortSetArgs) (ops.PortSetRe
 	ops.SortServicePorts(st.Services)
 	if err := b.commitPorts(ctx, &st); err != nil {
 		return ops.PortSetResult{}, err
+	}
+	if oldTarget != 0 && oldTarget != p.TargetPort { // flows to the old target must not live on
+		b.closeFlows(ctx, p.Proto, p.PublicPort)
 	}
 	return ops.PortSetResult{Port: p}, nil
 }
@@ -151,7 +323,11 @@ func (b *Backend) PortDelete(ctx context.Context, a ops.PortDeleteArgs) (ops.Emp
 		return ops.Empty{}, nil
 	}
 	st.Services = keep
-	return ops.Empty{}, b.commitPorts(ctx, &st)
+	if err := b.commitPorts(ctx, &st); err != nil {
+		return ops.Empty{}, err
+	}
+	b.closeFlows(ctx, a.Proto, a.PublicPort) // open connections end with the port
+	return ops.Empty{}, nil
 }
 
 // PortList lists the service ports, optionally of one service.
@@ -182,14 +358,23 @@ func (b *Backend) dropCellPorts(ctx context.Context, cell string) error {
 		return ops.Errorf(ops.CodeBackend, "cannot read the stored port list")
 	}
 	keep := make([]ops.ServicePort, 0, len(st.Services))
+	var gone []ops.ServicePort
 	for _, sp := range st.Services {
 		if sp.Cell != cell {
 			keep = append(keep, sp)
+		} else {
+			gone = append(gone, sp)
 		}
 	}
-	if len(keep) == len(st.Services) {
+	if len(gone) == 0 {
 		return nil
 	}
 	st.Services = keep
-	return b.commitPorts(ctx, &st)
+	if err := b.commitPorts(ctx, &st); err != nil {
+		return err
+	}
+	for _, sp := range gone {
+		b.closeFlows(ctx, sp.Proto, sp.PublicPort)
+	}
+	return nil
 }

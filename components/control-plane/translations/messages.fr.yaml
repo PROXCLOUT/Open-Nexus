@@ -1440,4 +1440,5 @@
 "port.not_found": "Port introuvable."
 "port.out_of_range": "Le port doit être compris entre {min} et {max}."
 "port.reserved": "Ce port est réservé et ne peut pas être publié."
+"port.target_forbidden": "Ce port cible est utilisé par la plateforme dans la cellule (par exemple le port web, SSH ou une base de données) et ne peut pas être publié."
 "port.service_invalid": "Les bases de données n'ont pas de ports publics ; utilisez l'accès externe de la base de données."

@@ -181,6 +181,11 @@ func serve(args []string) error {
 			}
 			ib.PanelEgress = pe
 		}
+		if *approvalListen != "" { // reserved for service ports: a DNAT on it would catch the approval page
+			if _, port, perr := net.SplitHostPort(*approvalListen); perr == nil {
+				ib.ApprovalPort, _ = strconv.Atoi(port)
+			}
+		}
 		for _, p := range splitList(*expectedPorts) {
 			n, perr := strconv.Atoi(p)
 			if perr != nil || n < 1 || n > 65535 {

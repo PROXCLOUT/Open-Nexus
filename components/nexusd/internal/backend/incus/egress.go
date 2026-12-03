@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/fsutil"
+	"log/slog"
 	"net"
 	"net/netip"
 	"os"
@@ -237,8 +238,15 @@ func (b *Backend) applyNft(ctx context.Context) error {
 		return err
 	}
 	// 3. load (one atomic nft transaction)
-	_, err = b.Exec.Run(ctx, hostexec.Nft, []string{"-f", "-"}, script)
-	return err
+	if _, err = b.Exec.Run(ctx, hostexec.Nft, []string{"-f", "-"}, script); err != nil {
+		return err
+	}
+	// 4. the port table points at cell ADDRESSES (allocIP hands out freed ones again): drop service ports of cells
+	// that are gone and re-render when an address changed. Best effort, the cell table itself is loaded.
+	if perr := b.refreshPorts(ctx); perr != nil {
+		slog.Warn("refreshing the port table after a cell change failed", "err", perr)
+	}
+	return nil
 }
 
 // FirewallFile is the name of the persisted ruleset inside the state

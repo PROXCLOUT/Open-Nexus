@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"net/netip"
 	"os"
 	"path/filepath"
@@ -48,21 +49,61 @@ type portsState struct {
 	AppliedAt string            `json:"appliedAt"`
 }
 
+// Flood protection of the service ports (role "service"): per source address and port at most ServiceConnLimit
+// concurrent flows and ServiceNewRate new flows per second (burst ServiceNewBurst). The limits sit in a filter chain
+// of the same table (forward hook, after the DNAT), so a flood never reaches the cell. Platform forwards (edge, mail,
+// dns) are NOT limited here: their clients are many and the edge/WAF is the place for that. NOT TESTED ON A REAL HOST
+// (auf echtem Host ungetestet): the syntax follows nft's dynamic sets with `ct count` and `limit rate`.
+const (
+	ServiceConnLimit = 64
+	ServiceNewRate   = 30 // new flows per second and source
+	ServiceNewBurst  = 60
+)
+
+// limitSet names the per-source set of one service port ("cc": concurrent flows, "rl": rate of new flows).
+func limitSet(kind string, f ops.PortForward) string {
+	return fmt.Sprintf("%s_%s_%d", kind, f.Proto, f.HostPort)
+}
+
 // buildPortsRuleset renders the whole table. Pure function (tested); ip maps a forward to the address it leads to
 // (the cell of its role, or the project cell of a `db` forward).
+//
+// The DNAT rule only matches IPv4 packets addressed to the host itself (`fib daddr type local`): the cell network has
+// no IPv6, and a packet that merely passes through the host (routed traffic) is never rewritten.
 func buildPortsRuleset(bridge string, fw []ops.PortForward, ip func(f ops.PortForward) string) string {
 	var s strings.Builder
 	s.WriteString("add table inet opennexus_ports\ndelete table inet opennexus_ports\n")
-	s.WriteString("table inet opennexus_ports {\n\tchain prerouting {\n\t\ttype nat hook prerouting priority dstnat; policy accept;\n")
+	s.WriteString("table inet opennexus_ports {\n")
+	var limited []ops.PortForward
+	for _, f := range fw {
+		if f.Role != serviceRole {
+			continue
+		}
+		limited = append(limited, f)
+		for _, kind := range []string{"cc", "rl"} {
+			fmt.Fprintf(&s, "\tset %s {\n\t\ttype ipv4_addr\n\t\tsize 65535\n\t\tflags dynamic\n\t}\n", limitSet(kind, f))
+		}
+	}
+	s.WriteString("\tchain prerouting {\n\t\ttype nat hook prerouting priority dstnat; policy accept;\n")
 	for _, f := range fw {
 		src := ""
 		if len(f.From) > 0 {
 			src = fmt.Sprintf("ip saddr { %s } ", strings.Join(f.From, ", "))
 		}
-		fmt.Fprintf(&s, "\t\tiifname != %q iifname != \"lo\" %s%s dport %d ct mark set %s dnat ip to %s:%d\n",
+		fmt.Fprintf(&s, "\t\tmeta nfproto ipv4 fib daddr type local iifname != %q iifname != \"lo\" %s%s dport %d ct mark set %s dnat ip to %s:%d\n",
 			bridge, src, f.Proto, f.HostPort, portsMark, ip(f), f.CellPort)
 	}
-	s.WriteString("\t}\n}\n")
+	s.WriteString("\t}\n")
+	if len(limited) > 0 {
+		s.WriteString("\tchain limits {\n\t\ttype filter hook forward priority filter; policy accept;\n")
+		for _, f := range limited {
+			match := fmt.Sprintf("meta nfproto ipv4 meta l4proto %s ct original proto-dst %d ct mark %s ct state new", f.Proto, f.HostPort, portsMark)
+			fmt.Fprintf(&s, "\t\t%s add @%s { ip saddr limit rate over %d/second burst %d packets } counter drop\n", match, limitSet("rl", f), ServiceNewRate, ServiceNewBurst)
+			fmt.Fprintf(&s, "\t\t%s add @%s { ip saddr ct count over %d } counter drop\n", match, limitSet("cc", f), ServiceConnLimit)
+		}
+		s.WriteString("\t}\n")
+	}
+	s.WriteString("}\n")
 	return s.String()
 }
 
@@ -79,20 +120,27 @@ func (b *Backend) NodePortsSet(ctx context.Context, a ops.NodePortsSetArgs) (ops
 	if err != nil {
 		return ops.NodePortsSetResult{}, ops.Errorf(ops.CodeBackend, "cannot read the stored port list")
 	}
-	// the service ports stay; a platform forward may not shadow one of them (a duplicate dport would silently lose)
-	st := portsState{Forwards: a.Normalize(), Services: old.Services}
-	for _, f := range st.Forwards {
-		for _, sp := range st.Services {
-			if sp.Proto == f.Proto && sp.PublicPort == f.HostPort {
-				return ops.NodePortsSetResult{}, ops.Errorf(ops.CodePortInUse, "host port %d/%s belongs to a service", f.HostPort, f.Proto)
-			}
+	// the service ports stay, except those a platform forward now covers: the platform list wins, so a collision can
+	// never make the whole list fail (the control plane keeps both sides apart; this is the last line). The dropped
+	// service port is logged and gone from ports.json; the control plane reconciler sees that in port.list.
+	st := portsState{Forwards: a.Normalize()}
+	var dropped []ops.ServicePort
+	for _, sp := range old.Services {
+		if forwardHolds(st.Forwards, sp.Proto, sp.PublicPort) {
+			slog.Warn("service port dropped: a platform forward takes the host port", "cell", sp.Cell, "service", sp.Service, "proto", sp.Proto, "port", sp.PublicPort)
+			dropped = append(dropped, sp)
+			continue
 		}
+		st.Services = append(st.Services, sp)
 	}
 	if _, err := b.dbForwardTargets(ctx, st.Forwards, true); err != nil {
 		return ops.NodePortsSetResult{}, err
 	}
 	if err := b.commitPorts(ctx, &st); err != nil {
 		return ops.NodePortsSetResult{}, err
+	}
+	for _, sp := range dropped {
+		b.closeFlows(ctx, sp.Proto, sp.PublicPort)
 	}
 	return ops.NodePortsSetResult{Forwards: st.Forwards, AppliedAt: st.AppliedAt}, nil
 }
@@ -128,23 +176,32 @@ func (b *Backend) commitPorts(ctx context.Context, st *portsState) error {
 	return nil
 }
 
-// loadPorts checks, writes the script file and loads it. The platform forwards and the service ports share ONE table.
-func (b *Backend) loadPorts(ctx context.Context, st portsState) error {
+// renderPorts renders the one table from the platform forwards and the service ports; forwards whose cell cannot be
+// resolved (not strict) are left out.
+func (b *Backend) renderPorts(ctx context.Context, st portsState) ([]byte, error) {
 	all := append([]ops.PortForward{}, st.Forwards...)
 	for _, sp := range st.Services {
 		all = append(all, ops.PortForward{Role: serviceRole, Proto: sp.Proto, HostPort: sp.PublicPort, CellPort: sp.TargetPort, From: sp.From, Cell: sp.Cell})
 	}
 	targets, err := b.dbForwardTargets(ctx, all, false)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	all = ops.NodePortsSetArgs{Forwards: withoutUnresolved(all, targets)}.Normalize()
-	script := []byte(buildPortsRuleset(b.bridge(), all, func(f ops.PortForward) string {
+	return []byte(buildPortsRuleset(b.bridge(), all, func(f ops.PortForward) string {
 		if leadsToProjectCell(f) {
 			return targets[f.Cell]
 		}
 		return b.platformIP(f.Role)
-	}))
+	})), nil
+}
+
+// loadPorts checks, writes the script file and loads it. The platform forwards and the service ports share ONE table.
+func (b *Backend) loadPorts(ctx context.Context, st portsState) error {
+	script, err := b.renderPorts(ctx, st)
+	if err != nil {
+		return err
+	}
 	if _, err := b.Exec.Run(ctx, hostexec.Nft, []string{"-c", "-f", "-"}, script); err != nil {
 		return ops.Errorf(ops.CodeBackend, "nftables refused the port rules")
 	}
@@ -168,13 +225,10 @@ func (b *Backend) RestorePorts(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	// the stored list is checked like a new one: a damaged or edited file must not open anything the contract forbids
-	if err := (ops.NodePortsSetArgs{Forwards: st.Forwards}).Validate(); err != nil {
-		return fmt.Errorf("%s: %w", portsFile, err)
-	}
-	if err := checkServicePorts(st); err != nil {
-		return fmt.Errorf("%s: %w", portsFile, err)
-	}
+	// the stored list is checked like a new one, entry by entry: a damaged or edited entry is skipped and logged and
+	// never keeps the others from loading (all-or-nothing would close every forward for one bad line; now only that
+	// one port stays closed)
+	st = b.sanitizePorts(ctx, st)
 	return b.loadPorts(ctx, st)
 }
 

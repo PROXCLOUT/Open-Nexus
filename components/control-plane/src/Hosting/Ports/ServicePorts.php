@@ -14,6 +14,7 @@ use App\Hosting\DbAccess\ExternalDatabaseAccess;
 use App\Nexusd\Cells;
 use App\Nexusd\NexusdException;
 use App\System\Settings;
+use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 
 /**
@@ -50,7 +51,19 @@ final readonly class ServicePorts
     }
 
     /**
-     * The range customers draw from (setting `ports.public`, default 20000-29999). A damaged setting falls back to the default.
+     * Ports inside a project cell that belong to the platform: the cell's sshd (22), its website server (80, 443), the database engines and
+     * the cache (3306, 5432, 6379), the session port of the database admin tool (19000-19999, TCP) and the candidate ports of a deploy
+     * (40000-59999, TCP). Publishing one raw would bypass the edge (TLS, WAF) or open an internal tool. The same list as nexusd
+     * (`ops.TargetPortForbidden`, which has the last word); UDP 19132 (Minecraft Bedrock) stays possible.
+     */
+    public static function targetForbidden(string $protocol, int $port): bool
+    {
+        return in_array($port, [22, 80, 443, 3306, 5432, 6379], true) || ($protocol === 'tcp' && (($port >= 19000 && $port <= 19999) || ($port >= 40000 && $port <= 59999)));
+    }
+
+    /**
+     * The range customers draw from (setting `ports.public`, default 20000-29999). A damaged setting falls back to the default, and so does
+     * a range that overlaps the one of the external databases (setting `database.external`): the two allocators must never hand out the same number.
      *
      * @return array{int, int}
      */
@@ -60,6 +73,10 @@ final readonly class ServicePorts
         $min = $stored['portMin'] ?? self::DEFAULT_RANGE[0];
         $max = $stored['portMax'] ?? self::DEFAULT_RANGE[1];
         if (!is_int($min) || !is_int($max) || $min < 1024 || $max > 65535 || $min > $max) {
+            return self::DEFAULT_RANGE;
+        }
+        [$dbMin, $dbMax] = $this->databases->range();
+        if ($min <= $dbMax && $max >= $dbMin) {
             return self::DEFAULT_RANGE;
         }
 
@@ -107,7 +124,7 @@ final readonly class ServicePorts
      * @param int|null $publicPort null: the next free port of the range
      * @param bool     $operator   may ask for numbers outside the range
      *
-     * @throws ProblemException 422 port.service_invalid|port.out_of_range|port.reserved, 409 port.in_use|port.exists|port.exhausted|limit.exceeded
+     * @throws ProblemException 422 port.service_invalid|port.out_of_range|port.reserved|port.target_forbidden, 409 port.in_use|port.exists|port.exhausted|limit.exceeded
      * @throws NexusdException  the node could not carry it out (nothing is stored then)
      */
     public function add(Service $service, string $protocol, int $targetPort, ?int $publicPort, ?string $name, bool $operator): ServicePort
@@ -115,6 +132,8 @@ final readonly class ServicePorts
         $service->isDatabase() && throw new ProblemException(422, 'port.service_invalid'); // databases have their own, restricted external access (ADR-0024)
         in_array($protocol, self::PROTOCOLS, true) || throw ProblemException::invalid('protocol', 'tcp or udp');
         ($targetPort >= 1 && $targetPort <= 65535) || throw ProblemException::invalid('targetPort', '1 to 65535');
+        // the platform's own listeners in the cell, and the web port the edge serves with TLS and WAF, are never published raw
+        (self::targetForbidden($protocol, $targetPort) || $service->routePort() === $targetPort) && throw new ProblemException(422, 'port.target_forbidden');
         $node = $service->getEnvironment()->getProject()->getNode();
         $repository = $this->em->getRepository(ServicePort::class);
         $repository->findOneBy(['service' => $service, 'protocol' => $protocol, 'targetPort' => $targetPort]) === null || throw ProblemException::conflict('port.exists');
@@ -131,9 +150,7 @@ final readonly class ServicePorts
         $skip = [];
         for ($try = 0; $try < ($publicPort === null ? self::AUTO_TRIES : 1); ++$try) {
             $number = $publicPort ?? $this->nextFree($node, $protocol, $skip);
-            $port = new ServicePort($service, $protocol, $number, $targetPort, $name);
-            $this->em->persist($port);
-            $this->em->flush();
+            $port = $this->reserve($service, $protocol, $number, $targetPort, $name);
             try {
                 $this->cells->call($service, 'port.set', ['proto' => $protocol, 'publicPort' => $number, 'targetPort' => $targetPort]);
 
@@ -141,17 +158,59 @@ final readonly class ServicePorts
             } catch (NexusdException $e) {
                 $this->em->remove($port);
                 $this->em->flush();
-                if ($e->errorCode === 'port.in_use') { // another node-level holder (not in this table): a customer's own choice is final, a drawn one is skipped
+                if ($e->errorCode === 'port.in_use' || ($e->errorCode === 'ports.forbidden' && $publicPort === null)) {
+                    // another node-level holder (not in this table), or a number the node reserves from its own configuration (approval
+                    // page, SSH gateway, ...): a customer's own choice is final, a drawn one is skipped
                     $skip[$number] = true;
-                    $publicPort === null || throw ProblemException::conflict('port.in_use');
+                    $publicPort === null || throw ($e->errorCode === 'port.in_use' ? ProblemException::conflict('port.in_use') : new ProblemException(422, 'port.reserved'));
 
                     continue;
                 }
-                throw $e->errorCode === 'ports.forbidden' ? new ProblemException(422, 'port.reserved') : $e;
+                throw match ($e->errorCode) {
+                    'ports.forbidden' => new ProblemException(422, 'port.reserved'),
+                    'port.target_forbidden' => new ProblemException(422, 'port.target_forbidden'),
+                    default => $e,
+                };
             }
         }
 
         throw ProblemException::conflict('port.exhausted');
+    }
+
+    /**
+     * Stores the row under a lock on the subscription, so the limit `maxPublicPorts` cannot be exceeded by parallel requests (count and insert
+     * are one step: PostgreSQL serialises on the locked row, SQLite serialises its writers anyway). The count is repeated after the flush as
+     * the last guard: a row that slipped in nevertheless is rolled back and answered `409 limit.exceeded`.
+     *
+     * @throws ProblemException 409 limit.exceeded
+     */
+    private function reserve(Service $service, string $protocol, int $number, int $targetPort, ?string $name): ServicePort
+    {
+        $project = $service->getEnvironment()->getProject();
+
+        // no wrapInTransaction: it would close the entity manager on a refusal, and a refusal here is an ordinary answer
+        $connection = $this->em->getConnection();
+        $connection->beginTransaction();
+        $port = null;
+        try {
+            $this->em->lock($project->getSubscription(), LockMode::PESSIMISTIC_WRITE);
+            $this->assertRoom($service); // counted inside the lock
+            $port = new ServicePort($service, $protocol, $number, $targetPort, $name);
+            $this->em->persist($port);
+            $this->em->flush();
+            foreach ([$project->getSubscription(), $project] as $scope) {
+                $max = (int) ($scope->effectiveLimits()['maxPublicPorts'] ?? 0);
+                $this->count($scope) <= $max || throw ProblemException::conflict('limit.exceeded', ['limit' => 'maxPublicPorts', 'max' => $max]);
+            }
+            $connection->commit();
+
+            return $port;
+        } catch (\Throwable $e) {
+            $connection->rollBack();
+            $port === null || $this->em->detach($port);
+
+            throw $e;
+        }
     }
 
     /**

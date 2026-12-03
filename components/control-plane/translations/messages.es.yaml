@@ -1440,4 +1440,5 @@
 "port.not_found": "Puerto no encontrado."
 "port.out_of_range": "El puerto debe estar entre {min} y {max}."
 "port.reserved": "Este puerto está reservado y no se puede publicar."
+"port.target_forbidden": "Este puerto de destino lo usa la plataforma dentro de la celda (por ejemplo el puerto web, SSH o una base de datos) y no se puede publicar."
 "port.service_invalid": "Las bases de datos no tienen puertos públicos; use el acceso externo de la base de datos."

@@ -6,10 +6,13 @@ namespace App\Tests\Hosting;
 
 use App\Entity\Service;
 use App\Entity\ServicePort;
+use App\Hosting\DbAccess\ExternalDatabaseAccess;
 use App\Hosting\Ports\PortReconciler;
 use App\Hosting\Ports\ServicePorts;
 use App\Nexusd\NexusdException;
 use App\System\Settings;
+use Doctrine\DBAL\Connection;
+use Doctrine\ORM\Events;
 
 /**
  * Public TCP/UDP ports of a service: plan limit (default 0 = off), allocation inside the operator's range, operator grants outside it, conflicts,
@@ -187,6 +190,100 @@ final class ServicePortsTest extends HostingTestCase
         $this->em->flush();
         $this->api('POST', $this->base($db), $this->owner, ['protocol' => 'tcp', 'targetPort' => 3306]);
         self::assertSame([422, 'port.service_invalid'], [$this->statusCode(), $this->problemCode()]);
+    }
+
+    /** M2: the listeners of the platform inside the cell, and the web port the edge serves, are never published raw. */
+    public function testPlatformTargetsAreRefused(): void
+    {
+        $this->allow(20);
+        foreach ([['tcp', 22], ['tcp', 80], ['tcp', 443], ['tcp', 3306], ['tcp', 5432], ['tcp', 6379], ['tcp', 19000], ['tcp', 19999], ['tcp', 40000], ['tcp', 59999], ['udp', 22]] as [$protocol, $target]) {
+            foreach ([false, true] as $operator) {
+                $this->open(['protocol' => $protocol, 'targetPort' => $target], $operator);
+                self::assertSame([422, 'port.target_forbidden'], [$this->statusCode(), $this->problemCode()], "{$protocol}/{$target}");
+            }
+        }
+        self::assertSame([], $this->nexusdPorts());
+        self::assertSame(0, $this->em->getRepository(ServicePort::class)->count([]));
+
+        // the web port of an app is served by the edge (TLS, WAF); publishing it raw would bypass both
+        $app = new Service($this->managed($this->environment), 'app', 'app', ['runtime' => 'node', 'port' => 3000]);
+        $this->em->persist($app);
+        $this->em->flush();
+        $this->api('POST', $this->base($app), $this->owner, ['protocol' => 'tcp', 'targetPort' => 3000]);
+        self::assertSame([422, 'port.target_forbidden'], [$this->statusCode(), $this->problemCode()]);
+        $this->api('POST', $this->base($app), $this->owner, ['protocol' => 'tcp', 'targetPort' => 3001]);
+        self::assertSame(201, $this->statusCode());
+
+        // UDP 19132 (Minecraft Bedrock) lies in the TCP range of the database admin tool and stays possible
+        self::assertSame(201, $this->open(['protocol' => 'udp', 'targetPort' => 19132]) !== [] ? $this->statusCode() : 0);
+
+        // nexusd has the last word (it knows the services of the cell)
+        $this->nexusd->failures['port.set'] = new NexusdException('port.target_forbidden', 400);
+        $this->open(['protocol' => 'tcp', 'targetPort' => 8123]);
+        self::assertSame([422, 'port.target_forbidden'], [$this->statusCode(), $this->problemCode()]);
+    }
+
+    /** M3: a number nexusd reserves from its own configuration is skipped when drawn and refused when chosen. */
+    public function testPortsNexusdReservesFromItsConfigurationAreSkipped(): void
+    {
+        $this->allow(5);
+        $this->nexusd->hosting->reservedByConfig = [20000, 21000];
+        self::assertSame(20001, $this->open(['protocol' => 'tcp', 'targetPort' => 25565])['publicPort'], 'a drawn number is skipped, not an error');
+        $this->open(['protocol' => 'tcp', 'targetPort' => 25566, 'publicPort' => 21000]);
+        self::assertSame([422, 'port.reserved'], [$this->statusCode(), $this->problemCode()]);
+        self::assertSame(1, $this->em->getRepository(ServicePort::class)->count([]));
+    }
+
+    /** M3: the range of the service ports never overlaps the one of the external databases, and the two allocators skip each other. */
+    public function testRangesAndAllocatorsStayApart(): void
+    {
+        $settings = static::getContainer()->get(Settings::class);
+        $ports = static::getContainer()->get(ServicePorts::class);
+        $settings->setJson('ports.public', ['portMin' => 33500, 'portMax' => 34500]); // overlaps the default 33000-33999 of database.external
+        self::assertSame([20000, 29999], $ports->range(), 'an overlapping range falls back to the default');
+        $settings->setJson('database.external', ['portMin' => 30000, 'portMax' => 30010]);
+        $settings->setJson('ports.public', ['portMin' => 30005, 'portMax' => 30020]);
+        self::assertSame([20000, 29999], $ports->range());
+        $settings->setJson('ports.public', ['portMin' => 30011, 'portMax' => 30020]);
+        self::assertSame([30011, 30020], $ports->range());
+
+        // an operator granted a number inside the database range: the database allocator skips it
+        $this->allow(5);
+        $settings->setJson('database.external', ['portMin' => 33000, 'portMax' => 33999]);
+        $settings->setJson('ports.public', ['portMin' => 20000, 'portMax' => 29999]);
+        $granted = $this->open(['protocol' => 'tcp', 'targetPort' => 25565, 'publicPort' => 33000], true);
+        self::assertSame(33000, $granted['publicPort'], json_encode($granted));
+        $db = new Service($this->managed($this->environment), 'maindb', 'database', ['engine' => 'mariadb', 'version' => '11', 'databaseName' => 'x', 'sizeMB' => null, 'passwordRotatedAt' => null]);
+        $this->em->persist($db);
+        $this->em->flush();
+        self::assertSame(33001, static::getContainer()->get(ExternalDatabaseAccess::class)->allocatePort($db));
+    }
+
+    /** M5: the limit cannot be exceeded; a row that slips in between the count and the insert is rolled back. */
+    public function testTheLimitHoldsEvenWhenAParallelRowSlipsIn(): void
+    {
+        $this->allow(1);
+        $connection = $this->em->getConnection();
+        $service = $this->web->getId();
+        $slipped = false;
+        $this->em->getEventManager()->addEventListener(Events::postFlush, new class($connection, $service, $slipped) {
+            public function __construct(private readonly Connection $connection, private readonly string $service, private bool &$done)
+            {
+            }
+
+            public function postFlush(): void
+            {
+                if ($this->done) {
+                    return;
+                }
+                $this->done = true; // the competing request commits its row right after our count
+                $this->connection->insert('service_ports', ['id' => 'competing-row-000000000001', 'service_id' => $this->service, 'protocol' => 'udp', 'public_port' => 20999, 'target_port' => 7, 'name' => null, 'created_at' => '2026-12-03 10:00:00']);
+            }
+        });
+        $this->open(['protocol' => 'tcp', 'targetPort' => 25565]);
+        self::assertSame([409, 'limit.exceeded'], [$this->statusCode(), $this->problemCode()]);
+        self::assertSame([], $this->nexusdPorts(), 'nothing reaches the node');
+        self::assertSame(0, $this->em->getRepository(ServicePort::class)->count(['targetPort' => 25565]), 'our row is rolled back');
     }
 
     public function testDeleteClosesThePortAndOthersCannotTouchIt(): void

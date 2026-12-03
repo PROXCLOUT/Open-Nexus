@@ -7,6 +7,17 @@ Versionierung geplant nach [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+### Sicherheitsprüfung der öffentlichen Dienst-Ports: Zielports, Reservierung, Limit-Wettlauf, Flutschutz (2026-12-03)
+
+Befunde M2, M3, M5, M6 und L1 bis L4 der Prüfung von `port.set`/`ports.public`:
+
+- **M2:** neuer Fehler `port.target_forbidden` (nexusd 400, API 422, de/en/fr/es): kein Dienstport auf 22, 80, 443, 3306, 5432, 6379, TCP 19000-19999 (Datenbank-Werkzeug), TCP 40000-59999 (Kandidatenports) und den Web-Port eines Dienstes der Zelle (Edge-Umgehung von TLS/WAF). nexusd entscheidet, die Control Plane spiegelt.
+- **M3:** nexusd reserviert zusätzlich, was es aus Flags und Zustand kennt (`--approval-listen`, `--listen`, `--expected-ports`, SSH-Gateway-Port aus `p-ssh`); gezogene Nummern werden übersprungen. Control Plane: `ports.public` darf `database.external` nicht überlappen (Rückfall auf den Standard), beide Vergaben meiden einander; `node.ports.set` scheitert bei einer Kollision nie mehr, die Plattformliste gewinnt.
+- **M5:** `maxPublicPorts` ohne Wettlauf: Zählen und Anlegen unter einer Sperre auf der Abonnement-Zeile plus erneute Zählung nach dem Anlegen (Rollback bei Überschreitung).
+- **M6:** Flutschutz je Dienstport und Quelladresse: höchstens 64 gleichzeitige und 30 neue Verbindungen je Sekunde (Burst 60); Hinweis für Betreiber und Kunden, dass ein veröffentlichter Port die Ursprungsadresse des Nodes auch hinter einem Cloudflare-Tunnel bekannt macht.
+- **L1:** DNAT nur für IPv4 an Adressen des Hosts (`meta nfproto ipv4`, `fib daddr type local`). **L2:** beim Schließen werden die Conntrack-Einträge des Ports gelöscht (neue Positivliste-Form `conntrack -D -p ... --orig-port-dst ... --mark 0x6f6e`; `scripts/host-setup.sh` installiert `conntrack`). **L3:** ein ungültiger gespeicherter Eintrag wird beim Start übersprungen statt alles zu schließen. **L4:** nach jeder Änderung der Zellentabelle entfallen Dienstports gelöschter Zellen (Adress-Wiederverwendung durch `allocIP`), beim Anlegen einer Zelle auch Reste gleichen Namens.
+- Tests: Go (`svcports_test.go`, `ops/svcports_test.go`, `hostexec_test.go`), PHPUnit `ServicePortsTest` (Zielports, dynamische Reservierung, Bereiche, Limit-Wettlauf). **Auf echtem Host ungetestet** (nft-Mengen mit `ct count`/`limit rate`, conntrack).
+
 ### Neu: Store-Eintrag Lodestone (Minecraft-Server-Verwaltung) (2026-12-03)
 
 - Seed `docs/superpowers/specs/store-scripts/lodestone/store-item.json`: Quelle `binary` (Lodestone Core v0.5.1 für Linux x86_64, SHA-256 festgelegt, API auf 16662 ohne TLS, Prüfung `/api/v1/info`), Spiel-Port `Minecraft` (TCP 25565, öffentlich im Rahmen von `maxPublicPorts`), Netzfreigaben für GitHub, Mojang, Adoptium, Fabric, Paper, Forge und Modrinth.

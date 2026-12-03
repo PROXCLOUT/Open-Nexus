@@ -91,6 +91,9 @@ type Backend struct {
 	// non-loopback address besides SSH and DNS (ports.expected).
 	Listen        []string
 	ExpectedPorts []int
+	// ApprovalPort is the port of the approval page (--approval-listen, 0: none). Together with Listen, ExpectedPorts
+	// and the configured SSH gateway port it is reserved for service ports (svcports.go reservedHostPorts).
+	ApprovalPort int
 	// DevSudoersPath and ProcNetDir are overridden by tests.
 	DevSudoersPath string
 	ProcNetDir     string
@@ -483,6 +486,11 @@ func (b *Backend) CellCreate(ctx context.Context, a ops.CellCreateArgs) (ops.Cel
 	}
 	if oe, ok := err.(*ops.Error); !ok || oe.Code != ops.CodeCellNotFound {
 		return ops.Cell{}, err // not "does not exist": do not create blindly
+	}
+	// a service port that is still stored for this NAME (cell removed behind nexusd's back) must not apply to the new
+	// cell, and a stale address is cleaned in applyNft (refreshPorts)
+	if err := b.dropCellPorts(ctx, a.Name); err != nil {
+		return ops.Cell{}, err
 	}
 	ip, err := b.allocIP(ctx)
 	if err != nil {
