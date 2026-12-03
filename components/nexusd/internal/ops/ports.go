@@ -41,6 +41,8 @@ type portPair struct {
 // allowedPorts is the table of the contract: role, protocol, port (host = cell port unless HostFree).
 var allowedPorts = []portPair{
 	{"edge", "tcp", 80, false}, {"edge", "tcp", 443, false}, {"edge", "udp", 443, false},
+	// the control plane listener of the edge in direct mode (caddy.PanelPort): the host port is free (installer --panel-port)
+	{"edge", "tcp", 4200, true},
 	{"dns", "tcp", 53, false}, {"dns", "udp", 53, false},
 	{"mail", "tcp", 25, false}, {"mail", "tcp", 465, false}, {"mail", "tcp", 587, false}, {"mail", "tcp", 993, false},
 	{"ssh", "tcp", 22, true},

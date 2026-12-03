@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/netip"
 	"os"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -326,12 +327,13 @@ func startCaddyMock(t *testing.T, b *Backend, got *[]string) *caddyMock {
 			m.cfg[r.URL.Path] = body
 		case r.Method == "DELETE" && strings.HasPrefix(r.URL.Path, "/config/"):
 			delete(m.cfg, r.URL.Path)
-		case r.Method == "PUT" && strings.HasSuffix(r.URL.Path, "/routes/0"): // inserts at index 0, as Caddy does
-			if len(m.routes) == 0 { // real Caddy 2.6 refuses an index into an empty array
-				http.Error(w, "[/config/apps/http/servers/nexus/routes/0] array index out of bounds: 0", 500)
+		case r.Method == "PUT" && strings.Contains(r.URL.Path, "/routes/"): // inserts at the index, as Caddy does
+			idx, convErr := strconv.Atoi(r.URL.Path[strings.LastIndex(r.URL.Path, "/")+1:])
+			if convErr != nil || idx < 0 || idx > len(m.routes) || len(m.routes) == 0 { // real Caddy 2.6 refuses an index into an empty array
+				http.Error(w, "["+r.URL.Path+"] array index out of bounds", 500)
 				return
 			}
-			m.routes = append([]json.RawMessage{body}, m.routes...)
+			m.routes = append(m.routes[:idx:idx], append([]json.RawMessage{body}, m.routes[idx:]...)...)
 		}
 	})}
 	go srv.Serve(ln)

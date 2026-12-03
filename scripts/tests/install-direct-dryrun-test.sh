@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+# Trockenlauf von scripts/install.sh im Direktbetrieb (kein root, nichts wird geladen oder veraendert): die Schritte, die das Panel
+# ohne weiteren Handgriff erreichbar machen (ACME, Weiterleitung, Panel-Port).
+#   bash scripts/tests/install-direct-dryrun-test.sh
+set -uo pipefail
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+INST="$HERE/../install.sh"
+IP="$HERE/../install-panel.sh"
+FAIL=0; N=0
+ok()   { N=$((N + 1)); printf '  ok   %s\n' "$1"; }
+fail() { N=$((N + 1)); FAIL=$((FAIL + 1)); printf '  FAIL %s\n' "$1"; }
+expect_out() { # name, muster, befehl...
+  local name="$1" pat="$2"; shift 2
+  local out; out="$("$@" 2>&1)"
+  if grep -Eq -- "$pat" <<<"$out"; then ok "$name"; else fail "$name (Ausgabe: ${out:0:400})"; fi
+}
+reject_out() { # name, muster, befehl...
+  local name="$1" pat="$2"; shift 2
+  local out; out="$("$@" 2>&1)"
+  if grep -Eq -- "$pat" <<<"$out"; then fail "$name (Muster darf nicht vorkommen: $pat)"; else ok "$name"; fi
+}
+expect_fail() { local name="$1"; shift; if "$@" >/dev/null 2>&1; then fail "$name (sollte scheitern)"; else ok "$name"; fi; }
+
+bash -n "$INST" && ok "bash -n install.sh" || fail "bash -n install.sh"
+bash -n "$IP" && ok "bash -n install-panel.sh" || fail "bash -n install-panel.sh"
+D=(bash "$INST" --domain example.com --email admin@example.com --ingress direct --yes --dry-run --lang de)
+
+echo "== direct: Plan"
+expect_out "Anmelde-Herkunft mit Panel-Port"   'host-setup.sh .*--login-origin https://panel\.example\.com:4200'  "${D[@]}"
+reject_out "keine Host-Eingangsregel noetig"   '--allow-tcp'                                                      "${D[@]}"
+expect_out "install-panel mit Panel-Port"      'install-panel.sh .*--ingress direct --panel-port 4200 --acme-email admin@example.com' "${D[@]}"
+expect_out "ACME vor der Route"                'edge\.acme\.set \{email:admin@example\.com, staging:false\} -> route\.set panel\.example\.com' "${D[@]}"
+expect_out "Weiterleitung 80/443/Panel-Port"   'node\.ports\.set tcp 80, tcp\+udp 443 -> p-edge und tcp 4200 -> p-edge:4200 .*bleiben' "${D[@]}"
+expect_out "Panel nicht auf 443"               'auf 443 und im Klartext auf 80 abgewiesen'                       "${D[@]}"
+expect_out "eigener Port"                      'https://panel\.example\.com:8443'                                "${D[@]}" --panel-port 8443
+expect_out "Staging"                           'staging:true'                                                    "${D[@]}" --acme-staging
+
+echo "== Tunnel bleibt wie bisher"
+T=(bash "$INST" --domain example.com --email admin@example.com --yes --dry-run --lang de)
+reject_out "Tunnel: kein Panel-Port"           'panel-port|node\.ports\.set'                                     "${T[@]}"
+expect_out "Tunnel: Herkunft ohne Port"        '--login-origin https://panel\.example\.com --no-nexusd-tcp'      "${T[@]}"
+
+echo "== Eingaben"
+expect_fail "Panel-Port nur mit direct"        "${T[@]}" --panel-port 4200
+expect_fail "Panel-Port 443 verboten"          "${D[@]}" --panel-port 443
+expect_fail "Panel-Port keine Zahl"            "${D[@]}" --panel-port abc
+expect_fail "--acme-staging nur mit direct"    "${T[@]}" --acme-staging
+
+echo "== install-panel.sh: Schritt 8 (Muster im Skript)"
+for pat in 'nexusd_call edge\.acme\.set' 'nexusd_call node\.ports\.set' "ports\.json" 'select\(\(\.role == "edge"\) \| not\)' 'ON CONFLICT \(name\) DO NOTHING' 'envline NEXUS_ORIGIN "\$PANEL_ORIGIN"'; do
+  if grep -qE -- "$pat" "$IP"; then ok "install-panel.sh: $pat"; else fail "install-panel.sh: Muster fehlt: $pat"; fi
+done
+# die Reihenfolge: ACME-Konto VOR route.set (sonst bestellt route.set kein Zertifikat)
+a="$(grep -n 'nexusd_call edge.acme.set' "$IP" | head -1 | cut -d: -f1)"; r="$(grep -n 'nexusd_call route.set' "$IP" | head -1 | cut -d: -f1)"
+if [ -n "$a" ] && [ -n "$r" ] && [ "$a" -lt "$r" ]; then ok "edge.acme.set vor route.set"; else fail "edge.acme.set muss vor route.set stehen"; fi
+
+echo "== Zusammenfuehren der Weiterleitungen (jq wie im Skript)"
+if command -v jq >/dev/null; then
+  cur='[{"role":"mail","proto":"tcp","hostPort":25,"cellPort":25},{"role":"edge","proto":"tcp","hostPort":80,"cellPort":80},{"role":"edge","proto":"tcp","hostPort":9000,"cellPort":4200}]'
+  out="$(jq -cn --argjson cur "$cur" --argjson pp 4200 '{forwards: ([$cur[] | select((.role == "edge") | not)] + [
+        {role: "edge", proto: "tcp", hostPort: 80, cellPort: 80}, {role: "edge", proto: "tcp", hostPort: 443, cellPort: 443},
+        {role: "edge", proto: "udp", hostPort: 443, cellPort: 443}, {role: "edge", proto: "tcp", hostPort: $pp, cellPort: 4200}])}')"
+  if [ "$(jq '.forwards | length' <<<"$out")" = 5 ] && [ "$(jq '[.forwards[] | select(.role == "mail")] | length' <<<"$out")" = 1 ]; then ok "Mail-Weiterleitung bleibt, Edge-Eintraege ersetzt (5)"; else fail "Zusammenfuehren: $out"; fi
+else ok "(jq fehlt: uebersprungen)"; fi
+
+echo
+if [ "$FAIL" = 0 ]; then echo "ALLE $N PRUEFUNGEN GRUEN"; else echo "$FAIL von $N FEHLGESCHLAGEN"; exit 1; fi

@@ -346,7 +346,7 @@ Plattformdienste laufen in **Plattformzellen**, nicht auf dem Host. Namen: `p-ed
 
 | Rolle | Ports (proto) | Hinweis |
 |---|---|---|
-| `edge` | 80, 443 (tcp), 443 (udp, HTTP/3) | entfällt im Modus Tunnel (dann nur loopback für `cloudflared`) |
+| `edge` | 80, 443 (tcp), 443 (udp, HTTP/3); **`hostPort` frei → 4200 (tcp)** = Panel-Listener | entfällt im Modus Tunnel (dann nur loopback für `cloudflared`). Direktbetrieb: das Panel (`route.set` auf `p-panel`) wird **nur** auf dem Panel-Listener der Edge (`:4200`, Caddy-Server `nexus-panel-tls`, Zertifikat per HTTP-01 auf 80) bedient, auf `:443` und im Klartext auf `:80` (außer `/.well-known/acme-challenge/`) mit 404 abgewiesen; der Installer wählt den Host-Port (`--panel-port`, Standard 4200) |
 | `dns` | 53 (tcp, udp) | nur wenn der Node die Nameserver-Adresse trägt; Zonenübertragung (AXFR) nur an konfigurierte Sekundäre (`dns.secondary.set`) |
 | `mail` | **25 (tcp)** eingehend, 465, 587, 993 (tcp) | 25 **nur** zu `p-mail`; 110/143/995 (unverschlüsselt/POP3) nie |
 | `db` | `hostPort` frei (nicht reserviert) → 3306 oder 5432 (tcp) der **Projektzelle** `cell` | ADR-0024: nur wenn ein Betreiber es für das Abonnement erlaubt hat; `cell` und eine **nicht leere** Quellliste `from` sind Pflicht, sonst `ports.forbidden`; `cell` muss eine Projektzelle sein (keine Plattformzelle); beim Laden nach einem Neustart entfällt die Weiterleitung einer inzwischen gelöschten Zelle (geschlossen) |

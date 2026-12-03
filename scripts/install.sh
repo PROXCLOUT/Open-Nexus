@@ -17,7 +17,9 @@
 # Optionen / options:
 #   --domain <domain>         Basis-Domain, z. B. example.com (Panel: panel.<domain>)            [Pflicht / required]
 #   --email <adresse>         erster Betreiber (Erstanmeldung)                                   [Pflicht bei Erstinstallation]
-#   --ingress tunnel|direct   Zugang: Cloudflare Tunnel (Standard) oder oeffentliche IP mit Port 80/443
+#   --ingress tunnel|direct   Zugang: Cloudflare Tunnel (Standard) oder oeffentliche IP (direct: voll automatisch, Let's Encrypt)
+#   --panel-port <port>       nur direct: Panel NUR auf https://panel.<domain>:<port> (Standard 4200; 80/443 gehoeren den Kundenseiten)
+#   --acme-staging            nur direct: Let's-Encrypt-Staging-CA (Test; das Zertifikat ist nicht vertraut)
 #   --tunnel-token-file <f>   Datei mit dem Cloudflare-Tunnel-Token (NIE als Argument; die Datei wird nicht veraendert)
 #   --approval-listen <h:p> --approval-origin <https-url>   Freigabeseite von nexusd (zweite Signatur, ADR-0017)
 #   --allow-host-shell      System-Terminal (Root-Shell auf dem Host, ADR-0027) einschalten; Standard aus; verlangt die Freigabeseite
@@ -58,7 +60,7 @@ REC_RAM_MB=4096
 MIN_DISK_GB=20
 
 DOMAIN=""; EMAIL=""; INGRESS=tunnel; TOKEN_FILE=""; YES=0; DRY=0; UNINSTALL=0; PURGE=0; DOWNLOAD_ONLY=0
-APPROVAL_LISTEN=""; APPROVAL_ORIGIN=""; ALLOW_HOST_SHELL=0; VERSION=""; LANG_OPT=""
+APPROVAL_LISTEN=""; APPROVAL_ORIGIN=""; ALLOW_HOST_SHELL=0; VERSION=""; LANG_OPT=""; PANEL_PORT=""; ACME_STAGING=0
 
 # --------------------------------------------------------------------------
 # Ausgabe (Deutsch, Englisch wenn LANG nicht de*)
@@ -76,7 +78,7 @@ have() { command -v "$1" >/dev/null 2>&1; }
 run() { printf '    + %s\n' "$*"; [ "$DRY" = 1 ] || "$@"; }
 plan() { printf '    + %s\n' "$*"; }
 
-usage() { if [ -f "$0" ]; then sed -n "2,27p" "$0" | sed "s/^# \{0,1\}//"; else echo "OpenNexus installer: --domain <d> --email <e> [--ingress tunnel|direct] [--tunnel-token-file f] [--yes] [--dry-run] [--uninstall]"; fi; }
+usage() { if [ -f "$0" ]; then sed -n "2,29p" "$0" | sed "s/^# \{0,1\}//"; else echo "OpenNexus installer: --domain <d> --email <e> [--ingress tunnel|direct] [--tunnel-token-file f] [--yes] [--dry-run] [--uninstall]"; fi; }
 
 L=de
 # --lang vorab auswerten, damit auch Optionsfehler in der gewaehlten Sprache erscheinen
@@ -87,6 +89,8 @@ while [ $# -gt 0 ]; do
     --domain) DOMAIN="${2:?--domain braucht eine Domain / needs a domain}"; shift ;;
     --email) EMAIL="${2:?--email braucht eine Adresse / needs an address}"; shift ;;
     --ingress) INGRESS="${2:?--ingress tunnel|direct}"; shift ;;
+    --panel-port) PANEL_PORT="${2:?--panel-port braucht eine Portnummer / needs a port number}"; shift ;;
+    --acme-staging) ACME_STAGING=1 ;;
     --tunnel-token-file) TOKEN_FILE="${2:?--tunnel-token-file braucht eine Datei / needs a file}"; shift ;;
     --allow-host-shell) ALLOW_HOST_SHELL=1 ;;
     --approval-listen) APPROVAL_LISTEN="${2:?}"; shift ;;
@@ -110,6 +114,11 @@ done
 # Eingaben pruefen
 # --------------------------------------------------------------------------
 case "$INGRESS" in tunnel|direct) ;; *) die "--ingress: tunnel oder direct" "--ingress: tunnel or direct" ;; esac
+if [ "$INGRESS" = direct ] && [ -z "$PANEL_PORT" ]; then PANEL_PORT=4200; fi
+[ -z "$PANEL_PORT" ] || [ "$INGRESS" = direct ] || die "--panel-port gehoert zu --ingress direct" "--panel-port goes with --ingress direct"
+{ [ -z "$PANEL_PORT" ] || { [[ "$PANEL_PORT" =~ ^[0-9]{4,5}$ ]] && [ "$PANEL_PORT" -ge 1024 ] && [ "$PANEL_PORT" -le 65535 ]; }; } || die "--panel-port: Zahl 1024-65535" "--panel-port: number 1024-65535"
+[ "$ACME_STAGING" = 0 ] || [ "$INGRESS" = direct ] || die "--acme-staging gehoert zu --ingress direct" "--acme-staging goes with --ingress direct"
+PANEL_ORIGIN="https://panel.$DOMAIN${PANEL_PORT:+:$PANEL_PORT}"
 [ "$PURGE" = 0 ] || [ "$UNINSTALL" = 1 ] || die "--purge-data gehoert nur zu --uninstall" "--purge-data only goes with --uninstall"
 if [ "$UNINSTALL" = 0 ]; then
   [ -n "$DOMAIN" ] || die "--domain <domain> fehlt (z. B. --domain example.com)" "--domain <domain> is missing (e.g. --domain example.com)"
@@ -196,7 +205,7 @@ fi
 step "Plan" "Plan"
 cat <<EOF
     $(t 'Release-Quelle' 'Release source')   $BASE_URL
-    $(t 'Domain' 'Domain')           $DOMAIN  (Panel: https://panel.$DOMAIN)
+    $(t 'Domain' 'Domain')           $DOMAIN  (Panel: $PANEL_ORIGIN)
     $(t 'Zugang' 'Ingress')          $INGRESS$([ -n "$TOKEN_FILE" ] && printf ' (%s)' "$(t 'Token aus Datei' 'token from file')")
     $(t 'Betreiber' 'Operator')        ${EMAIL:-$(t '(nicht angegeben; bei Erstinstallation Pflicht)' '(not given; required for a first install)')}
     $(t 'Zielordner' 'Target dir')      $INSTALL_ROOT/releases/<version>  ->  $INSTALL_ROOT/current
@@ -301,8 +310,9 @@ PANEL_DIR="$INSTALL_ROOT/panel"
 # 6. Host einrichten (Incus, Firewall, nexusd, cloudflared, Autostart)
 # --------------------------------------------------------------------------
 step "Host einrichten (scripts/host-setup.sh)" "Setting up the host (scripts/host-setup.sh)"
-HS=(bash "$SC/host-setup.sh" --trust-key "$CP_DIR/nexusd-client.pub" --login-origin "https://panel.$DOMAIN" --no-nexusd-tcp)
-[ "$INGRESS" != direct ] || HS+=(--allow-tcp 80 --allow-tcp 443)
+HS=(bash "$SC/host-setup.sh" --trust-key "$CP_DIR/nexusd-client.pub" --login-origin "$PANEL_ORIGIN" --no-nexusd-tcp)
+# direct: 80/443/Panel-Port brauchen KEINE Regel im Host-Eingang: nexusd leitet sie per DNAT (prerouting, Tabelle inet opennexus_ports) an p-edge,
+# die Pakete erreichen den Eingangshaken des Hosts nie (contracts/nexusd-ops.md, node.ports.set); auf dem Host lauscht dort nichts.
 [ -z "$APPROVAL_LISTEN" ] || HS+=(--approval-listen "$APPROVAL_LISTEN" --approval-origin "$APPROVAL_ORIGIN")
 [ "$ALLOW_HOST_SHELL" = 0 ] || HS+=(--allow-host-shell)
 if [ "$DRY" = 1 ]; then
@@ -334,7 +344,17 @@ else
   [ "$DRY" = 1 ] || [ -n "$EMAIL" ] || die "--email <adresse> fehlt (erster Betreiber)." "--email <address> is missing (first operator)."
   IP=(bash "$SC/install-panel.sh" --release "$PANEL_TGZ_PATH" --pubkey "$PANEL_DIR/store-pubkey.pem" --domain "$DOMAIN" --operator-email "${EMAIL:-admin@$DOMAIN}" --ingress "$INGRESS")
   [ -z "$APPROVAL_ORIGIN" ] || IP+=(--approval-origin "$APPROVAL_ORIGIN")
-  if [ "$DRY" = 1 ]; then run "${IP[@]}"
+if [ "$INGRESS" = direct ]; then
+  IP+=(--panel-port "$PANEL_PORT" --acme-email "${EMAIL:-admin@$DOMAIN}")
+  [ "$ACME_STAGING" = 0 ] || IP+=(--acme-staging)
+fi
+  if [ "$DRY" = 1 ]; then
+    run "${IP[@]}"
+    if [ "$INGRESS" = direct ]; then
+      plan "$(t "direkt, in install-panel.sh: edge.acme.set {email:${EMAIL:-admin@$DOMAIN}, staging:$([ "$ACME_STAGING" = 1 ] && echo true || echo false)} -> route.set panel.$DOMAIN (Edge bestellt das Zertifikat selbst, HTTP-01)" "direct, in install-panel.sh: edge.acme.set {email:${EMAIL:-admin@$DOMAIN}, staging:$([ "$ACME_STAGING" = 1 ] && echo true || echo false)} -> route.set panel.$DOMAIN (the edge orders the certificate itself, HTTP-01)")"
+      plan "$(t "direkt: node.ports.set tcp 80, tcp+udp 443 -> p-edge und tcp $PANEL_PORT -> p-edge:4200 (bestehende Weiterleitungen bleiben)" "direct: node.ports.set tcp 80, tcp+udp 443 -> p-edge and tcp $PANEL_PORT -> p-edge:4200 (existing forwards are kept)")"
+      plan "$(t "direkt: Herkunft/WebAuthn des Panels $PANEL_ORIGIN (RP-ID panel.$DOMAIN); panel.$DOMAIN wird auf 443 und im Klartext auf 80 abgewiesen" "direct: panel origin/WebAuthn $PANEL_ORIGIN (RP ID panel.$DOMAIN); panel.$DOMAIN is refused on 443 and in clear text on 80")"
+    fi
   else
     # die Ausgabe enthaelt das einmalige Passwort: nur in eine 0600-Datei im 0700-Arbeitsordner, am Ende wieder geloescht
     CAPTURE="$WORK/install-panel.out"; : >"$CAPTURE"; chmod 600 "$CAPTURE"
@@ -392,7 +412,7 @@ cat <<EOF
 ==========================================================================
  OpenNexus OS $REL_VERSION - $(t 'installiert' 'installed')
 ==========================================================================
- $(t 'Panel' 'Panel')              https://panel.$DOMAIN
+ $(t 'Panel' 'Panel')              $PANEL_ORIGIN
 EOF
 if [ -n "$CAPTURE" ] && [ -f "$CAPTURE" ]; then
   creds="$(grep -E '^[[:space:]]+(E-Mail|Passwort)[[:space:]]' "$CAPTURE" | head -2 || true)"
@@ -408,7 +428,10 @@ cat <<EOF
 EOF
 case "$INGRESS" in
   tunnel) printf ' %s\n' "$(t "Cloudflare: im Tunnel (Public Hostnames) panel.$DOMAIN auf http://127.0.0.1:18080 legen." "Cloudflare: in the tunnel (Public Hostnames) point panel.$DOMAIN at http://127.0.0.1:18080.")" ;;
-  direct) printf ' %s\n' "$(t "DNS: A-Eintrag panel.$DOMAIN -> oeffentliche IP dieses Servers (Ports 80/443 sind im Host geoeffnet)." "DNS: A record panel.$DOMAIN -> public IP of this server (ports 80/443 are open on the host).")" ;;
+  direct)
+    printf ' %s\n' "$(t "DNS: A-Eintrag panel.$DOMAIN -> oeffentliche IP dieses Servers; mehr ist nicht zu tun (Weiterleitung und Let's-Encrypt-Zertifikat sind eingerichtet, das Zertifikat kommt nach dem DNS-Eintrag automatisch)." "DNS: A record panel.$DOMAIN -> public IP of this server; nothing else to do (forwarding and the Let's Encrypt certificate are set up, the certificate arrives automatically once DNS resolves).")"
+    printf ' %s\n' "$(t "Beim Anbieter (z. B. Hetzner-Firewall) TCP 80, 443 und $PANEL_PORT oeffnen. Das Panel laeuft NUR auf Port $PANEL_PORT, nicht auf 443; Kundenseiten auf 80/443." "At the provider (e.g. Hetzner firewall) open TCP 80, 443 and $PANEL_PORT. The panel runs ONLY on port $PANEL_PORT, not on 443; customer sites use 80/443.")"
+    [ "$ACME_STAGING" = 0 ] || printf ' %s\n' "$(t 'ACHTUNG --acme-staging: das Zertifikat ist von der Staging-CA und wird vom Browser nicht vertraut.' 'NOTE --acme-staging: the certificate comes from the staging CA and browsers do not trust it.')" ;;
 esac
 [ -n "$APPROVAL_LISTEN" ] || printf ' %s\n' "$(t 'Hinweis: keine Freigabeseite (--approval-listen/--approval-origin): ohne sie gibt es keine zweite Signatur fuer heikle Aktionen (ADR-0017).' 'Note: no approval page (--approval-listen/--approval-origin): without it there is no second signature for sensitive actions (ADR-0017).')"
 }

@@ -323,6 +323,18 @@ func (b *Backend) applyTLS(ctx context.Context) error {
 		r := float64(acme.RenewBeforeDays) / 90
 		cfg.RenewRatio = min(max(r, 0.02), 0.5)
 	}
+	if cfg.PublicListen {
+		routes, err := b.caddy.List(ctx, "pending")
+		if err != nil {
+			return ops.Errorf(ops.CodeBackend, "edge routes were not read: %s", redact(err.Error(), acme))
+		}
+		for _, r := range routes {
+			if r.Cell == ops.PanelCell && r.Service == ops.PanelService {
+				cfg.PanelHosts = append(cfg.PanelHosts, r.Host)
+			}
+		}
+		sort.Strings(cfg.PanelHosts)
+	}
 	hosts := make([]string, 0, len(reg.Certs))
 	for h := range reg.Certs {
 		hosts = append(hosts, h)

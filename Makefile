@@ -56,6 +56,7 @@ test-scripts: ## Shell-Skripte: bash -n und Tests von `opennexus`
 	@for f in scripts/*.sh scripts/dev-autostart/*.sh components/os-image/*.sh components/edge-caddy/build.sh; do bash -n $$f || exit 1; done; echo "ok bash -n"
 	bash scripts/tests/opennexus-cli-test.sh
 	bash scripts/tests/host-setup-dryrun-test.sh
+	bash scripts/tests/install-direct-dryrun-test.sh
 
 lint: lint-sh lint-go lint-ui lint-php ## alle Pruefungen ohne Tests
 
