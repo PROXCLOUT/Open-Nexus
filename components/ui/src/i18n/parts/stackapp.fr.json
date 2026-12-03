@@ -10,5 +10,7 @@
   "services.stack.role_database": "Base de données",
   "services.stack.delete_hint": "Supprimer {name} : vous pouvez supprimer aussi le site web et la base de données, ou retirer seulement l'application et garder les deux. Le plan montre d'abord exactement ce qui se passe.",
   "services.stack.delete_all": "Supprimer l'application avec site web et base de données",
-  "services.stack.delete_app_only": "Supprimer seulement l'application"
+  "services.stack.delete_app_only": "Supprimer seulement l'application",
+  "services.stack.log_source": "Journal de",
+  "services.stack.role_program": "Programme"
 }

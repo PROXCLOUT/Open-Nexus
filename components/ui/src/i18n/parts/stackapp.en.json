@@ -10,5 +10,7 @@
   "services.stack.role_database": "Database",
   "services.stack.delete_hint": "Delete {name}: you can delete the website and database with it, or remove only the application and keep both. The plan shows exactly what happens first.",
   "services.stack.delete_all": "Delete application with website and database",
-  "services.stack.delete_app_only": "Delete the application only"
+  "services.stack.delete_app_only": "Delete the application only",
+  "services.stack.log_source": "Log of",
+  "services.stack.role_program": "Program"
 }

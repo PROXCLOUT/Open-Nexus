@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { visibleSections } from '../navContext'
-import { groupByStack, hiddenServiceSections, newerStackVersion, noWebsiteReason, offeredServiceSections, serviceTabs, stackMember } from '../views/services/serviceSections'
+import { groupByStack, hiddenServiceSections, newerStackVersion, noWebsiteReason, offeredServiceSections, serviceTabs, stackAppRunsItself, stackMember } from '../views/services/serviceSections'
 
 const can = (...have: string[]) => (...needed: string[]) => needed.some((n) => have.includes(n))
 const OPERATOR = can('service.deploy', 'service.logs', 'service.env.read', 'php.read', 'files.read', 'terminal.use')
@@ -40,6 +40,14 @@ describe('stack app: ONE application with the tabs of its members', () => {
     expect(tabs(oldTemplate)).not.toContain('php')
     expect(offeredServiceSections(oldTemplate)).toEqual([])
     expect(newerStackVersion({ catalog: { version: '1.0.0' } }, { version: '1.1.0', stack: {} })).toBe(true)
+  })
+})
+
+describe('stack app with its own program (Lodestone)', () => {
+  it('shows its own log and address; KIWI keeps the website ones', () => {
+    expect(stackAppRunsItself({ ...app, runtime: { kind: 'binary' }, catalog: { catalogId: 'local.lodestone' } })).toBe(true)
+    expect(stackAppRunsItself(app)).toBe(false)
+    expect(stackAppRunsItself({ kind: 'app', runtime: { kind: 'binary' } })).toBe(false) // not a stack app
   })
 })
 

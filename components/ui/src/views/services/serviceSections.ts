@@ -12,6 +12,14 @@ export interface SectionSubject {
 }
 
 /** The template service of a stack ("KIWI" as one application): it shows the tabs of its website and database */
+/**
+ * A stack app that runs its own program (store source `binary`, e.g. Lodestone core + dashboard website): its log and its address
+ * are its own, not the website's. Real host 2026-12-03: the Lodestone setup key was not to be found, the log tab showed the website.
+ */
+export function stackAppRunsItself(s: SectionSubject | null | undefined): boolean {
+  return isStackApp(s) && s?.runtime?.kind === 'binary'
+}
+
 export function isStackApp(s: SectionSubject | null | undefined): boolean {
   return s?.stack?.role === 'app'
 }

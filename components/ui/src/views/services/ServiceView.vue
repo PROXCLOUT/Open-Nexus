@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { hasNoWorkload } from './workload'
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Play, Square, RotateCw, CornerDownRight } from 'lucide-vue-next'
 import { api, unwrap, useLoad } from '@/composables/useApi'
@@ -12,6 +12,7 @@ import PageHeader from '@/components/domain/PageHeader.vue'
 import LoadState from '@/components/domain/LoadState.vue'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
 import Button from '@/components/ui/Button.vue'
+import SelectField from '@/components/ui/SelectField.vue'
 import DomainTable from '@/views/domains/DomainTable.vue'
 import ServiceOverview from './ServiceOverview.vue'
 import ServiceDeployments from './ServiceDeployments.vue'
@@ -20,7 +21,7 @@ import ServiceEnv from './ServiceEnv.vue'
 import ServiceSettings from './ServiceSettings.vue'
 import ServicePhp from './ServicePhp.vue'
 import ServiceStackMembers from './ServiceStackMembers.vue'
-import { hiddenServiceSections, isStackApp, offeredServiceSections, serviceTabs, stackMember } from './serviceSections'
+import { hiddenServiceSections, isStackApp, stackAppRunsItself, offeredServiceSections, serviceTabs, stackMember } from './serviceSections'
 
 const props = defineProps<{ id: string }>()
 const { t } = useI18n()
@@ -52,6 +53,15 @@ const tab = useTabQuery(allowed)
 
 /** No start/stop/restart for a script template (see workload.ts) */
 const noWorkload = computed(() => hasNoWorkload(service.value))
+const ownWorkload = computed(() => stackAppRunsItself(service.value))
+/** The logs tab of a stack app: every part of the application, chosen in a list (the program first when it runs itself, then website and database) */
+const logSources = computed(() => [
+  ...(ownWorkload.value && service.value ? [{ service: service.value, label: `${t('services.stack.role_program')} · ${service.value.name}` }] : []),
+  ...(website.data.value ? [{ service: website.data.value, label: `${t('services.stack.role_website')} · ${website.data.value.name}` }] : []),
+  ...(database.data.value ? [{ service: database.data.value, label: `${t('services.stack.role_database')} · ${database.data.value.name}` }] : []),
+])
+const logSource = ref('')
+const logService = computed(() => (logSources.value.find((o) => o.service.id === logSource.value) ?? logSources.value[0]).service)
 
 function control(action: 'start' | 'stop' | 'restart') {
   const paths = { start: '/services/{serviceId}/start', stop: '/services/{serviceId}/stop', restart: '/services/{serviceId}/restart' } as const
@@ -81,8 +91,12 @@ function control(action: 'start' | 'stop' | 'restart') {
       <ServiceStackMembers v-if="isStackApp(service) && tab === 'overview'" :service="service" :website="website.data.value" :database="database.data.value" />
       <template v-if="isStackApp(service)">
         <ServiceOverview v-if="tab === 'overview'" :service="service" @changed="changed" />
-        <ServiceLogs v-else-if="tab === 'logs' && website.data.value" :service="website.data.value" />
+        <div v-else-if="tab === 'logs' && logSources.length" class="stack">
+          <SelectField v-if="logSources.length > 1" v-model="logSource" :label="t('services.stack.log_source')" :options="logSources.map((o) => ({ value: o.service.id, label: o.label }))" data-test="log-source" />
+          <ServiceLogs :key="logService.id" :service="logService" />
+        </div>
         <ServiceEnv v-else-if="tab === 'env'" :service="service" />
+        <DomainTable v-else-if="tab === 'domains' && ownWorkload" :subscription-id="service.subscriptionId" :service-id="service.id" />
         <DomainTable v-else-if="tab === 'domains' && website.data.value" :subscription-id="service.subscriptionId" :service-id="website.data.value.id" />
         <ServicePhp v-else-if="tab === 'php' && website.data.value" :service="website.data.value" @changed="changed" />
         <ServiceOverview v-else-if="tab === 'database' && database.data.value" :service="database.data.value" @changed="changed" />

@@ -10,5 +10,7 @@
   "services.stack.role_database": "Datenbank",
   "services.stack.delete_hint": "{name} löschen: Du kannst Website und Datenbank mitlöschen oder nur die Anwendung entfernen und beide behalten. Der Plan zeigt vorher genau, was passiert.",
   "services.stack.delete_all": "Anwendung mit Website und Datenbank löschen",
-  "services.stack.delete_app_only": "Nur die Anwendung löschen"
+  "services.stack.delete_app_only": "Nur die Anwendung löschen",
+  "services.stack.log_source": "Protokoll von",
+  "services.stack.role_program": "Programm"
 }
