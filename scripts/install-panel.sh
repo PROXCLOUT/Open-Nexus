@@ -431,7 +431,7 @@ else
     printf '    + nexusd node.ports.set %s   # bestehende Weiterleitungen bleiben (aus %s)\n' "$ports_args" "$PORTS_JSON"
     [ "$DRY_RUN" = 1 ] || nexusd_call node.ports.set "$ports_args" >/dev/null || die "node.ports.set fehlgeschlagen"
     # Zustand der Control Plane: sonst baut sie die Liste bei der naechsten Aenderung (Mail, DNS, SSH) ohne die Edge-Eintraege
-    ing_json="$(jq -cn --argjson pp "$PANEL_PORT" '{mode: "direct", configured: true, panelPort: $pp}')"
+    ing_json="$(jq -cn --argjson pp "$PANEL_PORT" --arg ip "$PUBLIC_IPV4" '{mode: "direct", configured: true, panelPort: $pp} + (if $ip == "" then {} else {publicIPv4: $ip} end)')"
     printf '    + [%s] system_settings hosting.ingress = %s (nur falls noch nicht gesetzt)\n' "$CELL" "$ing_json"
     [ "$DRY_RUN" = 1 ] || cexec nexus-console dbal:run-sql "INSERT INTO system_settings (name, value) VALUES ('hosting.ingress', '$ing_json') ON CONFLICT (name) DO NOTHING" >/dev/null || die "Ingress-Einstellung konnte nicht gespeichert werden"
   fi

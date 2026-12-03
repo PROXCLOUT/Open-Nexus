@@ -347,6 +347,11 @@ else
 if [ "$INGRESS" = direct ]; then
   IP+=(--panel-port "$PANEL_PORT" --acme-email "${EMAIL:-admin@$DOMAIN}")
   [ "$ACME_STAGING" = 0 ] || IP+=(--acme-staging)
+  # oeffentliche IPv4 (Quelladresse der Standardroute): Ziel der A-Eintraege, die das Panel Kunden fuer ihre Domains nennt.
+  # Eine private Adresse (NAT, z. B. VirtualBox) wird nicht uebernommen; dann im Panel unter Einstellungen > Ingress eintragen.
+  pub4="$(ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p' | head -1)"
+  case "$pub4" in ''|10.*|192.168.*|172.1[6-9].*|172.2[0-9].*|172.3[01].*|100.6[4-9].*|100.[7-9][0-9].*|100.1[01][0-9].*|100.12[0-7].*) pub4="" ;; esac
+  [ -z "$pub4" ] || IP+=(--public-ipv4 "$pub4")
 fi
   if [ "$DRY" = 1 ]; then
     run "${IP[@]}"
