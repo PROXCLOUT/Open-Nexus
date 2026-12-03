@@ -12409,7 +12409,8 @@ export interface components {
             php?: components["schemas"]["PhpSettings"];
         };
         AppSpec: {
-            source: components["schemas"]["AppSource"];
+            /** @description Pflicht außer bei `runtime: binary` (dort nicht erlaubt) */
+            source?: components["schemas"]["AppSource"];
             /**
              * @description Nur bei Git-Quelle; `auto` erkennt Dockerfile bzw. Compose-Datei
              * @default auto
@@ -12423,13 +12424,15 @@ export interface components {
             /** @description Port, auf dem der Dienst in der Zelle lauscht (Ziel der Domain-Routen) */
             port: number;
             /**
-             * @description `node`: Node.js-App aus Git (`source` = Git, `node` Pflicht; `build`, `dockerfilePath`, `composeFile` entfallen). Installation mit gesperrten Installationsskripten und Lockfile; läuft als unprivilegierter Benutzer in der Zelle.
+             * @description `node`: Node.js-App aus Git (`source` = Git, `node` Pflicht; `build`, `dockerfilePath`, `composeFile` entfallen). Installation mit gesperrten Installationsskripten und Lockfile; läuft als unprivilegierter Benutzer in der Zelle. `binary`: fertiges Release-Programm (`binary` Pflicht; `source`, `build`, `dockerfilePath`, `composeFile` entfallen), das in der Zelle heruntergeladen, per SHA-256 geprüft und als dauerhafte systemd-Einheit des unprivilegierten Benutzers ausgeführt wird; `port` und `healthCheck` gelten für das Programm.
              * @default container
              * @enum {string}
              */
-            runtime: "container" | "node";
+            runtime: "container" | "node" | "binary";
             /** @description Pflicht bei `runtime: node`, sonst nicht erlaubt */
             node?: components["schemas"]["NodeSettings"];
+            /** @description Pflicht bei `runtime: binary`, sonst nicht erlaubt */
+            binary?: components["schemas"]["BinarySettings"];
             /** @description Zustandsprüfung (N10); ohne Angabe: Antwort `2xx/3xx` auf der Hauptroute `/` */
             healthCheck?: {
                 /** @default / */
@@ -15672,6 +15675,35 @@ export interface components {
                 /** @description sha256:… */
                 digest: string;
             };
+        };
+        /** @description Vorlage, die als Dienst mit `runtime: binary` installiert wird (kein Skript; `scripts` bleibt leer): ein fertiges Release-Programm, das nexusd in der Zelle herunterlädt, per SHA-256 prüft und dauerhaft ausführt (siehe `BinarySettings`). Die Download-Adresse gehört in `egress` des Eintrags. Eingaben (`inputs`) werden zur Umgebung des Programms. */
+        StoreItemSourceBinary: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "binary";
+            /** @description Nur https */
+            url: string;
+            sha256: string;
+            /**
+             * @default none
+             * @enum {string}
+             */
+            archive: "none" | "tar.gz" | "zip";
+            entrypoint?: string;
+            args?: string[];
+            /** @description Port, auf dem das Programm lauscht (Routen, Zustandsprüfung) */
+            port: number;
+            /** @default / */
+            healthPath: string;
+            /** @default false */
+            tls: boolean;
+            /**
+             * @description Standard `true`: kein zweiter Lauf als Kandidat (Programm mit eigenen Ports oder exklusiven Daten); kurzer, angekündigter Aussetzer beim Update
+             * @default true
+             */
+            exclusiveVolume: boolean;
         };
         StoreItemVersionSummary: {
             /** @example 1.0.0 */
@@ -19701,9 +19733,30 @@ export interface components {
              */
             nodeEnv: "production" | "development";
         };
+        /** @description Fertiges Release-Programm eines `app`-Services mit `runtime: binary`. nexusd lädt die Datei **in der Zelle** (nie auf dem Host) über HTTPS herunter, prüft die SHA-256-Summe, **bevor** etwas entpackt oder ausführbar gemacht wird (`args.invalid` bei Abweichung), und startet sie als dauerhafte systemd-Einheit des unprivilegierten Benutzers `project` (NoNewPrivileges, ProtectSystem=strict, schreibbar nur das Datenverzeichnis, PrivateTmp, keine Shell). Das Datenverzeichnis (`NEXUS_DATA_DIR`, Arbeitsverzeichnis und `HOME`) bleibt über Revisionen erhalten. Der Port kommt als `PORT` in die Umgebung. Die Ausgangssperre der Zelle gilt für den Download (bei `strict` muss der Host in der Freigabeliste stehen). */
+        BinarySettings: {
+            /** @description Nur `https://`, ohne Zugangsdaten, kein führendes `-`, keine Leer- oder Steuerzeichen */
+            url: string;
+            /** @description Pflicht. Prüfsumme der heruntergeladenen Datei (Archiv bzw. Programm) */
+            sha256: string;
+            /**
+             * @default none
+             * @enum {string}
+             */
+            archive: "none" | "tar.gz" | "zip";
+            /** @description Pfad der ausführbaren Datei im Archiv (relativ, kein `..`); ohne Archiv der Dateiname (Standard `app`). Pflicht bei einem Archiv. Muss nach dem Entpacken eine Datei unterhalb der Revision sein (kein Symlink nach außen) */
+            entrypoint?: string;
+            /** @description Argumente des Programms als Liste (kein Shell, keine Ersetzung; kein NUL, kein Zeilenumbruch) */
+            args?: string[];
+            /**
+             * @description Das Programm antwortet auf `port` mit HTTPS (selbstsigniert genügt): die Zustandsprüfung spricht HTTPS ohne Zertifikatsprüfung. Betrifft nur die Prüfung
+             * @default false
+             */
+            tls: boolean;
+        };
         ServiceRuntimeInfo: {
             /** @enum {string} */
-            kind: "static" | "php" | "php-legacy" | "node" | "container";
+            kind: "static" | "php" | "php-legacy" | "node" | "binary" | "container";
             version: string | null;
             /** Format: date */
             eolDate?: string | null;
@@ -20874,7 +20927,7 @@ export interface components {
             digest: string;
         };
         /** @description Gepinnte Quelle eines Store-Eintrags (ADR-0015); immer exakte Versionen und Prüfsummen */
-        StoreItemSource: components["schemas"]["StoreItemSourceCompose"] | components["schemas"]["StoreItemSourceNpm"] | components["schemas"]["StoreItemSourceApt"] | components["schemas"]["StoreItemSourceSysext"] | components["schemas"]["StoreItemSourceTemplate"] | components["schemas"]["StoreItemSourceScript"];
+        StoreItemSource: components["schemas"]["StoreItemSourceCompose"] | components["schemas"]["StoreItemSourceNpm"] | components["schemas"]["StoreItemSourceApt"] | components["schemas"]["StoreItemSourceSysext"] | components["schemas"]["StoreItemSourceTemplate"] | components["schemas"]["StoreItemSourceScript"] | components["schemas"]["StoreItemSourceBinary"];
         /** @enum {string} */
         PackageSource: "npm" | "apt";
         /** @enum {string} */

@@ -89,8 +89,12 @@ final class RuntimeCatalog
     {
         $runtime = match ($kind) {
             'website' => $spec['runtime'] ?? 'static',
-            'app' => ($spec['runtime'] ?? 'container') === 'node' ? 'node' : 'container',
-            'catalog' => 'container',
+            'app' => match ($spec['runtime'] ?? 'container') {
+                'node' => 'node',
+                'binary' => 'binary',
+                default => 'container',
+            },
+            'catalog' => isset($spec['binary']) ? 'binary' : 'container',
             default => null,
         };
         if ($runtime === null) {

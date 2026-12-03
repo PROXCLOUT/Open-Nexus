@@ -160,10 +160,13 @@ class Service implements InProject
         return $this->kind === 'database';
     }
 
-    /** A catalog service of a local store template: its install script ran in the cell, there is no workload at nexusd (`workload.*` answers 404) */
+    /**
+     * A catalog service of a local store template: its install script ran in the cell, there is no workload at nexusd (`workload.*` answers
+     * 404). Not so for a template of source `binary` (spec.binary): that one IS a workload (runtime binary) and is managed like an app.
+     */
     public function isScriptTemplate(): bool
     {
-        return $this->kind === 'catalog' && str_starts_with((string) ($this->spec['catalogId'] ?? ''), 'local.');
+        return $this->kind === 'catalog' && str_starts_with((string) ($this->spec['catalogId'] ?? ''), 'local.') && !isset($this->spec['binary']);
     }
 
     public function getStackParentId(): ?string

@@ -143,7 +143,7 @@ final readonly class DeployRunner
         $this->assertRunnable($service);
         $missing = $this->env->missing($service);
         $missing === [] || throw new JobFailure('service.secret_missing', ['keys' => implode(',', $missing)]);
-        $this->cells->call($service, 'workload.restart', ['env' => (object) $this->env->forDeploy($service)], $job->step('restart:'.$service->getId()));
+        $this->cells->call($service, 'workload.restart', ['env' => (object) (isset($service->getSpec()['binary']) ? $this->binaryEnv($service) : $this->env->forDeploy($service))], $job->step('restart:'.$service->getId()));
         $service->setStatus('online');
         $service->setEnvDirty(false);
         $this->em->flush();
@@ -158,6 +158,9 @@ final readonly class DeployRunner
         ];
         $git = static fn (array $s): array => ['git' => $s['url'], 'ref' => $ref ?? $s['branch']];
 
+        if (isset($spec['binary'])) { // an app of runtime binary, or a store template of source binary (a catalog service that runs a workload)
+            return $this->binaryPayload($service, $spec) + $payload + ['env' => (object) $this->binaryEnv($service), 'healthCheck' => $this->nexusdCheck($service), 'exclusiveVolume' => (bool) ($spec['exclusiveVolume'] ?? false), 'policyExceptions' => []];
+        }
         $payload = match ($service->getKind()) {
             'website' => ['runtime' => $spec['runtime'], 'source' => $spec['source'] === null ? null : $git($spec['source']), 'documentRoot' => DocumentRoot::stored($spec['documentRoot'] ?? null)] + (isset($spec['php']) && (!RuntimeSpecs::isDefaultPhp($spec['php'], $spec['runtime']) || isset($spec['nodeTools'])) ? ['php' => RuntimeSpecs::phpPayload($spec['php']) + (isset($spec['nodeTools']) ? ['node' => $spec['nodeTools']] : [])] : []) + $payload,
             'app' => ($spec['source']['type'] === 'git'
@@ -171,6 +174,44 @@ final readonly class DeployRunner
         };
 
         return $payload + ['env' => (object) $this->env->forDeploy($service), 'healthCheck' => $this->nexusdCheck($service), 'exclusiveVolume' => (bool) ($spec['exclusiveVolume'] ?? false), 'policyExceptions' => []];
+    }
+
+    /**
+     * `workload.deploy` of a prebuilt release program: always `kind: app`, `runtime: binary` (a store template stays a `catalog` service here).
+     *
+     * @param array<string, mixed> $spec
+     *
+     * @return array<string, mixed>
+     */
+    private function binaryPayload(Service $service, array $spec): array
+    {
+        return ['kind' => 'app', 'runtime' => 'binary', 'binary' => $spec['binary'], 'port' => $spec['port'], 'label' => $this->label($service)];
+    }
+
+    /**
+     * The environment of a binary program: the shared and own variables, plus the inputs of a store template under their own names
+     * (plain inputs from the spec, password inputs from the managed `CATALOG_*` variables).
+     *
+     * @return array<string, string>
+     */
+    private function binaryEnv(Service $service): array
+    {
+        $env = $this->env->forDeploy($service);
+        if ($service->getKind() !== 'catalog') {
+            return $env;
+        }
+        $managed = $this->env->plain($service);
+        foreach ($this->catalog->template((string) $service->getSpec()['catalogId'])['inputs'] ?? [] as $field) {
+            $key = $field['key'];
+            unset($env[EnvStore::catalogKey($key)]);
+            if ($field['type'] === 'secret' && isset($managed[EnvStore::catalogKey($key)])) {
+                $env[$key] = (string) $managed[EnvStore::catalogKey($key)];
+            } elseif (($value = $service->getSpec()['inputs'][$key] ?? null) !== null) {
+                $env[$key] = is_bool($value) ? ($value ? '1' : '0') : (string) $value;
+            }
+        }
+
+        return $env;
     }
 
     /**

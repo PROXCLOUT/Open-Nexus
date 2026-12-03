@@ -7,6 +7,16 @@ Versionierung geplant nach [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+### Neu: App-Laufzeit `binary` (fertiges Release-Programm als Dienst) (2026-12-03)
+
+Bisher konnte nichts ein dauerhaft laufendes, nicht-Node-Programm betreiben (Store-Skripte dürfen keine Hintergrundprozesse hinterlassen). Erster Nutzer: Lodestone Host (Rust, HTTPS auf 16662).
+
+- **Vertrag:** App `runtime: binary` mit `binary: {url, sha256, archive: none|tar.gz|zip, entrypoint, args, tls}` (`BinarySettings`, `openapi.yaml`); `source`, `build`, `node` entfallen; `port`/`healthCheck` wie bei Apps. Store-Quelle `StoreItemSourceBinary` (`type: binary`, zusätzlich `port`, `healthPath`, `exclusiveVolume`). `workload.deploy` bekommt das additive Feld `binary` (`nexusd-ops.md`, „Laufzeit binary“). **Keine neue Operation** (Anzahl unverändert).
+- **nexusd:** Download **in der Zelle** als Benutzer `project` (`curl --proto =https --proto-redir =https`, Größen- und Zeitgrenze), SHA-256 mit `sha256sum --check` **vor** dem Entpacken, Einstiegspunkt muss unterhalb der Revision liegen, dann systemd-Einheit als `project` (NoNewPrivileges, ProtectSystem=strict mit Schreibzugriff nur auf `/srv/project/data/<dienst>`, PrivateTmp, PrivateDevices, ProtectHome, kein Shell, `ExecStart` aus einzeln maskierten Wörtern). Kandidat, Prüfung, atomarer Wechsel, Rückfall wie bei Node-Apps; das Datenverzeichnis überlebt Revisionen (nur `purgeData` löscht es). `binary.tls` lässt die Zustandsprüfung HTTPS ohne Zertifikatsprüfung sprechen. **Auf echtem Host ungetestet** (nur Mock).
+- **Control Plane:** `BinarySpec` (gleiche Regeln wie nexusd), `ServiceSpec`, `DeployRunner`; ein Store-Eintrag der Quelle `binary` installiert einen Dienst, der wie eine App verwaltet wird (Start/Stopp/Neustart/Umgebung statt „kein Workload“); Eingaben des Eintrags werden zur Umgebung des Programms. Laufzeitinfo `kind: binary`.
+- **UI:** neue Dienstart „Fertiges Programm“ im Assistenten (de/en/fr/es), Übersicht und Einstellungen kommen ohne `source` aus.
+- Tests: Go (`binary_test.go`: Reihenfolge Download, Prüfsumme, Entpacken; Einheit und Härtung; falsche Prüfsumme startet nichts; tar.gz/zip; Symlink aus dem Archiv; Rückfall und `exclusiveVolume`; TLS-Prüfung; `purgeData`; Validierung), PHPUnit (`BinaryRuntimeTest`: Validierung, Payload, Store-Installation, Steuerung), Vitest (`binaryform.test.ts`).
+
 ### Fehler behoben: lange Store-Skripte laufen abgelöst, Klon ohne Daten wartet auf die Datenbank (2026-12-02)
 
 Echter Host (KIWI, `timeoutSeconds` 1800): `store.script.run` endete nach 140 s mit einem allgemeinen `backend.error` (nexusd beendet jede Operation nach `opTimeout` 140 s), das Skript lief beim Wiederholen des Auftrags von vorn, und währenddessen kam `cell.list` nicht durch. Zweiter Fehler im selben Lauf: `cell.clone` „ohne Daten“ rief `mysql` auf, bevor MariaDB im Klon lauschte (`ERROR 2002`).

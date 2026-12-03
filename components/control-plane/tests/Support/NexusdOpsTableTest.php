@@ -41,8 +41,8 @@ final class NexusdOpsTableTest extends TestCase
     {
         $table = NexusdOps::table();
         $documented = $this->documented();
-        // fields the contract adds in prose, not in the table row ("Laufzeiten und Pakete": `workload.deploy` gets `node` and `php`)
-        foreach (['workload.deploy' => ['node', 'php']] as $op => $fields) {
+        // fields the contract adds in prose, not in the table row ("Laufzeiten und Pakete": `workload.deploy` gets `node`, `php` and, for runtime binary, `binary`)
+        foreach (['workload.deploy' => ['node', 'php', 'binary']] as $op => $fields) {
             $documented[$op][1] = [...$documented[$op][1], ...$fields];
         }
         self::assertSame([], array_diff(array_keys($documented), array_keys($table)), 'operations of the contract missing in the fake');

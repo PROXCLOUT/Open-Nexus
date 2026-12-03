@@ -22,7 +22,7 @@ import { normalizeDocumentRoot } from './documentRoot'
 import { isPhpWebsite, newerStackVersion, noWebsiteReason } from './serviceSections'
 import { documentRootPath } from './webSettings'
 import { serviceAddress, temporaryButton } from '@/utils/address'
-import type { Service } from '@/api/types'
+import type { Service, S } from '@/api/types'
 
 /**
  * Einstellungen: grouped like a hosting panel - Allgemein, PHP, Webserver, Domains & Adressen, Ressourcen, Cron. Every change that touches the
@@ -87,7 +87,9 @@ async function save() {
     const body = s.website
       ? { website: { ...s.website, runtime: web_.runtime } }
       : s.app
-        ? { app: { ...s.app, port: Number(app.port), healthCheck: { expectedStatus: '2xx', timeoutSeconds: 5, observeSeconds: 60, ...s.app.healthCheck, path: app.health }, build: app.build, source: s.app.source.type === 'git' ? { ...s.app.source, branch: app.branch } : { ...s.app.source, tag: app.tag } } }
+        ? s.app.runtime === 'binary'
+          ? { app: { ...s.app, port: Number(app.port), healthCheck: { expectedStatus: '2xx', timeoutSeconds: 5, observeSeconds: 60, ...s.app.healthCheck, path: app.health } } } // a prebuilt program has no source and no build
+          : { app: { ...s.app, port: Number(app.port), healthCheck: { expectedStatus: '2xx', timeoutSeconds: 5, observeSeconds: 60, ...s.app.healthCheck, path: app.health }, build: app.build, source: s.app.source?.type === 'git' ? { ...s.app.source, branch: app.branch } : { ...s.app.source, tag: app.tag } } as S['AppSpec'] }
         : {}
     await unwrap(api.PATCH('/services/{serviceId}', { params: { path: { serviceId: s.id } }, body }))
     push(t('services.settings_saved'))
@@ -145,8 +147,8 @@ function jump(id: string) { document.getElementById(`set-${id}`)?.scrollIntoView
             </div>
           </template>
           <template v-else-if="service.app && !simple">
-            <div class="form-row">
-              <TextField v-if="service.app.source.type === 'git'" v-model="app.branch" :label="t('services.wizard.branch')" mono />
+            <div v-if="service.app.runtime !== 'binary'" class="form-row">
+              <TextField v-if="service.app.source?.type === 'git'" v-model="app.branch" :label="t('services.wizard.branch')" mono />
               <TextField v-else v-model="app.tag" :label="t('services.wizard.tag')" mono />
               <SelectField v-model="app.build" :label="t('services.wizard.build')" :options="['auto', 'dockerfile', 'compose'].map((r) => ({ value: r, label: t(`services.wizard.build_${r}`) }))" />
             </div>

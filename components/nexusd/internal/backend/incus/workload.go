@@ -3,6 +3,7 @@ package incus
 import (
 	"context"
 	"crypto/rand"
+	"crypto/tls"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -39,6 +40,8 @@ import (
 //     `<service>.service` as user `project` with `npm start` and PORT=<port>.
 //     No free-text start command exists in the contract; `scripts.start` of
 //     package.json is the start command.
+//   - apps with runtime binary: a prebuilt release program, downloaded in the cell, SHA-256 verified, run as a hardened systemd
+//     unit (see binary.go).
 //   - everything else (dockerfile/compose/image apps, catalog, php-legacy)
 //     answers backend.error "not implemented".
 //
@@ -212,6 +215,8 @@ func (b *Backend) WorkloadDeploy(ctx context.Context, a ops.DeployArgs) (ops.Dep
 		return ops.DeployResult{}, notImplemented("runtime " + a.Runtime + " (Debian ships no legacy PHP)")
 	case a.Kind == "app" && a.Runtime == "auto":
 		res, err = b.deployNode(ctx, in, a, hc)
+	case a.Kind == "app" && a.Runtime == "binary":
+		res, err = b.deployBinary(ctx, in, a, hc)
 	default:
 		return ops.DeployResult{}, notImplemented("workload kind " + a.Kind + " runtime " + a.Runtime)
 	}
@@ -237,7 +242,12 @@ func (b *Backend) probeOnce(ctx context.Context, ip string, port int, hc ops.Hea
 	if err != nil {
 		return false
 	}
-	resp, err := probeClient.Do(req)
+	client := probeClient
+	if hc.TLS {
+		client = probeTLSClient
+		req.URL.Scheme = "https"
+	}
+	resp, err := client.Do(req)
 	if err != nil {
 		return false
 	}
@@ -254,6 +264,14 @@ var probeClient = &http.Client{
 	Timeout:       30 * time.Second,
 	CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	Transport:     &http.Transport{Proxy: nil, MaxIdleConnsPerHost: 2, IdleConnTimeout: 30 * time.Second},
+}
+
+// probeTLSClient is probeClient for workloads that answer HTTPS (binary.tls). The certificate is not verified: the target is the
+// workload itself on the cell address inside the node, usually with a self-signed certificate; nothing secret is sent.
+var probeTLSClient = &http.Client{
+	Timeout:       30 * time.Second,
+	CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	Transport:     &http.Transport{Proxy: nil, MaxIdleConnsPerHost: 2, IdleConnTimeout: 30 * time.Second, TLSClientConfig: &tls.Config{InsecureSkipVerify: true}}, //nolint:gosec // see above
 }
 
 // verify waits up to wait for the first success, then observes for
@@ -885,6 +903,9 @@ func (b *Backend) WorkloadDelete(ctx context.Context, a ops.WorkloadDeleteArgs) 
 		paths := []string{projectRoot + "/.releases/" + a.Service}
 		if m.Kind == "website" {
 			paths = append(paths, projectRoot+"/www")
+		}
+		if m.Runtime == "binary" {
+			paths = append(paths, dataRoot+"/"+a.Service) // the persistent data directory of a binary app
 		}
 		for _, p := range paths {
 			if _, err := b.run(ctx, a.Cell, []string{"/usr/bin/rm", "-rf", "--", p}, asProject); err != nil {

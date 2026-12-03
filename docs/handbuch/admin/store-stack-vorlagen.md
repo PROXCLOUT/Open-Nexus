@@ -67,6 +67,22 @@ Beim Testlauf (Store verwalten, Reiter „Testlauf“) sehen Sie unter dem Forts
 - **Kopieren und Herunterladen:** „Kopieren“ legt das ganze Protokoll in die Zwischenablage, „Herunterladen“ speichert es als Textdatei (`job-<Nummer>.log`); in der API liefert `GET /jobs/{jobId}/log?format=text` dasselbe. Für den Support genügt diese Datei.
 - **Größe und Aufbewahrung:** Höchstens 60 Einträge und rund 384 KiB je Auftrag; wird es mehr, werden zuerst die Ausgaben älterer Schritte gekürzt. Das Protokoll wird mit dem Auftrag aufbewahrt und gelöscht.
 
+## Fertiges Programm statt Skript (Quelle `binary`)
+
+Skripte dürfen keine Hintergrundprozesse hinterlassen. Für ein dauerhaft laufendes, fertig gebautes Programm (zum Beispiel Lodestone Host, ein Rust-Programm zur Minecraft-Verwaltung) gibt es die Quellenart **`binary`**: Der Eintrag hat dann **kein Skript**, sondern beschreibt das Programm:
+
+```json
+{ "type": "binary", "url": "https://github.com/.../lodestone_core", "sha256": "<64 Hex-Zeichen>", "archive": "none",
+  "entrypoint": "lodestone", "args": [], "port": 16662, "healthPath": "/", "tls": true }
+```
+
+- **Sicherheit:** nur `https`-Adressen, die Prüfsumme ist Pflicht. nexusd lädt die Datei **in der Zelle des Kunden** (nie auf dem Server selbst), prüft die SHA-256-Summe, **bevor** etwas entpackt oder ausführbar gemacht wird, und startet das Programm als eigenen Benutzer ohne Shell und ohne Schreibrechte außerhalb seines Datenverzeichnisses (`NEXUS_DATA_DIR`). Bei falscher Prüfsumme bricht die Installation ab, nichts läuft.
+- **Eingaben** des Eintrags werden zur Umgebung des Programms (unter ihrem eigenen Namen); Passwort-Eingaben bleiben verschlüsselt gespeichert.
+- **Netzfreigabe:** Die Download-Adresse (zum Beispiel `github.com:443`) gehört in die Netzfreigaben des Eintrags; steht die Zelle auf „streng“, muss sie dort stehen.
+- **Dienst:** Die Installation legt einen normalen Dienst an, der wie eine App verwaltet wird (Starten, Stoppen, Neustart, Protokolle, Umgebung). Updates des Programms bedeuten eine neue Version des Eintrags und eine Neuinstallation; das Datenverzeichnis bleibt über Bereitstellungen eines Dienstes erhalten. `exclusiveVolume` (Standard `true`) verhindert, dass beim Update ein zweites Exemplar parallel läuft.
+- **Kunden-Seite:** Dasselbe geht ohne Store-Eintrag als Dienst „Fertiges Programm“ (App mit Laufzeit `binary`).
+- **Grenzen:** Ein Testlauf im Store-Editor gibt es für diese Quellenart nicht (er führt Skripte aus). Die Bereitstellung ist bisher nur gegen Mock-Tests geprüft, **auf echtem Host ungetestet**.
+
 ## Grenzen
 
 - Das **Update-Skript** läuft beim Aktualisieren eines Services (siehe unten), das **Deinstallationsskript** beim Löschen eines Services; ein fehlschlagendes Deinstallationsskript hält das Löschen nie auf.

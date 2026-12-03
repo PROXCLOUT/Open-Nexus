@@ -54,6 +54,8 @@ final class NexusdOps
                 'exclusiveVolume' => 'bool', 'policyExceptions' => 'list',
                 // additive extension of the runtimes (nexusd-ops.md, "Laufzeiten und Pakete"): only for php websites and node apps
                 'node?' => 'any|null', 'php?' => 'any|null',
+                // runtime binary (nexusd-ops.md, "Laufzeit binary"): a prebuilt release program, only for apps
+                'binary?' => ['url' => 'str', 'sha256' => 'str', 'archive' => 'enum:none|tar.gz|zip', 'entrypoint' => 'str', 'args' => 'list', 'tls' => 'bool', '|null' => true],
                 'documentRoot?' => 'str',
             ],
             'workload.logs' => $service + ['lines' => 'int', 'since?' => 'str'],

@@ -11,6 +11,7 @@ use App\Entity\StoreItem;
 use App\Entity\StoreItemVersion;
 use App\Entity\Subscription;
 use App\Entity\User;
+use App\Hosting\Runtime\BinarySpec;
 use App\Security\Capabilities;
 use App\Security\Visibility;
 use App\Store\Stack\StackSpec;
@@ -26,7 +27,7 @@ final readonly class LocalStore
 {
     public const CATEGORIES = ['cms', 'files', 'automation', 'monitoring', 'analytics', 'security', 'development', 'integration', 'other'];
     private const INPUT_TYPES = ['text', 'password', 'number', 'bool', 'select'];
-    private const SOURCES = ['script', 'compose', 'npm', 'apt'];
+    private const SOURCES = ['script', 'compose', 'npm', 'apt', 'binary'];
     private const RESERVED_ENV = ['PATH', 'HOME', 'IFS', 'ENV', 'BASH_ENV', 'SHELL', 'USER', 'LOGNAME', 'PWD', 'OLDPWD', 'SHELLOPTS', 'PS4', 'CDPATH', 'GLOBIGNORE', 'LANG', 'LC_ALL'];
     private const CODE_FIELDS = ['source', 'inputs', 'permissions', 'egress', 'resources', 'scripts', 'timeoutSeconds', 'stack'];
     private const INPUT_TO_CATALOG = ['text' => 'string', 'password' => 'secret', 'number' => 'int', 'bool' => 'bool', 'select' => 'select'];
@@ -89,6 +90,14 @@ final readonly class LocalStore
                 preg_match('/^[0-9]{8}T[0-9]{6}Z$/', $text('snapshot')) === 1 || throw ProblemException::invalid('source.snapshot', 'YYYYMMDDTHHMMSSZ');
 
                 return ['type' => 'apt', 'package' => $text('package', 100), 'version' => $text('version', 80), 'snapshot' => $source['snapshot'], 'sha256' => $text('sha256', 64)] + (isset($source['suite']) ? ['suite' => $text('suite', 40)] : []);
+            case 'binary':
+                // a prebuilt release program (runtime binary): no script runs, nexusd downloads, verifies and supervises it
+                $health = isset($source['healthPath']) ? $text('healthPath', 200) : '/';
+                $health[0] === '/' && preg_match('/[\s\x00-\x1f]/', $health) !== 1 || throw ProblemException::invalid('source.healthPath', 'path starting with /');
+                is_int($source['port'] ?? null) && $source['port'] >= 1 && $source['port'] <= 65535 || throw ProblemException::invalid('source.port', '1..65535');
+                is_bool($source['exclusiveVolume'] ?? true) || throw ProblemException::invalid('source.exclusiveVolume', 'bool');
+
+                return ['type' => 'binary'] + BinarySpec::parse($source, 'source') + ['port' => $source['port'], 'healthPath' => $health, 'exclusiveVolume' => $source['exclusiveVolume'] ?? true];
             case 'compose':
                 preg_match('/^sha256:[0-9a-f]{64}$/', $text('digest')) === 1 || throw ProblemException::invalid('source.digest', 'sha256:…');
                 $images = [];
@@ -262,7 +271,7 @@ final readonly class LocalStore
     /** @param array<string, mixed> $content */
     public function assertKindWithContent(string $kind, array $content): void
     {
-        ($kind !== 'template' || ($content['source']['type'] ?? '') === 'script') || throw ProblemException::invalid('source.type', 'script required for a template');
+        ($kind !== 'template' || in_array($content['source']['type'] ?? '', ['script', 'binary'], true)) || throw ProblemException::invalid('source.type', 'script or binary required for a template');
         ($kind === 'template' || ($content['stack'] ?? null) === null) || throw ProblemException::invalid('stack', 'only for a template');
     }
 
@@ -421,7 +430,7 @@ final readonly class LocalStore
         ];
         if ($item->getKind() === 'template') {
             return $base + [
-                'inputs' => $this->catalogInputs($c['inputs']), 'databases' => 0, 'manifest' => null, 'port' => null, 'stack' => $c['stack'] ?? null,
+                'inputs' => $this->catalogInputs($c['inputs']), 'databases' => 0, 'manifest' => null, 'port' => ($c['source']['type'] ?? '') === 'binary' ? $c['source']['port'] : null, 'stack' => $c['stack'] ?? null,
             ];
         }
         $hex = substr($latest->getDigest(), 7);

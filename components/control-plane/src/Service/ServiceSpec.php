@@ -6,6 +6,7 @@ namespace App\Service;
 
 use App\Api\Body;
 use App\Api\ProblemException;
+use App\Hosting\Runtime\BinarySpec;
 use App\Hosting\Runtime\RuntimeSpecs;
 use App\Store\Store;
 use App\Entity\Service;
@@ -91,13 +92,17 @@ final class ServiceSpec
     /** @return array<string, mixed> */
     private static function app(Body $b): array
     {
+        $runtime = $b->optionalString('runtime') ?? 'container';
+        in_array($runtime, ['container', 'node', 'binary'], true) || throw ProblemException::invalid('app.runtime', 'container, node or binary');
+        if ($runtime === 'binary') {
+            return self::binaryApp($b);
+        }
+        $b->optionalObject('binary') !== null && throw ProblemException::invalid('app.binary', 'only with runtime binary');
         $source = Body::of($b->object('source'));
         $type = $source->string('type');
         $build = $b->optionalString('build') ?? 'auto';
         in_array($build, self::BUILDS, true) || throw ProblemException::invalid('app.build', 'one of: '.implode(', ', self::BUILDS));
 
-        $runtime = $b->optionalString('runtime') ?? 'container';
-        in_array($runtime, ['container', 'node'], true) || throw ProblemException::invalid('app.runtime', 'container or node');
         $node = [];
         if ($runtime === 'node') {
             $type === 'git' || throw ProblemException::invalid('app.source.type', 'git for runtime node');
@@ -120,6 +125,26 @@ final class ServiceSpec
             'healthCheck' => self::healthCheck($b->optionalObject('healthCheck') ?? []),
             'exclusiveVolume' => $b->optionalBool('exclusiveVolume') ?? false,
         ] + $node;
+    }
+
+    /**
+     * An app of runtime `binary`: a prebuilt release program (no source, no build). The spec has no `source`.
+     *
+     * @return array<string, mixed>
+     */
+    private static function binaryApp(Body $b): array
+    {
+        foreach (['source', 'node', 'build', 'dockerfilePath', 'composeFile'] as $other) {
+            $b->has($other) && throw ProblemException::invalid('app.'.$other, 'not allowed with runtime binary');
+        }
+
+        return [
+            'runtime' => 'binary',
+            'binary' => BinarySpec::parse($b->object('binary')),
+            'port' => $b->int('port', 1, 65535),
+            'healthCheck' => self::healthCheck($b->optionalObject('healthCheck') ?? []),
+            'exclusiveVolume' => $b->optionalBool('exclusiveVolume') ?? false,
+        ];
     }
 
     /** Answered by the web server of every website cell (nexusd Caddyfile), independent of the application */
@@ -164,9 +189,14 @@ final class ServiceSpec
         $item = $resolveTemplate($b->string('catalogId')) ?? throw ProblemException::notFound('catalog.not_found');
         $inputs = self::catalogInputs($item, $b);
 
+        // an entry of source `binary` installs a service that runs a workload (a prebuilt program at nexusd), not a script
+        $binary = ($item['source']['type'] ?? '') === 'binary'
+            ? ['binary' => BinarySpec::parse($item['source'], 'source'), 'healthCheck' => self::healthCheck(['path' => $item['source']['healthPath'] ?? '/']), 'exclusiveVolume' => (bool) ($item['source']['exclusiveVolume'] ?? true)]
+            : [];
+
         return [
             'kind' => 'catalog',
-            'spec' => ['catalogId' => $item['id'], 'version' => $item['version'], 'inputs' => $inputs['plain'], 'port' => $item['port'] ?? null],
+            'spec' => ['catalogId' => $item['id'], 'version' => $item['version'], 'inputs' => $inputs['plain'], 'port' => $item['port'] ?? null] + $binary,
             'secrets' => $inputs['secret'],
         ];
     }

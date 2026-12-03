@@ -46,6 +46,9 @@ type HealthCheck struct {
 	ExpectedStatus int    `json:"expectedStatus"`
 	TimeoutSeconds int    `json:"timeoutSeconds"`
 	ObserveSeconds int    `json:"observeSeconds"`
+	// TLS is set by nexusd itself (binary.tls), never by the caller: the probe speaks HTTPS to the cell address and does not verify
+	// the certificate (the target is the workload inside the cell).
+	TLS bool `json:"-"`
 }
 
 // Validate checks the ranges.
@@ -177,6 +180,8 @@ type DeployArgs struct {
 	// Additive extension of the runtimes (nexusd-ops.md, "Laufzeiten und Pakete"): only for php websites / node apps, null otherwise.
 	Php  *PhpDeploy  `json:"php,omitempty"`
 	Node *NodeDeploy `json:"node,omitempty"`
+	// Binary: only for kind app with runtime binary (a prebuilt release program), null otherwise.
+	Binary *BinaryDeploy `json:"binary,omitempty"`
 }
 
 func opInvalid(format string, a ...any) error { return Errorf(CodeOpInvalid, format, a...) }
@@ -200,6 +205,9 @@ func (a DeployArgs) Validate() error {
 	if a.Node != nil && (a.Kind != "app" || a.Runtime != "node") {
 		return opInvalid("node is only allowed for kind app with runtime node")
 	}
+	if a.Binary != nil && (a.Kind != "app" || a.Runtime != "binary") {
+		return opInvalid("binary is only allowed for kind app with runtime binary")
+	}
 	switch a.Kind {
 	case "website":
 		switch a.Runtime {
@@ -219,6 +227,13 @@ func (a DeployArgs) Validate() error {
 			if a.Image != nil {
 				return opInvalid("image must be null for runtime %s", a.Runtime)
 			}
+		case "binary":
+			if a.Binary == nil {
+				return opInvalid("app runtime binary requires binary")
+			}
+			if a.Source != nil || a.Image != nil {
+				return opInvalid("source and image must be null for runtime binary")
+			}
 		case "image":
 			if a.Image == nil {
 				return opInvalid("app runtime image requires image")
@@ -227,7 +242,7 @@ func (a DeployArgs) Validate() error {
 				return opInvalid("source must be null for runtime image")
 			}
 		default:
-			return invalid("app runtime must be dockerfile, compose, auto, node or image")
+			return invalid("app runtime must be dockerfile, compose, auto, node, binary or image")
 		}
 		if a.Catalog != nil {
 			return opInvalid("catalog must be null for kind app")
@@ -292,6 +307,11 @@ func (a DeployArgs) Validate() error {
 	}
 	if a.Node != nil {
 		if err := a.Node.Validate(); err != nil {
+			return err
+		}
+	}
+	if a.Binary != nil {
+		if err := a.Binary.Validate(); err != nil {
 			return err
 		}
 	}

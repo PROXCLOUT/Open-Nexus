@@ -97,7 +97,12 @@ function rotate() {
           </template>
           <template v-if="service.app && !simple">
             <dt>{{ t('services.wizard.source') }}</dt>
-            <dd><code v-if="service.app.source.type === 'git'">{{ service.app.source.url }}@{{ service.app.source.branch }}</code><code v-else>{{ service.app.source.image }}:{{ service.app.source.tag }}</code></dd>
+            <dd>
+              <code v-if="service.app.binary">{{ service.app.binary.url }}</code>
+              <code v-else-if="service.app.source?.type === 'git'">{{ service.app.source.url }}@{{ service.app.source.branch }}</code>
+              <code v-else-if="service.app.source?.type === 'image'">{{ service.app.source.image }}:{{ service.app.source.tag }}</code>
+            </dd>
+            <template v-if="service.app.binary"><dt>{{ t('services.wizard.binary_sha256') }}</dt><dd><code class="small">{{ service.app.binary.sha256 }}</code></dd></template>
             <dt>{{ t('services.wizard.port') }}</dt><dd>{{ service.app.port }}</dd>
           </template>
           <template v-if="service.catalog && !simple"><dt>{{ t('services.catalog_app') }}</dt><dd>{{ service.catalog.catalogId }} {{ service.catalog.version }}</dd></template>

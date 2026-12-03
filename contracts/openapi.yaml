@@ -12544,15 +12544,16 @@ components:
         php: { $ref: '#/components/schemas/PhpSettings', description: 'Nur bei `runtime: php` und `php-legacy` (dort `engine: apache-fpm`, `.htaccess` wird ausgewertet); sonst `422 validation.failed`' }
     AppSpec:
       type: object
-      required: [source, port]
+      required: [port]
       properties:
-        source: { $ref: '#/components/schemas/AppSource' }
+        source: { $ref: '#/components/schemas/AppSource', description: 'Pflicht außer bei `runtime: binary` (dort nicht erlaubt)' }
         build: { type: string, enum: [dockerfile, compose, auto], default: auto, description: 'Nur bei Git-Quelle; `auto` erkennt Dockerfile bzw. Compose-Datei' }
         dockerfilePath: { type: string, default: Dockerfile }
         composeFile: { type: string, default: compose.yaml }
         port: { type: integer, minimum: 1, maximum: 65535, description: 'Port, auf dem der Dienst in der Zelle lauscht (Ziel der Domain-Routen)' }
-        runtime: { type: string, enum: [container, node], default: container, description: '`node`: Node.js-App aus Git (`source` = Git, `node` Pflicht; `build`, `dockerfilePath`, `composeFile` entfallen). Installation mit gesperrten Installationsskripten und Lockfile; läuft als unprivilegierter Benutzer in der Zelle.' }
+        runtime: { type: string, enum: [container, node, binary], default: container, description: '`node`: Node.js-App aus Git (`source` = Git, `node` Pflicht; `build`, `dockerfilePath`, `composeFile` entfallen). Installation mit gesperrten Installationsskripten und Lockfile; läuft als unprivilegierter Benutzer in der Zelle. `binary`: fertiges Release-Programm (`binary` Pflicht; `source`, `build`, `dockerfilePath`, `composeFile` entfallen), das in der Zelle heruntergeladen, per SHA-256 geprüft und als dauerhafte systemd-Einheit des unprivilegierten Benutzers ausgeführt wird; `port` und `healthCheck` gelten für das Programm.' }
         node: { $ref: '#/components/schemas/NodeSettings', description: 'Pflicht bei `runtime: node`, sonst nicht erlaubt' }
+        binary: { $ref: '#/components/schemas/BinarySettings', description: 'Pflicht bei `runtime: binary`, sonst nicht erlaubt' }
         healthCheck: { type: object, description: 'Zustandsprüfung (N10); ohne Angabe: Antwort `2xx/3xx` auf der Hauptroute `/`', properties: { path: { type: string, default: / }, expectedStatus: { type: string, default: '2xx', description: '`2xx` oder Code' }, timeoutSeconds: { type: integer, minimum: 1, maximum: 60, default: 5 }, observeSeconds: { type: integer, minimum: 10, maximum: 600, default: 60, description: 'Beobachtungszeit nach bestandener Prüfung (Neustart-Schleifen = Fehlschlag)' } } }
         exclusiveVolume: { type: boolean, default: false, description: 'Schreibt exklusiv auf einen Datenträger: kann nicht doppelt laufen, es gibt einen kurzen, vorher angekündigten Aussetzer (`plan.downtime_announced`)' }
     DatabaseEngine: { type: string, enum: [mariadb, postgres] }
@@ -15091,6 +15092,24 @@ components:
         type: { type: string, enum: [script] }
         git: { type: object, required: [url, ref], properties: { url: { type: string, description: 'https' }, ref: { type: string, description: 'Tag, Zweig oder Commit' } } }
         image: { type: object, required: [name, digest], properties: { name: { type: string }, digest: { type: string, description: 'sha256:…' } } }
+    StoreItemSourceBinary:
+      type: object
+      description: >
+        Vorlage, die als Dienst mit `runtime: binary` installiert wird (kein Skript; `scripts` bleibt leer): ein fertiges Release-Programm, das nexusd in der Zelle
+        herunterlädt, per SHA-256 prüft und dauerhaft ausführt (siehe `BinarySettings`). Die Download-Adresse gehört in `egress` des Eintrags. Eingaben (`inputs`)
+        werden zur Umgebung des Programms.
+      required: [type, url, sha256, port]
+      properties:
+        type: { type: string, enum: [binary] }
+        url: { type: string, maxLength: 500, description: 'Nur https' }
+        sha256: { type: string, pattern: '^[0-9a-f]{64}$' }
+        archive: { type: string, enum: [none, tar.gz, zip], default: none }
+        entrypoint: { type: string, maxLength: 200 }
+        args: { type: array, maxItems: 64, items: { type: string, maxLength: 512 } }
+        port: { type: integer, minimum: 1, maximum: 65535, description: 'Port, auf dem das Programm lauscht (Routen, Zustandsprüfung)' }
+        healthPath: { type: string, default: / }
+        tls: { type: boolean, default: false }
+        exclusiveVolume: { type: boolean, default: true, description: 'Standard `true`: kein zweiter Lauf als Kandidat (Programm mit eigenen Ports oder exklusiven Daten); kurzer, angekündigter Aussetzer beim Update' }
     StoreItemVersionSummary:
       type: object
       required: [version, digest, sealed, createdAt, installations]
@@ -17897,11 +17916,27 @@ components:
         requireLockfile: { type: boolean, default: true, description: 'Lockfile (`package-lock.json`, `pnpm-lock.yaml`, `yarn.lock`) Pflicht; abschalten nur mit Ausnahme (`422 runtime.lockfile_missing`)' }
         workingDirectory: { type: string, default: '.' }
         nodeEnv: { type: string, enum: [production, development], default: production }
+    BinarySettings:
+      type: object
+      description: >
+        Fertiges Release-Programm eines `app`-Services mit `runtime: binary`. nexusd lädt die Datei **in der Zelle** (nie auf dem Host) über HTTPS herunter,
+        prüft die SHA-256-Summe, **bevor** etwas entpackt oder ausführbar gemacht wird (`args.invalid` bei Abweichung), und startet sie als dauerhafte
+        systemd-Einheit des unprivilegierten Benutzers `project` (NoNewPrivileges, ProtectSystem=strict, schreibbar nur das Datenverzeichnis, PrivateTmp,
+        keine Shell). Das Datenverzeichnis (`NEXUS_DATA_DIR`, Arbeitsverzeichnis und `HOME`) bleibt über Revisionen erhalten. Der Port kommt als `PORT` in
+        die Umgebung. Die Ausgangssperre der Zelle gilt für den Download (bei `strict` muss der Host in der Freigabeliste stehen).
+      required: [url, sha256]
+      properties:
+        url: { type: string, maxLength: 500, description: 'Nur `https://`, ohne Zugangsdaten, kein führendes `-`, keine Leer- oder Steuerzeichen' }
+        sha256: { type: string, pattern: '^[0-9a-f]{64}$', description: 'Pflicht. Prüfsumme der heruntergeladenen Datei (Archiv bzw. Programm)' }
+        archive: { type: string, enum: [none, tar.gz, zip], default: none }
+        entrypoint: { type: string, maxLength: 200, description: 'Pfad der ausführbaren Datei im Archiv (relativ, kein `..`); ohne Archiv der Dateiname (Standard `app`). Pflicht bei einem Archiv. Muss nach dem Entpacken eine Datei unterhalb der Revision sein (kein Symlink nach außen)' }
+        args: { type: array, maxItems: 64, items: { type: string, maxLength: 512 }, description: 'Argumente des Programms als Liste (kein Shell, keine Ersetzung; kein NUL, kein Zeilenumbruch)' }
+        tls: { type: boolean, default: false, description: 'Das Programm antwortet auf `port` mit HTTPS (selbstsigniert genügt): die Zustandsprüfung spricht HTTPS ohne Zertifikatsprüfung. Betrifft nur die Prüfung' }
     ServiceRuntimeInfo:
       type: object
       required: [kind, version, eolStatus]
       properties:
-        kind: { type: string, enum: [static, php, php-legacy, node, container] }
+        kind: { type: string, enum: [static, php, php-legacy, node, binary, container] }
         version: { type: [string, 'null'] }
         eolDate: { type: [string, 'null'], format: date }
         eolStatus: { $ref: '#/components/schemas/EolStatus' }
@@ -18749,7 +18784,8 @@ components:
         - $ref: '#/components/schemas/StoreItemSourceSysext'
         - $ref: '#/components/schemas/StoreItemSourceTemplate'
         - $ref: '#/components/schemas/StoreItemSourceScript'
-      discriminator: { propertyName: type, mapping: { compose: '#/components/schemas/StoreItemSourceCompose', npm: '#/components/schemas/StoreItemSourceNpm', apt: '#/components/schemas/StoreItemSourceApt', sysext: '#/components/schemas/StoreItemSourceSysext', template: '#/components/schemas/StoreItemSourceTemplate', script: '#/components/schemas/StoreItemSourceScript' } }
+        - $ref: '#/components/schemas/StoreItemSourceBinary'
+      discriminator: { propertyName: type, mapping: { binary: '#/components/schemas/StoreItemSourceBinary', compose: '#/components/schemas/StoreItemSourceCompose', npm: '#/components/schemas/StoreItemSourceNpm', apt: '#/components/schemas/StoreItemSourceApt', sysext: '#/components/schemas/StoreItemSourceSysext', template: '#/components/schemas/StoreItemSourceTemplate', script: '#/components/schemas/StoreItemSourceScript' } }
     PackageSource: { type: string, enum: [npm, apt] }
     PackageStatus: { type: string, enum: [installing, active, disabled, failed, removing] }
     PackageFinding:
