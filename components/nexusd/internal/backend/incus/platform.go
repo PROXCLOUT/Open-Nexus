@@ -388,6 +388,11 @@ func (b *Backend) RouteSet(ctx context.Context, a ops.RouteSetArgs) (ops.Route, 
 		return route, err
 	}
 	b.autoCert(ctx, a.Host)
+	if a.IsPanel() { // direct mode: the panel hostname moves to its own listener (no-op without ACME names / behind the tunnel)
+		if err := b.applyTLS(ctx); err != nil {
+			return route, err
+		}
+	}
 	route.TLS = b.routeTLS(ctx)(a.Host)
 	return route, nil
 }
@@ -397,7 +402,10 @@ func (b *Backend) RouteDelete(ctx context.Context, a ops.RouteDeleteArgs) (ops.E
 	if _, err := b.edgeReady(ctx); err != nil {
 		return ops.Empty{}, err
 	}
-	return ops.Empty{}, b.caddy.Delete(ctx, a.Host)
+	if err := b.caddy.Delete(ctx, a.Host); err != nil {
+		return ops.Empty{}, err
+	}
+	return ops.Empty{}, b.applyTLS(ctx)
 }
 
 // RouteList lists the routes of the edge Caddy.

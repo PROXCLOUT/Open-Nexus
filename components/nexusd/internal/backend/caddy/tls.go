@@ -3,6 +3,7 @@ package caddy
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"sort"
 )
@@ -43,6 +44,17 @@ type TLSConfig struct {
 	Names        []TLSName
 	CellNets     []string // source networks the TLS listener refuses (the cells)
 	PublicListen bool     // open :443 (direct mode)
+	// PanelHosts are the hostnames of the control plane (route to p-panel). In direct mode they are served ONLY on the
+	// separate TLS listener :PanelPort, never on :443 and never in clear text on :80 (except the ACME HTTP-01 path).
+	PanelHosts []string
+}
+
+// PanelPort is the cell-side port of the control plane listener in direct mode; node.ports.set (role edge) forwards a
+// host port to it (installer: --panel-port, default 4200).
+const PanelPort = 4200
+
+func (c TLSConfig) panelListen() bool {
+	return c.PublicListen && len(c.PanelHosts) > 0 && len(c.Names) > 0
 }
 
 func (c TLSConfig) issuer(challenge, ca string) map[string]any {
@@ -120,6 +132,13 @@ func (c TLSConfig) tlsServer() map[string]any {
 			"terminal": true,
 		})
 	}
+	if len(c.PanelHosts) > 0 { // the panel is not served on :443 (it has its own port)
+		routes = append(routes, map[string]any{
+			"match":    []any{map[string]any{"host": c.PanelHosts}},
+			"handle":   []any{map[string]any{"handler": "static_response", "status_code": 404, "close": true}},
+			"terminal": true,
+		})
+	}
 	routes = append(routes, map[string]any{
 		"handle": []any{map[string]any{
 			"handler":   "reverse_proxy",
@@ -133,6 +152,85 @@ func (c TLSConfig) tlsServer() map[string]any {
 		"tls_connection_policies": []any{map[string]any{}},
 		"routes":                  routes,
 	}
+}
+
+// panelServer is the TLS listener of the control plane: same hop as tlsServer, but only for the panel hostnames.
+func (c TLSConfig) panelServer() map[string]any {
+	srv := c.tlsServer()
+	routes := []any{}
+	if len(c.CellNets) > 0 {
+		routes = append(routes, map[string]any{
+			"@id":      "nexus-panel-tls-deny-cells",
+			"match":    []any{map[string]any{"remote_ip": map[string]any{"ranges": c.CellNets}}},
+			"handle":   []any{map[string]any{"handler": "static_response", "status_code": 403, "close": true}},
+			"terminal": true,
+		})
+	}
+	routes = append(routes,
+		map[string]any{
+			"match":    []any{map[string]any{"not": []any{map[string]any{"host": c.PanelHosts}}}},
+			"handle":   []any{map[string]any{"handler": "static_response", "status_code": 404, "close": true}},
+			"terminal": true,
+		},
+		map[string]any{"handle": []any{map[string]any{
+			"handler":   "reverse_proxy",
+			"upstreams": []any{map[string]any{"dial": "127.0.0.1:80"}},
+			"headers":   map[string]any{"request": map[string]any{"set": map[string]any{"X-Forwarded-Proto": []string{"https"}}}},
+		}}},
+	)
+	srv["listen"] = []string{fmt.Sprintf(":%d", PanelPort)}
+	srv["routes"] = routes
+	return srv
+}
+
+const (
+	panelServerURL = "/config/apps/http/servers/nexus-panel-tls"
+	panelGuardID   = "nexus-panel-plain-guard"
+)
+
+// panelGuard refuses the panel hostnames on the plain server `nexus` for everything that does not come through one of the
+// TLS hops (loopback): a panel login in clear text on :80 must not exist. The ACME HTTP-01 path stays open.
+func (c TLSConfig) panelGuard() map[string]any {
+	return map[string]any{
+		"@id": panelGuardID,
+		"match": []any{map[string]any{
+			"host": c.PanelHosts,
+			"not": []any{
+				map[string]any{"remote_ip": map[string]any{"ranges": []string{"127.0.0.1/32"}}},
+				map[string]any{"path": []string{"/.well-known/acme-challenge/*"}},
+			},
+		}},
+		"handle":   []any{map[string]any{"handler": "static_response", "status_code": 404, "close": true}},
+		"terminal": true,
+	}
+}
+
+// ensurePanelGuard inserts (behind the cell network block) or removes the guard.
+func (c *Client) ensurePanelGuard(ctx context.Context, cfg TLSConfig) error {
+	id := "/id/" + panelGuardID
+	if !cfg.panelListen() {
+		if status, err := c.do(ctx, http.MethodDelete, id, nil, nil); err != nil && status != http.StatusNotFound && status != http.StatusBadRequest {
+			return err
+		}
+		return nil
+	}
+	status, err := c.do(ctx, http.MethodPatch, id, cfg.panelGuard(), nil)
+	if status != http.StatusNotFound {
+		return err
+	}
+	var routes []json.RawMessage
+	if _, err := c.do(ctx, http.MethodGet, routesPath, nil, &routes); err != nil {
+		return err
+	}
+	if len(routes) == 0 {
+		_, err = c.do(ctx, http.MethodPost, routesPath, cfg.panelGuard(), nil)
+		return err
+	}
+	_, err = c.do(ctx, http.MethodPut, routesPath+"/1", cfg.panelGuard(), nil) // index 0 is the cell network block
+	if err != nil && len(routes) == 1 {
+		_, err = c.do(ctx, http.MethodPost, routesPath, cfg.panelGuard(), nil)
+	}
+	return err
 }
 
 // SetTLS writes the tls app and the HTTPS listener. An empty wish (no names) removes both.
@@ -149,10 +247,22 @@ func (c *Client) SetTLS(ctx context.Context, cfg TLSConfig) error {
 		if status, err := c.do(ctx, http.MethodDelete, tlsServerURL, nil, nil); err != nil && status != http.StatusNotFound && status != http.StatusBadRequest {
 			return err
 		}
-		return nil
+		if status, err := c.do(ctx, http.MethodDelete, panelServerURL, nil, nil); err != nil && status != http.StatusNotFound && status != http.StatusBadRequest {
+			return err
+		}
+		return c.ensurePanelGuard(ctx, cfg)
 	}
-	_, err := c.do(ctx, http.MethodPost, tlsServerURL, cfg.tlsServer(), nil)
-	return err
+	if _, err := c.do(ctx, http.MethodPost, tlsServerURL, cfg.tlsServer(), nil); err != nil {
+		return err
+	}
+	if !cfg.panelListen() {
+		if status, err := c.do(ctx, http.MethodDelete, panelServerURL, nil, nil); err != nil && status != http.StatusNotFound && status != http.StatusBadRequest {
+			return err
+		}
+	} else if _, err := c.do(ctx, http.MethodPost, panelServerURL, cfg.panelServer(), nil); err != nil {
+		return err
+	}
+	return c.ensurePanelGuard(ctx, cfg)
 }
 
 // GetTLS returns the tls app as Caddy holds it (for tests and status checks).

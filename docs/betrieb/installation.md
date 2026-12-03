@@ -34,7 +34,9 @@ curl -fsSL <url>/install.sh | sudo bash -s -- --domain example.com --email admin
 |---|---|
 | `--domain <domain>` | **Pflicht.** Basis-Domain. Das Panel läuft unter `panel.<domain>`. |
 | `--email <adresse>` | **Pflicht bei der Erstinstallation.** Erster Betreiber; das Einmalpasswort wird am Ende angezeigt. |
-| `--ingress tunnel\|direct` | `tunnel` (Standard): Cloudflare Tunnel, kein Port 80/443 offen. `direct`: öffentliche IP, der Installer öffnet 80/443 im Host. |
+| `--ingress tunnel\|direct` | `tunnel` (Standard): Cloudflare Tunnel, kein Port 80/443 offen. `direct`: öffentliche IP, **voll automatisch** (siehe [Direktbetrieb](#direktbetrieb-öffentliche-ip)). |
+| `--panel-port <port>` | Nur `direct`. Das Panel läuft **nur** auf `https://panel.<domain>:<port>` (Standard **4200**), nicht auf 443. 80/443 bleiben für Kundenseiten. |
+| `--acme-staging` | Nur `direct`. Let's-Encrypt-**Staging**-CA (zum Testen; der Browser vertraut dem Zertifikat nicht). Standard: Produktion. |
 | `--tunnel-token-file <datei>` | Datei mit dem Cloudflare-Tunnel-Token. **Nie als Argument** (Prozessliste, Shell-Verlauf); `--tunnel-token`/`--token` weist der Installer ab. Ohne Datei bleibt `cloudflared` inaktiv, bis das Token im Panel eingetragen ist. |
 | `--approval-listen <h:p>` `--approval-origin <https-url>` | Freigabeseite von nexusd (zweite Signatur, [ADR-0017](../decisions/adr-0017-pruefpunkt-1-entscheidungen.md)); beide zusammen. Siehe [hetzner.md](hetzner.md), Abschnitt 5 und 7. |
 | `--version <X.Y.Z>` | Bestimmte Version statt „latest“. |
@@ -66,6 +68,26 @@ Der Installer ruft damit `ingress.tunnel.set` (Ursprung `http://127.0.0.1:18080`
 7. **Wartet** auf `http://127.0.0.1:8081/api/v1/health` in `p-panel`, zeigt `opennexus-status`, die Panel-Adresse und die Erstanmeldung.
 
 Idempotent: ein zweiter Lauf ändert nichts, was schon stimmt, und aktualisiert, was neuer ist. Ein vorhandenes `panel.env` (und damit `APP_SECRET`) wird nie überschrieben.
+
+## Direktbetrieb (öffentliche IP)
+
+```bash
+sudo bash install.sh --domain example.com --email admin@example.com --ingress direct --yes
+```
+
+Danach ist **kein weiterer Schritt** nötig außer dem DNS-Eintrag:
+
+1. **DNS:** A-Eintrag `panel.example.com` → öffentliche IPv4 des Servers (für Kundendomains je Domain ebenso).
+2. **Anbieter-Firewall** (z. B. Hetzner): TCP **80**, **443** und **4200** (bzw. `--panel-port`) offen; für Kundendienste zusätzlich deren Ports. Die Host-Firewall braucht keine Regel: nexusd leitet die Ports per DNAT an `p-edge` (`node.ports.set`), diese Pakete erreichen den Eingang des Hosts nie.
+3. **Panel:** `https://panel.example.com:4200`. Das Zertifikat bestellt `p-edge` selbst bei Let's Encrypt (HTTP-01 auf Port 80, ACME-Konto mit `--email`), sobald der DNS-Eintrag stimmt; bis dahin wiederholt Caddy den Versuch. Zustand: `edge.cert.status {host:"panel.example.com"}`.
+
+Was der Installer dafür tut: `edge.acme.set` (E-Mail, Produktion oder Staging) vor `route.set panel.<domain>` (die Route bestellt bei vorhandenem Konto das Zertifikat, `edgetls.go` `autoCert`), `node.ports.set` für tcp 80, tcp+udp 443 und tcp `<panel-port>` → `p-edge` (die vorhandene Liste aus `ports.json` wird gelesen und nur die `edge`-Einträge ersetzt; Wiederholung ist unschädlich), und er speichert den Direktbetrieb samt Panel-Port in den Einstellungen der Control Plane, damit spätere Port-Änderungen (Mail, DNS, SSH) die Weiterleitungen nicht löschen.
+
+**Das Panel läuft nur auf dem eigenen Port:** auf 443 und im Klartext auf 80 weist die Edge `panel.<domain>` mit 404 ab (nur `/.well-known/acme-challenge/` bleibt offen). WebAuthn: Herkunft `https://panel.<domain>:<port>`, RP-ID bleibt `panel.<domain>`; `nexusd --login-origin` und `NEXUS_ORIGIN` tragen den Port. Wer den Port später ändert, muss `--login-origin` (host-setup.sh) und `NEXUS_ORIGIN`/`DEFAULT_URI` in `panel.env` anpassen (vorhandene Passkeys gelten für den Hostnamen weiter).
+
+**Kundendienste (Minecraft u. ä.):** `port.set` (Kundenbereich Standard 20000–29999, ein Betreiber darf jede Nummer ab 1024, z. B. 25565) leitet per DNAT an die Zelle, wie oben. Dafür muss nur der Port in der Anbieter-Firewall offen sein, am Host (`host-setup.sh`) ist nichts zu ändern. Der Dienst muss auf `0.0.0.0` lauschen.
+
+**Nicht automatisch:** ein zweiter Lauf des Installers mit schon installiertem Panel führt nur das Update aus (die Weiterleitungen und das Konto bleiben gespeichert). Auf echter Hardware ist dieser Ablauf **noch ungetestet** (Mock-Tests der Edge-Konfiguration und der Skripte).
 
 ## Autostart: was nach einem Neustart von selbst kommt
 

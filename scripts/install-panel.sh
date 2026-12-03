@@ -37,6 +37,9 @@ UPDATE_PUBKEY=""          # oeffentlicher Schluessel des Feeds (PEM-Datei)
 MAIL_DSN="null://null"
 MAIL_FROM=""
 PUBLIC_IPV4=""
+PANEL_PORT=""             # nur direct: oeffentlicher Port des Panels (Standard 4200); das Panel ist NICHT auf 80/443 erreichbar
+ACME_EMAIL=""             # nur direct: Konto fuer Let's Encrypt (edge.acme.set)
+ACME_STAGING=0            # nur direct: Staging-CA (Test, Zertifikat nicht vertraut)
 PUBLIC_IPV6=""
 EDGE_HOSTNAME=""
 OPERATOR_EMAIL=""
@@ -74,6 +77,9 @@ Optionen (install):
                           (smtp-Ziele muessen bei host-setup.sh mit --panel-egress erlaubt sein)
   --public-ipv4 <ip> | --public-ipv6 <ip> | --edge-hostname <name>   Ziel fuer A-/AAAA-/CNAME-Eintraege eigener Domains
   --operator-email <e-mail> --operator-name <name>   erster Betreiber (Pflicht bei der ersten Installation)
+  --panel-port <port>     nur direct: das Panel laeuft NUR auf https://<panel-host>:<port> (Standard 4200; 80/443 bleiben fuer
+                          Kundenseiten). Leitet <port> an p-edge weiter und setzt die Herkunft auf https://<panel-host>:<port>.
+  --acme-email <e-mail>   nur direct: ACME-Konto fuer Let's Encrypt (Standard: --operator-email); --acme-staging: Staging-CA
   --ingress <art>         auto (Standard) | tunnel | direct | none: wie panel.<domain> die Edge erreicht (nur Hinweise
                           am Ende; die Route in p-edge wird immer gesetzt, ausser bei none)
   -h, --help
@@ -100,6 +106,9 @@ while [ $# -gt 0 ]; do
     --operator-email) OPERATOR_EMAIL="${2:?}"; shift ;;
     --operator-name) OPERATOR_NAME="${2:?}"; shift ;;
     --ingress) INGRESS="${2:?}"; shift ;;
+    --panel-port) PANEL_PORT="${2:?--panel-port braucht eine Portnummer}"; shift ;;
+    --acme-email) ACME_EMAIL="${2:?}"; shift ;;
+    --acme-staging) ACME_STAGING=1 ;;
     -h|--help) usage; exit 0 ;;
     *) echo "Unbekannte Option: $1" >&2; usage >&2; exit 2 ;;
   esac
@@ -175,6 +184,10 @@ for t in jq openssl curl sha256sum tar; do have "$t" || die "$t fehlt (apt-get i
 [ -n "$PANEL_HOST" ] || PANEL_HOST="panel.$DOMAIN"
 [[ "$PANEL_HOST" =~ ^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$ ]] || die "--panel-host: ungueltiger Hostname"
 case "$INGRESS" in auto|tunnel|direct|none) ;; *) die "--ingress: auto | tunnel | direct | none" ;; esac
+if [ "$INGRESS" = direct ] && [ -z "$PANEL_PORT" ]; then PANEL_PORT=4200; fi
+[ -z "$PANEL_PORT" ] || { [ "$INGRESS" = direct ] && [[ "$PANEL_PORT" =~ ^[0-9]{4,5}$ ]] && [ "$PANEL_PORT" -ge 1024 ] && [ "$PANEL_PORT" -le 65535 ] && ! [[ "$PANEL_PORT" =~ ^(77[0-9][0-9]|18[0-9][0-9][0-9]|20241|5173)$ ]]; } || die "--panel-port: nur mit --ingress direct, 1024-65535 (ohne 7700-7799, 18000-18999, 20241, 5173)"
+[ -z "$ACME_EMAIL" ] || [[ "$ACME_EMAIL" =~ ^[^@[:space:]\"]+@[^@[:space:]\"]+$ ]] || die "--acme-email: ungueltige Adresse"
+PANEL_ORIGIN="https://$PANEL_HOST${PANEL_PORT:+:$PANEL_PORT}"
 [ -f "$RELEASE" ] && [ -f "${RELEASE%.tar.gz}.entry.json" ] && [ -f "${RELEASE%.tar.gz}.entry.json.sig" ] || die "Release, .entry.json und .entry.json.sig muessen nebeneinander liegen: $RELEASE"
 [ -f "$PUBKEY" ] || die "Schluesseldatei fehlt: $PUBKEY"
 grep -q 'BEGIN PUBLIC KEY' "$PUBKEY" || die "$PUBKEY ist kein oeffentlicher PEM-Schluessel"
@@ -204,7 +217,7 @@ if [ "$DRY_RUN" = 0 ]; then
   UNIT=/etc/systemd/system/nexusd.service
   if [ -r "$UNIT" ]; then
     LOGIN_ORIGIN_UNIT="$(sed -n 's/.*--login-origin \([^ \\]*\).*/\1/p' "$UNIT" | head -1)"
-    [ -z "$LOGIN_ORIGIN_UNIT" ] || [ "$LOGIN_ORIGIN_UNIT" = "https://$PANEL_HOST" ] || die "nexusd wurde mit --login-origin $LOGIN_ORIGIN_UNIT eingerichtet, das Panel soll aber unter https://$PANEL_HOST laufen. host-setup.sh mit --login-origin https://$PANEL_HOST erneut ausfuehren (ADR-0017: Freigabe-Passkeys duerfen nicht dieselbe Herkunft haben)."
+    [ -z "$LOGIN_ORIGIN_UNIT" ] || [ "$LOGIN_ORIGIN_UNIT" = "$PANEL_ORIGIN" ] || die "nexusd wurde mit --login-origin $LOGIN_ORIGIN_UNIT eingerichtet, das Panel soll aber unter $PANEL_ORIGIN laufen. host-setup.sh mit --login-origin $PANEL_ORIGIN erneut ausfuehren (ADR-0017: Freigabe-Passkeys duerfen nicht dieselbe Herkunft haben)."
     [ -n "$APPROVAL_ORIGIN" ] || APPROVAL_ORIGIN="$(sed -n 's/.*--approval-origin \([^ \\]*\).*/\1/p' "$UNIT" | head -1)"
   fi
   # der oeffentliche Schluessel, dem nexusd vertraut, ist der dieser Control Plane
@@ -293,8 +306,8 @@ else
     envline NEXUSD_URL "unix:///run/nexusd/nexusd.sock"
     envline NEXUSD_KEY "$CP_DIR/nexusd-client.key"
     envline NEXUS_AUDIT_KEY "$CP_DIR/audit.key"
-    envline DEFAULT_URI "https://$PANEL_HOST"
-    envline NEXUS_ORIGIN "https://$PANEL_HOST"
+    envline DEFAULT_URI "$PANEL_ORIGIN"
+    envline NEXUS_ORIGIN "$PANEL_ORIGIN"
     envline NEXUS_RP_ID "$PANEL_HOST"
     envline NEXUS_BASE_DOMAIN "$DOMAIN"
     [ -z "$APPROVAL_ORIGIN" ] || envline NEXUSD_APPROVAL_URL "$APPROVAL_ORIGIN"
@@ -391,9 +404,37 @@ step "Route $PANEL_HOST -> $CELL (Edge)"
 if [ "$INGRESS" = none ]; then
   note "--ingress none: keine Route"
 else
+  if [ "$INGRESS" = direct ]; then
+    # Direkt (oeffentliche IP): erst das ACME-Konto, dann die Route: route.set bestellt bei vorhandenem Konto selbst das
+    # Zertifikat (HTTP-01 auf Port 80; edgetls.go autoCert). Die Edge bedient panel.<domain> nur auf dem eigenen Port
+    # (Server nexus-panel-tls) und weist es auf :443 und im Klartext auf :80 ab.
+    [ -n "$ACME_EMAIL" ] || ACME_EMAIL="$OPERATOR_EMAIL"
+    if [ -z "$ACME_EMAIL" ]; then
+      note "WARNUNG: keine --acme-email/--operator-email: kein ACME-Konto, kein Zertifikat (spaeter edge.acme.set)"
+    else
+      acme_args="$(jq -cn --arg e "$ACME_EMAIL" --argjson s "$([ "$ACME_STAGING" = 1 ] && echo true || echo false)" '{email: $e, staging: $s, dns01: {provider: null}, renewBeforeDays: 30}')"
+      printf '    + nexusd edge.acme.set %s\n' "$acme_args"
+      [ "$DRY_RUN" = 1 ] || nexusd_call edge.acme.set "$acme_args" >/dev/null || die "edge.acme.set fehlgeschlagen"
+    fi
+  fi
   route_args="$(jq -cn --arg h "$PANEL_HOST" '{host: $h, cell: "p-panel", service: "panel", port: 80}')"
   printf '    + nexusd route.set %s\n' "$route_args"
   [ "$DRY_RUN" = 1 ] || nexusd_call route.set "$route_args" >/dev/null || die "route.set fehlgeschlagen"
+  if [ "$INGRESS" = direct ]; then
+    # node.ports.set ersetzt die GANZE Liste: vorhandene Weiterleitungen (Mail, DNS, SSH, db) aus ports.json lesen und
+    # nur die Edge-Eintraege ersetzen (idempotent). Die Control Plane baut dieselbe Liste aus ihrem Zustand (PortForwards).
+    PORTS_JSON=/var/lib/opennexus/nexusd/ports.json
+    cur='[]'; [ -r "$PORTS_JSON" ] && cur="$(jq -c '.forwards // []' "$PORTS_JSON")"
+    ports_args="$(jq -cn --argjson cur "$cur" --argjson pp "$PANEL_PORT" '{forwards: ([$cur[] | select((.role == "edge") | not)] + [
+        {role: "edge", proto: "tcp", hostPort: 80, cellPort: 80}, {role: "edge", proto: "tcp", hostPort: 443, cellPort: 443},
+        {role: "edge", proto: "udp", hostPort: 443, cellPort: 443}, {role: "edge", proto: "tcp", hostPort: $pp, cellPort: 4200}])}')"
+    printf '    + nexusd node.ports.set %s   # bestehende Weiterleitungen bleiben (aus %s)\n' "$ports_args" "$PORTS_JSON"
+    [ "$DRY_RUN" = 1 ] || nexusd_call node.ports.set "$ports_args" >/dev/null || die "node.ports.set fehlgeschlagen"
+    # Zustand der Control Plane: sonst baut sie die Liste bei der naechsten Aenderung (Mail, DNS, SSH) ohne die Edge-Eintraege
+    ing_json="$(jq -cn --argjson pp "$PANEL_PORT" '{mode: "direct", configured: true, panelPort: $pp}')"
+    printf '    + [%s] system_settings hosting.ingress = %s (nur falls noch nicht gesetzt)\n' "$CELL" "$ing_json"
+    [ "$DRY_RUN" = 1 ] || cexec nexus-console dbal:run-sql "INSERT INTO system_settings (name, value) VALUES ('hosting.ingress', '$ing_json') ON CONFLICT (name) DO NOTHING" >/dev/null || die "Ingress-Einstellung konnte nicht gespeichert werden"
+  fi
 fi
 
 # --------------------------------------------------------------------------
@@ -412,7 +453,9 @@ else
   note "Control Plane antwortet in der Zelle"
   cexec nexus-console dbal:run-sql --force-fetch "SELECT 1" >/dev/null || die "die Datenbank antwortet nicht"
   note "Datenbank antwortet"
-  if [ "$INGRESS" != none ]; then
+  if [ "$INGRESS" = direct ]; then
+    note "Direktbetrieb: das Panel ist nur per HTTPS auf Port $PANEL_PORT erreichbar (die Edge weist es auf 80/443 ab): Pruefung von aussen nach dem DNS-Eintrag"
+  elif [ "$INGRESS" != none ]; then
     if [ "$(curl -fsS --max-time 5 -H "Host: $PANEL_HOST" "http://$edge_ip/api/v1/health" 2>/dev/null || true)" = '{"ok":true}' ]; then
       note "ueber die Edge ($edge_ip) erreichbar"
     else
@@ -430,7 +473,7 @@ esac
 cat <<EOF
 
 ==========================================================================
-Control Plane $REL_VERSION laeuft in $CELL.   https://$PANEL_HOST
+Control Plane $REL_VERSION laeuft in $CELL.   $PANEL_ORIGIN
 ==========================================================================
 EOF
 if [ -n "$OPERATOR_PASSWORD" ]; then
@@ -443,7 +486,7 @@ EOF
 fi
 cat <<EOF
 Naechste Schritte
-  1. Erreichbarkeit von https://$PANEL_HOST
+  1. Erreichbarkeit von $PANEL_ORIGIN
 EOF
 case "$INGRESS" in
   tunnel) cat <<EOF
@@ -453,9 +496,10 @@ case "$INGRESS" in
 EOF
   ;;
   direct) cat <<EOF
-     Direkt: DNS-A-Eintrag $PANEL_HOST -> oeffentliche IP dieses Servers; Hetzner-Firewall und host-setup.sh --allow-tcp 80
-     --allow-tcp 443; Ports an p-edge weiterleiten (node.ports.set) und das Zertifikat (Let's Encrypt, HTTP-01 in p-edge)
-     ueber das Panel ausstellen. Bis dahin ist das Panel nur ueber http://$edge_ip mit Host-Header erreichbar.
+     Direkt: nichts weiter zu tun, sobald der DNS-A-Eintrag $PANEL_HOST -> oeffentliche IP dieses Servers steht. Die Edge holt
+     das Let's Encrypt-Zertifikat selbst (HTTP-01 auf Port 80, ACME-Konto: ${ACME_EMAIL:-keines}$([ "$ACME_STAGING" = 1 ] && echo ", STAGING-CA: Zertifikat nicht vertraut")).
+     Zustand: nexusd-Op edge.cert.status {host:"$PANEL_HOST"}. Beim Anbieter (z. B. Hetzner-Firewall) muessen TCP 80, 443
+     und $PANEL_PORT offen sein. Das Panel laeuft NUR auf $PANEL_ORIGIN (nicht auf 443).
 EOF
   ;;
 esac
