@@ -12,7 +12,7 @@ use Doctrine\Migrations\AbstractMigration;
  * `billing_customers` remembers whether the last sync of the profile to the provider worked (shown in the billing status).
  * Only nullable columns are added, so the migration is safe on SQLite (dev) and PostgreSQL.
  */
-final class Version20261202000100 extends AbstractMigration
+final class Version20261231000100 extends AbstractMigration
 {
     private const CUSTOMER_COLUMNS = ['company_name' => 160, 'address_line1' => 160, 'address_line2' => 160, 'postal_code' => 20, 'city' => 100, 'region' => 100, 'country' => 2, 'vat_id' => 32, 'billing_email' => 255];
 

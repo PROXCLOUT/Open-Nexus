@@ -141,6 +141,25 @@ final class StackInstallTest extends ApiTestCase
         self::assertStringNotContainsString('pw-1', json_encode($this->api('GET', '/services/'.$services['kiwi']->getId(), $this->owner)));
     }
 
+    public function testAnAddressOfTheStackGoesToTheStackWebsite(): void
+    {
+        // real host (KIWI): the address of the stack itself answered with the "website is ready" page, because the
+        // stack has no web server; its install script runs in the website cell
+        $this->template();
+        $this->install();
+        $services = $this->services();
+        $domain = new \App\Entity\Domain($services['kiwi']->getEnvironment(), 'kiwi-stack.example.test', $services['kiwi'], true);
+        $this->em->persist($domain);
+        $this->em->flush();
+        self::getContainer()->get(\App\Domain\DomainRouter::class)->sync($domain);
+
+        $route = $this->nexusd->routes['kiwi-stack.example.test'] ?? null;
+        self::assertNotNull($route);
+        self::assertSame($services['kiwi-web']->getWorkload(), $route['service']);
+        self::assertSame(80, $route['port']);
+        self::assertArrayNotHasKey('page', $route, 'forwarded to the website, not the empty-site page');
+    }
+
     public function testAFailedInstallRemovesTheCreatedServicesAgain(): void
     {
         $this->template(install: "echo boom >&2\nexit 1\n");

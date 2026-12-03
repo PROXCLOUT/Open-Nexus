@@ -91,6 +91,13 @@ func TestWebsiteCaddyfile(t *testing.T) {
 	if strings.Contains(static, "php_fastcgi") || !strings.Contains(php, "php_fastcgi unix//run/php/opennexus.sock") {
 		t.Error("php handler only for php")
 	}
+	// real host (KIWI): `/core/dashboard/` showed the empty-site page instead of the app; the front controller counts as an index
+	if !strings.Contains(php, "try_files {path}index.html {path}index.htm {path}index.php /index.php\n") {
+		t.Error("php: a front controller must suppress the empty-site page")
+	}
+	if strings.Contains(static, "/index.php\n") {
+		t.Error("static: no front-controller fallback")
+	}
 	// the fallback may only match when no index exists: it is guarded by `not file`
 	if strings.Index(static, "not file") > strings.Index(static, "handle @noindex") {
 		t.Error("matcher must come before its handler")

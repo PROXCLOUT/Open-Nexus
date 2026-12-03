@@ -38,6 +38,7 @@ final readonly class DomainRouter
         if ($service === null || !$domain->isVerified()) {
             return ['action' => 'none'];
         }
+        $service = $this->routeTarget($service);
         if ($service->isDatabase() || $service->getCurrentDeploymentId() === null) {
             return ['action' => 'skip'];
         }
@@ -82,11 +83,36 @@ final readonly class DomainRouter
         $this->em->flush();
     }
 
-    /** After a deployment: route every verified domain of the service. */
+    /**
+     * After a deployment: route every verified domain of the service. A stack website also routes the domains of its stack
+     * (they point to it, see routeTarget), so maintenance and web settings reach them too.
+     */
     public function syncService(Service $service, Job $job): void
     {
-        foreach ($this->em->getRepository(Domain::class)->findBy(['service' => $service]) as $domain) {
-            $this->sync($domain, $job);
+        $services = [$service];
+        if ($service->getStackParentId() !== null && ($parent = $this->em->find(Service::class, $service->getStackParentId())) !== null
+            && $this->routeTarget($parent) === $service) {
+            $services[] = $parent;
         }
+        foreach ($services as $owner) {
+            foreach ($this->em->getRepository(Domain::class)->findBy(['service' => $owner]) as $domain) {
+                $this->sync($domain, $job);
+            }
+        }
+    }
+
+    /**
+     * The service a domain is forwarded to. A store stack (e.g. an app plus database plus website) has no web server of its
+     * own: its install script runs in the website cell, so the stack's domains go to the stack website.
+     */
+    private function routeTarget(Service $service): Service
+    {
+        $websiteId = $service->getSpec()['stack']['websiteId'] ?? null;
+        if (!is_string($websiteId) || $service->routePort() !== null) {
+            return $service;
+        }
+        $website = $this->em->find(Service::class, $websiteId);
+
+        return $website instanceof Service && $website->getStackParentId() === $service->getId() ? $website : $service;
     }
 }

@@ -57,7 +57,8 @@ const PagesDir = "/usr/share/opennexus/default-pages"
 
 // WebsiteCaddyfile is the Caddyfile of a website cell (static or PHP): the document root is served as before; only
 // when a directory request (`/`, `/sub/`) has no index.html, index.htm or index.php does the empty-site page appear.
-// Existing files, existing indexes and PHP scripts are never overridden. Language by Accept-Language (default de).
+// Existing files, existing indexes and PHP scripts are never overridden; in a PHP site with a front controller
+// (/index.php) the page never appears. Language by Accept-Language (default de).
 //
 // UNTESTED on a real host: only the generated text is covered by unit tests.
 func WebsiteCaddyfile(docroot string, php bool) string {
@@ -68,7 +69,13 @@ func WebsiteCaddyfile(docroot string, php bool) string {
 	// liveness of the web server itself (stack websites are checked here before their application is installed)
 	sb.WriteString("\thandle /.well-known/opennexus-live {\n\t\trespond \"ok\" 200\n\t}\n")
 	sb.WriteString("\t@hidden path /.env* /.ht*\n\thandle @hidden {\n\t\trespond 404\n\t}\n")
-	sb.WriteString("\t@noindex {\n\t\tpath */\n\t\tnot file {\n\t\t\ttry_files {path}index.html {path}index.htm {path}index.php\n\t\t}\n\t}\n")
+	// PHP: a front controller (/index.php) answers every path it is asked for, `/core/dashboard/` included (Symfony, KIWI),
+	// so the empty-site page only appears when the document root has no index.php at all
+	tries := "{path}index.html {path}index.htm {path}index.php"
+	if php {
+		tries += " /index.php"
+	}
+	fmt.Fprintf(&sb, "\t@noindex {\n\t\tpath */\n\t\tnot file {\n\t\t\ttry_files %s\n\t\t}\n\t}\n", tries)
 	fmt.Fprintf(&sb, "\thandle @noindex {\n\t\troot * %s\n\t\trewrite * /empty-site.{nx_lang}.html\n", PagesDir)
 	sb.WriteString("\t\theader X-Robots-Tag \"noindex, nofollow\"\n\t\theader Cache-Control \"no-store\"\n\t\ttemplates\n\t\tfile_server\n\t}\n")
 	sb.WriteString("\thandle {\n")
