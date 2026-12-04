@@ -7,6 +7,10 @@ Versionierung geplant nach [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+### Panel-Update: install.sh läuft über bash (2026-12-04)
+
+- Erstes echtes Update aus dem Panel (0.1.19 → 0.1.20) scheiterte mit `fork/exec /run/opennexus-update/install.sh`: Debian hängt `/run` mit `noexec` ein. `nexusd update-run` startet die geprüfte Kopie jetzt als `/bin/bash <datei> …`. Test: `TestInstallerScriptRunsWithoutExecuteBit`.
+
 ### Store-Stacks: das Programm bekommt eine eigene Adresse (2026-12-04)
 
 - Realer Host: das Lodestone-Dashboard zeigte immer wieder das Setup, weil der Core keine Adresse und damit keine Route am Edge hatte; nur die Stack-Website bekam eine automatische Adresse. Neu: `StackInstaller` vergibt auch dem Programm mit eigenem Port (z. B. Core-API) eine automatische Adresse (Plan-Schritt `plan.stack_program_address`), und `nexus:reconcile` repariert bestehende Installationen (`TemporaryAddresses::backfillStackPrograms`, nur Programme ohne jede Domain). Tests: `BinaryStackTest`.

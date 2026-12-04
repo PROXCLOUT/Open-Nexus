@@ -65,6 +65,11 @@ func (Exec) start(ctx context.Context, bin string, args []string, stdin []byte, 
 	}
 	defer cancel()
 	cmd := exec.CommandContext(ctx, bin, args...)
+	if IsInstallerScript(bin) {
+		// /run is mounted noexec on Debian: exec of /run/opennexus-update/install.sh fails with "permission denied" (found on the
+		// first real panel update, 0.1.19 -> 0.1.20). bash reads the verified copy as its script instead; bin stays $0.
+		cmd = exec.CommandContext(ctx, Bash, append([]string{bin}, args...)...)
+	}
 	cmd.Env = append([]string{"PATH=/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL=C"}, env...)
 	if stdin != nil {
 		cmd.Stdin = bytes.NewReader(stdin)

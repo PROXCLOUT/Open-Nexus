@@ -128,3 +128,28 @@ func TestInstallerScriptRunsWithExactArgv(t *testing.T) {
 		t.Errorf("exit code: %v", err)
 	}
 }
+
+// The first real panel update failed with "fork/exec /run/opennexus-update/install.sh: permission denied": Debian mounts /run
+// noexec. The verified copy must therefore run through bash and must not need the execute bit.
+func TestInstallerScriptRunsWithoutExecuteBit(t *testing.T) {
+	withRoot(t)
+	if err := os.MkdirAll(RunRoot, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	marker := filepath.Join(t.TempDir(), "ran")
+	script := "#!/usr/bin/env bash\nprintf '%s|' \"$0\" \"$@\" >" + marker + "\n"
+	if err := os.WriteFile(RunRoot+"/install.sh", []byte(script), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	args := []string{"--domain", "example.com", "--ingress", "tunnel", "--version", "1.3.0", "--yes", "--lang", "en"}
+	if _, err := (Exec{}).Run(context.Background(), RunRoot+"/install.sh", args, nil); err != nil {
+		t.Fatalf("install.sh without execute bit: %v", err)
+	}
+	got, err := os.ReadFile(marker)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := RunRoot + "/install.sh|" + strings.Join(args, "|") + "|"; string(got) != want {
+		t.Fatalf("got %q, want %q", got, want)
+	}
+}

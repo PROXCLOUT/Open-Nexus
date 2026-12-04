@@ -37,6 +37,9 @@ var RunRoot = installer.RunRoot
 // StatusRoot is where update-run writes its result (root-only directory); a variable only for tests.
 var StatusRoot = installer.StatusRoot
 
+// Bash runs install.sh: the script is read, not executed as a file (RunRoot lies on /run, which Debian mounts noexec).
+const Bash = "/bin/bash"
+
 var (
 	rePortNum = regexp.MustCompile(`^[0-9]{4,5}$`)
 )
