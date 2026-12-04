@@ -32,6 +32,11 @@ var terminalLiteralException = filepath.Join("internal", "backend", "incus", "te
 // root login shell ON THE HOST, on a PTY, with a fixed argument vector and environment. TestHostShellIsNarrow pins it.
 var hostShellException = filepath.Join("internal", "hostshell", "pty_linux.go")
 
+// installerShellException is the FOURTH reviewed exception (installer mode, contract "Systemupdate im Installer-Modus"): the one
+// file that names the interpreter of the verified install.sh. Debian mounts /run noexec, so the root-only copy in RunRoot is run as
+// `/bin/bash <RunRoot>/install.sh <checked args>`; run.go does that only for IsInstallerScript. TestInstallerShellIsNarrow pins it.
+var installerShellException = filepath.Join("internal", "hostexec", "installer.go")
+
 func isException(path string) bool { return strings.HasSuffix(path, execException) }
 
 func isHostShell(path string) bool { return strings.HasSuffix(path, hostShellException) }
@@ -84,6 +89,9 @@ func TestNoShellAnywhere(t *testing.T) {
 							continue
 						}
 						if bad == "/bin/bash" && strings.HasSuffix(path, terminalLiteralException) && s == "/bin/bash" {
+							continue
+						}
+						if bad == "/bin/bash" && strings.HasSuffix(path, installerShellException) && s == "/bin/bash" {
 							continue
 						}
 						if bad == "/bin/bash" && isHostShell(path) && s == "/bin/bash" {
@@ -345,5 +353,32 @@ func TestHostShellIsNarrow(t *testing.T) {
 	})
 	if err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestInstallerShellIsNarrow(t *testing.T) {
+	read := func(p string) string {
+		b, err := os.ReadFile(filepath.Join("..", "..", p))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	inst := read(installerShellException)
+	if strings.Count(inst, `"/bin/bash"`) != 1 || !strings.Contains(inst, `const Bash = "/bin/bash"`) {
+		t.Fatal("installer.go: exactly one mention of the interpreter, as const Bash")
+	}
+	run := read(execException)
+	if strings.Count(run, "Bash") != 1 {
+		t.Fatal("run.go: Bash is used exactly once")
+	}
+	if !strings.Contains(run, "if IsInstallerScript(bin) {\n\t\t// /run is mounted noexec") ||
+		!strings.Contains(run, "name, argv = Bash, append([]string{bin}, args...)") {
+		t.Error("run.go: bash runs only the checked installer script (bin), never a command string")
+	}
+	for _, f := range []string{"internal/hostexec/hostexec.go", "internal/hostexec/restic.go", "internal/hostexec/verify.go"} {
+		if strings.Contains(read(f), "Bash") {
+			t.Errorf("%s must not use Bash", f)
+		}
 	}
 }
