@@ -93,6 +93,7 @@ Grenzen und was sie heute trägt:
 ### 1.4 Abhängigkeiten von Anbietern und menschlichen Abläufen
 
 - **Cloudflare:** Paketquelle (root-gleich über apt, B-13), Tunnel-Token und Konto (wer das Konto hat, bestimmt, welchen lokalen Dienst der Tunnel veröffentlicht, B-12). TLS endet bei Cloudflare: Cloudflare sieht allen Kundenverkehr im Klartext. Das ist eine Geschäftsentscheidung, kein Fehler, muss aber den Kunden gesagt werden.
+- **Zabbly-Paketquelle (Incus, ADR-0028, nur opt-in):** root-gleich über apt wie Cloudflare (B-13). Pflicht: Schlüssel-Fingerabdruck `4EFC 5906 96CB 15B8 7C73 A3AD 82CC 8797 C838 DCFD` vom Menschen außerhalb des Kanals bestätigt, `Package: *` aus Zabbly Priorität -1, nur die benötigten Pakete in exakter Version mit 1001, Debians `incus*` auf -1, kein `incus-ui-canonical`, keine automatischen Upgrades. Mitgelieferte `skopeo`/`umoci` parsen Mandanten-Images als root (festzuhalten). Siehe Risikoliste R-33.
 - **`images.linuxcontainers.org`:** Basis-Image aller Zellen, nur TLS + Prüfsumme des Index, „Vertrauen beim ersten Mal“ (B-15).
 - **Debian-Spiegel:** `apt` in Zellen zur Laufzeit (signiert), Verfügbarkeit bestimmt Deploy-Erfolg.
 - **Mensch:** Genehmiger-Registrierung auf der Konsole (öffentlicher Schlüssel kommt aus der Datenbank der Control Plane — wer prüft, dass er echt ist?), Prüfung des Cloudflare-Fingerabdrucks, Verzicht auf `--dev-redeploy`, Setzen von `APP_SECRET`, Reaktion auf `audit.chain_broken`.

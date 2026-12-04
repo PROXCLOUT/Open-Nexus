@@ -1,0 +1,214 @@
+# ADR-0028: Container-Workloads (OCI-Images als Dienste) und Terminal in den Container
+
+| | |
+|---|---|
+| Status | **vorgeschlagen** (Entwurf, nicht umgesetzt; Sicherheitsprüfung Prüfpunkt A eingearbeitet, siehe unten) |
+| Datum | 2026-12-04 (überarbeitet nach Prüfpunkt A) |
+| Konfidenz | `[Wahrscheinlich]` für die Richtung, `[Geraten]` für Firewall-Zuordnung, Backup-Pfad und das Verhalten von Incus 7.0 LTS (alles Phase 0) |
+| Baut auf | [ADR-0002](adr-0002-cell-per-project.md) (Zelle pro Projekt), [ADR-0003](adr-0003-agent-not-ssh.md) (kein Shell-Zugriff von nexusd), [ADR-0015](adr-0015-extension-library.md) (Lieferkette, Compose nur in Zellen), [ADR-0017](adr-0017-pruefpunkt-1-entscheidungen.md) (Snapshot vor Datenvernichtung), [ADR-0018](adr-0018-store-editor-install-scripts.md) (Store-Vorlagen), [ADR-0021](adr-0021-operator-roles-content-access.md) (`content.access`), [ADR-0027](adr-0027-break-glass-system-terminal.md) (Terminal-Ausnahmen) |
+| Verträge | Entwurf: [contracts/entwurf-container-workloads.md](../../contracts/entwurf-container-workloads.md) (noch nicht in `nexusd-ops.md` / `openapi.yaml` übernommen) |
+
+## Kontext
+
+Der Betreiber will Docker-/OCI-Images als Dienste betreiben, zuerst per Einmalklick-Vorlage im Store, Beispiel **Crafty Controller** (`registry.gitlab.com/crafty-controller/crafty-4`), und aus dem Panel-Terminal in den laufenden Container gelangen.
+
+Ist-Stand (geprüft 2026-12-04):
+
+- nexusd (Incus-Backend) betreibt PHP-Websites, Node-Apps und Binär-Apps. `dockerfile`, `compose`, `image` und `catalog` antworten `backend.error` „nicht implementiert“; es gibt nur die Regelprüfung `compose.check`. Der Vertrag (`workload.deploy`) kennt `runtime: image` mit `image:{name, tag, digest?}` und die Regeln `compose.*` bereits.
+- Der Store kennt die Quellen `script`, `compose`, `npm`, `apt`, `binary`; Vorlagen (`kind: template`) erlauben nur `script|binary`.
+- Eine Umgebung ist eine Incus-Systemcontainer-„Zelle“ (unprivilegiert, `security.idmap.isolated`, **kein** `security.nesting`, kein `privileged`; Prüfpunkt 1). Der Edge (Caddy in `p-edge`) routet auf die Zelle, öffentliche Spiel-Ports per nftables-DNAT (`port.set`).
+- **Host-Incus ist Debian 13 `incus 6.0.4-2+deb13u12` (LTS).** OCI-Anwendungscontainer gibt es ab Incus 6.3 (`instance_oci`); Image-Namen mit festem Hash (`@sha256:…`) ab 6.17. Die installierte 6.0.4 hat das nicht.
+
+## Entscheidung (Vorschlag)
+
+### 0. Leitplanken aus Prüfpunkt A und Betreiberentscheidungen
+
+- **Phase 1 = nur vom Betreiber kuratierte Store-Vorlagen.** Kein freies Image-Feld für Mandanten, bis die feindlichen Image-Tests (Abschnitt 3) bestanden sind. Das Feld `image` im Vertrag bleibt für Betreiber/Vorlagen, nicht für Kunden.
+- **Nur öffentliche Images** in Phase 1, keine Registry-Zugangsdaten (`credentialRef` entfällt).
+- **Incus aus Zabbly ist OPT-IN** (Abschnitt 7). Debian bleibt Standard, bis eine Migrationsprobe bestanden ist.
+- Kein Image-Dienst in `hardened`/dedizierten (VM-Stufe) Umgebungen (Abschnitt 1.3).
+
+### 1. Ausführungsmodell: (a) native Incus-OCI-Instanzen als eigene Dienst-Instanzen
+
+Jeder Image-Dienst ist **eine eigene, unprivilegierte Incus-OCI-Instanz** (nicht in der Zelle verschachtelt), gehört fachlich zur Umgebung und wird mit ihr angelegt, gezählt, gesichert und gelöscht.
+
+| | (a) Incus-OCI-Instanz | (b) Rootless Podman/Docker in der Zelle | (c) Docker auf dem Host |
+|---|---|---|---|
+| Isolation | eigene Instanz, eigener Idmap-Bereich, AppArmor, kein Nesting | braucht `security.nesting=true`: schwächt die in Prüfpunkt 1 festgehaltene Härtung | Docker-Socket = Generalschlüssel; verboten (ADR-0002) |
+| Hostpaket | **neuere Incus-Version nötig** | läuft heute | n. v. |
+| Image-Abruf | `incusd` auf dem Host (**als root, parst Mandanten-Images**, siehe 3); Zelle braucht keinen Registry-Zugang | Zelle müsste die Registry erreichen | n. v. |
+| Terminal | Incus-Exec-WebSocket, anderes Ziel | `podman exec`: zweiter Prozesspfad | n. v. |
+| Kosten | kein Engine-Grundbedarf | Engine je Zelle | n. v. |
+
+**Empfehlung (a).** (b) bleibt Rückfalloption, **nicht** Teil dieses Vorschlags (ändert das reviewte Isolationsmodell).
+
+#### 1.1 Härtung: Allowlist statt Sperrliste
+
+nexusd setzt die Konfiguration einer Dienst-Instanz **vollständig selbst aus einer Allowlist von Config- und Geräteschlüsseln**; jede andere Eingabe wird abgelehnt (`policy.violation`). Festgelegt: unprivilegiert, `security.idmap.isolated=true` mit eigenem Bereich, kein `security.privileged`/`security.nesting`, `security.guestapi=false`, `limits.processes`, `limits.disk.priority`, hartes Speicherlimit **und** Swap-Regel (kein Swap über das Limit), explizite Profile (nie das implizite `default`), Begrenzung von Neustartschleifen, Standard-AppArmor. **Verboten sind** `raw.*`, `linux.*`, `nvidia.*`, `security.syscalls.intercept.*` (nie), Proxy-Geräte, `unix-*`, `gpu`, `usb`, `disk` mit Host-Quelle außer den deklarierten Volumes, Host-Netz. Die Allowlist wird in `internal/backend/incus/hardening_test.go` getestet (Test erweitern: jede Instanz-Konfiguration besteht nur aus Allowlist-Schlüsseln). Die Regeln `compose.no_privileged`, `no_host_network`, `no_host_mounts`, `no_added_caps` gelten unverändert und werden in nexusd erneut geprüft.
+
+#### 1.2 Bedrohungsmodell ändert sich: Mandantencode läuft als Userns-root
+
+In Zellen läuft Mandantencode als uid 1000. In OCI-Instanzen läuft er laut Image oft als **root im Benutzer-Namespace** (Crafty: root). Das ist eine größere Angriffsfläche auf den gemeinsamen Kernel (R-27). Festlegung:
+
+- Phase 0 bestimmt eine **feste, von nexusd gesetzte Reduktion**, mit der Crafty noch läuft: Capability-Drop, `security.syscalls.deny`-Liste, `user.max_user_namespaces`. Diese Reduktion ist nicht vom Aufrufer änderbar und kommt ins Härtungsprofil (Prüfpunkt B).
+- Optional `runAsNonRoot` je Vorlage (Image-Benutzer ungleich 0 oder Vorlage erzwingt uid).
+- `security.syscalls.intercept.*` wird nie gesetzt.
+- Das Restrisiko wird in der Risikoliste geführt (R-34).
+
+#### 1.3 VM-Stufe
+
+Für Umgebungen der Stufe `hardened`/dediziert (VM, ADR-0002) wird `runtime: image` **abgelehnt** mit neuem Fehlercode `container.runtime_unsupported_tier` (409), bis ein Modell „Image in der VM“ separat geprüft ist (offene Entscheidung 8). Ein OCI-Container direkt auf dem Host-Kernel würde die Isolation dieser Stufe unterlaufen.
+
+#### 1.4 Identität und Eigentum der Instanzen
+
+Instanz- und Volume-Namen sind **opak, von nexusd erzeugt** (z. B. `s-<zufallsid>`), nie aus Zellen- oder Dienstnamen abgeleitet. Eigentum steht in von nexusd gesetzten Config-Schlüsseln (`user.opennexus.parent`, `.service`, `.kind`). nexusd **parst nie Namen** und prüft bei **jeder** Operation den Parent-Schlüssel gegen die aufrufende Umgebung (Schutz vor Fremdzugriff und Namenskollision).
+
+### 2. Ressourcen, Netz, Speicher
+
+- **Grenzen:** `limits.cpu`, `limits.memory` (hart), Root-Größe je Instanz; Summe aus Zelle und Diensten zählt gegen das Plan-Kontingent (Control Plane rechnet, nexusd erzwingt je Instanz).
+- **Netz und Firewall (normativ):**
+  - Die **Eltern-Zelle ist die einzige Quelle der Wahrheit** für Quarantäne und Ausgangsmodus. Ein Dienst hat keinen eigenen Zustand dafür.
+  - Regeln für Zelle **und alle ihre Dienst-Instanzen** werden in **einer** nft-Transaktion gesetzt/entfernt (kein Fenster, in dem eine Instanz ohne Regeln läuft). Eine neue Instanz startet erst nach den Regeln (fail-closed, vgl. B-01).
+  - Dienst-NIC bekommt dieselben `nicFilters` wie Zellen (MAC/IP-Filter, B-02), **statische Adresse** und `security.port_isolation=true`.
+  - Ausgangsmodus für Dienste ist **`strict`** (Standard „alles zu“, Freigaben nur aus dem Manifest plus Betreiberfreigabe; Port 25 nie; kein Standardmodus, siehe 2.3).
+  - **Phase 1: kein Verkehr Zelle zu Dienst** (und keiner Dienst zu Zelle/Nachbarn). Erlaubt sind nur Edge zu Dienst (Route) und öffentliche Ports per DNAT.
+  - **Quarantäne** friert die Dienst-Instanzen ein, legt **Snapshots von Rootfs und Volumes** an und setzt `boot.autostart=false`. **Gleiches** gilt bei Stop, Delete und Purge (kein Wiederanlauf nach Host-Neustart, B-07).
+  - **`cell.purge`** entfernt Instanzen, Volumes, Routen, DNAT-Regeln und Adressreservierungen, **bevor** die IP wiederverwendet wird.
+  - Je ein Test pro Regel (Abschnitt Konsequenzen).
+- **Routen:** Siehe 2.2.
+- **Öffentliche Ports (Spiele):** Ports sind **typisiert** (`{proto, port}` oder `{proto, from, to}`), Bereiche nur ausdrücklich deklariert und durch `MaxServicePorts` begrenzt; die vorhandenen reservierten-Port-Prüfungen gelten. `port.set` mit Ziel Dienst-Instanz. UDP-Dienste können als Reflektor/Verstärker missbraucht werden: Hinweis im Manifest, Ratenbegrenzung am Host ist Phase-3-Aufgabe (Eigentümer: Netz-/Firewall-Arbeit).
+- **2.1 Speicher:**
+  - Persistente Daten nur in **benannten Volumes** (Incus-Custom-Volumes, opake Namen), nur deklarierte Pfade; Pfadregeln: absolut, normalisiert, kein `..`, keine doppelten Mountpunkte, keine Überlappung (`/a` und `/a/b`), nicht unter `/proc`, `/sys`, `/dev`, `/run`; nie Host-Pfade.
+  - **Größe ist Pflicht** und zählt in das Kontingent (Volume-Quota). **Eine Instanz je Volume**; kein geteiltes Volume (insbesondere kein `shifted` über Instanzen).
+  - Phase 0 testet: Idmap bleibt über ein Instanz-Update stabil (Dateibesitz), und ein **Symlink als Mount-Ziel** im Image führt nicht aus dem Container heraus.
+  - Das Rootfs ist Wegwerf.
+  - **Sicherung/Wiederherstellung/Export/Verschieben** der Umgebung schließt Volumes **ein oder verweigert** die Operation (kein stilles Weglassen). **Vor `purgeData`** legt nexusd automatisch einen Snapshot an (ADR-0017). Backup-Pfad der Custom-Volumes `[Geraten]`, Phase 0.
+- **2.2 Routen und `tlsInsecureInternal`:** `tlsInsecureInternal` ist eine **Eigenschaft des Dienstes, gesetzt beim Deploy** (Vorlage/Betreiber); `route.set` **leitet** sie davon ab und nimmt sie nicht vom Aufrufer an. Die **Upstream-Adresse löst nexusd immer selbst aus (Zelle, Dienst) auf**; der Aufrufer liefert nie eine Adresse. Skip-Verify gilt nur im Transport **dieser** Route. Routen werden **vor** Freigabe der Adresse entfernt. `checkTarget` verhindert, dass ein über den Edge gerouteter Port zugleich per DNAT veröffentlicht wird. Das Crafty-Panel ist standardmäßig eine **eingeschränkte Route** (nicht öffentlich ohne Betreiberfreigabe) mit Warnhinweis „selbstsigniertes Zertifikat intern“.
+- **2.3 Egress-Grenze:** Platzhalter-Einträge (`*.adoptium.net`) lösen den Apex einmal auf (`parseAllow`) und erfassen Subdomains nicht zuverlässig; Vorlagen listen exakte Hosts. Der Standardmodus der Ausgangssperre wird für Dienste nicht verwendet, nur `strict`.
+- **Logs und Gesundheit:** Konsolenprotokoll **begrenzt** (Bytes und Zeilen), **Steuersequenzen entfernt**, Zeilenlänge gekappt. Formulierung im Produkt: „nexusd fügt keine Umgebungswerte hinzu; Ausgaben der Anwendung sind nicht vertrauenswürdig“ (nicht „nie Umgebungswerte“). Gesundheit: `healthCheck` HTTP oder `{tcp: port}`.
+- **Umgebungswerte (Env):** Name nach Regex `^[A-Z_][A-Z0-9_]{0,63}$`, Wert ohne NUL/CR/LF, Längen- und Anzahlgrenzen, Abbildung **nur** auf `environment.<NAME>` der Instanz. Image-Konfiguration (Env, Labels, Volumes) mit Steuerzeichen wird abgelehnt. **Kein Entrypoint-/Cmd-Override in Phase 1.** `VOLUME`/`EXPOSE` des Images dienen nur der Anzeige (escaped), nie als Konfiguration. **Env-Geheimnisse liegen im Klartext in der Incus-Datenbank und in deren Backups** (dokumentiert, Risikoliste); sie bleiben aus Ereignissen und Protokollen.
+
+### 3. Lieferkette
+
+- **Pull nur per Digest** (`image.digest` Pflicht, `sha256:…`; ohne: `platform.image_unpinned`). Tags dienen nur der Anzeige/Auflösung (`image.resolve`). nexusd **verifiziert den gespeicherten Digest nach dem Pull** (`image.digest_mismatch`), führt **eine eigene Abbildung Digest zu Incus-Fingerabdruck** und setzt `auto_update=false`.
+- **Registry-Client (nexusd, `image.resolve` und Pull-Vorbereitung):** nur https; keine Redirects außerhalb der Allowlist; bei Bearer-Authentifizierung wird der Host des `realm` geprüft; Größen-/Zeit-/Zählgrenzen für Antworten; **kein Proxy**. Phase 1 nur öffentliche Images, keine Zugangsdaten. **Die Registry-Allowlist ist keine Vertrauenskontrolle** (auch `docker.io` hostet beliebige Images); Vertrauen entsteht durch Kuratierung und Digest. Allowlist-Standard: `docker.io`, `ghcr.io`, `registry.gitlab.com`, `quay.io`; alles andere `image.registry_forbidden`. **Gemeinsamer Cache:** Images mit gleichem Digest teilen sich den Image-Speicher des Hosts (kein Mandanten-Seitenkanal über Inhalte, aber sichtbar als „schon vorhanden“); dokumentiert.
+- **Der Host entpackt Mandanten-Images als root** (`incusd`, ggf. `skopeo`/`umoci`; ob diese mitgeliefert werden, hält Phase 0 fest). Daher Pflichtgrenzen:
+  - maximale **komprimierte Größe aus dem Manifest vor dem Pull**, maximale **Layer-Anzahl**, Grenze für die **entpackte Größe**;
+  - **Image-Speicher und Temp nicht auf dem Host-Rootfs** (`storage.images_volume` mit Quota);
+  - **ein Pull je Node** gleichzeitig, Mindest-Freiplatz, Timeout.
+- **Feindliche-Image-Tests (Phase 0, Bedingung für freie Mandanten-Images):** Dekompressionsbombe; `/etc/passwd`, `resolv.conf`, `hosts`, `hostname` als Symlinks auf Host-Pfade; Gerätedateien, setuid, Hardlinks. **Bis sie bestanden sind: nur Betreiber-Vorlagen.**
+- **Scan:** Prüfung (OSV/Trivy, Inventar, Malware-Scan) läuft in einer **Wegwerf-Zelle** (wie `build.run`), nie als root auf dem Host. Abdeckung (Inventar, Schwachstellen-Feed, Malware-Scan) oder dokumentierte Lücke je Vorlage. Vertrauensstufe `community` aus, solange `store.allowCommunity=false`; Crafty ist `community` bis zu einer Betreiber-Allowlist.
+- **Update = neuer Digest = neues `workload.deploy`** (neue Revision, `rolled_back` bei Fehlschlag, Volumes bleiben, `exclusiveVolume: true`). Nie automatisch bei neuen Ports, Volumes oder Netzzielen. Compose-`policyExceptions` gelten **nie** für Image-Dienste.
+- Image-Erkennung im Backend per **API-Erweiterung** (`instance_oci`, Digest-Erweiterung), nicht per Versionsnummer.
+
+### 4. Terminal in den Container
+
+- `createTerminalSession` / `terminal.open` mit `service` ungleich `null`: Ziel ist die Dienst-Instanz (Incus-Exec-WebSocket, **kein** `podman exec`, kein neuer Prozesspfad).
+- **Fester Vektor:** nexusd prüft per Incus-Datei-API (kein Prozess), ob `/bin/bash` existiert (`/bin/bash -l`), sonst `/bin/sh`. **Kein `-c`**, keine Aufrufer-Argumente. Fehlt beides: `terminal.no_shell` (409), kein Einschleusen, kein Debug-Sidecar in Phase 1.
+- **Benutzer, Arbeitsverzeichnis, Umgebung kommen aus der Instanz-Konfiguration** (`oci.uid`/`oci.gid`/`oci.cwd`, Env aus der Instanz), nicht vom Aufrufer; `asRoot` bleibt Betreiberrecht mit `content.access`. Bei Crafty ist das root im eigenen Idmap-Bereich (kein Host-root).
+- **Zugriff:** gleiche Prüfung, Reauth, Laufzeitgrenze, Leerlauf, Mitschnitt, `terminal.session.*` mit `target: service`. **Quarantäne-Prüfung an der Eltern-Zelle.** **Jede Operator-Sitzung auf einen Ziel-Dienst** läuft durch das `content.access`-Tor (ADR-0021) und erzeugt ein Audit `operator.content_access` mit **effektiver uid, Instanz und Image-Digest**.
+- **Keine Plattform-Helfer im Mandanten-Image:** kein `installComposer`, kein `filesRoot` für Dienste; es werden keine Plattform-Binärdateien in Mandanten-Images geschoben.
+- **nosh (explizite, geprüfte Erweiterung):** Das Literal `/bin/sh` (und der feste Kandidat `/bin/bash`) steht **nur** in `internal/backend/incus/terminal.go`. Das **ändert** den Test `TestNoShellAnywhere`: die Ausnahme für genau diese Datei und genau diese Literale wird eingetragen; die frühere Aussage „bleibt unverändert“ war falsch. `TestTerminalIsNarrow` wird um Kandidatenliste und Zielwahl erweitert. **Sicherheitsprüfpunkt C.**
+
+### 5. Store-Integration
+
+- Neue additive `source.type: image` (Einzel-Image-Dienst); `compose` bleibt für Mehrcontainer. `kind: template` erlaubt künftig `script|binary|image`, **in Phase 1 nur durch den Betreiber gepflegt**.
+- Manifest deklariert alles: `ports`, `volumes` (mit Größe), `env`, `resources`, `network.egress`, `permissions`, `tlsInsecureInternal`. Änderungen am Manifest nie automatisch.
+- Beispiel Crafty: Entwurfsdatei. Weitere Spielserver-Ports nur durch den Betreiber (Eingabe `extraGamePorts`, typisiert, siehe 2).
+
+### 6. Compose (später)
+
+Compose-Vorlagen werden **übersetzt**: je Dienst eine Dienst-Instanz (gleiche Härtung), kein Docker-Engine. Eigene Phase mit Prüfpunkt D. Die frühere Aussage „Engine pro Zelle“ (ADR-0002, `architecture/cells.md`) wird dort ersetzt.
+
+### 7. Incus-Quelle, Vertrauen und Migration
+
+**Entscheidung des Betreibers:** Zabbly ist **OPT-IN**, Debian bleibt Standard, bis eine **Migrationsprobe** (unten) bestanden ist. Kanal **`lts-7.0`** mit **exakter, getesteter Versionsbindung** (Bestätigung durch den Menschen ausstehend) und bewusstem Anhebe-Verfahren (nie automatisch). **Phase 0 prüft**, dass 7.0 LTS digest-gepinntes OCI kann (`instance_oci` plus die Digest-API-Erweiterung); sonst entfällt dieser Vorschlag oder der Kanal wird neu gewählt.
+
+**Vertrauen in die Paketquelle ist root-gleich** (Betreiber der Quelle kann Pakete mit root-Rechten liefern, vgl. B-13). Pflichtmaßnahmen (in `scripts/host-setup.sh`, nicht Teil dieser Revision):
+
+- **Schlüssel-Pin:** Fingerabdruck `4EFC 5906 96CB 15B8 7C73 A3AD 82CC 8797 C838 DCFD`, **vom Menschen außerhalb des Kanals bestätigt**; bei jedem Lauf erneut geprüft.
+- apt-Pin: `Package: *` aus Zabbly Priorität **-1**; nur die benötigten Pakete **auf der exakten Version mit Priorität 1001**; Debians `incus*` auf **-1**; **kein `incus-ui-canonical`**; **keine automatischen Upgrades** (kein unattended-upgrades für diese Quelle).
+- Festhalten, ob `skopeo`/`umoci` mitgeliefert werden (sie parsen unvertrauenswürdige Eingaben als root).
+- Abschnitt „Drittanbieter“ im Prüfpunkt-1-Bericht (1.4) und die Risikoliste (R-33) sind ergänzt.
+
+**Migration (Debian 6.0.4 zu Zabbly 7.0 LTS), Probe auf VM-Klon vor jedem echten Host:**
+
+1. Sicherung von `/var/lib/incus` **und** Datenbank-Dump. **Kein Downgrade** (Rückweg nur über Wiederherstellung).
+2. Prüfen: Unit-Namen und die `opennexus`-Drop-ins (Firewall **vor** Incus), AppArmor-Profile, lxcfs.
+3. Alle Zellen neu starten.
+4. Probe auf einem Klon mit **allen Zellentypen**: Projektzelle, VM-Stufe, `p-edge`, `p-mail`, `p-ssh`, `p-panel`.
+5. Prüfpunkt-1-Tests **T-02, T-07, T-13, T-15** und Idmap-Bereiche erneut.
+6. `host-setup.sh` **verweigert** die Umstellung auf Hosts mit Instanzen ohne Migrations-Flag und **nie** auf Hosts mit echten Daten (bis die Probe dokumentiert bestanden ist).
+
+## Alternativen
+
+- **Podman/Docker in der Zelle (b):** Nesting; nein.
+- **Host-Docker:** abgelehnt.
+- **Container als Zellenersatz:** kein Dienste-/SSH-/Dateimanager-Modell; nein.
+- **Image in eine Zelle entpacken (wie `binary`):** verliert Entrypoint-Semantik, keine Isolation je Dienst.
+
+## Konsequenzen
+
+- Neue Quelle auf dem Host (nur opt-in): Sicherheitsfrage mit Pflichtmaßnahmen in 7. Test des gesamten Zellenbetriebs auf der neuen Version vor allem anderen.
+- Verträge: siehe Entwurf (`workload.deploy`, `image.resolve`, Terminal-Ziel, neue Fehlercodes inkl. `container.runtime_unsupported_tier`).
+- **Tests (später), je einer für:** Digest fehlt; Registry außerhalb Allowlist; Config-Allowlist verletzt (privilegiert, Host-Netz, Gerät, `raw.*`, Proxy, Intercept); Env-Regex und Steuerzeichen; Volume-Pfadregeln; VM-Stufe abgelehnt; Dienst erreicht Nachbarzelle/Zelle nicht; Quarantäne friert Dienste ein und snapshottet; Stop/Delete/Purge (inkl. Autostart aus, IP-Wiederverwendung erst nach Bereinigung); Regeln in einer nft-Transaktion; Ausgangssperre gilt für Dienst; `checkTarget` Edge-Port nicht auch DNAT; Terminal ohne Shell; `nosh`-Tests; Audit `operator.content_access`; Update mit Fehlschlag `rolled_back`; Backup/Export mit Volumes oder Ablehnung; Snapshot vor `purgeData`.
+- `docs/feature-status.md`, `architecture/cells.md`, Schwachstellen-Matrix und ADR-Index werden bei Annahme nachgezogen.
+
+## Offene Entscheidungen (Mensch)
+
+1. **Incus-Zielversion:** `lts-7.0` mit exakter Version bestätigen (Betreiber vorbehaltlich Bestätigung); Fingerabdruck außerhalb des Kanals bestätigen.
+2. **Nesting-Ausnahme (b):** Empfehlung nein.
+3. **Terminal ohne Shell:** nur Fehler, oder später Debug-Sidecar?
+4. **Registry-Standardliste** (Phase 1: nur öffentliche Images; private Registries ausgeschlossen).
+5. **Crafty-Panel:** `tlsInsecureInternal` (Dienst-Eigenschaft) oder HTTP, falls möglich.
+6. **Abrechnung:** nur gegen das Umgebungs-Kontingent (Empfehlung).
+7. **Backup-Pfad** der Custom-Volumes (Phase 0).
+8. **Image-Dienste in VM-Stufe:** späteres Modell „Image in der VM“?
+9. **Freie Mandanten-Images:** erst nach bestandenen feindlichen Image-Tests und eigener Freigabe.
+
+## Entscheidungen des Betreibers (2026-12-04)
+
+1. **Incus:** Zabbly als **Opt-in**-Quelle (Debian bleibt Standard bis zur bestandenen Migrationsprobe); Kanal `lts-7.0` mit exakter Version (Bestätigung ausstehend).
+2. **Registry:** Phase 1 nur öffentliche Images, keine Zugangsdaten (`credentialRef` entfernt).
+3. **Phase 1:** nur vom Betreiber kuratierte Store-Vorlagen, kein freies Image-Feld, bis die feindlichen Image-Tests bestanden sind.
+
+## Prüfpunkt A — Befunde und Auflösung
+
+Sicherheitsprüfung (Prüfpunkt A, Entwurfsstand 2026-12-04). „Gelöst“ = normativ im Text; „verschoben“ nennt Eigentümer und Phase.
+
+| Nr. | Befund | Auflösung |
+|---|---|---|
+| 1 | Kanal/Version, Digest-OCI in 7.0 LTS | gelöst: Abschnitt 7 (`lts-7.0`, exakte Version, Anhebe-Verfahren); Phase 0 prüft `instance_oci` + Digest |
+| 2 | Paketquelle root-gleich | gelöst: Abschnitt 7 (Schlüssel-Pin, apt-Pins -1/1001, kein UI-Paket, keine Auto-Upgrades), Prüfpunkt-1-Bericht 1.4, R-33; `skopeo`/`umoci` als Phase-0-Nachweis |
+| 3 | Migration | gelöst: Abschnitt 7 (Sicherung, kein Downgrade, Probe, Tests T-02/T-07/T-13/T-15, Verweigerung) |
+| 4 | Mandantencode als Userns-root | gelöst: 1.2 (feste Reduktion, Phase 0 bestimmt Werte), R-34 |
+| 5 | VM-Stufe | gelöst: 1.3 (`container.runtime_unsupported_tier`) |
+| 6 | Host entpackt Images als root | gelöst: Abschnitt 3 (Grenzen, `storage.images_volume`, Tests, nur Vorlagen) |
+| 7 | Firewall/Quarantäne/Lebenszyklus | gelöst: Abschnitt 2 (Netz und Firewall normativ), Tests je Regel |
+| 8 | Opake IDs, Eigentum | gelöst: 1.4 |
+| 9 | Kein Zelle-zu-Dienst-Verkehr | gelöst: Abschnitt 2 |
+| 10 | Config-Allowlist | gelöst: 1.1, `hardening_test.go` erweitern (Phase 1) |
+| 11 | Env/Image-Konfiguration | gelöst: Abschnitt 2 (Env) |
+| 12 | Volumes | gelöst: 2.1; Phase-0-Tests Idmap-Update und Symlink-Mountziel |
+| 13 | Backup/Restore/Export/Move, Snapshot vor Purge | gelöst: 2.1; Umsetzung Phase 4 (Eigentümer: nexusd-Backup-Arbeit) |
+| 14 | Registry-Client, Digest-Verifikation | gelöst: Abschnitt 3 |
+| 15 | Terminal-nosh-Erweiterung, Audit | gelöst: Abschnitt 4 (inkl. Korrektur `TestNoShellAnywhere`), Prüfpunkt C |
+| 16 | Konsolenprotokoll | gelöst: Abschnitt 2 (Logs) |
+| 17 | Scan in Wegwerf-Zelle | gelöst im Prinzip: Abschnitt 3; **verschoben** Abdeckung Inventar/Feed/Malware auf Phase 3 (Eigentümer: Store/Lieferkette) oder dokumentierte Lücke |
+| 18 | `tlsInsecureInternal`, Adressauflösung | gelöst: 2.2, Entwurf korrigiert |
+| 19 | Typisierte Ports, UDP-Reflexion | gelöst: Abschnitt 2; **verschoben** Ratenbegrenzung UDP auf Phase 3 (Eigentümer: Netz/Firewall) |
+| 20 | Egress-Wildcard | gelöst: 2.3 (Hinweis, exakte Hosts) |
+| 21 | OCI-Erkennung per API-Erweiterung | gelöst: Abschnitt 3 |
+| 22 | Env-Geheimnisse im Klartext | gelöst: dokumentiert in Abschnitt 2, R-34 |
+| 23 | `policyExceptions` | gelöst: Abschnitt 3 |
+
+## Phasen und Sicherheitsprüfpunkte
+
+| Phase | Inhalt | Größe |
+|---|---|---|
+| 0 | Wegwerf-VM, Incus aus Zabbly `lts-7.0` (opt-in), **Nachweisliste:** (1) 7.0 LTS kann digest-gepinntes OCI (`instance_oci` + Digest-Erweiterung); (2) Schlüssel-Fingerabdruck außerhalb des Kanals bestätigt, apt-Pins greifen, `skopeo`/`umoci` mitgeliefert ja/nein; (3) Migrationsprobe auf VM-Klon mit allen Zellentypen, T-02/T-07/T-13/T-15, Idmap; (4) Crafty per Digest startet unter der festen Reduktion (Capabilities, Syscall-Deny, `user.max_user_namespaces`); (5) feindliche Image-Tests (Bombe, Symlinks auf `passwd`/`resolv.conf`/`hosts`/`hostname`, Geräte, setuid, Hardlinks) und Grenzwerte (Größe/Layer/entpackt, `storage.images_volume`); (6) Firewall: eine nft-Transaktion, Quarantäne/Stop/Delete/Purge, NIC-Filter, `port_isolation`, statische Adresse, DNAT; (7) Volumes: Idmap über Update, Symlink-Mountziel, Quota, Backup-Pfad; (8) Exec ohne Shell/mit Shell. **Prüfpunkt A abgeschlossen mit dieser Revision; Phase-0-Ergebnisse gehen an Prüfpunkt B.** | S (2–3 Tage) |
+| 1 | nexusd: `runtime: image` nur für Betreiber-Vorlagen (Deploy, Start/Stop, Delete, Logs, Health, Volumes, Ports, Limits, Config-Allowlist, opake IDs), `image.resolve`, Registry-Client-Regeln, Fake-/Mock-Tests, `hardening_test.go`. **Prüfpunkt B:** Härtungsprofil, Reduktion, Netzregeln. | M (1–1,5 Wochen) |
+| 2 | Terminal in Dienst-Instanz, `nosh`-Test-Änderung, `terminal.no_shell`, Audit `operator.content_access`. **Prüfpunkt C:** Ausnahme „Shell“. | S (2–3 Tage) |
+| 3 | Control Plane + Store: `source.type image`, Vorlagen-Art, Eingaben, Kontingent, UI, Crafty-Vorlage, Scan in Wegwerf-Zelle, UDP-Ratenbegrenzung. Freie Mandanten-Images erst nach bestandenen Tests und eigener Freigabe. | M (1–1,5 Wochen) |
+| 4 | Update per Digest, Rückfall, Sicherung/Wiederherstellung/Export mit Volumes, Snapshot vor Purge, Software-Update-Center. | S–M (3–5 Tage) |
+| 5 | Compose-Übersetzung. **Prüfpunkt D.** | L (2–3 Wochen) |

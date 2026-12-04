@@ -20,3 +20,4 @@ Quelle: Gesamtkonzept Kapitel 20.
 | 14 | DNS: Zeitplan des Abgleichs mit Cloudflare | Vorläufig je Zone höchstens alle 6 Stunden im `nexus:reconcile`; als Einstellung offen (Phase 5) |
 
 Status dieser Liste: **offen** — vor Stufe-1-Produktentscheidungen klären; technische Annahmen (4, 5) dürfen im Beweis (Stufe 0) vorläufig bleiben.
+| 15 | Container-Workloads (ADR-0028): Incus `lts-7.0` aus Zabbly (opt-in) | Exakte Version und Schlüssel-Fingerabdruck außerhalb des Kanals bestätigen; Debian bleibt Standard bis zur bestandenen Migrationsprobe; Freigabe freier Mandanten-Images erst nach feindlichen Image-Tests; Image-Dienste in der VM-Stufe offen |
