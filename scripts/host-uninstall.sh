@@ -10,7 +10,7 @@
 # Autostart abgeschaltet), bevor die Firewall faellt: keine Zelle laeuft ohne Regeln weiter.
 #   --purge-data       loescht ALLE Zellen (inkl. p-*), die Bruecke, den Incus-Pool und
 #                      /var/lib/opennexus (auch pool.img). Nicht rueckgaengig. Braucht --yes.
-#   --remove-packages  entfernt incus, cloudflared und die Cloudflare-Paketquelle samt Schluessel
+#   --remove-packages  entfernt incus, cloudflared und die Paketquellen (Zabbly, Cloudflare) samt Schluessel
 #                      (nftables, btrfs-progs, curl, gnupg bleiben - sie sind allgemein nuetzlich).
 set -euo pipefail
 
@@ -68,6 +68,7 @@ done
 run rm -f /etc/systemd/system/incus.service.d/10-opennexus-cell-firewall.conf /etc/systemd/system/incus-startup.service.d/10-opennexus-cell-firewall.conf
 run rm -f /etc/systemd/system/incus.service.requires/opennexus-cell-firewall.service
 run rm -f /etc/apt/preferences.d/cloudflare
+run rm -f /etc/apt/preferences.d/zabbly-incus
 run systemctl daemon-reload
 
 step "System-Terminal, Betriebsbefehl und Betriebs-Einstellungen entfernen"
@@ -125,6 +126,7 @@ if [ "$RMPKG" = 1 ]; then
   export DEBIAN_FRONTEND=noninteractive
   try apt-get purge -y -q incus cloudflared
   run rm -f /etc/apt/sources.list.d/cloudflared.list /usr/share/keyrings/cloudflare-main.gpg
+  run rm -f /etc/apt/sources.list.d/zabbly-incus.sources /usr/share/keyrings/zabbly-incus.asc
   try apt-get autoremove -y -q
   run rm -rf /etc/cloudflared
 fi

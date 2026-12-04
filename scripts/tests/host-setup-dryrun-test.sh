@@ -44,6 +44,41 @@ has   "bestehender Pool waechst mit"           'btrfs filesystem resize max'
 has   "Loop-Geraet uebernimmt die neue Groesse" 'losetup -c'
 hasnt "keine feste 20-GB-Vorgabe mehr"         '^POOL_SIZE_GB=20 '
 
+echo "== ADR-0028: Incus aus Zabbly (Quelle gepinnt, Umstieg explizit)"
+has   "Zabbly-Fingerabdruck gepinnt (README github.com/zabbly/incus)" '^ZABBLY_KEY_FPR="4EFC590696CB15B87C73A3AD82CC8797C838DCFD"'
+has   "Mindestversion 6.17"                     '^INCUS_MIN_VERSION="6\.17"'
+has   "Schluessel nur nach Fingerabdruck-Pruefung" 'zabbly_key_check "\$ZTMP"'
+has   "vorhandener Schluessel wird erneut geprueft" 'zabbly_key_check "\$ZKEYRING"'
+has   "genau ein Schluessel in der Datei"      '\$pubs" = 1'
+has   "eigener Schluesselbund"                 '^ZKEYRING=/usr/share/keyrings/zabbly-incus\.asc'
+has   "Quelle mit Signed-By"                   '^Signed-By: \$ZKEYRING'
+has   "Quelle pkgs.zabbly.com/incus"           'URIs: https://pkgs\.zabbly\.com/incus/'
+has   "Suite = Debian-Codename"                'VERSION_CODENAME'
+has   "apt-Pin: incus* aus Zabbly 1001"        'Package: incus\*'
+has   "apt-Pin: Zabbly liefert sonst nichts"   '^Pin: origin pkgs\.zabbly\.com'
+has   "apt-Pin: Debians incus gesperrt"        '^Pin: release o=Debian'
+has   "Pin-Datei zabbly-incus"                 '/etc/apt/preferences\.d/zabbly-incus'
+has   "Umstieg braucht --allow-incus-upgrade"  '--allow-incus-upgrade'
+has   "Umstieg: Daten bleiben, keine Neu-Init" 'NICHT neu initialisiert'
+has   "Version wird nach der Installation geprueft" 'incus --version ist kleiner als'
+has   "Daemon-Bereitschaft nach Umstieg"       'incus admin waitready'
+has   "idempotent: Zabbly schon da = nichts tun" 'nichts zu tun'
+hasnt "Debians incus wird nicht mehr installiert" 'install -y -q --no-install-recommends [^\n]*\bincus\b[^-]'
+hasnt "Umstieg: kein incus admin init" 'incus admin init'
+# Verhalten der Funktion zabbly_key_check mit einem erzeugten Schluessel (falscher Fingerabdruck wird abgelehnt)
+if command -v gpg >/dev/null 2>&1; then
+  GH="$(mktemp -d)"; export GNUPGHOME="$GH"
+  gpg --batch --quiet --passphrase '' --quick-generate-key "test <t@example.invalid>" rsa2048 sign 1d >/dev/null 2>&1
+  gpg --batch --armor --export >"$GH/k.asc" 2>/dev/null
+  eval "$(sed -n '/^zabbly_key_check()/,/^}/p' "$HS")"
+  REAL="$(gpg --show-keys --with-colons "$GH/k.asc" 2>/dev/null | awk -F: '$1=="fpr"{print $10; exit}')"
+  ZABBLY_KEY_FPR="$REAL"; if zabbly_key_check "$GH/k.asc" 2>/dev/null; then ok "Schluesselpruefung: richtiger Fingerabdruck wird akzeptiert"; else fail "Schluesselpruefung akzeptiert den richtigen nicht"; fi
+  ZABBLY_KEY_FPR="4EFC590696CB15B87C73A3AD82CC8797C838DCFD"; if zabbly_key_check "$GH/k.asc"; then fail "Schluesselpruefung lehnt falschen Fingerabdruck nicht ab"; else ok "Schluesselpruefung: falscher Fingerabdruck wird abgelehnt"; fi
+  rm -rf "$GH"; unset GNUPGHOME
+else ok "(gpg fehlt: Funktionsprobe uebersprungen)"; fi
+# Versionsvergleich wie im Skript
+if dpkg --compare-versions 6.0.4 ge 6.17 || ! dpkg --compare-versions 7.7 ge 6.17; then fail "Versionsvergleich 6.17"; else ok "Versionsvergleich: 6.0.4 zu alt, 7.7 ausreichend"; fi
+
 echo "== Rueckwaertsprobe: Trockenlauf bricht ohne root sauber ab"
 out="$(bash "$HS" --dry-run 2>&1 || true)"
 if [ "$(id -u)" = 0 ]; then ok "(als root: Trockenlauf-Probe uebersprungen)"; elif grep -q 'als root ausfuehren' <<<"$out"; then ok "ohne root: klare Meldung"; else fail "ohne root: $out"; fi

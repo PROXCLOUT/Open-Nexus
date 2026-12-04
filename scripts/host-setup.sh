@@ -4,7 +4,7 @@
 #   sudo bash scripts/host-setup.sh --dry-run --trust-key <pfad>     # erst ansehen
 #   sudo bash scripts/host-setup.sh --trust-key <pfad> [Optionen]    # dann ausfuehren
 #
-# Installiert NUR: incus, nftables (+ btrfs-progs fuer den Loop-Pool, ggf. ZFS),
+# Installiert NUR: incus (aus Zabbly, Schluessel gepinnt; >= 6.17 fuer OCI-Images per Digest), nftables (+ btrfs-progs fuer den Loop-Pool, ggf. ZFS),
 # cloudflared (Cloudflares apt-Repo, Drittquelle), den Dienst nexusd und den Stream-Relay
 # nexus-relay (gehaerteter Dienst, eigener Benutzer, nur Loopback; --no-relay laesst ihn weg).
 # Optional (--edge-caddy): den signierten Edge-Caddy fuer p-edge (nur Installation, gebaut wird er nicht).
@@ -51,6 +51,7 @@ RELAY_PORT=7720           # Loopback-Port des Relays (7710 gehoert nexusd; Rever
 EDGE_CADDY=""             # Pfad zum gebauten, SIGNIERTEN Edge-Caddy (components/edge-caddy: out/caddy); daneben caddy.entry.json(.sig)
 EDGE_CADDY_PUBKEY=""      # oeffentlicher Store-Schluessel (PEM), mit dem der Eintrag signiert wurde (Pflicht zu --edge-caddy)
 CLOUDFLARED_VERSION=""    # optional: cloudflared auf diese Version festhalten (B-13)
+ALLOW_INCUS_UPGRADE=0     # vorhandenes Debian-Incus (6.0.x) mit Daten auf Zabbly umstellen (ADR-0028); ohne: Abbruch im Echtlauf
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 # Cloudflares Paketschluessel. Fingerabdruck am 2026-11-23 aus
@@ -58,6 +59,13 @@ REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # Packaging 2025"). Vor dem ersten Lauf bitte gegen die Cloudflare-Dokumentation
 # (developers.cloudflare.com -> cloudflared -> Downloads -> Linux/apt) pruefen.
 CLOUDFLARE_KEY_FPR="CC94B39C77AE7342A68B89628A682D308D4E5E73"
+
+# Zabbly-Paketschluessel (Incus-Pakete). Fingerabdruck des Hauptschluessels laut README des Herstellers
+# https://github.com/zabbly/incus ("Repository key": "4EFC 5906 96CB 15B8 7C73  A3AD 82CC 8797 C838 DCFD"),
+# am 2026-12-04 mit https://pkgs.zabbly.com/key.asc (Zabbly Kernel Builds <info@zabbly.com>, rsa3072, gueltig bis 2030-08-17) verglichen.
+ZABBLY_KEY_FPR="4EFC590696CB15B87C73A3AD82CC8797C838DCFD"
+ZABBLY_CHANNEL="stable"   # https://pkgs.zabbly.com/incus/<kanal>, Suite = Debian-Codename (trixie)
+INCUS_MIN_VERSION="6.17"  # ab hier Image-Namen mit festem Hash (@sha256:...), ADR-0028
 
 LIBEXEC_DIR=/usr/local/libexec/opennexus
 STATE_DIR=/var/lib/opennexus
@@ -107,6 +115,9 @@ Optionen:
                           "nur dieses Paket aus der Cloudflare-Quelle"
   --swap-gb <n>           legt /swapfile (n GB) an, trägt sie in /etc/fstab ein und aktiviert sie, wenn der Host noch keinen Swap hat
                           (empfohlen bei <= 16 GB RAM: ein OOM-Kill trifft sonst auch Incus-Zellen). Standard: nur ein Hinweis
+  --allow-incus-upgrade   erlaubt, ein vorhandenes Debian-Incus (6.0.x) mit Daten auf das Zabbly-Paket umzustellen
+                          (/var/lib/incus bleibt, keine Neu-Initialisierung). Vorher Sicherung und Snapshots anlegen.
+                          Ohne diese Option bricht der Echtlauf in diesem Fall ab; der Trockenlauf zeigt nur den Plan
   --dev-redeploy          Dev-Komfort: Neuaufspielen von nexusd ohne Passwort (gibt dem aufrufenden
                           Benutzer faktisch root). NUR auf einem Wegwerf-Host: wird verweigert, wenn
                           /var/lib/opennexus/real-data oder /etc/opennexus/production existiert, und
@@ -143,6 +154,7 @@ while [ $# -gt 0 ]; do
     --edge-caddy-pubkey) EDGE_CADDY_PUBKEY="${2:?--edge-caddy-pubkey braucht eine PEM-Datei}"; shift ;;
     --cloudflared-version) CLOUDFLARED_VERSION="${2:?--cloudflared-version braucht eine Version}"; shift ;;
     --swap-gb) SWAP_GB="${2:?--swap-gb braucht eine Zahl}"; shift ;;
+    --allow-incus-upgrade) ALLOW_INCUS_UPGRADE=1 ;;
     --dev-redeploy) DEV_REDEPLOY=1 ;;
     -h|--help) usage; exit 0 ;;
     *) echo "Unbekannte Option: $1" >&2; usage >&2; exit 2 ;;
@@ -272,13 +284,115 @@ fi
 export DEBIAN_FRONTEND=noninteractive
 
 # --------------------------------------------------------------------------
-# 1. Pakete aus Debian: incus, nftables, btrfs-progs
+# 1. Basispakete aus Debian; danach Incus aus der Zabbly-Quelle (Drittquelle, Schluessel gepinnt)
 # --------------------------------------------------------------------------
-step "Debian-Pakete: incus, nftables, conntrack, btrfs-progs, curl, gnupg, ca-certificates"
+step "Debian-Pakete: nftables, conntrack, btrfs-progs, curl, gnupg, ca-certificates (ohne incus)"
 run apt-get update -q
 # dnsmasq-base and apparmor are only Recommends of incus-base, but the cell bridge (DHCP/DNS) and the container profiles need them:
 # a fresh Debian 13 VPS failed at `incus network create` (2026-12-03)
-run apt-get install -y -q --no-install-recommends incus dnsmasq-base apparmor kmod nftables conntrack btrfs-progs curl gnupg ca-certificates restic openssh-client
+run apt-get install -y -q --no-install-recommends dnsmasq-base apparmor kmod nftables conntrack btrfs-progs curl gnupg ca-certificates restic openssh-client
+
+step "Incus (Drittquelle pkgs.zabbly.com/incus/$ZABBLY_CHANNEL, Schluessel gepinnt, mindestens $INCUS_MIN_VERSION)"
+# Debian 13 liefert Incus 6.0.4 (LTS): zu alt fuer OCI-Images per Digest (ADR-0028). Die Quelle darf NUR incus* liefern
+# (wie B-13 bei cloudflared): sonst koennte der Schluesselinhaber bei jedem apt upgrade libc6 u. a. einschleusen = root.
+ZKEYRING=/usr/share/keyrings/zabbly-incus.asc
+# zabbly_key_check <datei>: genau EIN Schluessel, Fingerabdruck des Hauptschluessels == ZABBLY_KEY_FPR
+zabbly_key_check() {
+  local pubs fpr
+  pubs="$(gpg --show-keys --with-colons "$1" | awk -F: '$1=="pub"{n++} END{print n+0}')"
+  fpr="$(gpg --show-keys --with-colons "$1" | awk -F: '$1=="pub"{p=1;next} p&&$1=="fpr"{print $10; exit}')"
+  [ "$pubs" = 1 ] && [ "$fpr" = "$ZABBLY_KEY_FPR" ]
+}
+if [ ! -f "$ZKEYRING" ]; then
+  if [ "$DRY_RUN" = 1 ]; then
+    note "wuerde https://pkgs.zabbly.com/key.asc laden, Fingerabdruck gegen $ZABBLY_KEY_FPR pruefen und nach $ZKEYRING legen"
+  else
+    ZTMP="$(mktemp)"
+    curl -fsSL --proto '=https' --tlsv1.2 -o "$ZTMP" https://pkgs.zabbly.com/key.asc
+    if ! zabbly_key_check "$ZTMP"; then
+      rm -f "$ZTMP"
+      die "Der Zabbly-Schluessel hat nicht den erwarteten Fingerabdruck $ZABBLY_KEY_FPR (oder enthaelt mehrere Schluessel). Nicht installiert. Pruefe https://github.com/zabbly/incus und passe ZABBLY_KEY_FPR bewusst an."
+    fi
+    install -m 0644 "$ZTMP" "$ZKEYRING"
+    rm -f "$ZTMP"
+    note "Zabbly-Schluessel installiert, Fingerabdruck stimmt"
+  fi
+else
+  note "Schluessel vorhanden: $ZKEYRING - Fingerabdruck wird erneut geprueft"
+  if [ "$DRY_RUN" = 1 ]; then
+    note "(Trockenlauf: wuerde den Fingerabdruck von $ZKEYRING gegen $ZABBLY_KEY_FPR pruefen)"
+  else
+    zabbly_key_check "$ZKEYRING" || die "Der vorhandene Zabbly-Schluessel $ZKEYRING hat nicht den Fingerabdruck $ZABBLY_KEY_FPR. Nicht weitergemacht."
+    note "Fingerabdruck stimmt"
+  fi
+fi
+# Prioritaeten (apt nimmt die erste passende Regel): incus* aus Zabbly 1001 (auch Rueckstufung von einer Debian-Version);
+# incus* aus Debian -1 (Debians 6.0.4 kann das Zabbly-Paket nie ersetzen); alles andere aus Zabbly -1.
+write_file /etc/apt/preferences.d/zabbly-incus 0644 root:root <<'EOF'
+# Von scripts/host-setup.sh erzeugt (ADR-0028): Incus kommt nur aus Zabbly, aus der Zabbly-Quelle nur Incus.
+Package: incus*
+Pin: origin pkgs.zabbly.com
+Pin-Priority: 1001
+
+Package: incus*
+Pin: release o=Debian
+Pin-Priority: -1
+
+Package: *
+Pin: origin pkgs.zabbly.com
+Pin-Priority: -1
+EOF
+write_file /etc/apt/sources.list.d/zabbly-incus.sources 0644 root:root <<EOF
+# Von scripts/host-setup.sh erzeugt - Drittquelle (Zabbly), nur Pakete incus*.
+Enabled: yes
+Types: deb
+URIs: https://pkgs.zabbly.com/incus/$ZABBLY_CHANNEL
+Suites: $(. /etc/os-release && echo "${VERSION_CODENAME}")
+Components: main
+Architectures: $(dpkg --print-architecture)
+Signed-By: $ZKEYRING
+EOF
+
+# Ist-Zustand: Zabbly-Pakete haben Versionen wie 1:7.7-debian13-202612010029, Debians wie 6.0.4-2+deb13u12
+INCUS_PKG_VER="$(dpkg-query -W -f='${db:Status-Abbrev} ${Version}\n' incus 2>/dev/null | awk '$1=="ii"{print $2}' || true)"
+INCUS_FROM_ZABBLY=0
+[[ "$INCUS_PKG_VER" =~ -debian[0-9]+-[0-9]{12}$ ]] && INCUS_FROM_ZABBLY=1
+incus_version_ok() { # incus --version >= INCUS_MIN_VERSION
+  local v
+  have incus || return 1
+  v="$(incus --version 2>/dev/null | head -n1 | awk '{print $1}')"
+  [ -n "$v" ] && dpkg --compare-versions "$v" ge "$INCUS_MIN_VERSION"
+}
+if [ "$INCUS_FROM_ZABBLY" = 1 ] && incus_version_ok; then
+  note "Incus $(incus --version | head -n1) aus Zabbly ist schon installiert (>= $INCUS_MIN_VERSION): nichts zu tun"
+else
+  if [ -n "$INCUS_PKG_VER" ] && [ "$INCUS_FROM_ZABBLY" = 0 ]; then
+    # Bestehender Host mit Debian-Incus: expliziter, sicherer Umstieg. Das Datenverzeichnis /var/lib/incus
+    # (Datenbank, Instanzen, Pools) bleibt; das Paket wird nur ersetzt, nichts wird neu initialisiert.
+    note "ACHTUNG: Debian-Incus $INCUS_PKG_VER ist installiert und wird durch das Zabbly-Paket ersetzt (Aktualisierung in-place)."
+    note "Daten in /var/lib/incus bleiben erhalten; es wird NICHT neu initialisiert."
+    if [ "$ALLOW_INCUS_UPGRADE" != 1 ]; then
+      if [ "$DRY_RUN" = 1 ]; then
+        note "(Trockenlauf: der Echtlauf braucht --allow-incus-upgrade; vorher Sicherung/Snapshots anlegen)"
+      else
+        die "Debian-Incus $INCUS_PKG_VER gefunden. Der Umstieg auf Zabbly ist eine Aktualisierung des Incus-Daemons und braucht --allow-incus-upgrade. Vorher: Sicherung und Snapshots pruefen. Nichts wurde veraendert."
+      fi
+    fi
+  fi
+  run apt-get update -q
+  run apt-get install -y -q --no-install-recommends incus
+  if [ "$DRY_RUN" = 1 ]; then
+    note "(Trockenlauf: danach wuerde 'incus --version' >= $INCUS_MIN_VERSION geprueft; sonst Abbruch)"
+  else
+    apt-cache policy incus 2>/dev/null | sed 's/^/    | /'
+    NEWVER="$(dpkg-query -W -f='${Version}' incus 2>/dev/null || true)"
+    [[ "$NEWVER" =~ -debian[0-9]+-[0-9]{12}$ ]] || die "Installiert ist nicht das Zabbly-Paket (Version '$NEWVER'). Pruefe /etc/apt/preferences.d/zabbly-incus und die Quelle. Abbruch."
+    incus_version_ok || die "incus --version ist kleiner als $INCUS_MIN_VERSION (gefunden: $(incus --version 2>&1 | head -n1)). OCI-Images per Digest brauchen mindestens $INCUS_MIN_VERSION. Abbruch."
+    # Der Daemon muss nach dem Austausch wieder mit den vorhandenen Daten antworten (kein Neuaufbau)
+    incus admin waitready --timeout 120 || die "Der Incus-Daemon antwortet nach der Aktualisierung nicht (journalctl -u incus). Daten liegen unveraendert in /var/lib/incus."
+    note "Incus $(incus --version | head -n1) aus Zabbly, Daemon bereit"
+  fi
+fi
 
 # --------------------------------------------------------------------------
 # 2. Gruppe opennexus (Zugriff auf den nexusd-Socket) - NICHT incus-admin

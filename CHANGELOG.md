@@ -7,6 +7,12 @@ Versionierung geplant nach [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+### Incus aus Zabbly statt Debian, OCI-Spike (ADR-0028 Phase 0, 2026-12-04)
+
+- `scripts/host-setup.sh` installiert Incus aus `https://pkgs.zabbly.com/incus/stable` (Debian 13 liefert nur 6.0.4; OCI-Images per `@sha256:` brauchen ≥ 6.17). Schlüssel `zabbly-incus.asc` nur nach Fingerabdruck-Prüfung (`4EFC 5906 96CB 15B8 7C73 A3AD 82CC 8797 C838 DCFD`, Quelle: README github.com/zabbly/incus), `Signed-By`, apt-Pin (`incus*` nur aus Zabbly, sonst nichts aus Zabbly, `incus*` aus Debian gesperrt), Versionsprüfung `incus --version` ≥ 6.17 mit klarem Abbruch. Bestehende Hosts mit Debian-Incus: Umstieg an Ort und Stelle (`/var/lib/incus` bleibt), nur mit `--allow-incus-upgrade`; idempotent, respektiert `--dry-run`. `host-uninstall.sh --remove-packages` entfernt Quelle und Schlüssel. Tests: `scripts/tests/host-setup-dryrun-test.sh` (53 Prüfungen).
+- `scripts/spike/oci-spike.sh`: Spike für eine Wegwerf-VM (Crafty per Digest als unprivilegierte, idmap-isolierte OCI-Instanz mit Grenzen und Volumes; misst Idmap, AppArmor, Exec, Netz, Port 8443; räumt auf). Phase 1 unterstützt nur öffentliche Images (keine Registry-Zugangsdaten).
+- Doku: `docs/betrieb/installation.md` (Abschnitt „Incus aus der Zabbly-Quelle“, Umstieg bestehender Hosts).
+
 ### Panel-Update: install.sh läuft über bash (2026-12-04)
 
 - Erstes echtes Update aus dem Panel (0.1.19 → 0.1.20) scheiterte mit `fork/exec /run/opennexus-update/install.sh`: Debian hängt `/run` mit `noexec` ein. `nexusd update-run` startet die geprüfte Kopie jetzt als `/bin/bash <datei> …`. Test: `TestInstallerScriptRunsWithoutExecuteBit`.
