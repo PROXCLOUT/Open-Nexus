@@ -139,6 +139,35 @@ final readonly class TemporaryAddresses
         return $issued;
     }
 
+    /**
+     * Repair (nexus:reconcile): the program of a store stack that has a port of its own (e.g. the Lodestone core API next to its dashboard
+     * website) gets its automatic address. Installs before 0.1.20 gave only the stack website one, so the program had no route at all.
+     * Only programs without any domain are touched. Idempotent.
+     *
+     * @return int addresses issued
+     */
+    public function backfillStackPrograms(): int
+    {
+        /** @var list<Service> $services */
+        $services = $this->em->createQuery('SELECT s FROM '.Service::class.' s WHERE s.kind IN (:kinds) AND s.stackParentId IS NULL')
+            ->setParameter('kinds', ['app', 'catalog'])->getResult();
+        $issued = 0;
+        foreach ($services as $service) {
+            if (!is_string($service->getSpec()['stack']['websiteId'] ?? null) || $service->routePort() === null || in_array($service->getStatus(), ['deleting', 'deleted'], true)
+                || $this->em->getRepository(Domain::class)->findOneBy(['service' => $service]) !== null) {
+                continue;
+            }
+            $domain = $this->automatic($service);
+            $this->em->persist($domain);
+            $this->em->flush();
+            $domain->isTemporary() && $this->events->publish('domain.temporary_issued', ['hostname' => $domain->getHostname()], $this->ids($domain));
+            $this->jobs->enqueue('domain.route', JobQueue::SYSTEM, $domain->getHostname(), ['domainId' => $domain->getId()], $domain, ['type' => 'domain', 'id' => $domain->getId()]);
+            ++$issued;
+        }
+
+        return $issued;
+    }
+
     /** Changes or clears (`null`) the expiry. @throws ProblemException 409 domain.not_temporary, 422 validation.failed */
     public function extend(Domain $domain, ?\DateTimeImmutable $expiresAt): void
     {

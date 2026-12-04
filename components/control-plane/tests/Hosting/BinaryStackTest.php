@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Hosting;
 
-use App\Domain\DomainRouter;
+use App\Domain\TemporaryAddresses;
 use App\Entity\Domain;
 use App\Entity\Job;
 use App\Entity\Service;
@@ -88,7 +88,7 @@ final class BinaryStackTest extends HostingTestCase
         $this->importSeed();
         $plan = $this->install(false);
         self::assertSame(200, $this->statusCode(), json_encode($plan));
-        self::assertSame(['plan.stack_website_create', 'plan.stack_address', 'plan.stack_script', 'plan.stack_binary', 'plan.stack_rollback'], array_column($plan['steps'], 'key'));
+        self::assertSame(['plan.stack_website_create', 'plan.stack_address', 'plan.stack_script', 'plan.stack_binary', 'plan.stack_program_address', 'plan.stack_rollback'], array_column($plan['steps'], 'key'));
         self::assertSame(['name' => 'lodestone-web', 'documentRoot' => '.', 'php' => '8.4', 'extensions' => ''], $plan['steps'][0]['params']);
         self::assertSame([], $this->services(), 'the plan creates nothing');
     }
@@ -152,7 +152,7 @@ final class BinaryStackTest extends HostingTestCase
         self::assertSame([], $this->em->getRepository(ServicePort::class)->findAll());
     }
 
-    public function testTheCoreAddressStaysTheProgramAndTheWebsiteHasItsOwnAddress(): void
+    public function testTheCoreAndTheWebsiteEachGetTheirOwnAutomaticAddress(): void
     {
         $this->importSeed();
         $this->install();
@@ -160,19 +160,35 @@ final class BinaryStackTest extends HostingTestCase
         $core = $services['lodestone'];
         $web = $services['lodestone-web'];
 
-        $domain = new Domain($core->getEnvironment(), 'lodestone-core.example.test', $core, true);
-        $this->em->persist($domain);
-        $this->em->flush();
-        self::getContainer()->get(DomainRouter::class)->sync($domain);
-        $route = $this->nexusd->routes['lodestone-core.example.test'] ?? null;
-        self::assertNotNull($route);
+        $coreAddresses = $this->em->getRepository(Domain::class)->findBy(['service' => $core]);
+        self::assertCount(1, $coreAddresses, 'the core API got its own automatic address (found on the real host: it had none, so the dashboard could not reach it)');
+        $route = $this->nexusd->routes[$coreAddresses[0]->getHostname()] ?? null;
+        self::assertNotNull($route, 'the core address is routed after the install');
         self::assertSame([$core->getWorkload(), 16662], [$route['service'], $route['port']], 'the address of the template service is the core API, not the dashboard');
 
         $addresses = $this->em->getRepository(Domain::class)->findBy(['service' => $web]);
         self::assertCount(1, $addresses, 'the website got its automatic address');
+        self::assertNotSame($coreAddresses[0]->getHostname(), $addresses[0]->getHostname());
         $dashboard = $this->nexusd->routes[$addresses[0]->getHostname()] ?? null;
         self::assertNotNull($dashboard);
         self::assertSame([$web->getWorkload(), 80], [$dashboard['service'], $dashboard['port']], 'the website address is the dashboard');
+    }
+
+    public function testReconcileGivesAnOlderCoreWithoutAddressItsAddress(): void
+    {
+        $this->importSeed();
+        $this->install();
+        $core = $this->services()['lodestone'];
+        foreach ($this->em->getRepository(Domain::class)->findBy(['service' => $core]) as $domain) {
+            $this->em->remove($domain); // as installed before the fix
+        }
+        $this->em->flush();
+
+        $addresses = self::getContainer()->get(TemporaryAddresses::class);
+        self::assertSame(1, $addresses->backfillStackPrograms());
+        self::assertSame(0, $addresses->backfillStackPrograms(), 'idempotent');
+        self::assertCount(1, $this->em->getRepository(Domain::class)->findBy(['service' => $core]));
+        self::assertCount(1, $this->em->getRepository(Domain::class)->findBy(['service' => $this->services()['lodestone-web']]), 'the website keeps its single address');
     }
 
     public function testTheShapeIsValidatedForBinaryEntries(): void

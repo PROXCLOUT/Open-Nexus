@@ -73,6 +73,7 @@ final readonly class StackInstaller
         }
         $steps[] = ['plan.stack_script', ['name' => $name]];
         isset($parsed['spec']['binary']) && $steps[] = ['plan.stack_binary', ['name' => $name]]; // a program: deployed as a workload after the script
+        isset($parsed['spec']['port']) && $steps[] = ['plan.stack_program_address', ['name' => $name]]; // see start(): a service with its own port gets its own address
         $steps[] = ['plan.stack_rollback', []];
 
         // limits first: nothing is created, the customer reads a clear error in the plan (the carrier and the website are services, a new database counts on `maxDatabases`)
@@ -118,11 +119,12 @@ final readonly class StackInstaller
         foreach ([$db ?? null, $web ?? null] as $member) { // members created here (a reused database stays independent) point at the template service
             $member?->setStackParentId($carrier->getId());
         }
-        foreach ([$db ?? null, $web ?? null] as $member) { // the members created here (a reused database stays independent) point at the template service
-            $member?->setStackParentId($carrier->getId());
-        }
         $carrier->setSpec(['stack' => ['databaseId' => $databaseId, 'websiteId' => $websiteId, 'createdIds' => $created]] + $parsed['spec']);
-        $this->em->flush();
+        $this->em->flush(); // the website's address is stored first: the next automatic address must not pick the same label
+        if ($carrier->routePort() !== null) { // a program with its own port (e.g. the Lodestone core API) is reached at an address of its own
+            $this->em->persist($this->addresses->automatic($carrier));
+            $this->em->flush();
+        }
 
         return $this->jobs->enqueue(
             'stack.install', $actor, $environment->cellId().'/'.$carrier->getWorkload(),

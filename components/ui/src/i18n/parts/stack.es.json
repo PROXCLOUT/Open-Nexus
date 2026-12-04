@@ -66,6 +66,7 @@
   "plan.stack_address": "El sitio web {name} recibe una dirección temporal; se registra como dirección de la aplicación.",
   "plan.stack_script": "Después se ejecuta el script de instalación de {name} y la comprobación de estado.",
   "plan.stack_binary": "Después se despliega {name} como programa ya compilado: descarga, suma de verificación, inicio y comprobación de estado.",
+  "plan.stack_program_address": "{name} recibe su propia dirección temporal para su puerto (p. ej., la API a la que se conecta el panel).",
   "plan.stack_rollback": "Si algo falla, los servicios creados para ello se eliminan de nuevo y no se cobra nada.",
   "plan.stack_member_kept": "El sitio web o la base de datos {name} pertenece a esta aplicación y se conserva (se puede eliminar por separado).",
   "storeadmin.stack.node": "Node.js para scripts de compilación",

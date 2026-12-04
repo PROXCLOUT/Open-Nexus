@@ -7,6 +7,10 @@ Versionierung geplant nach [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+### Store-Stacks: das Programm bekommt eine eigene Adresse (2026-12-04)
+
+- Realer Host: das Lodestone-Dashboard zeigte immer wieder das Setup, weil der Core keine Adresse und damit keine Route am Edge hatte; nur die Stack-Website bekam eine automatische Adresse. Neu: `StackInstaller` vergibt auch dem Programm mit eigenem Port (z. B. Core-API) eine automatische Adresse (Plan-Schritt `plan.stack_program_address`), und `nexus:reconcile` repariert bestehende Installationen (`TemporaryAddresses::backfillStackPrograms`, nur Programme ohne jede Domain). Tests: `BinaryStackTest`.
+
 ### Signierte Hersteller-Feeds und Feed-Einrichtung im Installer (2026-12-03)
 
 - Reale Installation meldete „Update-Feed ungültig“ und „Schwachstellen-Quelle osv nicht abgleichbar“: niemand veröffentlichte die Feeds. Neu: eigener Feed-Schlüssel (`update-feed-key.pem`, Secret `OPENNEXUS_UPDATE_FEED_SIGNING_KEY`; `scripts/release-init.sh` erzeugt ihn nur, wenn er fehlt), öffentlicher Teil als Release-Asset `update-feed-pubkey.pem` (in `SHA256SUMS`), `scripts/build-update-feeds.mjs` (`stable.json`, `vulnerabilities.json`, Ed25519 über die Rohbytes), Workflow `feeds.yml` (täglich, manuell, nach jedem Release; hängt die Dateien an das `latest`-Release), Release-Text aus der Tag-Nachricht mit Marke `[security]`.

@@ -66,6 +66,7 @@
   "plan.stack_address": "Le site web {name} reçoit une adresse temporaire ; elle est enregistrée comme adresse de l'application.",
   "plan.stack_script": "Ensuite, le script d'installation de {name} s'exécute, puis le contrôle de santé.",
   "plan.stack_binary": "Ensuite, {name} est déployé comme programme prêt à l'emploi : téléchargement, somme de contrôle, démarrage et contrôle de santé.",
+  "plan.stack_program_address": "{name} reçoit sa propre adresse temporaire pour son port (par ex. l’API à laquelle le tableau de bord se connecte).",
   "plan.stack_rollback": "En cas d'échec, les services créés pour cela sont supprimés et aucun frais n'est facturé.",
   "plan.stack_member_kept": "Le site web ou la base de données {name} appartient à cette application et est conservé (il peut être supprimé séparément).",
   "storeadmin.stack.node": "Node.js pour les scripts de build",

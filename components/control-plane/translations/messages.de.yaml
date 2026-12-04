@@ -1389,6 +1389,7 @@
 "plan.stack_address": "Die Website {name} bekommt eine temporäre Adresse; sie wird als Adresse der Anwendung eingetragen."
 "plan.stack_script": "Danach läuft das Installationsskript für {name} und anschließend die Gesundheitsprüfung."
 "plan.stack_binary": "Danach wird {name} als fertiges Programm bereitgestellt: Download, Prüfsumme, Start und Gesundheitsprüfung."
+"plan.stack_program_address": "{name} bekommt eine eigene temporäre Adresse für seinen Port (z. B. die Schnittstelle, mit der sich das Dashboard verbindet)."
 "plan.stack_rollback": "Schlägt etwas fehl, werden die dabei angelegten Dienste wieder entfernt und eine Gebühr wird nicht berechnet."
 "stack.database_incompatible": "Die gewählte Datenbank passt nicht (Engine {engine}, mindestens Version {minVersion}, online)."
 "plan.purge_now_environment": "Umgebung {name} wird SOFORT endgültig gelöscht, ohne Karenzzeit: Zelle samt Daten, {services} Services, {domains} Domains, {backups} Sicherungen."

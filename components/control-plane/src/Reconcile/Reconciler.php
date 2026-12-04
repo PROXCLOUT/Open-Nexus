@@ -75,6 +75,7 @@ final class Reconciler
                 $serverDomain->isReady() && $this->temporary->backfill($serverDomain->getNode());
             }
         });
+        $this->step('stack-addresses', fn () => $this->temporary->backfillStackPrograms());
         $this->step('temporary-addresses', fn () => $this->temporary->expire());
         $this->step('nodes', fn () => $this->nodes->poll());
         $this->step('routes', fn () => $this->routes->run());

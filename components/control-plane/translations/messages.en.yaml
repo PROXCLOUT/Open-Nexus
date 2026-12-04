@@ -1389,6 +1389,7 @@
 "plan.stack_address": "The website {name} gets a temporary address; it is set as the address of the application."
 "plan.stack_script": "Then the install script for {name} runs, followed by the health check."
 "plan.stack_binary": "Then {name} is deployed as a prebuilt program: download, checksum, start and health check."
+"plan.stack_program_address": "{name} gets a temporary address of its own for its port (e.g. the API the dashboard connects to)."
 "plan.stack_rollback": "If anything fails, the services created for this are removed again and no charge is made."
 "stack.database_incompatible": "The chosen database does not fit (engine {engine}, at least version {minVersion}, online)."
 "plan.purge_now_environment": "Environment {name} is deleted for good RIGHT NOW, without the grace period: cell with all data, {services} services, {domains} domains, {backups} backups."

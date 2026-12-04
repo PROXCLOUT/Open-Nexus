@@ -66,6 +66,7 @@
   "plan.stack_address": "Die Website {name} bekommt eine temporäre Adresse; sie wird als Adresse der Anwendung eingetragen.",
   "plan.stack_script": "Danach läuft das Installationsskript für {name} und anschließend die Gesundheitsprüfung.",
   "plan.stack_binary": "Danach wird {name} als fertiges Programm bereitgestellt: Download, Prüfsumme, Start und Gesundheitsprüfung.",
+  "plan.stack_program_address": "{name} bekommt eine eigene temporäre Adresse für seinen Port (z. B. die Schnittstelle, mit der sich das Dashboard verbindet).",
   "plan.stack_rollback": "Schlägt etwas fehl, werden die dabei angelegten Dienste wieder entfernt und eine Gebühr wird nicht berechnet.",
   "plan.stack_member_kept": "Die Website oder Datenbank {name} gehört zu dieser Anwendung und bleibt bestehen (sie kann einzeln gelöscht werden).",
   "storeadmin.stack.node": "Node.js für Build-Skripte",
