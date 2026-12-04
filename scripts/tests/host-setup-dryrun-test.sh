@@ -44,40 +44,183 @@ has   "bestehender Pool waechst mit"           'btrfs filesystem resize max'
 has   "Loop-Geraet uebernimmt die neue Groesse" 'losetup -c'
 hasnt "keine feste 20-GB-Vorgabe mehr"         '^POOL_SIZE_GB=20 '
 
-echo "== ADR-0028: Incus aus Zabbly (Quelle gepinnt, Umstieg explizit)"
+echo "== ADR-0028: Incus - Debian bleibt Standard, Zabbly nur per Opt-in (Review A)"
+has   "Standardquelle debian"                   '^INCUS_SOURCE=debian '
+has   "Option --incus-source"                   '--incus-source\) INCUS_SOURCE='
+has   "Debians incus nur im Debian-Zweig"       'if \[ "\$INCUS_SOURCE" = debian \]; then BASE_PKGS=\(incus '
+has   "Kanal lts-7.0 als Konstante"              '^ZABBLY_CHANNEL="lts-7\.0"'
+has   "Kanal muss lts-X.Y sein (kein stable)"    "\\^lts-\\[0-9\\]\\+\\\\\\.\\[0-9\\]\\+\\$"
+has   "Version als Konstante, exakt"             '^ZABBLY_INCUS_VERSION="1:7\.0\.2-debian13-[0-9]{12}"'
+has   "Version als UNVERIFIZIERT markiert"       'UNVERIFIZIERT'
+has   "gepinnte Pakete incus incus-base incus-client" '^ZABBLY_PINNED_PKGS=\(incus incus-base incus-client\)'
+hasnt "incus-ui-canonical wird nicht installiert" 'apt-get install[^#]*incus-ui-canonical'
+has   "Installation mit exakter Version"        'ZABBLY_PINNED_PKGS\[@\]/%/=\$ZABBLY_INCUS_VERSION'
 has   "Zabbly-Fingerabdruck gepinnt (README github.com/zabbly/incus)" '^ZABBLY_KEY_FPR="4EFC590696CB15B87C73A3AD82CC8797C838DCFD"'
-has   "Mindestversion 6.17"                     '^INCUS_MIN_VERSION="6\.17"'
+has   "Zweitpruefung Mindestversion 6.17"       '^INCUS_MIN_VERSION="6\.17"'
 has   "Schluessel nur nach Fingerabdruck-Pruefung" 'zabbly_key_check "\$ZTMP"'
 has   "vorhandener Schluessel wird erneut geprueft" 'zabbly_key_check "\$ZKEYRING"'
 has   "genau ein Schluessel in der Datei"      '\$pubs" = 1'
+has   "Download nur per https"                  "curl -fsSL --proto '=https' --tlsv1.2 .* https://pkgs\\.zabbly\\.com/key\\.asc"
 has   "eigener Schluesselbund"                 '^ZKEYRING=/usr/share/keyrings/zabbly-incus\.asc'
-has   "Quelle mit Signed-By"                   '^Signed-By: \$ZKEYRING'
-has   "Quelle pkgs.zabbly.com/incus"           'URIs: https://pkgs\.zabbly\.com/incus/'
-has   "Suite = Debian-Codename"                'VERSION_CODENAME'
-has   "apt-Pin: incus* aus Zabbly 1001"        'Package: incus\*'
-has   "apt-Pin: Zabbly liefert sonst nichts"   '^Pin: origin pkgs\.zabbly\.com'
-has   "apt-Pin: Debians incus gesperrt"        '^Pin: release o=Debian'
-has   "Pin-Datei zabbly-incus"                 '/etc/apt/preferences\.d/zabbly-incus'
-has   "Umstieg braucht --allow-incus-upgrade"  '--allow-incus-upgrade'
+has   "OCI-Erkennung ueber API-Erweiterungen"   "incus query /1\\.0"
+has   "API-Erweiterung instance_oci"            "instance_oci"
+has   "Umstieg braucht --allow-incus-upgrade"  'ALLOW_INCUS_UPGRADE" != 1'
 has   "Umstieg: Daten bleiben, keine Neu-Init" 'NICHT neu initialisiert'
-has   "Version wird nach der Installation geprueft" 'incus --version ist kleiner als'
+has   "Umstieg: SQL-Auszug"                     'incus admin sql global \.dump'
+has   "Umstieg: kein Downgrade"                 'KEIN Downgrade'
+has   "Einheiten/Drop-ins nach Installation geprueft" 'incus_dropin_check 0'
+has   "Drop-ins am Ende streng geprueft"        'incus_dropin_check 1'
 has   "Daemon-Bereitschaft nach Umstieg"       'incus admin waitready'
-has   "idempotent: Zabbly schon da = nichts tun" 'nichts zu tun'
-hasnt "Debians incus wird nicht mehr installiert" 'install -y -q --no-install-recommends [^\n]*\bincus\b[^-]'
+has   "idempotent: gepinnte Version da = nichts tun" 'nichts zu tun'
+has   "Marker wie --dev-redeploy (prod_marker)" 'if _marker="\$\(prod_marker\)"; then die "--dev-redeploy abgelehnt'
 hasnt "Umstieg: kein incus admin init" 'incus admin init'
-# Verhalten der Funktion zabbly_key_check mit einem erzeugten Schluessel (falscher Fingerabdruck wird abgelehnt)
+
+# --- Verhalten: die Funktionen aus host-setup.sh einzeln laden (Unterschale, Pfade auf Wegwerf-Verzeichnisse)
+T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
+fn() { awk -v n="$1" '$0 ~ "^"n"\\(\\)" {p=1; print; if ($0 !~ /\{$/) exit; next} p {print} p && /^}/ {exit}' "$HS"; }
+load() {
+  eval "$(sed -n -e '/^ZABBLY_CHANNEL=/p;/^ZABBLY_INCUS_VERSION=/p;/^ZABBLY_PINNED_PKGS=/p;/^INCUS_MIN_VERSION=/p' "$HS")"
+  for f in prod_marker incus_is_zabbly_ver incus_has_instances incus_source_guard zabbly_apt_preferences zabbly_apt_source; do eval "$(fn "$f")"; done
+  die() { printf 'FEHLER: %s\n' "$*" >&2; exit 1; }
+  have() { return 1; }
+  STATE_DIR="$T/state"; CONF_DIR="$T/conf"; INCUS_DATA_DIR="$T/incus"; APT_PREFS="$T/prefs"
+  incus_pkg_version() { printf '%s' "${FAKE_VER:-}"; }
+  ALLOW_INCUS_UPGRADE=0; INCUS_SOURCE=zabbly; FAKE_VER=""
+}
+fresh() { rm -rf "$T/state" "$T/conf" "$T/incus" "$T/prefs"; mkdir -p "$T/state" "$T/conf" "$T/incus/containers" "$T/incus/virtual-machines"; }
+# expect_guard <name> <rc 0|1> <meldungsmuster|-> ; setzt vorher in der Unterschale: Zustand
+expect() { # expect <name> <erwartet 0|1> <muster> -- <befehle...>
+  local name="$1" want="$2" pat="$3" out rc; shift 4
+  out="$( ( load; fresh; eval "$*"; incus_source_guard ) 2>&1 )"; rc=$?
+  if [ "$rc" = "$want" ] && { [ "$pat" = - ] || grep -q -- "$pat" <<<"$out"; }; then ok "$name"; else fail "$name (rc=$rc, erwartet $want; Ausgabe: $out)"; fi
+}
+expect "Standard debian, frischer Host: erlaubt"                  0 -        -- 'INCUS_SOURCE=debian'
+expect "debian auf Zabbly-Host: verweigert (kein Downgrade)"       1 'Downgrade' -- 'INCUS_SOURCE=debian; FAKE_VER=1:7.0.2-debian13-202611302340'
+expect "debian mit vorhandenem Zabbly-Pin: verweigert"            1 'Downgrade' -- 'INCUS_SOURCE=debian; : >"$APT_PREFS"'
+expect "zabbly, frischer Host ohne Incus: erlaubt"                0 -        -- ':'
+expect "zabbly, Marke real-data: IMMER verweigert"                1 'real-data' -- 'touch "$STATE_DIR/real-data"'
+expect "zabbly, Marke production: verweigert"                     1 'production' -- 'touch "$CONF_DIR/production"'
+expect "zabbly, Marke + Umstiegsflag: trotzdem verweigert"        1 'Produktions' -- 'touch "$CONF_DIR/production"; ALLOW_INCUS_UPGRADE=1; FAKE_VER=6.0.4-2+deb13u12'
+expect "zabbly, Marke, aber schon auf dem Pin: nichts zu tun"     0 -        -- 'touch "$CONF_DIR/production"; FAKE_VER=$ZABBLY_INCUS_VERSION'
+expect "zabbly, Debian-Incus mit Instanzen, ohne Flag: verweigert" 1 'allow-incus-upgrade' -- 'FAKE_VER=6.0.4-2+deb13u12; mkdir "$INCUS_DATA_DIR/containers/c1"'
+expect "zabbly, VM-Instanz ohne Flag: verweigert"                 1 'allow-incus-upgrade' -- 'FAKE_VER=6.0.4-2+deb13u12; mkdir "$INCUS_DATA_DIR/virtual-machines/v1"'
+expect "zabbly, Instanzen mit Flag: erlaubt"                      0 -        -- 'FAKE_VER=6.0.4-2+deb13u12; mkdir "$INCUS_DATA_DIR/containers/c1"; ALLOW_INCUS_UPGRADE=1'
+expect "zabbly, Debian-Incus ohne Instanzen: erlaubt"             0 -        -- 'FAKE_VER=6.0.4-2+deb13u12'
+expect "zabbly, andere Zabbly-Version mit Instanzen: Flag noetig" 1 'allow-incus-upgrade' -- 'FAKE_VER=1:7.0.1-debian13-202610010000; mkdir "$INCUS_DATA_DIR/containers/c1"'
+expect "Kanal stable ist nicht waehlbar"                          1 'LTS'    -- 'ZABBLY_CHANNEL=stable'
+expect "Kanal latest ist nicht waehlbar"                          1 'LTS'    -- 'ZABBLY_CHANNEL=latest'
+expect "Version ohne exakte Angabe wird abgelehnt"                1 'exakte' -- 'ZABBLY_INCUS_VERSION=latest'
+out="$(bash "$HS" --incus-source stable 2>&1 || true)"
+if grep -q 'debian | zabbly erwartet' <<<"$out"; then ok "--incus-source stable: Optionswert abgelehnt"; else fail "--incus-source stable: $out"; fi
+
+# --- apt-Praeferenzen: exakter Inhalt und Wirkung in beide Richtungen (T-13-Stil; apt-cache braucht root, daher statisch ausgewertet)
+PREF_EXPECT='# Von scripts/host-setup.sh erzeugt (ADR-0028): aus Zabbly nur incus incus-base incus-client in genau einer Version, sonst nichts.
+# Eine neue Version ist eine bewusste, vorher geprobte Aenderung (ZABBLY_INCUS_VERSION in host-setup.sh), kein apt upgrade.
+Package: incus incus-base incus-client
+Pin: version 1:7.0.2-debian13-202611302340
+Pin-Priority: 1001
+
+Package: incus*
+Pin: release o=Debian
+Pin-Priority: -1
+
+Package: *
+Pin: origin pkgs.zabbly.com
+Pin-Priority: -1'
+PREFS="$( (load; zabbly_apt_preferences) )"
+if [ "$PREFS" = "$PREF_EXPECT" ]; then ok "apt-Praeferenzen: exakter Inhalt"; else fail "apt-Praeferenzen weichen ab:"; diff <(printf '%s\n' "$PREF_EXPECT") <(printf '%s\n' "$PREFS") | sed 's/^/        /'; fi
+# prio <paket> <version> <herkunft>: erste passende Regel gewinnt (wie apt); keine Regel = 500
+prio() {
+  local pkg="$1" ver="$2" org="$3" globs="" pin="" pr="" line g hit
+  set -f
+  while IFS= read -r line; do
+    case "$line" in
+      "Package: "*) globs="${line#Package: }" ;;
+      "Pin: "*) pin="${line#Pin: }" ;;
+      "Pin-Priority: "*) pr="${line#Pin-Priority: }"
+        hit=0; for g in $globs; do [[ "$pkg" == $g ]] && hit=1; done
+        if [ "$hit" = 1 ]; then
+          case "$pin" in
+            "version "*) [ "$ver" = "${pin#version }" ] && { echo "$pr"; return; } ;;
+            "origin "*)  [ "$org" = "${pin#origin }" ] && { echo "$pr"; return; } ;;
+            "release o="*) [ "$org" = "${pin#release o=}" ] && { echo "$pr"; return; } ;;
+          esac
+        fi ;;
+    esac
+  done <<<"$PREFS"
+  echo 500
+}
+V=1:7.0.2-debian13-202611302340
+chk() { local got; got="$(prio "$2" "$3" "$4")"; if [ "$got" = "$5" ]; then ok "$1"; else fail "$1 (Prioritaet $got, erwartet $5)"; fi; }
+for pkg in incus incus-base incus-client; do chk "erlaubt: Zabbly $pkg in der geprueften Version = 1001" "$pkg" "$V" pkgs.zabbly.com 1001; done
+chk "gesperrt: Zabbly incus in anderer Version"            incus 1:7.0.3-debian13-202612010000 pkgs.zabbly.com -1
+chk "gesperrt: Zabbly incus-ui-canonical (auch gepinnte Version)" incus-ui-canonical "$V" pkgs.zabbly.com -1
+chk "gesperrt: Zabbly incus-extra"                         incus-extra "$V" pkgs.zabbly.com -1
+chk "gesperrt: Zabbly libc6"                               libc6 2.41-1 pkgs.zabbly.com -1
+chk "gesperrt: Zabbly libseccomp2"                         libseccomp2 2.5.5 pkgs.zabbly.com -1
+chk "gesperrt: Debian incus 6.0.4"                         incus 6.0.4-2+deb13u12 Debian -1
+chk "gesperrt: Debian incus-base"                          incus-base 6.0.4-2+deb13u12 Debian -1
+chk "unberuehrt: Debian libc6 bleibt normal"               libc6 2.41-12 Debian 500
+n1001="$(grep -c 'Pin-Priority: 1001' <<<"$PREFS")"; [ "$n1001" = 1 ] && ok "genau eine 1001-Regel" || fail "1001-Regeln: $n1001"
+grep -q 'incus-ui-canonical' <<<"$PREFS" && fail "incus-ui-canonical steht in den Praeferenzen" || ok "incus-ui-canonical nicht freigegeben"
+# Quelle: exakter Inhalt, Signed-By auf den eigenen Schluesselbund
+SRC_EXPECT='# Von scripts/host-setup.sh erzeugt - Drittquelle (Zabbly), nur die Pakete incus incus-base incus-client (siehe /etc/apt/preferences.d/zabbly-incus).
+Enabled: yes
+Types: deb
+URIs: https://pkgs.zabbly.com/incus/lts-7.0
+Suites: trixie
+Components: main
+Architectures: amd64
+Signed-By: /usr/share/keyrings/zabbly-incus.asc'
+SRC="$( (load; APT_PREFS=/etc/apt/preferences.d/zabbly-incus; zabbly_apt_source trixie amd64) )"
+if [ "$SRC" = "$SRC_EXPECT" ]; then ok "apt-Quelle: exakter Inhalt (https, lts-7.0, Signed-By)"; else fail "apt-Quelle weicht ab:"; diff <(printf '%s\n' "$SRC_EXPECT") <(printf '%s\n' "$SRC") | sed 's/^/        /'; fi
+# Schluesselpruefung mit einem erzeugten Schluessel (falscher Fingerabdruck wird abgelehnt)
 if command -v gpg >/dev/null 2>&1; then
   GH="$(mktemp -d)"; export GNUPGHOME="$GH"
   gpg --batch --quiet --passphrase '' --quick-generate-key "test <t@example.invalid>" rsa2048 sign 1d >/dev/null 2>&1
   gpg --batch --armor --export >"$GH/k.asc" 2>/dev/null
-  eval "$(sed -n '/^zabbly_key_check()/,/^}/p' "$HS")"
+  eval "$(sed -n '/^zabbly_key_check()/,/^}/p' "$HS" | sed 's/^/ /;s/^ //')"
   REAL="$(gpg --show-keys --with-colons "$GH/k.asc" 2>/dev/null | awk -F: '$1=="fpr"{print $10; exit}')"
   ZABBLY_KEY_FPR="$REAL"; if zabbly_key_check "$GH/k.asc" 2>/dev/null; then ok "Schluesselpruefung: richtiger Fingerabdruck wird akzeptiert"; else fail "Schluesselpruefung akzeptiert den richtigen nicht"; fi
   ZABBLY_KEY_FPR="4EFC590696CB15B87C73A3AD82CC8797C838DCFD"; if zabbly_key_check "$GH/k.asc"; then fail "Schluesselpruefung lehnt falschen Fingerabdruck nicht ab"; else ok "Schluesselpruefung: falscher Fingerabdruck wird abgelehnt"; fi
   rm -rf "$GH"; unset GNUPGHOME
 else ok "(gpg fehlt: Funktionsprobe uebersprungen)"; fi
-# Versionsvergleich wie im Skript
-if dpkg --compare-versions 6.0.4 ge 6.17 || ! dpkg --compare-versions 7.7 ge 6.17; then fail "Versionsvergleich 6.17"; else ok "Versionsvergleich: 6.0.4 zu alt, 7.7 ausreichend"; fi
+if dpkg --compare-versions 6.0.4 ge 6.17 || ! dpkg --compare-versions 7.0.2 ge 6.17; then fail "Versionsvergleich 6.17"; else ok "Versionsvergleich: 6.0.4 zu alt, 7.0.2 ausreichend"; fi
+
+# --- Trockenlauf des ganzen Skripts in einer User-Namespace (id -u = 0, nichts wird veraendert), nur auf Debian 13
+if unshare -Ur true 2>/dev/null && [ "$(. /etc/os-release; echo "${ID}${VERSION_ID}")" = debian13 ] && [ -d /run/systemd/system ]; then
+  KEY="$T/k.pem"; printf -- '-----BEGIN PUBLIC KEY-----\nAAAA\n-----END PUBLIC KEY-----\n' >"$KEY"
+  dry() { unshare -Ur bash "$HS" --dry-run --trust-key "$KEY" --login-origin https://panel.example.com "$@" 2>&1; }
+  D="$(dry)"
+  if ! grep -q 'Incus aus Debian' <<<"$D"; then ok "(Host nutzt schon Zabbly: Standardpfad-Probe uebersprungen)"
+  else
+    grep -q 'apt-get install .* incus dnsmasq-base' <<<"$D" && ok "Standardlauf: installiert Debians incus" || fail "Standardlauf installiert Debians incus nicht"
+    grep -qE 'zabbly-incus|pkgs\.zabbly\.com|key\.asc' <<<"$D" && { fail "Standardlauf beruehrt Zabbly:"; grep -E 'zabbly-incus|pkgs\.zabbly' <<<"$D" | sed 's/^/        /'; } || ok "Standardlauf: keine Zabbly-Dateien, kein Zabbly-Schritt"
+  fi
+  if [ ! -e /var/lib/opennexus/real-data ] && [ ! -e /etc/opennexus/production ]; then
+    Z="$(dry --incus-source zabbly)"
+    if grep -q 'FEHLER' <<<"$Z"; then ok "Opt-in-Lauf: bricht auf diesem Host planmaessig ab ($(grep FEHLER <<<"$Z" | head -1 | cut -c1-80))"
+    else
+      grep -q 'wuerde schreiben: /etc/apt/preferences.d/zabbly-incus' <<<"$Z" && grep -q 'wuerde schreiben: /etc/apt/sources.list.d/zabbly-incus.sources' <<<"$Z" && ok "Opt-in-Lauf: Quelle und Pin werden geschrieben" || fail "Opt-in-Lauf: Quelle/Pin fehlen"
+      grep -q "apt-get install -y -q --no-install-recommends incus=$V incus-base=$V incus-client=$V" <<<"$Z" && ok "Opt-in-Lauf: exakte Versionen" || fail "Opt-in-Lauf: Installationszeile"
+      grep -q 'incus-ui-canonical' <<<"$Z" && fail "Opt-in-Lauf nennt incus-ui-canonical" || ok "Opt-in-Lauf: ohne incus-ui-canonical"
+    fi
+  fi
+else ok "(keine User-Namespace/kein Debian 13: Trockenlauf des ganzen Skripts uebersprungen)"; fi
+
+echo "== Spike-Skripte (Wegwerf-VM): Schutz und Aufbau"
+for f in oci-spike.sh incus-migration-rehearsal.sh; do
+  SP="$HERE/../spike/$f"
+  bash -n "$SP" && ok "$f: bash -n" || fail "$f: bash -n"
+  grep -q '^trap cleanup EXIT INT TERM' "$SP" && ok "$f: trap cleanup" || fail "$f: trap cleanup fehlt"
+  grep -q '/etc/opennexus' "$SP" && ok "$f: verweigert bei /etc/opennexus" || fail "$f: Schutz /etc/opennexus fehlt"
+  head -n 3 "$SP" | grep -q 'OpenNexus OS' && grep -q 'WEGWERF-VM' "$SP" && ok "$f: deutscher Kopf mit Wegwerf-VM-Hinweis" || fail "$f: Kopf"
+  o="$(bash "$SP" 2>&1 || true)"; grep -q -- '--throwaway-vm' <<<"$o" && ok "$f: ohne --throwaway-vm Abbruch" || fail "$f: ohne --throwaway-vm: $o"
+done
+grep -q 'EXPECTED_CHANNEL=lts-7\.0' "$HERE/../spike/oci-spike.sh" && ok "oci-spike: Kanal lts-7.0" || fail "oci-spike: Kanal"
+grep -q "instance_oci" "$HERE/../spike/oci-spike.sh" && ok "oci-spike: OCI ueber API-Erweiterungen" || fail "oci-spike: API-Erweiterungen"
+for sec in a b c d e f; do grep -q "section $sec " "$HERE/../spike/oci-spike.sh" && ok "oci-spike: Abschnitt ($sec) in der Zusammenfassung" || fail "oci-spike: Abschnitt ($sec) fehlt"; done
+grep -q 'host-setup.sh' "$HERE/../spike/incus-migration-rehearsal.sh" && grep -q 'zabbly_apt_preferences' "$HERE/../spike/incus-migration-rehearsal.sh" && ok "Probe nutzt die Logik von host-setup.sh" || fail "Probe nutzt host-setup.sh nicht"
 
 echo "== Rueckwaertsprobe: Trockenlauf bricht ohne root sauber ab"
 out="$(bash "$HS" --dry-run 2>&1 || true)"

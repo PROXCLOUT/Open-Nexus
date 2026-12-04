@@ -7,11 +7,12 @@ Versionierung geplant nach [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
-### Incus aus Zabbly statt Debian, OCI-Spike (ADR-0028 Phase 0, 2026-12-04)
+### Incus aus Zabbly als Opt-in, LTS und gepinnt; OCI-Spike und Umstiegsprobe (ADR-0028 Phase 0, 2026-12-04)
 
-- `scripts/host-setup.sh` installiert Incus aus `https://pkgs.zabbly.com/incus/stable` (Debian 13 liefert nur 6.0.4; OCI-Images per `@sha256:` brauchen ≥ 6.17). Schlüssel `zabbly-incus.asc` nur nach Fingerabdruck-Prüfung (`4EFC 5906 96CB 15B8 7C73 A3AD 82CC 8797 C838 DCFD`, Quelle: README github.com/zabbly/incus), `Signed-By`, apt-Pin (`incus*` nur aus Zabbly, sonst nichts aus Zabbly, `incus*` aus Debian gesperrt), Versionsprüfung `incus --version` ≥ 6.17 mit klarem Abbruch. Bestehende Hosts mit Debian-Incus: Umstieg an Ort und Stelle (`/var/lib/incus` bleibt), nur mit `--allow-incus-upgrade`; idempotent, respektiert `--dry-run`. `host-uninstall.sh --remove-packages` entfernt Quelle und Schlüssel. Tests: `scripts/tests/host-setup-dryrun-test.sh` (53 Prüfungen).
-- `scripts/spike/oci-spike.sh`: Spike für eine Wegwerf-VM (Crafty per Digest als unprivilegierte, idmap-isolierte OCI-Instanz mit Grenzen und Volumes; misst Idmap, AppArmor, Exec, Netz, Port 8443; räumt auf). Phase 1 unterstützt nur öffentliche Images (keine Registry-Zugangsdaten).
-- Doku: `docs/betrieb/installation.md` (Abschnitt „Incus aus der Zabbly-Quelle“, Umstieg bestehender Hosts).
+- Überarbeitung nach Sicherheitsprüfung (Checkpoint A). `scripts/host-setup.sh`: **Debians Incus bleibt Standard**; Zabbly nur mit `--incus-source zabbly`, nie automatisch. Kanal `lts-7.0` (Konstante; `stable` nicht wählbar), exakte Version `ZABBLY_INCUS_VERSION` (`1:7.0.2-debian13-202611302340`, aus dem Packages-Index gelesen, **unverifiziert bis zur Phase-0-Probe**), apt-Pin: `incus`, `incus-base`, `incus-client` in dieser Version 1001, alles andere aus Zabbly -1, `incus*` aus Debian -1; kein `incus-ui-canonical`, keine automatischen Incus-Aktualisierungen. Strenge Schlüsselprüfung bleibt (Fingerabdruck `4EFC…DCFD`, nur https, `Signed-By`, bei jedem Lauf).
+- Wechsel bei vorhandenen Instanzen nur mit `--allow-incus-upgrade` (mit SQL-Auszug nach `/root`, kein Downgrade); auf Hosts mit Echtdaten-Marke (`real-data`/`production`, wie B-25) **immer** verweigert. Nach der Installation geprüft: Version == Pin, `incus.service`/`incus-startup.service` und die OpenNexus-Drop-ins (Firewall vor Incus), Daemon, OCI-Erkennung über die API-Erweiterungen `instance_oci` + Digest (Version nur Zweitprüfung).
+- `scripts/spike/oci-spike.sh` um die Nachweise (a) bis (f) erweitert (Capabilities/uid, feindliche Images, nft/Egress, Volume-Idmap, Konsolenlog, `exec` als Nicht-root) und Schutz (Wegwerf-VM, `/etc/opennexus`). Neu: `scripts/spike/incus-migration-rehearsal.sh` (Debian 6.0.4 → Zabbly lts-7.0 auf einer Wegwerf-VM, Bericht zu Instanzen, Einheiten, AppArmor, lxcfs).
+- Tests: `scripts/tests/host-setup-dryrun-test.sh` (118 Prüfungen: Standardpfad ohne Zabbly-Dateien, Opt-in mit exaktem Inhalt von Quelle und Pin, apt-Pin in beide Richtungen, Echtdaten-Marke und Instanz-Schutz, Spike-Schutz). Doku: `docs/betrieb/installation.md`.
 
 ### Panel-Update: install.sh läuft über bash (2026-12-04)
 

@@ -4,7 +4,7 @@
 #   sudo bash scripts/host-setup.sh --dry-run --trust-key <pfad>     # erst ansehen
 #   sudo bash scripts/host-setup.sh --trust-key <pfad> [Optionen]    # dann ausfuehren
 #
-# Installiert NUR: incus (aus Zabbly, Schluessel gepinnt; >= 6.17 fuer OCI-Images per Digest), nftables (+ btrfs-progs fuer den Loop-Pool, ggf. ZFS),
+# Installiert NUR: incus (Standard: Debians Paket; auf Wunsch --incus-source zabbly, siehe unten), nftables (+ btrfs-progs fuer den Loop-Pool, ggf. ZFS),
 # cloudflared (Cloudflares apt-Repo, Drittquelle), den Dienst nexusd und den Stream-Relay
 # nexus-relay (gehaerteter Dienst, eigener Benutzer, nur Loopback; --no-relay laesst ihn weg).
 # Optional (--edge-caddy): den signierten Edge-Caddy fuer p-edge (nur Installation, gebaut wird er nicht).
@@ -51,7 +51,8 @@ RELAY_PORT=7720           # Loopback-Port des Relays (7710 gehoert nexusd; Rever
 EDGE_CADDY=""             # Pfad zum gebauten, SIGNIERTEN Edge-Caddy (components/edge-caddy: out/caddy); daneben caddy.entry.json(.sig)
 EDGE_CADDY_PUBKEY=""      # oeffentlicher Store-Schluessel (PEM), mit dem der Eintrag signiert wurde (Pflicht zu --edge-caddy)
 CLOUDFLARED_VERSION=""    # optional: cloudflared auf diese Version festhalten (B-13)
-ALLOW_INCUS_UPGRADE=0     # vorhandenes Debian-Incus (6.0.x) mit Daten auf Zabbly umstellen (ADR-0028); ohne: Abbruch im Echtlauf
+INCUS_SOURCE=debian       # debian (Standard, Debians Incus 6.0.x) | zabbly (nur auf ausdruecklichen Wunsch, ADR-0028)
+ALLOW_INCUS_UPGRADE=0     # Umstieg/Versionswechsel eines Incus MIT Instanzen erlauben (nie auf Produktions-/Echtdaten-Hosts)
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 # Cloudflares Paketschluessel. Fingerabdruck am 2026-11-23 aus
@@ -64,8 +65,19 @@ CLOUDFLARE_KEY_FPR="CC94B39C77AE7342A68B89628A682D308D4E5E73"
 # https://github.com/zabbly/incus ("Repository key": "4EFC 5906 96CB 15B8 7C73  A3AD 82CC 8797 C838 DCFD"),
 # am 2026-12-04 mit https://pkgs.zabbly.com/key.asc (Zabbly Kernel Builds <info@zabbly.com>, rsa3072, gueltig bis 2030-08-17) verglichen.
 ZABBLY_KEY_FPR="4EFC590696CB15B87C73A3AD82CC8797C838DCFD"
-ZABBLY_CHANNEL="stable"   # https://pkgs.zabbly.com/incus/<kanal>, Suite = Debian-Codename (trixie)
-INCUS_MIN_VERSION="6.17"  # ab hier Image-Namen mit festem Hash (@sha256:...), ADR-0028
+# Kanal: NUR ein LTS-Kanal (Suite = Debian-Codename). Der laufende Kanal "stable" ist nicht waehlbar (Pruefung in incus_source_guard).
+ZABBLY_CHANNEL="lts-7.0"  # https://pkgs.zabbly.com/incus/<kanal>
+# Genau diese Version wird installiert und per apt-Pin (1001) festgehalten; es gibt keine automatischen Incus-Aktualisierungen.
+# Eine neue Version ist eine bewusste, vorher geprobte Aenderung dieser Konstante (scripts/spike/incus-migration-rehearsal.sh).
+# STAND: aus dem Packages-Index https://pkgs.zabbly.com/incus/lts-7.0/dists/trixie/main/binary-amd64/Packages am 2026-12-04
+# gelesen (neuester Eintrag). UNVERIFIZIERT: noch nicht in der Phase-0-Probe auf einer Wegwerf-VM durchgespielt.
+ZABBLY_INCUS_VERSION="1:7.0.2-debian13-202611302340"
+# Genau die Pakete, die incus aus Zabbly zieht (Depends im Packages-Index: incus -> incus-base -> incus-client; alles
+# andere, z. B. libseccomp2, kommt aus Debian). NICHT installiert: incus-ui-canonical, incus-extra.
+ZABBLY_PINNED_PKGS=(incus incus-base incus-client)
+APT_PREFS=/etc/apt/preferences.d/zabbly-incus
+INCUS_DATA_DIR=/var/lib/incus
+INCUS_MIN_VERSION="6.17"  # nur Zweitpruefung; massgeblich sind die API-Erweiterungen (incus_oci_ok), ADR-0028
 
 LIBEXEC_DIR=/usr/local/libexec/opennexus
 STATE_DIR=/var/lib/opennexus
@@ -115,9 +127,12 @@ Optionen:
                           "nur dieses Paket aus der Cloudflare-Quelle"
   --swap-gb <n>           legt /swapfile (n GB) an, trägt sie in /etc/fstab ein und aktiviert sie, wenn der Host noch keinen Swap hat
                           (empfohlen bei <= 16 GB RAM: ein OOM-Kill trifft sonst auch Incus-Zellen). Standard: nur ein Hinweis
-  --allow-incus-upgrade   erlaubt, ein vorhandenes Debian-Incus (6.0.x) mit Daten auf das Zabbly-Paket umzustellen
-                          (/var/lib/incus bleibt, keine Neu-Initialisierung). Vorher Sicherung und Snapshots anlegen.
-                          Ohne diese Option bricht der Echtlauf in diesem Fall ab; der Trockenlauf zeigt nur den Plan
+  --incus-source <q>      debian (Standard: Incus 6.0.x aus Debian) | zabbly (OPT-IN, ADR-0028: Incus aus dem LTS-Kanal
+                          pkgs.zabbly.com/incus/lts-7.0, genau die geprueft eingetragene Version, apt-Pin, Schluessel gepinnt).
+                          Nie automatisch. Kein Rueckweg: ein Host mit Zabbly-Incus bleibt dabei (kein Downgrade)
+  --allow-incus-upgrade   erlaubt den Umstieg/Versionswechsel eines vorhandenen Incus MIT Instanzen (nur mit --incus-source zabbly).
+                          Vorher Sicherung von /var/lib/incus und `incus admin sql global .dump`; das Skript legt den SQL-Auszug an.
+                          Auf Hosts mit Echtdaten-Marke (/var/lib/opennexus/real-data, /etc/opennexus/production) IMMER verweigert
   --dev-redeploy          Dev-Komfort: Neuaufspielen von nexusd ohne Passwort (gibt dem aufrufenden
                           Benutzer faktisch root). NUR auf einem Wegwerf-Host: wird verweigert, wenn
                           /var/lib/opennexus/real-data oder /etc/opennexus/production existiert, und
@@ -154,6 +169,7 @@ while [ $# -gt 0 ]; do
     --edge-caddy-pubkey) EDGE_CADDY_PUBKEY="${2:?--edge-caddy-pubkey braucht eine PEM-Datei}"; shift ;;
     --cloudflared-version) CLOUDFLARED_VERSION="${2:?--cloudflared-version braucht eine Version}"; shift ;;
     --swap-gb) SWAP_GB="${2:?--swap-gb braucht eine Zahl}"; shift ;;
+    --incus-source) INCUS_SOURCE="${2:?--incus-source braucht debian oder zabbly}"; shift ;;
     --allow-incus-upgrade) ALLOW_INCUS_UPGRADE=1 ;;
     --dev-redeploy) DEV_REDEPLOY=1 ;;
     -h|--help) usage; exit 0 ;;
@@ -197,6 +213,107 @@ write_file() {
 }
 
 have() { command -v "$1" >/dev/null 2>&1; }
+
+case "$INCUS_SOURCE" in debian|zabbly) ;; *) die "--incus-source: debian | zabbly erwartet (gefunden: $INCUS_SOURCE)" ;; esac
+
+# --------------------------------------------------------------------------
+# Incus-Quelle (ADR-0028): Funktionen ohne Seiteneffekte, damit scripts/tests/host-setup-dryrun-test.sh sie einzeln pruefen kann
+# --------------------------------------------------------------------------
+# prod_marker: gibt die Marke aus, die einen Host als Produktions-/Echtdaten-Host kennzeichnet (dieselbe Pruefung wie --dev-redeploy, B-25)
+prod_marker() {
+  local m
+  for m in "$STATE_DIR/real-data" "$CONF_DIR/production"; do
+    if [ -e "$m" ]; then printf '%s' "$m"; return 0; fi
+  done
+  return 1
+}
+# incus_pkg_version: Version des installierten Pakets incus (leer = nicht installiert)
+incus_pkg_version() { dpkg-query -W -f='${db:Status-Abbrev} ${Version}\n' incus 2>/dev/null | awk '$1=="ii"{print $2}' || true; }
+# Zabbly-Versionen enden auf -debianNN-JJJJMMTThhmm (z. B. 1:7.0.2-debian13-202611302340), Debians sehen aus wie 6.0.4-2+deb13u12
+incus_is_zabbly_ver() { [[ "$1" =~ -debian[0-9]+-[0-9]{12}$ ]]; }
+# incus_has_instances: gibt es Container/VMs (Datenverzeichnis oder laufender Daemon)?
+incus_has_instances() {
+  local d
+  for d in containers virtual-machines; do
+    [ -z "$(ls -A "$INCUS_DATA_DIR/$d" 2>/dev/null)" ] || return 0
+  done
+  if have incus && [ -n "$(incus list --format csv -c n 2>/dev/null)" ]; then return 0; fi
+  return 1
+}
+# incus_source_guard: alle Verweigerungen VOR der ersten Aenderung (auch im Trockenlauf)
+incus_source_guard() {
+  local cur marker
+  cur="$(incus_pkg_version)"
+  if [ "$INCUS_SOURCE" = debian ]; then
+    if incus_is_zabbly_ver "$cur" || [ -e "$APT_PREFS" ]; then
+      die "Dieser Host nutzt Incus aus Zabbly (${cur:-Pin $APT_PREFS}). Zurueck zu Debians Incus 6.0.x ist ein Downgrade der Datenbank und wird NICHT unterstuetzt. Mit --incus-source zabbly weitermachen."
+    fi
+    return 0
+  fi
+  [[ "$ZABBLY_CHANNEL" =~ ^lts-[0-9]+\.[0-9]+$ ]] || die "ZABBLY_CHANNEL='$ZABBLY_CHANNEL': nur ein LTS-Kanal (lts-X.Y) ist zulaessig, nicht der laufende Kanal 'stable'."
+  [[ "$ZABBLY_INCUS_VERSION" =~ ^[0-9]+:[0-9]+\.[0-9]+(\.[0-9]+)?-debian[0-9]+-[0-9]{12}$ ]] || die "ZABBLY_INCUS_VERSION='$ZABBLY_INCUS_VERSION' ist keine exakte Zabbly-Paketversion (z. B. 1:7.0.2-debian13-202611302340)."
+  [ "$cur" != "$ZABBLY_INCUS_VERSION" ] || return 0   # schon auf dem festgehaltenen Stand: nichts zu entscheiden
+  if marker="$(prod_marker)"; then
+    die "--incus-source zabbly abgelehnt: $marker existiert (Produktions-/Echtdaten-Host). Umstieg und Versionswechsel von Incus gibt es hier nie per Skript; erst auf einer Kopie proben (scripts/spike/incus-migration-rehearsal.sh)."
+  fi
+  [ -n "$cur" ] || return 0                           # Incus noch nicht installiert: frische Installation
+  if incus_has_instances && [ "$ALLOW_INCUS_UPGRADE" != 1 ]; then
+    die "Incus $cur ist installiert und hat Instanzen. Der Wechsel auf Zabbly $ZABBLY_INCUS_VERSION tauscht den Daemon aus und braucht --allow-incus-upgrade (vorher Sicherung von $INCUS_DATA_DIR und 'incus admin sql global .dump'; kein Downgrade moeglich). Nichts wurde veraendert."
+  fi
+}
+# zabbly_apt_preferences: Inhalt von $APT_PREFS. apt nimmt je Version die ERSTE passende Regel, daher diese Reihenfolge:
+# 1. nur die drei Pakete in genau der geprueften Version: 1001; 2. incus* aus Debian: -1; 3. alles andere aus Zabbly: -1.
+zabbly_apt_preferences() {
+  cat <<EOF
+# Von scripts/host-setup.sh erzeugt (ADR-0028): aus Zabbly nur ${ZABBLY_PINNED_PKGS[*]} in genau einer Version, sonst nichts.
+# Eine neue Version ist eine bewusste, vorher geprobte Aenderung (ZABBLY_INCUS_VERSION in host-setup.sh), kein apt upgrade.
+Package: ${ZABBLY_PINNED_PKGS[*]}
+Pin: version $ZABBLY_INCUS_VERSION
+Pin-Priority: 1001
+
+Package: incus*
+Pin: release o=Debian
+Pin-Priority: -1
+
+Package: *
+Pin: origin pkgs.zabbly.com
+Pin-Priority: -1
+EOF
+}
+zabbly_apt_source() {
+  cat <<EOF
+# Von scripts/host-setup.sh erzeugt - Drittquelle (Zabbly), nur die Pakete ${ZABBLY_PINNED_PKGS[*]} (siehe $APT_PREFS).
+Enabled: yes
+Types: deb
+URIs: https://pkgs.zabbly.com/incus/$ZABBLY_CHANNEL
+Suites: ${1:?Debian-Codename}
+Components: main
+Architectures: ${2:?Architektur}
+Signed-By: /usr/share/keyrings/zabbly-incus.asc
+EOF
+}
+# incus_oci_ok: OCI-Unterstuetzung an den API-Erweiterungen erkennen (nicht an der Versionsnummer)
+incus_oci_ok() {
+  local ext
+  ext="$(incus query /1.0 2>/dev/null | grep -o '"[a-z0-9_]*"' | tr -d '"')"
+  grep -qx 'instance_oci' <<<"$ext" && grep -q 'digest' <<<"$ext"
+}
+# incus_dropin_check <streng>: die OpenNexus-Drop-ins gelten fuer incus.service/incus-startup.service (Firewall VOR Incus, OOM-Schutz)
+incus_dropin_check() {
+  local u ucat after
+  for u in incus incus-startup; do
+    ucat="$(systemctl cat "$u.service" 2>/dev/null)" || { echo "Einheit $u.service fehlt"; return 1; }
+    after="$(systemctl show "$u.service" -p After --value 2>/dev/null)"
+    if [ "${1:-0}" = 1 ] || [ -f "/etc/systemd/system/$u.service.d/10-opennexus-cell-firewall.conf" ]; then
+      grep -q '10-opennexus-cell-firewall.conf' <<<"$ucat" || { echo "$u.service: Drop-in 10-opennexus-cell-firewall.conf wird nicht angewendet"; return 1; }
+      grep -qw 'opennexus-cell-firewall.service' <<<"$after" || { echo "$u.service: Ordnung nach opennexus-cell-firewall.service fehlt (Firewall muss VOR Incus laden)"; return 1; }
+    fi
+  done
+  if [ "${1:-0}" = 1 ] || [ -f /etc/systemd/system/incus.service.d/10-opennexus.conf ]; then
+    systemctl cat incus.service 2>/dev/null | grep -q '10-opennexus.conf' || { echo "incus.service: Drop-in 10-opennexus.conf wird nicht angewendet"; return 1; }
+  fi
+  return 0
+}
 
 # --------------------------------------------------------------------------
 # 0. Voraussetzungen
@@ -268,10 +385,9 @@ done
 BRIDGE_NET="${BRIDGE_ADDR%.1/*}.0/${BRIDGE_ADDR#*/}"
 NEXUSD_BIN="$REPO_DIR/components/nexusd/bin/nexusd"
 if [ "$DEV_REDEPLOY" = 1 ]; then # B-25: vor jeder Aenderung verweigern, nicht erst am Ende
-  for marker in "$STATE_DIR/real-data" "$CONF_DIR/production"; do
-    [ ! -e "$marker" ] || die "--dev-redeploy abgelehnt: $marker existiert (Host mit echten Daten). Option weglassen."
-  done
+  if _marker="$(prod_marker)"; then die "--dev-redeploy abgelehnt: $_marker existiert (Host mit echten Daten). Option weglassen."; fi
 fi
+incus_source_guard
 SUDO_USER_NAME="${SUDO_USER:-}"
 note "Debian 13, Repo $REPO_DIR, Bruecke $BRIDGE $BRIDGE_ADDR"
 [ "$DRY_RUN" = 1 ] && note "TROCKENLAUF: es wird nichts veraendert."
@@ -286,15 +402,21 @@ export DEBIAN_FRONTEND=noninteractive
 # --------------------------------------------------------------------------
 # 1. Basispakete aus Debian; danach Incus aus der Zabbly-Quelle (Drittquelle, Schluessel gepinnt)
 # --------------------------------------------------------------------------
-step "Debian-Pakete: nftables, conntrack, btrfs-progs, curl, gnupg, ca-certificates (ohne incus)"
+step "Debian-Pakete: nftables, conntrack, btrfs-progs, curl, gnupg, ca-certificates$([ "$INCUS_SOURCE" != debian ] || echo ', incus (Debian)')"
 run apt-get update -q
 # dnsmasq-base and apparmor are only Recommends of incus-base, but the cell bridge (DHCP/DNS) and the container profiles need them:
 # a fresh Debian 13 VPS failed at `incus network create` (2026-12-03)
-run apt-get install -y -q --no-install-recommends dnsmasq-base apparmor kmod nftables conntrack btrfs-progs curl gnupg ca-certificates restic openssh-client
+BASE_PKGS=(dnsmasq-base apparmor kmod nftables conntrack btrfs-progs curl gnupg ca-certificates restic openssh-client)
+if [ "$INCUS_SOURCE" = debian ]; then BASE_PKGS=(incus "${BASE_PKGS[@]}"); fi
+run apt-get install -y -q --no-install-recommends "${BASE_PKGS[@]}"
 
-step "Incus (Drittquelle pkgs.zabbly.com/incus/$ZABBLY_CHANNEL, Schluessel gepinnt, mindestens $INCUS_MIN_VERSION)"
-# Debian 13 liefert Incus 6.0.4 (LTS): zu alt fuer OCI-Images per Digest (ADR-0028). Die Quelle darf NUR incus* liefern
-# (wie B-13 bei cloudflared): sonst koennte der Schluesselinhaber bei jedem apt upgrade libc6 u. a. einschleusen = root.
+if [ "$INCUS_SOURCE" = debian ]; then
+  step "Incus aus Debian (Standard; Zabbly nur mit --incus-source zabbly)"
+  note "Incus $(incus --version 2>/dev/null | head -n1 || true) aus Debian; OCI-Container (ADR-0028) brauchen den Opt-in --incus-source zabbly"
+else
+step "Incus (OPT-IN: Drittquelle pkgs.zabbly.com/incus/$ZABBLY_CHANNEL, Version $ZABBLY_INCUS_VERSION, Schluessel gepinnt)"
+# Debian 13 liefert Incus 6.0.4: zu alt fuer OCI-Images per Digest (ADR-0028). Die Quelle darf NUR die drei Incus-Pakete in genau
+# einer Version liefern (wie B-13 bei cloudflared): sonst koennte der Schluesselinhaber bei jedem apt upgrade libc6 u. a. einschleusen = root.
 ZKEYRING=/usr/share/keyrings/zabbly-incus.asc
 # zabbly_key_check <datei>: genau EIN Schluessel, Fingerabdruck des Hauptschluessels == ZABBLY_KEY_FPR
 zabbly_key_check() {
@@ -326,72 +448,45 @@ else
     note "Fingerabdruck stimmt"
   fi
 fi
-# Prioritaeten (apt nimmt die erste passende Regel): incus* aus Zabbly 1001 (auch Rueckstufung von einer Debian-Version);
-# incus* aus Debian -1 (Debians 6.0.4 kann das Zabbly-Paket nie ersetzen); alles andere aus Zabbly -1.
-write_file /etc/apt/preferences.d/zabbly-incus 0644 root:root <<'EOF'
-# Von scripts/host-setup.sh erzeugt (ADR-0028): Incus kommt nur aus Zabbly, aus der Zabbly-Quelle nur Incus.
-Package: incus*
-Pin: origin pkgs.zabbly.com
-Pin-Priority: 1001
+zabbly_apt_preferences | write_file "$APT_PREFS" 0644 root:root
+zabbly_apt_source "$(. /etc/os-release && echo "${VERSION_CODENAME}")" "$(dpkg --print-architecture)" | write_file /etc/apt/sources.list.d/zabbly-incus.sources 0644 root:root
 
-Package: incus*
-Pin: release o=Debian
-Pin-Priority: -1
-
-Package: *
-Pin: origin pkgs.zabbly.com
-Pin-Priority: -1
-EOF
-write_file /etc/apt/sources.list.d/zabbly-incus.sources 0644 root:root <<EOF
-# Von scripts/host-setup.sh erzeugt - Drittquelle (Zabbly), nur Pakete incus*.
-Enabled: yes
-Types: deb
-URIs: https://pkgs.zabbly.com/incus/$ZABBLY_CHANNEL
-Suites: $(. /etc/os-release && echo "${VERSION_CODENAME}")
-Components: main
-Architectures: $(dpkg --print-architecture)
-Signed-By: $ZKEYRING
-EOF
-
-# Ist-Zustand: Zabbly-Pakete haben Versionen wie 1:7.7-debian13-202612010029, Debians wie 6.0.4-2+deb13u12
-INCUS_PKG_VER="$(dpkg-query -W -f='${db:Status-Abbrev} ${Version}\n' incus 2>/dev/null | awk '$1=="ii"{print $2}' || true)"
-INCUS_FROM_ZABBLY=0
-[[ "$INCUS_PKG_VER" =~ -debian[0-9]+-[0-9]{12}$ ]] && INCUS_FROM_ZABBLY=1
-incus_version_ok() { # incus --version >= INCUS_MIN_VERSION
-  local v
-  have incus || return 1
-  v="$(incus --version 2>/dev/null | head -n1 | awk '{print $1}')"
-  [ -n "$v" ] && dpkg --compare-versions "$v" ge "$INCUS_MIN_VERSION"
-}
-if [ "$INCUS_FROM_ZABBLY" = 1 ] && incus_version_ok; then
-  note "Incus $(incus --version | head -n1) aus Zabbly ist schon installiert (>= $INCUS_MIN_VERSION): nichts zu tun"
+INCUS_PKG_VER="$(incus_pkg_version)"
+if [ "$INCUS_PKG_VER" = "$ZABBLY_INCUS_VERSION" ]; then
+  note "Incus $ZABBLY_INCUS_VERSION aus Zabbly ist schon installiert: nichts zu tun"
 else
-  if [ -n "$INCUS_PKG_VER" ] && [ "$INCUS_FROM_ZABBLY" = 0 ]; then
-    # Bestehender Host mit Debian-Incus: expliziter, sicherer Umstieg. Das Datenverzeichnis /var/lib/incus
-    # (Datenbank, Instanzen, Pools) bleibt; das Paket wird nur ersetzt, nichts wird neu initialisiert.
-    note "ACHTUNG: Debian-Incus $INCUS_PKG_VER ist installiert und wird durch das Zabbly-Paket ersetzt (Aktualisierung in-place)."
-    note "Daten in /var/lib/incus bleiben erhalten; es wird NICHT neu initialisiert."
-    if [ "$ALLOW_INCUS_UPGRADE" != 1 ]; then
+  if [ -n "$INCUS_PKG_VER" ]; then
+    # Vorhandenes Incus (Debian 6.0.x oder eine andere Zabbly-Version): Daten in /var/lib/incus bleiben, es wird nicht neu initialisiert.
+    note "ACHTUNG: Incus $INCUS_PKG_VER wird durch $ZABBLY_INCUS_VERSION ersetzt (Aktualisierung in-place, KEIN Downgrade moeglich)."
+    note "Daten in $INCUS_DATA_DIR bleiben erhalten; es wird NICHT neu initialisiert."
+    note "Sicherung vorab: Snapshot/Kopie von $INCUS_DATA_DIR und 'incus admin sql global .dump > sicherung.sql'"
+    if incus_has_instances; then
       if [ "$DRY_RUN" = 1 ]; then
-        note "(Trockenlauf: der Echtlauf braucht --allow-incus-upgrade; vorher Sicherung/Snapshots anlegen)"
+        note "(Trockenlauf: wuerde den SQL-Auszug nach /root/incus-sql-vor-umstieg-<zeit>.sql schreiben)"
       else
-        die "Debian-Incus $INCUS_PKG_VER gefunden. Der Umstieg auf Zabbly ist eine Aktualisierung des Incus-Daemons und braucht --allow-incus-upgrade. Vorher: Sicherung und Snapshots pruefen. Nichts wurde veraendert."
+        INCUS_DUMP="/root/incus-sql-vor-umstieg-$(date +%Y%m%d-%H%M%S).sql"
+        (umask 077; incus admin sql global .dump >"$INCUS_DUMP") && [ -s "$INCUS_DUMP" ] || die "SQL-Auszug der Incus-Datenbank fehlgeschlagen (laeuft der Daemon?). Nichts wurde veraendert."
+        note "SQL-Auszug gesichert: $INCUS_DUMP (Kopie ausserhalb des Hosts ablegen)"
       fi
     fi
   fi
   run apt-get update -q
-  run apt-get install -y -q --no-install-recommends incus
+  run apt-get install -y -q --no-install-recommends "${ZABBLY_PINNED_PKGS[@]/%/=$ZABBLY_INCUS_VERSION}"
   if [ "$DRY_RUN" = 1 ]; then
-    note "(Trockenlauf: danach wuerde 'incus --version' >= $INCUS_MIN_VERSION geprueft; sonst Abbruch)"
+    note "(Trockenlauf: danach: Version == $ZABBLY_INCUS_VERSION, Einheiten incus.service/incus-startup.service und die OpenNexus-Drop-ins, API-Erweiterungen instance_oci + digest; sonst Abbruch)"
   else
     apt-cache policy incus 2>/dev/null | sed 's/^/    | /'
-    NEWVER="$(dpkg-query -W -f='${Version}' incus 2>/dev/null || true)"
-    [[ "$NEWVER" =~ -debian[0-9]+-[0-9]{12}$ ]] || die "Installiert ist nicht das Zabbly-Paket (Version '$NEWVER'). Pruefe /etc/apt/preferences.d/zabbly-incus und die Quelle. Abbruch."
-    incus_version_ok || die "incus --version ist kleiner als $INCUS_MIN_VERSION (gefunden: $(incus --version 2>&1 | head -n1)). OCI-Images per Digest brauchen mindestens $INCUS_MIN_VERSION. Abbruch."
+    NEWVER="$(incus_pkg_version)"
+    [ "$NEWVER" = "$ZABBLY_INCUS_VERSION" ] || die "Installiert ist nicht $ZABBLY_INCUS_VERSION (Version '$NEWVER'). Pruefe $APT_PREFS und die Quelle. Abbruch."
+    run systemctl daemon-reload
+    _msg="$(incus_dropin_check 0)" || die "Nach der Incus-Installation: $_msg. Abbruch (Firewall-Reihenfolge/OOM-Schutz duerfen nicht verloren gehen)."
     # Der Daemon muss nach dem Austausch wieder mit den vorhandenen Daten antworten (kein Neuaufbau)
-    incus admin waitready --timeout 120 || die "Der Incus-Daemon antwortet nach der Aktualisierung nicht (journalctl -u incus). Daten liegen unveraendert in /var/lib/incus."
-    note "Incus $(incus --version | head -n1) aus Zabbly, Daemon bereit"
+    incus admin waitready --timeout 120 || die "Der Incus-Daemon antwortet nach der Aktualisierung nicht (journalctl -u incus). Daten liegen unveraendert in $INCUS_DATA_DIR."
+    incus_oci_ok || die "Incus meldet die API-Erweiterungen instance_oci und *digest* nicht: OCI-Container waeren nicht nutzbar. Abbruch (incus query /1.0)."
+    dpkg --compare-versions "$(incus --version | head -n1 | awk '{print $1}')" ge "$INCUS_MIN_VERSION" || die "incus --version ist kleiner als $INCUS_MIN_VERSION (gefunden: $(incus --version 2>&1 | head -n1)). Abbruch."
+    note "Incus $(incus --version | head -n1) aus Zabbly, Daemon bereit, OCI-Erweiterungen vorhanden"
   fi
+fi
 fi
 
 # --------------------------------------------------------------------------
@@ -1036,9 +1131,9 @@ if [ "$DEV_REDEPLOY" = 1 ]; then
   printf '%s\n' "${RED}# NUR auf einem Wegwerf-Host OHNE echte Daten.                               #${NORM}"
   printf '%s\n' "${RED}############################################################################${NORM}"
   # Marker fuer "hier liegen echte Daten": verweigert die Option, auch mit Bestaetigung
-  for marker in "$STATE_DIR/real-data" "$CONF_DIR/production"; do
-    [ ! -e "$marker" ] || die "--dev-redeploy abgelehnt: $marker existiert (dieser Host ist als Produktions-/Echtdaten-Host markiert). Entferne die Option und, falls vorhanden, /etc/sudoers.d/opennexus-dev-redeploy."
-  done
+  if _marker="$(prod_marker)"; then
+    die "--dev-redeploy abgelehnt: $_marker existiert (dieser Host ist als Produktions-/Echtdaten-Host markiert). Entferne die Option und, falls vorhanden, /etc/sudoers.d/opennexus-dev-redeploy."
+  fi
   # ... und ohne bewusste Eingabe passiert nichts (keine Umgehung per Skript ohne Terminal)
   CONFIRM_PHRASE="DIES IST EIN WEGWERF-HOST"
   if [ "$DRY_RUN" = 1 ]; then
@@ -1170,6 +1265,15 @@ fi
 # Autostart: alles kommt nach einem Neustart ohne Zutun wieder (Zellen: boot.autostart + Prioritaet, setzt nexusd)
 # --------------------------------------------------------------------------
 step "Autostart: Incus, Dienste und Selbstpruefung"
+if [ "$INCUS_SOURCE" = zabbly ]; then
+  if [ "$DRY_RUN" = 1 ]; then
+    note "(Trockenlauf: wuerde pruefen, dass die OpenNexus-Drop-ins auf incus.service/incus-startup.service wirken)"
+  else
+    run systemctl daemon-reload
+    _msg="$(incus_dropin_check 1)" || die "Incus aus Zabbly: $_msg. Abbruch (keine Zelle darf ohne vorgeschaltete Zellen-Firewall starten)."
+    note "Incus-Einheiten und OpenNexus-Drop-ins (Firewall vor Incus, OOM-Schutz) wirken"
+  fi
+fi
 for u in incus.socket incus.service incus-startup.service; do
   if [ "$DRY_RUN" = 1 ] || systemctl cat "$u" >/dev/null 2>&1; then run systemctl enable "$u"; else note "Einheit $u gibt es nicht: uebersprungen"; fi
 done

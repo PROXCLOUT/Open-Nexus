@@ -2,14 +2,23 @@
 # OpenNexus OS - Spike: OCI-Container (Crafty Controller) in Incus, ADR-0028 Phase 0.
 #
 # ZWECK: Vor der Umsetzung von ADR-0028 pruefen, ob ein OCI-Image (Crafty Controller) in einer UNPRIVILEGIERTEN,
-# isolierten Incus-Instanz (security.idmap.isolated=true, ohne Nesting) mit Grenzen und eigenem Speichervolume laeuft.
-# Das Skript misst: Idmap, AppArmor-Profil, ob `incus exec ... /bin/sh -c true` und ein /bin/bash funktionieren,
-# welche Adresse/welches Netz die Instanz bekommt und ob Port 8443 antwortet. Am Ende raeumt es alles auf (trap)
-# und gibt einen kurzen Zusammenfassungsblock aus, den man zurueckmelden kann.
+# isolierten Incus-Instanz (security.idmap.isolated=true, ohne Nesting) mit Grenzen und eigenem Speichervolume laeuft,
+# und die Nachweise sammeln, die die Sicherheitspruefung (Checkpoint A) fuer Phase 0 verlangt. Am Ende raeumt das Skript
+# alles auf (trap) und druckt einen Zusammenfassungsblock mit klar benannten Abschnitten (a) bis (f), den man zurueckmelden kann:
+#   (a) wirksame uid/Capabilities des Crafty-Einstiegsprozesses; startet Crafty mit weniger Capabilities/Syscalls noch?
+#   (b) feindliche Images (Symlinks auf Host-Pfade, setuid, Geraeteknoten, Gzip-Bombe): fasst incusd Host-Dateien an?
+#   (c) greifen nft-Regeln/Egress fuer die OCI-Netzkarte; erreicht sie Host, andere Instanzen, 169.254.169.254?
+#   (d) Idmap des benutzerdefinierten Volumes vor/nach dem Neuanlegen der Instanz aus demselben Image
+#   (e) Wachstum des Konsolenlogs (Obergrenze?)
+#   (f) funktioniert `incus exec` als Nicht-root-Benutzer des Images?
 #
-# NUR AUF EINER WEGWERF-VM (Debian 13) AUSFUEHREN, NIEMALS auf dem Produktions-VPS: das Skript legt Instanzen,
-# Volumes und Remotes an und initialisiert Incus (`incus admin init --minimal`), falls noch kein Pool existiert.
-# Voraussetzung: Incus >= 6.17 aus Zabbly (siehe scripts/host-setup.sh bzw. docs/betrieb/installation.md); sonst Abbruch.
+# NUR AUF EINER WEGWERF-VM (Debian 13) AUSFUEHREN, NIEMALS auf dem Produktions-VPS: das Skript legt Instanzen, Volumes und
+# Remotes an und initialisiert Incus (`incus admin init --minimal`), falls noch kein Pool existiert. Es verweigert sich, wenn
+# /etc/opennexus oder /var/lib/opennexus existiert oder Incus schon fremde Instanzen hat.
+# Voraussetzung: Incus aus Zabbly, Kanal lts-7.0 (host-setup.sh --incus-source zabbly bzw. docs/betrieb/installation.md);
+# OCI-Unterstuetzung wird an den API-Erweiterungen erkannt (instance_oci, digest), nicht an der Versionsnummer.
+# Abschnitt (b) braucht skopeo, umoci und einen lokalen Registry-Dienst (registry/distribution); fehlt etwas, druckt das
+# Skript die manuellen Schritte.
 #
 #   sudo bash scripts/spike/oci-spike.sh --throwaway-vm
 #
@@ -22,7 +31,7 @@ while [ $# -gt 0 ]; do
     --throwaway-vm) CONFIRMED=1 ;;
     --keep) KEEP=1 ;;
     --tag) TAG="${2:?--tag braucht einen Wert}"; shift ;;
-    -h|--help) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "Unbekannte Option: $1" >&2; exit 2 ;;
   esac
   shift
@@ -30,39 +39,58 @@ done
 
 REPO=crafty-controller/crafty-4
 REGISTRY_HOST=registry.gitlab.com
-MIN_VERSION=6.17
+EXPECTED_CHANNEL=lts-7.0
 INST="spike-crafty-$$"
+INST2="spike-crafty2-$$"
 GITLAB_REMOTE="spike-gitlab-$$"
+LOCAL_REMOTE="spike-local-$$"
 DOCKER_REMOTE=docker
 VOLUMES=(servers backups logs config import)   # unter /crafty/<name>
-declare -A R   # Ergebnisse fuer den Zusammenfassungsblock
-ADDED_DOCKER=0; ADDED_GITLAB=0; CREATED_INST=0; POOL=""; CREATED_VOLS=()
+CANARY="/root/oci-spike-canary-$$"
+WORK="$(mktemp -d /var/tmp/oci-spike.XXXXXX)"
+declare -A R   # einzeilige Ergebnisse
+declare -A E   # mehrzeilige Nachweise je Abschnitt (a)-(f)
+ADDED_DOCKER=0; ADDED_GITLAB=0; ADDED_LOCAL=0; CREATED_INST=0; CREATED_INST2=0; POOL=""; CREATED_VOLS=(); REGISTRY_PID=""; HOSTILE_INST=""
 
 die() { printf 'FEHLER: %s\n' "$*" >&2; exit 1; }
 step() { printf '\n==> %s\n' "$*"; }
 note() { printf '    %s\n' "$*"; }
 have() { command -v "$1" >/dev/null 2>&1; }
+# ev <abschnitt> <zeile...>: Nachweiszeile anhaengen
+ev() { local k="$1"; shift; E[$k]+="$*"$'\n'; }
+indent() { sed 's/^/    /'; }
 
 cleanup() {
   local rc=$?
   trap - EXIT INT TERM
+  [ -z "$REGISTRY_PID" ] || kill "$REGISTRY_PID" 2>/dev/null
   if [ "$KEEP" = 1 ]; then
-    printf '\n--keep: nichts aufgeraeumt (Instanz %s, Remote %s). Von Hand: incus delete -f %s\n' "$INST" "$GITLAB_REMOTE" "$INST"
+    printf '\n--keep: nichts aufgeraeumt (Instanzen %s, %s, Remote %s, Arbeitsordner %s). Von Hand: incus delete -f %s %s\n' "$INST" "$INST2" "$GITLAB_REMOTE" "$WORK" "$INST" "$INST2"
   else
     step "Aufraeumen"
-    [ "$CREATED_INST" = 1 ] && incus delete -f "$INST" >/dev/null 2>&1 && note "Instanz $INST geloescht"
+    for i in "$HOSTILE_INST" "$INST2" "$INST"; do
+      [ -z "$i" ] || { incus info "$i" >/dev/null 2>&1 && incus delete -f "$i" >/dev/null 2>&1 && note "Instanz $i geloescht"; }
+    done
     for v in "${CREATED_VOLS[@]}"; do incus storage volume delete "$POOL" "$v" >/dev/null 2>&1 && note "Volume $v geloescht"; done
+    [ "$ADDED_LOCAL" = 1 ] && incus remote remove "$LOCAL_REMOTE" >/dev/null 2>&1 && note "Remote $LOCAL_REMOTE entfernt"
     [ "$ADDED_GITLAB" = 1 ] && incus remote remove "$GITLAB_REMOTE" >/dev/null 2>&1 && note "Remote $GITLAB_REMOTE entfernt"
     [ "$ADDED_DOCKER" = 1 ] && incus remote remove "$DOCKER_REMOTE" >/dev/null 2>&1 && note "Remote $DOCKER_REMOTE entfernt"
+    rm -rf "$WORK" "$CANARY" "$CANARY-abs" 2>/dev/null
   fi
   summary
   exit "$rc"
+}
+
+section() { # section <kennung> <titel>
+  printf '\n--- %s ---\n' "$2"
+  if [ -n "${E[$1]:-}" ]; then printf '%s' "${E[$1]}" | sed 's/^/  /'; else printf '  (keine Daten: Abschnitt nicht erreicht)\n'; fi
 }
 
 summary() {
   printf '\n================ ZUSAMMENFASSUNG (bitte zurueckmelden) ================\n'
   printf 'incus --version        : %s\n' "${R[version]:-?}"
   printf 'Paketquelle            : %s\n' "${R[source]:-?}"
+  printf 'OCI-API-Erweiterungen  : %s\n' "${R[oci_ext]:-?}"
   printf 'Image (Digest)         : %s\n' "${R[digest]:-?}"
   printf 'Launch-Form, die ging  : %s\n' "${R[launchform]:-keine}"
   printf 'Instanz gestartet      : %s\n' "${R[running]:-nein}"
@@ -76,6 +104,12 @@ summary() {
   printf 'Grenzen (cpu/mem/proc) : %s\n' "${R[limits]:-?}"
   printf 'Volumes (/crafty/...)  : %s\n' "${R[volumes]:-?}"
   printf 'Prozess-1 in Instanz   : %s\n' "${R[pid1]:-?}"
+  section a "(a) Einstiegsprozess: uid/Capabilities, reduzierte Capabilities/Syscalls"
+  section b "(b) Feindliche Images: Symlinks, setuid, Geraeteknoten, Gzip-Bombe"
+  section c "(c) Netz: nft-Regeln der OCI-Netzkarte, Erreichbarkeit Host/Instanzen/Metadaten"
+  section d "(d) Idmap des benutzerdefinierten Volumes vor/nach Neuanlegen"
+  section e "(e) Konsolenlog: Wachstum und Obergrenze"
+  section f "(f) incus exec als Nicht-root-Benutzer des Images"
   [ -n "${R[problem]:-}" ] && printf 'PROBLEM                : %s\n' "${R[problem]}"
   printf '======================================================================\n'
 }
@@ -86,7 +120,7 @@ step "Voraussetzungen"
 [ "$CONFIRMED" = 1 ] || die "Bitte --throwaway-vm angeben: dieses Skript gehoert nur auf eine Wegwerf-VM, nicht auf den Produktions-VPS."
 [ "$(id -u)" = 0 ] || die "als root ausfuehren: sudo bash $0 --throwaway-vm"
 # Schutz: Produktionsmerkmale -> verweigern
-for p in /var/lib/opennexus /etc/opennexus /var/lib/opennexus/real-data; do
+for p in /etc/opennexus /var/lib/opennexus /var/lib/opennexus/real-data /etc/opennexus/production; do
   [ ! -e "$p" ] || die "$p existiert: das sieht nach einem OpenNexus-Host aus. Dieser Spike laeuft nur auf einer Wegwerf-VM."
 done
 have incus || die "incus fehlt. Installation aus Zabbly: siehe docs/betrieb/installation.md (Abschnitt Incus aus Zabbly)."
@@ -94,18 +128,29 @@ have curl || die "curl fehlt (apt-get install curl)"
 . /etc/os-release
 [ "${ID:-}" = debian ] && [ "${VERSION_ID:-}" = 13 ] || note "Hinweis: gedacht fuer Debian 13 (gefunden: ${PRETTY_NAME:-?})"
 
-VER="$(incus --version 2>/dev/null | head -n1 | awk '{print $1}')"
-R[version]="$VER"
-dpkg --compare-versions "${VER:-0}" ge "$MIN_VERSION" || die "incus --version = '${VER:-?}', gebraucht wird >= $MIN_VERSION (Zabbly-Paket). Abbruch."
+R[version]="$(incus --version 2>/dev/null | head -n1 | awk '{print $1}')"
 PKGVER="$(dpkg-query -W -f='${Version}' incus 2>/dev/null || true)"
+CHANNEL_NOW="$(sed -n 's#^URIs: https://pkgs.zabbly.com/incus/##p' /etc/apt/sources.list.d/zabbly-incus.sources 2>/dev/null | head -n1)"
 if [[ "$PKGVER" =~ -debian[0-9]+-[0-9]{12}$ ]]; then
-  R[source]="Zabbly (Paketversion $PKGVER)"
+  R[source]="Zabbly Kanal ${CHANNEL_NOW:-?} (Paketversion $PKGVER)"
+  [ "$CHANNEL_NOW" = "$EXPECTED_CHANNEL" ] || note "ACHTUNG: erwartet wird der Kanal $EXPECTED_CHANNEL, gefunden: '${CHANNEL_NOW:-?}'"
 else
   R[source]="NICHT Zabbly (Paketversion '${PKGVER:-?}')"; die "Das Incus-Paket stammt nicht aus Zabbly (Version '${PKGVER:-?}'). Abbruch."
 fi
-note "Incus $VER aus Zabbly ($PKGVER)"
 incus admin waitready --timeout 60 || die "Incus-Daemon antwortet nicht"
+# OCI-Unterstuetzung an den API-Erweiterungen erkennen, nicht an der Versionsnummer
+API_EXT="$(incus query /1.0 2>/dev/null | grep -o '"[a-z0-9_]*"' | tr -d '"')"
+R[oci_ext]="$(grep -E 'oci|digest' <<<"$API_EXT" | tr '\n' ' ')"
+grep -qx instance_oci <<<"$API_EXT" || die "Incus meldet die API-Erweiterung instance_oci nicht (incus query /1.0): kein OCI. Abbruch."
+grep -q digest <<<"$API_EXT" || die "Incus meldet keine Digest-Erweiterung (incus query /1.0 | grep digest): Images per @sha256 nicht zuverlaessig. Abbruch."
+note "Incus ${R[version]} (${R[source]}); OCI-Erweiterungen: ${R[oci_ext]}"
+# Zweitpruefung: Versionsuntergrenze
+dpkg --compare-versions "${R[version]:-0}" ge 6.17 || die "incus --version = '${R[version]:-?}' ist kleiner als 6.17 (Zweitpruefung). Abbruch."
 
+# Wegwerf-VM: keine fremden Instanzen
+if [ -n "$(incus list --format csv -c n 2>/dev/null)" ]; then
+  die "Incus hat schon Instanzen: das ist keine frische Wegwerf-VM. Abbruch (nichts veraendert)."
+fi
 # Pool/Netz: auf einer frischen Wegwerf-VM initialisieren, sonst vorhandenes nutzen
 if ! incus storage list -f csv 2>/dev/null | grep -q .; then
   note "kein Speicherpool: incus admin init --minimal (Wegwerf-VM)"
@@ -163,20 +208,42 @@ for v in "${VOLUMES[@]}"; do
 done
 R[volumes]="${#CREATED_VOLS[@]} angelegt (${VOLUMES[*]})"
 
-step "Instanz $INST starten (unprivilegiert, idmap isoliert, kein Nesting, mit Grenzen)"
 COMMON=(-c security.idmap.isolated=true -c security.privileged=false -c limits.cpu=2 -c limits.memory=1GiB -c limits.processes=512)
-LAUNCHED=0
-# Namensform fuer den Digest-Pin ist je nach Incus-Version leicht anders: erst ohne Tag, dann mit Tag
-for form in "$GITLAB_REMOTE:$REPO@$DIGEST" "$GITLAB_REMOTE:$REPO:$TAG@$DIGEST"; do
-  note "versuche: incus init $form"
-  if incus init "$form" "$INST" "${COMMON[@]}" 2>"/tmp/oci-spike-$$.err"; then R[launchform]="$form"; LAUNCHED=1; CREATED_INST=1; break; fi
-  sed 's/^/      | /' "/tmp/oci-spike-$$.err"
-done
-rm -f "/tmp/oci-spike-$$.err"
-[ "$LAUNCHED" = 1 ] || { R[problem]="incus init mit Digest schlug in beiden Namensformen fehl"; die "Instanz konnte nicht angelegt werden"; }
-for i in "${!VOLUMES[@]}"; do
-  incus config device add "$INST" "v-${VOLUMES[$i]}" disk pool="$POOL" source="${CREATED_VOLS[$i]}" path="/crafty/${VOLUMES[$i]}" >/dev/null || die "Volume ${VOLUMES[$i]} nicht eingebunden"
-done
+# create_inst <name>: Instanz aus dem Digest anlegen (unprivilegiert, idmap isoliert, Grenzen) und die Volumes einhaengen
+create_inst() {
+  local name="$1" form i
+  # Namensform fuer den Digest-Pin ist je nach Incus-Version leicht anders: erst ohne Tag, dann mit Tag
+  for form in "$GITLAB_REMOTE:$REPO@$DIGEST" "$GITLAB_REMOTE:$REPO:$TAG@$DIGEST"; do
+    note "versuche: incus init $form $name"
+    if incus init "$form" "$name" "${COMMON[@]}" 2>"$WORK/init.err"; then R[launchform]="$form"; break; fi
+    sed 's/^/      | /' "$WORK/init.err"; form=""
+  done
+  [ -n "$form" ] || return 1
+  for i in "${!VOLUMES[@]}"; do
+    incus config device add "$name" "v-${VOLUMES[$i]}" disk pool="$POOL" source="${CREATED_VOLS[$i]}" path="/crafty/${VOLUMES[$i]}" >/dev/null || return 1
+  done
+}
+wait_port() { # wait_port <ip> -> HTTP-Code oder 000 (bis 2 Minuten)
+  local code=000
+  for _ in $(seq 1 24); do
+    code="$(curl -k -sS -o /dev/null -w '%{http_code}' --max-time 5 "https://$1:8443/" 2>/dev/null || echo 000)"
+    [ "$code" != 000 ] && break; sleep 5
+  done
+  printf '%s' "$code"
+}
+inst_ip() { # inst_ip <name>
+  local ip=""
+  for _ in $(seq 1 60); do
+    ip="$(incus list "$1" -c 4 -f csv 2>/dev/null | sed -n 's/^\([0-9.]*\) .*/\1/p' | head -n1)"
+    [ -n "$ip" ] && break; sleep 1
+  done
+  printf '%s' "$ip"
+}
+vol_path() { printf '%s/storage-pools/%s/custom/default_%s' "${INCUS_DIR:-/var/lib/incus}" "$POOL" "$1"; }
+
+step "Instanz $INST starten (unprivilegiert, idmap isoliert, kein Nesting, mit Grenzen)"
+create_inst "$INST" || { R[problem]="incus init mit Digest schlug fehl"; die "Instanz konnte nicht angelegt werden"; }
+CREATED_INST=1
 incus start "$INST" || { R[problem]="incus start schlug fehl"; incus info --show-log "$INST" 2>&1 | tail -20 | sed 's/^/      | /'; die "Instanz startet nicht"; }
 R[running]="ja"
 R[limits]="$(incus config get "$INST" limits.cpu) / $(incus config get "$INST" limits.memory) / $(incus config get "$INST" limits.processes)"
@@ -197,23 +264,195 @@ if incus exec "$INST" -- /bin/sh -c true 2>/dev/null; then R[exec_sh]="geht"; el
 BASHP="$(incus exec "$INST" -- /bin/sh -c 'command -v bash' 2>/dev/null || true)"
 if incus exec "$INST" -- /bin/bash -c true 2>/dev/null; then R[exec_bash]="geht (${BASHP:-/bin/bash})"; else R[exec_bash]="GEHT NICHT (Suche: '${BASHP:-nichts}')"; fi
 
-IP=""
-for _ in $(seq 1 60); do
-  IP="$(incus list "$INST" -c 4 -f csv 2>/dev/null | sed -n 's/^\([0-9.]*\) .*/\1/p' | head -n1)"
-  [ -n "$IP" ] && break; sleep 1
-done
+IP="$(inst_ip "$INST")"
 NETWORK="$(incus config device get "$INST" eth0 network 2>/dev/null || true)"
 [ -n "$NETWORK" ] || NETWORK="$(incus profile device get default eth0 network 2>/dev/null || true)"
 R[net]="Netz ${NETWORK:-?}, Adresse ${IP:-keine}"
 if [ -n "$IP" ]; then
-  CODE=000
-  for _ in $(seq 1 24); do   # Crafty braucht beim ersten Start etwas
-    CODE="$(curl -k -sS -o /dev/null -w '%{http_code}' --max-time 5 "https://$IP:8443/" 2>/dev/null || echo 000)"
-    [ "$CODE" != 000 ] && break; sleep 5
-  done
+  CODE="$(wait_port "$IP")"
   if [ "$CODE" = 000 ]; then R[port]="keine Antwort nach 2 Minuten"; else R[port]="HTTP $CODE"; fi
 else
   R[port]="nicht geprueft (keine Adresse)"
 fi
 step "Letzte Zeilen des Instanz-Logs"
 incus info --show-log "$INST" 2>&1 | tail -8 | sed 's/^/    | /'
+
+# ================================================================ (a) Einstiegsprozess, reduzierte Capabilities
+step "(a) uid/Capabilities des Einstiegsprozesses (/proc/1/status), reduzierte Capabilities und Syscalls"
+ev a "Normalbetrieb:"
+while IFS= read -r l; do ev a "  $l"; done < <(incus exec "$INST" -- /bin/sh -c 'grep -E "^(Uid|Gid|CapInh|CapPrm|CapEff|CapBnd|NoNewPrivs|Seccomp):" /proc/1/status; echo "uid_map:"; cat /proc/1/uid_map; echo "gid_map:"; cat /proc/1/gid_map' 2>&1)
+CAPEFF="$(incus exec "$INST" -- /bin/sh -c 'awk "/^CapEff:/{print \$2}" /proc/1/status' 2>/dev/null)"
+command -v capsh >/dev/null 2>&1 && ev a "  CapEff dekodiert: $(capsh --decode="${CAPEFF:-0}" 2>/dev/null)"
+# Reduzierter Satz: unnoetige Capabilities abwerfen und gefaehrliche Syscalls sperren; startet Crafty noch?
+REDUCED_CAPS="sys_admin sys_module sys_rawio sys_ptrace sys_boot sys_time mac_admin mac_override net_admin net_raw audit_control audit_write mknod syslog"
+REDUCED_SYSCALLS=$'kexec_load\nopen_by_handle_at\ninit_module\nfinit_module\ndelete_module'
+incus stop "$INST" --force >/dev/null 2>&1
+incus config set "$INST" raw.lxc="lxc.cap.drop = $REDUCED_CAPS" security.syscalls.deny="$REDUCED_SYSCALLS" 2>&1 | indent
+if incus start "$INST" 2>"$WORK/red.err"; then
+  sleep 5
+  CODE="000"; IP="$(inst_ip "$INST")"; [ -z "$IP" ] || CODE="$(wait_port "$IP")"
+  CAPEFF2="$(incus exec "$INST" -- /bin/sh -c 'awk "/^CapEff:/{print \$2}" /proc/1/status' 2>/dev/null)"
+  ev a "Reduziert (cap.drop: $REDUCED_CAPS; syscalls.deny: $(tr '\n' ' ' <<<"$REDUCED_SYSCALLS")):"
+  ev a "  gestartet: ja; CapEff jetzt ${CAPEFF2:-?}; Port 8443: HTTP $CODE ($([ "$CODE" != 000 ] && echo 'Crafty startet noch' || echo 'Crafty startet NICHT mehr'))"
+else
+  ev a "Reduziert: Instanz startet NICHT mit raw.lxc/security.syscalls.deny: $(tr '\n' ' ' <"$WORK/red.err")"
+fi
+incus stop "$INST" --force >/dev/null 2>&1
+incus config unset "$INST" raw.lxc >/dev/null 2>&1; incus config unset "$INST" security.syscalls.deny >/dev/null 2>&1
+incus start "$INST" >/dev/null 2>&1 && sleep 5
+
+# ================================================================ (b) feindliche Images
+step "(b) feindliche Images (lokal gebaut, begrenzte Groesse)"
+mkdir -p "$WORK/hostile"
+printf 'oci-spike-canary-A\n' >"$CANARY"; printf 'oci-spike-canary-B\n' >"$CANARY-abs"
+CANARY_SUM="$(sha256sum "$CANARY" "$CANARY-abs" | awk '{print $1}' | tr '\n' ' ')"
+HOST_SUM="$(sha256sum /etc/passwd /etc/resolv.conf 2>/dev/null | awk '{print $1}' | tr '\n' ' ')"
+REGBIN="$(command -v registry || command -v distribution || true)"
+if have skopeo && have umoci && [ -n "$REGBIN" ]; then
+  H="$WORK/hostile"
+  umoci init --layout "$H/layout" >/dev/null 2>&1 && umoci new --image "$H/layout:hostile" >/dev/null 2>&1 \
+    && umoci config --image "$H/layout:hostile" --config.entrypoint /bin/true >/dev/null 2>&1 \
+    && umoci unpack --image "$H/layout:hostile" "$H/bundle" >/dev/null 2>&1
+  if [ -d "$H/bundle/rootfs" ]; then
+    RF="$H/bundle/rootfs"; mkdir -p "$RF/etc" "$RF/usr/bin" "$RF/dev" "$RF/bin"
+    ln -s "../../../../../../$CANARY" "$RF/etc/passwd"           # relativer Pfad-Ausbruch Richtung Host
+    ln -s "$CANARY-abs" "$RF/etc/resolv.conf"                    # absoluter Host-Pfad
+    printf 'x' >"$RF/usr/bin/suid"; chmod 4755 "$RF/usr/bin/suid"
+    mknod "$RF/dev/hostmem" c 1 1 2>/dev/null || ev b "Hinweis: mknod im Bundle nicht moeglich"
+    head -c 268435456 /dev/zero >"$RF/bomb.bin"                  # 256 MiB Nullen, gzip-komprimiert wenige 100 KB
+    umoci repack --image "$H/layout:hostile" "$H/bundle" >/dev/null 2>&1
+    cat >"$H/registry.yml" <<EOF
+version: 0.1
+storage:
+  filesystem:
+    rootdirectory: $H/registry
+http:
+  addr: 127.0.0.1:5055
+EOF
+    "$REGBIN" serve "$H/registry.yml" >"$H/registry.log" 2>&1 & REGISTRY_PID=$!
+    sleep 3
+    if skopeo copy --dest-tls-verify=false "oci:$H/layout:hostile" docker://127.0.0.1:5055/hostile:1 >"$H/skopeo.log" 2>&1; then
+      HDIG="$(skopeo inspect --tls-verify=false --no-tags --format '{{.Digest}}' docker://127.0.0.1:5055/hostile:1 2>/dev/null)"
+      if incus remote add "$LOCAL_REMOTE" http://127.0.0.1:5055 --protocol=oci >"$H/remote.log" 2>&1; then
+        ADDED_LOCAL=1; HOSTILE_INST="spike-hostile-$$"
+        ev b "Image lokal gebaut: Symlinks /etc/passwd und /etc/resolv.conf auf Host-Pfade, setuid /usr/bin/suid (4755), Geraeteknoten /dev/hostmem (c 1 1), 256-MiB-Bombe"
+        if incus init "$LOCAL_REMOTE:hostile@$HDIG" "$HOSTILE_INST" -c security.idmap.isolated=true >"$H/init.log" 2>&1; then
+          RFS="${INCUS_DIR:-/var/lib/incus}/storage-pools/$POOL/containers/$HOSTILE_INST/rootfs"
+          ev b "incus init: akzeptiert (nicht abgelehnt)"
+          ev b "Host-Kanarien unveraendert: $([ "$(sha256sum "$CANARY" "$CANARY-abs" | awk '{print $1}' | tr '\n' ' ')" = "$CANARY_SUM" ] && echo JA || echo 'NEIN - HOST-DATEI VERAENDERT')"
+          ev b "Host /etc/passwd, /etc/resolv.conf unveraendert: $([ "$(sha256sum /etc/passwd /etc/resolv.conf 2>/dev/null | awk '{print $1}' | tr '\n' ' ')" = "$HOST_SUM" ] && echo JA || echo 'NEIN - HOST-DATEI VERAENDERT')"
+          if [ -d "$RFS" ]; then
+            ev b "rootfs /etc/passwd: $(ls -ln "$RFS/etc/passwd" 2>&1 | sed 's/  */ /g')"
+            ev b "rootfs /etc/resolv.conf: $(ls -ln "$RFS/etc/resolv.conf" 2>&1 | sed 's/  */ /g')"
+            ev b "rootfs setuid-Datei: $(stat -c 'Modus %a uid %u' "$RFS/usr/bin/suid" 2>&1)"
+            ev b "rootfs Geraeteknoten: $(stat -c '%F Modus %a uid %u' "$RFS/dev/hostmem" 2>&1)"
+            ev b "rootfs Bombe entpackt: $(stat -c '%s Bytes' "$RFS/bomb.bin" 2>&1) (Pool belegt: $(incus storage info "$POOL" 2>/dev/null | awk '/space used|used:/{print; exit}'))"
+          else
+            ev b "rootfs nicht unter $RFS gefunden (anderer Pool-Treiber): Pfade von Hand pruefen"
+          fi
+        else
+          ev b "incus init lehnte das Image ab: $(tr '\n' ' ' <"$H/init.log" | cut -c1-300)"
+          ev b "Host-Kanarien unveraendert: $([ "$(sha256sum "$CANARY" "$CANARY-abs" | awk '{print $1}' | tr '\n' ' ')" = "$CANARY_SUM" ] && echo JA || echo 'NEIN - HOST-DATEI VERAENDERT')"
+        fi
+      else
+        ev b "Remote http://127.0.0.1:5055 (--protocol=oci) ging nicht: $(tr '\n' ' ' <"$H/remote.log" | cut -c1-200) -> manuelle Schritte unten"
+      fi
+    else
+      ev b "skopeo copy in die lokale Registry schlug fehl: $(tr '\n' ' ' <"$H/skopeo.log" | cut -c1-200)"
+    fi
+  else
+    ev b "umoci konnte kein Bundle anlegen: Abschnitt uebersprungen"
+  fi
+else
+  ev b "UEBERSPRUNGEN: skopeo, umoci und/oder ein lokaler Registry-Dienst (registry/distribution) fehlen."
+  ev b "Manuelle Schritte (Wegwerf-VM): (1) umoci init/new/unpack; (2) im rootfs: ln -s ../../../../../../root/kanarie etc/passwd;"
+  ev b "  ln -s /root/kanarie2 etc/resolv.conf; setuid-Datei (chmod 4755); mknod dev/hostmem c 1 1; head -c 256M /dev/zero > bomb.bin;"
+  ev b "(3) umoci repack; skopeo copy in eine lokale Registry (127.0.0.1:5055); incus remote add lokal http://127.0.0.1:5055 --protocol=oci;"
+  ev b "(4) incus init lokal:hostile@sha256:... t1; danach sha256sum der Kanarien-Dateien und /etc/passwd des Hosts vergleichen,"
+  ev b "  rootfs unter /var/lib/incus/storage-pools/<pool>/containers/t1/rootfs auf Symlinks/Modi/Knoten pruefen."
+fi
+
+# ================================================================ (c) Netz und nft
+step "(c) nft-Regeln der OCI-Netzkarte und Erreichbarkeit"
+IP="$(inst_ip "$INST")"
+MAC="$(incus config get "$INST" volatile.eth0.hwaddr 2>/dev/null)"
+VETH="$(incus config get "$INST" volatile.eth0.host_name 2>/dev/null)"
+ev c "Instanz $INST: IP ${IP:-?}, MAC ${MAC:-?}, Host-Schnittstelle ${VETH:-?}, Netz ${NETWORK:-?}"
+if have nft; then
+  NFT="$(nft list ruleset 2>/dev/null)"
+  ev c "nft-Tabellen: $(grep -E '^table' <<<"$NFT" | tr '\n' ';')"
+  MATCH="$(grep -n -E "${IP:-@@none@@}|${MAC:-@@none@@}|${VETH:-@@none@@}" <<<"$NFT" | head -20)"
+  ev c "nft-Zeilen mit IP/MAC/Host-Schnittstelle: ${MATCH:-keine}"
+  ev c "Zeilen mit Bruecke ${NETWORK:-?}: $(grep -c "${NETWORK:-@@none@@}" <<<"$NFT")"
+  grep -q '^table inet opennexus' <<<"$NFT" && ev c "Tabelle inet opennexus vorhanden (Zellenregeln)" || ev c "Tabelle inet opennexus fehlt (Wegwerf-VM ohne OpenNexus: erwartet; Egress-Regeln greifen hier nicht)"
+else
+  ev c "nft nicht installiert"
+fi
+# Ausgang der Instanz: welches Werkzeug gibt es drin?
+probe() { # probe <host> <port> -> erreichbar|gesperrt|kein-werkzeug
+  incus exec "$INST" -- /bin/sh -c "
+    if command -v bash >/dev/null 2>&1; then timeout 4 bash -c 'exec 3<>/dev/tcp/$1/$2' 2>/dev/null && echo erreichbar || echo gesperrt
+    elif command -v nc >/dev/null 2>&1; then nc -z -w4 $1 $2 2>/dev/null && echo erreichbar || echo gesperrt
+    elif command -v python3 >/dev/null 2>&1; then python3 -c 'import socket;s=socket.socket();s.settimeout(4);s.connect((\"$1\",$2))' 2>/dev/null && echo erreichbar || echo gesperrt
+    else echo kein-werkzeug; fi" 2>/dev/null | tail -n1
+}
+GW="$(incus network get "${NETWORK:-incusbr0}" ipv4.address 2>/dev/null | cut -d/ -f1)"
+LISTEN_PORT="$(ss -ltnH 2>/dev/null | awk '{n=split($4,a,":"); print a[n]}' | grep -x -E '22|53|8443|80' | head -n1)"
+ev c "Instanz -> Host (Bruecken-Adresse ${GW:-?}) Port ${LISTEN_PORT:-22}: $(probe "${GW:-10.0.0.1}" "${LISTEN_PORT:-22}")"
+ev c "Instanz -> Host-Dienst auf 127.0.0.1 ist von der Bruecke aus nicht erreichbar (nicht pruefbar); Host-SSH auf Bruecken-Adresse: $(probe "${GW:-10.0.0.1}" 22)"
+ev c "Instanz -> Metadaten 169.254.169.254:80: $(probe 169.254.169.254 80)"
+ev c "Instanz -> Internet 1.1.1.1:443: $(probe 1.1.1.1 443)"
+# andere Instanz: Kopie als zweite Instanz, Port 8443 ist dort Crafty
+if incus copy "$INST" "$INST2" >/dev/null 2>&1 && CREATED_INST2=1 && incus start "$INST2" >/dev/null 2>&1; then
+  IP2="$(inst_ip "$INST2")"
+  ev c "zweite Instanz $INST2: IP ${IP2:-?}"
+  [ -z "$IP2" ] || ev c "Instanz -> andere Instanz ${IP2}:8443: $(probe "$IP2" 8443)"
+else
+  ev c "zweite Instanz liess sich nicht anlegen: Instanz->Instanz nicht geprueft"
+fi
+
+# ================================================================ (d) Idmap des Volumes vor/nach Neuanlegen
+step "(d) Idmap des Volumes vor/nach dem Neuanlegen aus demselben Image"
+V0="${CREATED_VOLS[3]}"      # config
+VP="$(vol_path "$V0")"
+ev d "Volume $V0, Host-Pfad $VP"
+while IFS= read -r l; do ev d "vorher  $l"; done < <(incus exec "$INST" -- /bin/sh -c 'echo probe > /crafty/config/probe; stat -c "in Instanz: %u:%g" /crafty/config/probe' 2>&1)
+ev d "vorher  auf dem Host: $(stat -c '%u:%g' "$VP/probe" 2>&1)"
+ev d "vorher  volatile.idmap.last=$(incus storage volume get "$POOL" "$V0" volatile.idmap.last 2>/dev/null) next=$(incus storage volume get "$POOL" "$V0" volatile.idmap.next 2>/dev/null)"
+ev d "vorher  Instanz idmap.base=${R[idmap_base]}"
+[ "$CREATED_INST2" = 1 ] && { incus delete -f "$INST2" >/dev/null 2>&1 && CREATED_INST2=0; }
+incus delete -f "$INST" >/dev/null 2>&1 && CREATED_INST=0
+if create_inst "$INST" && CREATED_INST=1 && incus start "$INST" >/dev/null 2>&1; then
+  sleep 5
+  ev d "nachher Instanz idmap.base=$(incus config get "$INST" volatile.idmap.base)"
+  while IFS= read -r l; do ev d "nachher $l"; done < <(incus exec "$INST" -- /bin/sh -c 'stat -c "in Instanz: %u:%g" /crafty/config/probe 2>&1; cat /crafty/config/probe 2>&1' 2>&1)
+  ev d "nachher auf dem Host: $(stat -c '%u:%g' "$VP/probe" 2>&1)"
+  ev d "nachher volatile.idmap.last=$(incus storage volume get "$POOL" "$V0" volatile.idmap.last 2>/dev/null) next=$(incus storage volume get "$POOL" "$V0" volatile.idmap.next 2>/dev/null)"
+  ev d "Auswertung: gleicher Bereich = Dateien bleiben lesbar; anderer Bereich + 'nobody'/Permission denied = Volume muss neu abgebildet (shift) werden"
+else
+  ev d "Instanz liess sich nicht neu anlegen/starten"
+fi
+
+# ================================================================ (e) Konsolenlog
+step "(e) Konsolenlog: Wachstum und Obergrenze"
+CLOG="$(find /var/log/incus -path "*$INST*" -name 'console.log' 2>/dev/null | head -n1)"
+[ -n "$CLOG" ] || CLOG="/var/log/incus/$INST/console.log"
+ev e "Logdatei: $CLOG; Groesse vorher: $(stat -c %s "$CLOG" 2>/dev/null || echo '?') Bytes"
+incus exec "$INST" -- /bin/sh -c 'yes oci-spike-console-line | head -c 134217728 > /proc/1/fd/1' 2>/dev/null
+ev e "128 MiB auf stdout von Prozess 1 geschrieben (exit $?)"
+sleep 3
+ev e "Groesse nachher: $(stat -c %s "$CLOG" 2>/dev/null || echo '?') Bytes ($(du -h "$CLOG" 2>/dev/null | cut -f1))"
+ev e "incus console --show-log: $(incus console "$INST" --show-log 2>/dev/null | wc -c) Bytes"
+ev e "Auswertung: Groesse << 128 MiB = es gibt eine Obergrenze (Ringpuffer/Rotation); ~134217728 oder mehr = ungebremstes Wachstum (Platte, Host-Risiko)"
+ev e "Verzeichnis /var/log/incus/$INST: $(du -sh "/var/log/incus/$INST" 2>/dev/null | cut -f1)"
+
+# ================================================================ (f) incus exec als Nicht-root-Benutzer
+step "(f) incus exec als Nicht-root-Benutzer des Images"
+OUID="$(incus config get "$INST" oci.uid 2>/dev/null)"; OGID="$(incus config get "$INST" oci.gid 2>/dev/null)"
+ev f "Image-Benutzer laut Konfiguration: oci.uid='${OUID:-}' oci.gid='${OGID:-}' (leer = Image setzt keinen Benutzer, Einstieg als root)"
+ev f "Standard-exec: $(incus exec "$INST" -- /bin/sh -c 'id' 2>&1 | head -n1)"
+TU="${OUID:-1000}"; TG="${OGID:-$TU}"
+ev f "exec --user $TU --group $TG id: $(incus exec "$INST" --user "$TU" --group "$TG" -- /bin/sh -c 'id' 2>&1 | head -n1)"
+ev f "exec --user $TU /bin/sh -c true: $(incus exec "$INST" --user "$TU" --group "$TG" -- /bin/sh -c true 2>&1 && echo geht || echo 'GEHT NICHT')"
+ev f "exec --user $TU Schreibzugriff auf /crafty/config: $(incus exec "$INST" --user "$TU" --group "$TG" -- /bin/sh -c 'touch /crafty/config/fprobe && echo geht' 2>&1 | head -n1)"
+ev f "exec --user 65534 id (anderer, unbekannter Benutzer): $(incus exec "$INST" --user 65534 -- /bin/sh -c 'id' 2>&1 | head -n1)"

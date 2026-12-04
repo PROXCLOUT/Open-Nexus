@@ -63,33 +63,34 @@ Der Installer ruft damit `ingress.tunnel.set` (Ursprung `http://127.0.0.1:18080`
 2. **Installiert** Abhängigkeiten (`curl`, `openssh-client`, `jq`, `openssl`, …).
 3. **Lädt** `SHA256SUMS` und `SHA256SUMS.sig`, **prüft die Signatur** (`ssh-keygen -Y verify`, Namespace `opennexus-release`, eingebetteter Schlüssel) und erst dann **jede Datei gegen die Summen**. Fehlschlag = Abbruch, nichts wird verändert.
 4. **Legt** das Host-Bundle (Skripte, `nexusd`, `nexus-relay`, `nexus`) nach `/opt/opennexus-os/releases/<version>` und schaltet `/opt/opennexus-os/current` um (die letzten 3 Versionen bleiben).
-5. **Host** (`host-setup.sh`): Incus (aus Zabbly, siehe unten), nftables, `cloudflared`, `nexusd` samt Autostart; vorher `install-panel.sh keygen`.
+5. **Host** (`host-setup.sh`): Incus (Debian, auf Wunsch Zabbly, siehe unten), nftables, `cloudflared`, `nexusd` samt Autostart; vorher `install-panel.sh keygen`.
 6. **Panel** (`install-panel.sh`): `p-panel` mit PostgreSQL, PHP-FPM, Caddy, Worker und Timern; bei einem **zweiten Lauf** mit schon installiertem Panel stattdessen `update-panel.sh` (mit Rückfall).
 7. **Wartet** auf `http://127.0.0.1:8081/api/v1/health` in `p-panel`, zeigt `opennexus-status`, die Panel-Adresse und die Erstanmeldung.
 
 Idempotent: ein zweiter Lauf ändert nichts, was schon stimmt, und aktualisiert, was neuer ist. Ein vorhandenes `panel.env` (und damit `APP_SECRET`) wird nie überschrieben.
 
-## Incus aus der Zabbly-Quelle
+## Incus: Debian (Standard) oder Zabbly (Opt-in)
 
-Debian 13 liefert Incus 6.0.4. Container-Workloads aus OCI-Images ([ADR-0028](../decisions/adr-0028-container-workloads.md)) brauchen **mindestens Incus 6.17** (Image-Namen mit festem Hash `@sha256:…`). `host-setup.sh` installiert Incus deshalb aus dem Paketarchiv von Zabbly (`https://pkgs.zabbly.com/incus/stable`, Suite = `trixie`):
+`host-setup.sh` installiert standardmäßig **Debians Incus 6.0.4**. Container-Workloads aus OCI-Images ([ADR-0028](../decisions/adr-0028-container-workloads.md)) brauchen ein neueres Incus; dafür gibt es die **ausdrückliche Option `--incus-source zabbly`**. Sie wird nie automatisch gewählt und gilt nur für Hosts, die du bewusst umstellst.
 
-- **Schlüssel gepinnt:** `key.asc` wird nur installiert, wenn der Fingerabdruck `4EFC 5906 96CB 15B8 7C73 A3AD 82CC 8797 C838 DCFD` stimmt (Quelle: README von github.com/zabbly/incus); der Schlüssel liegt in `/usr/share/keyrings/zabbly-incus.asc`, die Quelle (`/etc/apt/sources.list.d/zabbly-incus.sources`) verweist per `Signed-By` nur darauf.
-- **Nur Incus aus Zabbly:** `/etc/apt/preferences.d/zabbly-incus` erlaubt aus Zabbly nur `incus*` (Priorität 1001), sperrt alles andere aus Zabbly (-1) und sperrt `incus*` aus Debian (-1). Debians 6.0.4 kann das Zabbly-Paket also nie ersetzen, und die Quelle kann keine Systempakete (`libc6` …) einschleusen.
-- **Prüfung nach der Installation:** `incus --version` muss ≥ 6.17 sein, sonst bricht das Skript ab.
-- **Kanal:** `stable` ist der laufende Zabbly-Kanal (nicht LTS) und bringt neue Incus-Versionen mit jedem `apt upgrade`. Lies vor größeren Sprüngen die Incus-Release-Notizen.
+Was `--incus-source zabbly` tut (`pkgs.zabbly.com/incus/lts-7.0`, Suite = `trixie`):
 
-### Bestehender Host mit Debian-Incus (6.0.4)
+- **LTS-Kanal, keine laufende Version:** der Kanal ist die Konstante `ZABBLY_CHANNEL="lts-7.0"`. Der laufende Kanal `stable` ist nicht wählbar (das Skript prüft `lts-X.Y` und bricht sonst ab).
+- **Exakte Version:** `ZABBLY_INCUS_VERSION` (aktuell `1:7.0.2-debian13-202611302340`) wird installiert und per apt-Pin auf Priorität 1001 festgehalten. **Es gibt keine automatischen Incus-Aktualisierungen**: ein `apt upgrade` ändert nichts. Eine neue Version ist eine bewusste, vorher auf einer Wegwerf-VM geprobte Änderung dieser Konstante. Stand der Version: am 2026-12-04 aus dem Packages-Index der Quelle gelesen, **unverifiziert** bis zur Phase-0-Probe.
+- **Nur drei Pakete aus Zabbly:** `incus`, `incus-base`, `incus-client` (alles andere, was sie brauchen, etwa `libseccomp2`, kommt aus Debian). `/etc/apt/preferences.d/zabbly-incus` setzt diese drei in der geprüften Version auf 1001, alles andere aus Zabbly (auch `incus-extra`, `incus-ui-canonical`, andere Versionen) auf -1 und `incus*` aus Debian auf -1. `incus-ui-canonical` wird nicht installiert.
+- **Schlüssel gepinnt:** `key.asc` (nur https) wird bei jedem Lauf gegen den Fingerabdruck `4EFC 5906 96CB 15B8 7C73 A3AD 82CC 8797 C838 DCFD` geprüft (Quelle: README von github.com/zabbly/incus); der Schlüssel liegt in `/usr/share/keyrings/zabbly-incus.asc`, die Quelle verweist per `Signed-By` nur darauf.
+- **Prüfungen nach der Installation (sonst Abbruch):** installierte Version == Pin; `incus.service` und `incus-startup.service` existieren und die OpenNexus-Drop-ins (`10-opennexus.conf`, Zellen-Firewall vor Incus) wirken; der Daemon antwortet; `incus query /1.0` meldet die API-Erweiterungen `instance_oci` und eine Digest-Erweiterung (OCI-Unterstützung wird daran erkannt, nicht an der Versionsnummer; `incus --version` ≥ 6.17 ist nur die Zweitprüfung).
 
-Der Umstieg ist eine **Aktualisierung an Ort und Stelle**: `/var/lib/incus` (Datenbank, Instanzen, Pools) bleibt, es gibt **keine Neu-Initialisierung**. Weil dabei der Incus-Daemon ausgetauscht wird, verlangt `host-setup.sh` im Echtlauf die ausdrückliche Option `--allow-incus-upgrade`; ohne sie bricht es vor jeder Änderung ab.
+### Bestehender Host mit Instanzen
 
-1. Sicherung prüfen (`opennexus backup`, Snapshots der Zellen), und ein Wartungsfenster wählen.
-2. Trockenlauf: `sudo bash scripts/host-setup.sh --dry-run --allow-incus-upgrade …` zeigt den Plan.
-3. Echtlauf mit `--allow-incus-upgrade`. Danach prüft das Skript `incus --version` ≥ 6.17 und wartet auf den Daemon (`incus admin waitready`); schlägt das fehl, bricht es mit einer klaren Meldung ab (Daten unverändert in `/var/lib/incus`, `journalctl -u incus`).
-4. Nachkontrolle: `incus --version`, `incus list`, `sudo opennexus status`.
+Der Wechsel ist eine **Aktualisierung an Ort und Stelle** (`/var/lib/incus` bleibt, keine Neu-Initialisierung), aber **ohne Rückweg**: ein Downgrade der Incus-Datenbank wird nicht unterstützt, und `--incus-source debian` wird auf einem Zabbly-Host verweigert.
 
-Ein zweiter Lauf ändert nichts, wenn Zabbly schon richtig eingerichtet ist (Schlüssel, Quelle, Pin, Version ≥ 6.17). Rückbau: `host-uninstall.sh --remove-packages` entfernt auch die Zabbly-Quelle und den Schlüssel.
+- **Hosts mit Echtdaten-Marke** (`/var/lib/opennexus/real-data` oder `/etc/opennexus/production`, dieselbe Prüfung wie bei `--dev-redeploy`): der Wechsel wird **immer verweigert**, auch mit `--allow-incus-upgrade`.
+- **Andere Hosts mit Instanzen:** nur mit `--allow-incus-upgrade`; ohne die Option bricht das Skript vor jeder Änderung ab (auch im Trockenlauf).
+- Vorher: Sicherung von `/var/lib/incus` (Snapshot/Kopie) und `incus admin sql global .dump`. Das Skript legt den SQL-Auszug zusätzlich unter `/root/incus-sql-vor-umstieg-<zeit>.sql` ab (0600) und bricht ab, wenn er scheitert. Kopie ausserhalb des Hosts aufbewahren.
+- Probe vor jedem echten Wechsel: `sudo bash scripts/spike/incus-migration-rehearsal.sh --throwaway-vm` auf einer frischen Wegwerf-VM (Debian-Incus 6.0.4, Instanzen jedes Typs, Wechsel mit der Logik von `host-setup.sh`, Bericht zu Überleben der Instanzen, Einheitennamen, AppArmor, lxcfs). Phase-0-Nachweise zur Sicherheit von OCI-Containern: `scripts/spike/oci-spike.sh`.
 
-Ob Incus 6.0.x → aktuelles `stable` ohne Zwischenschritt in jedem Fall verlustfrei läuft, ist **nicht** an einem echten Host nachgewiesen: erst auf einer Kopie/Wegwerf-VM mit Daten probieren. Der Spike `scripts/spike/oci-spike.sh` prüft auf einer Wegwerf-VM, ob Crafty als OCI-Instanz läuft.
+Ein zweiter Lauf ändert nichts, wenn Zabbly schon richtig eingerichtet ist (Schlüssel, Quelle, Pin, Version). Rückbau: `host-uninstall.sh --remove-packages` entfernt auch die Zabbly-Quelle, den Pin und den Schlüssel.
 
 ## Direktbetrieb (öffentliche IP)
 
