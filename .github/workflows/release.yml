@@ -180,4 +180,7 @@ jobs:
     needs: publish
     permissions:
       contents: write
-    uses: ./.github/workflows/feeds.yml # der Feed-Schluessel kommt aus dem Environment "feeds" im aufgerufenen Job, nicht von hier
+    uses: ./.github/workflows/feeds.yml # der Feed-Schluessel kommt aus dem Environment "feeds" im aufgerufenen Job
+    # Ohne "secrets: inherit" bleibt der secrets-Kontext eines aufgerufenen Workflows leer, auch fuer Environment-Secrets
+    # (erster Lauf v0.1.19). Es gibt keine Repository-Secrets mehr (release-init.sh loescht sie), also wird nichts weitergereicht.
+    secrets: inherit
