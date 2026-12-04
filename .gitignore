@@ -21,6 +21,7 @@ Thumbs.db
 .env.*
 !.env.example
 *.pem
+!release/update-feed-pubkey.pem
 *.key
 id_rsa*
 
