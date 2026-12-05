@@ -123,7 +123,7 @@ So gehen Sie vor, wenn Sie eine Vorlage veröffentlichen:
    sudo opennexus images approve 'registry.gitlab.com/crafty-controller/crafty-4@sha256:<digest>'
    ```
 
-   Lesen Sie Name und Digest vor dem Bestätigen: Sie entscheiden damit, welche Bytes auf diesem Server laufen dürfen.
+   Der Befehl zeigt Name und Digest groß an und verlangt zur Bestätigung die **letzten acht Zeichen des Digests**. **Vergleichen Sie den Digest vorher mit einer zweiten Quelle, nicht mit dem Panel:** die Seite der Registry (zum Beispiel die Tag-Übersicht des Herstellers), `skopeo inspect docker://<Name>:<Tag>` auf einem anderen Rechner oder die Veröffentlichung des Herstellers. Ein gehacktes Panel kann Ihnen Name und Digest seiner Wahl zeigen; nur dieser Vergleich fängt das ab. Für Skripte gibt es `--yes` (überspringt die Frage; der Vergleich bleibt Ihre Aufgabe). Der Kommentar (`--comment`) darf höchstens 200 Zeichen haben.
 3. Klicken Sie im Panel auf „Erneut prüfen“. Die Karte zeigt „Auf allen Servern freigegeben“.
 
 Weitere Befehle auf dem Server:
@@ -131,7 +131,7 @@ Weitere Befehle auf dem Server:
 | Befehl | Wirkung |
 |---|---|
 | `opennexus images list` | zeigt die Liste dieses Servers und ob sie brauchbar ist |
-| `sudo opennexus images revoke '<Schlüssel>'` | nimmt die Freigabe zurück; laufende Dienste dieses Images werden nach höchstens fünf Minuten angehalten (nicht gelöscht, Autostart aus) |
+| `sudo opennexus images revoke '<Schlüssel>'` | nimmt die Freigabe zurück; laufende Dienste dieses Images werden von nexusd bei der nächsten Prüfung angehalten (alle fünf Minuten; nicht gelöscht). Der Befehl sagt dazu, ob nexusd läuft. **Läuft nexusd nicht, hält nichts den Dienst an:** starten Sie nexusd (`systemctl start nexusd`) oder halten Sie die Instanz selbst an (`incus stop <Instanz>`). |
 
 Zustände je Server in der Karte:
 
@@ -146,6 +146,9 @@ Gut zu wissen:
 
 - Eine Freigabe gilt für **genau dieses Image und diesen Digest**. Eine neue Version des Images (neuer Digest) braucht eine neue Freigabe, bevor Sie die neue Vorlagenversion veröffentlichen.
 - Die Freigabe ist **keine Prüfung des Inhalts**. Prüfen Sie Herkunft und Inhalt des Images selbst (siehe Vertrauensstufe).
+- **Neustart des Servers:** Dienste aus Images starten **nicht** durch Incus (Autostart ist für sie immer aus), sondern durch nexusd, nachdem es Abweichung, Freigabe und Kernel-Fähigkeiten geprüft hat. Ist nexusd nicht aktiv, läuft nach einem Neustart kein Image-Dienst. nexusd wiederholt diese Prüfung bis zu zehn Minuten, wenn Incus oder die Zelle noch nicht bereit ist, und prüft danach alle fünf Minuten erneut.
+- **Wiederanlauf nach Reparatur:** Ein Dienst, den nexusd wegen fehlender Freigabe, Abweichung oder weil er keiner Zelle mehr gehört angehalten hat, startet **nicht von selbst wieder**, auch wenn Sie die Freigabe erneuern oder die Liste reparieren. Starten Sie ihn im Panel (`workload.start`); nexusd prüft dann erneut.
+- **Adressraum:** Jede Aktualisierung eines Dienstes hält seine alte Adresse 30 Minuten im gemeinsamen /24 des Servers zurück (ebenso die Adresse einer gelöschten Zelle). Sehr viele Aktualisierungen in kurzer Zeit (rund 240 in 30 Minuten) erschöpfen den Adressraum; dann scheitern neue Zellen und Aktualisierungen mit „keine freie Adresse“ bis die Sperrzeit abläuft.
 - Neue Server (`scripts/host-setup.sh`) bekommen eine leere Liste. Ohne Eintrag startet dort kein Image-Dienst.
 - Wer **root auf dem Server** ist, kann Images freigeben. Schützen Sie den Server-Zugang entsprechend.
 
