@@ -1472,6 +1472,8 @@
 "ports.forbidden": "This port may not be published."
 "plan.store_publish_image": "Container service: image {image} (pinned to {digest}…) becomes installable for customers."
 "plan.store_publish_image_community": "The image {image} is neither official nor verified (trust level community). Check its origin and content before you publish."
+"image.not_approved": "This image is not approved on the server. The operator approves it once on the server (see Store, template, \"Approve on server\")."
+"plan.store_publish_image_approval": "Every server only starts images from its own approval list. Approve {image} (digest {digest}…) on the servers, otherwise the installation fails with \"not approved\"."
 "plan.image_install": "The image {image} {tag} is started as its own restricted container service (pinned digest {digest}…)."
 "plan.image_community": "The image {image} is neither official nor verified (community). It runs with restricted rights; its output and content are not trustworthy."
 "plan.image_limits": "Hard limits of the service: {cpu} CPU, {memoryMB} MB memory, {diskGB} GB system disk."

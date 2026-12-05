@@ -170,5 +170,22 @@
   "plan.quota_bar.of": "{used} of {max}",
   "plan.quota_bar.of_mb": "{used} of {max} MB",
   "plan.quota_bar.of_gb": "{used} of {max} GB",
-  "service.image.no_backup": "Backup, clone and export of an environment with container services are not possible yet; the server refuses them. Back up the volumes yourself until then."
+  "service.image.no_backup": "Backup, clone and export of an environment with container services are not possible yet; the server refuses them. Back up the volumes yourself until then.",
+  "image.not_approved": "This image is not approved on the server. The operator approves it once on the server (see Store, template, \"Approve on server\").",
+  "plan.store_publish_image_approval": "Every server only starts images from its own approval list. Approve {image} (digest {digest}…) on the servers, otherwise the installation fails with \"not approved\".",
+  "storeadmin.approval.title": "Approve on server",
+  "storeadmin.approval.intro": "Every server keeps its own list of approved images. It only starts what you explicitly approved there, even if the panel asks for it. A hacked panel therefore cannot bring foreign images onto your servers.",
+  "storeadmin.approval.help": "The approval happens on the server itself, not in the panel. That is intentional: the panel can only read the list. You run the command shown once per server (as administrator, with sudo). After that this view shows \"Approved\". An approval applies to exactly this image and this checksum; a new version of the image needs a new approval.",
+  "storeadmin.approval.example": "Example: sudo opennexus images approve 'registry.example.org/team/app{at}sha256:3f1a…'",
+  "storeadmin.approval.command": "Command on the server",
+  "storeadmin.approval.copy": "Copy command",
+  "storeadmin.approval.copied": "Command copied.",
+  "storeadmin.approval.recheck": "Check again",
+  "storeadmin.approval.complete": "Approved on all servers.",
+  "storeadmin.approval.incomplete": "Not approved everywhere yet: run the command on the servers marked below.",
+  "storeadmin.approval.no_nodes": "No server found that can run image services.",
+  "storeadmin.approval.state.approved": "Approved",
+  "storeadmin.approval.state.pending": "Not approved yet",
+  "storeadmin.approval.state.insecure": "List unusable (wrong owner or permissions)",
+  "storeadmin.approval.state.unreachable": "Not reachable"
 }

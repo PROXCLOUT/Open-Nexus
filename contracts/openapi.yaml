@@ -9198,6 +9198,24 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+  /system/store/items/{storeItemId}/image-approval:
+    parameters: [ { $ref: '#/components/parameters/storeItemId' } ]
+    get:
+      tags: [StoreAdmin]
+      summary: 'Freigabe des Images auf den Servern (Betreiber)'
+      description: >
+        BC-04, ADR-0028: Jeder Server führt seine **eigene** Liste freigegebener Images (`registry/name@sha256:digest`, root-eigene Datei auf dem Host); nexusd
+        startet, lädt und aktualisiert nur Images dieser Liste (`409 image.not_approved`). Diese Ansicht **liest** die Listen aller Server (nexusd
+        `image.approvals.list`) und zeigt je Server `approved`, `pending` (fehlt auf der Liste), `insecure` (Liste vorhanden, aber von nexusd verworfen: Besitzer
+        oder Modus falsch, es ist nichts freigegeben) oder `unreachable`, dazu den einen Befehl `command`, den der Betreiber **auf dem Server** ausführt
+        (`sudo opennexus images approve '<Schlüssel>'`). Es gibt **keine** Operation der API, die ein Image freigibt: eine kompromittierte Control Plane kann
+        keine Freigabe hinzufügen. Nur Vorlagen mit Quelle `image`, sonst `404 storeitem.not_found`. Audit: `image.approval.checked`.
+      operationId: getStoreItemImageApproval
+      x-capability: store.read
+      responses:
+        '200': { description: 'Stand je Server', content: { application/json: { schema: { $ref: '#/components/schemas/ImageApprovalStatus' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /system/store/items/{storeItemId}/versions:
     parameters: [ { $ref: '#/components/parameters/storeItemId' } ]
     get:
@@ -18220,6 +18238,31 @@ components:
             - { type: object, required: [tcp], properties: { tcp: { type: integer, minimum: 1, maximum: 65535 } } }
         runAsNonRoot: { type: boolean, default: false }
         env: { type: object, maxProperties: 64, propertyNames: { pattern: '^[A-Z_][A-Z0-9_]{0,63}$' }, additionalProperties: { type: string, maxLength: 4096, description: 'Ohne NUL, CR, LF; nie in Ereignissen oder Protokollen' } }
+    ImageApprovalStatus:
+      type: object
+      required: [itemId, version, image, command, nodes, complete]
+      description: 'Stand der knotenlokalen Image-Freigabe (BC-04). Nur lesend: freigegeben wird auf dem Server, nicht über die API.'
+      properties:
+        itemId: { type: string }
+        version: { type: string, description: 'Arbeitsversion, deren Image geprüft wird' }
+        image:
+          type: object
+          required: [name, digest, key]
+          properties:
+            name: { type: string }
+            digest: { type: string, pattern: '^sha256:[0-9a-f]{64}$' }
+            key: { type: string, example: 'registry.gitlab.com/crafty-controller/crafty-4@sha256:…', description: 'Schlüssel der Liste: Registry/Name@Digest (Tags spielen keine Rolle)' }
+        command: { type: string, example: "sudo opennexus images approve 'registry.gitlab.com/crafty-controller/crafty-4@sha256:…'", description: 'Der Befehl, den der Betreiber auf dem Server ausführt' }
+        nodes:
+          type: array
+          items:
+            type: object
+            required: [id, name, state]
+            properties:
+              id: { type: string }
+              name: { type: string }
+              state: { type: string, enum: [approved, pending, insecure, unreachable] }
+        complete: { type: boolean, description: 'Alle Server haben das Image freigegeben' }
     ImageResolveRequest:
       type: object
       description: 'Genau eines von `tag` oder `digest`'

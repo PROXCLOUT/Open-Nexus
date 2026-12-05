@@ -659,4 +659,89 @@ final class ImageServiceTest extends HostingTestCase
         $this->api('POST', '/system/store/items/import', $this->owner, $bundle + ['newId' => 'crafty2']);
         self::assertSame(403, $this->statusCode());
     }
+
+    // ───────── BC-04: the node's own list of approved images ─────────
+
+    private const CRAFTY_KEY = 'registry.gitlab.com/crafty-controller/crafty-4@'.self::DIGEST;
+
+    public function testApprovalStatusShowsEachNodeAndTheCommandToRunThere(): void
+    {
+        $item = $this->publish();
+        $worker = new \App\Entity\Node('worker', ['web'], 'http://10.77.0.2:7701', false, null, null, '10.77.0.2', 'online');
+        $this->em->persist($worker);
+        $this->em->flush();
+        $local = $this->fleet->for(static::getContainer()->get(\App\Node\Nodes::class)->local());
+        $remote = $this->fleet->for($worker);
+        $local->approved = [self::CRAFTY_KEY];
+        $remote->approved = [];
+        $url = "/system/store/items/{$item['id']}/image-approval";
+        $states = fn (): array => array_column($this->api('GET', $url, $this->operator)['nodes'], 'state', 'name');
+
+        $status = $this->api('GET', $url, $this->operator);
+        self::assertSame(200, $this->statusCode(), json_encode($status));
+        self::assertSame(self::CRAFTY_KEY, $status['image']['key']);
+        self::assertSame("sudo opennexus images approve '".self::CRAFTY_KEY."'", $status['command']);
+        self::assertSame(['approved', 'pending'], [$states()['local'], $states()['worker']]);
+        self::assertFalse($status['complete']);
+        // the list of the worker is unusable (wrong owner or mode): nothing is approved there, and the panel says so
+        $remote->approved = [self::CRAFTY_KEY];
+        $remote->approvalsState = 'insecure';
+        self::assertSame('insecure', $states()['worker']);
+        $remote->approvalsState = 'ok';
+        $remote->failures['image.approvals.list'] = new NexusdException('backend.error', 500);
+        self::assertSame('unreachable', $states()['worker']);
+        unset($remote->failures['image.approvals.list']);
+        self::assertTrue($this->api('GET', $url, $this->operator)['complete']);
+        self::assertNotEmpty($this->api('GET', '/system/audit?action=image.approval.checked', $this->operator)['items']);
+        // the tag moved: another digest is not on the list
+        $local->approved = ['registry.gitlab.com/crafty-controller/crafty-4@sha256:'.str_repeat('b', 64)];
+        self::assertSame('pending', $states()['local']);
+    }
+
+    public function testApprovalStatusIsForOperatorsOnly(): void
+    {
+        $item = $this->publish();
+        $this->api('GET', "/system/store/items/{$item['id']}/image-approval", $this->owner);
+        self::assertSame(403, $this->statusCode());
+    }
+
+    public function testThePanelHasNoWayToApproveAnImage(): void
+    {
+        // BC-04: no route of the API and no operation towards nexusd approves an image; a compromised control plane cannot add one
+        foreach (static::getContainer()->get('router')->getRouteCollection() as $name => $route) {
+            if (str_contains($route->getPath(), 'image-approval')) {
+                self::assertSame(['GET'], $route->getMethods(), "{$name} must be read-only");
+            }
+        }
+        $src = '';
+        foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(dirname(__DIR__, 2).'/src', \FilesystemIterator::SKIP_DOTS)) as $file) {
+            $file->getExtension() === 'php' && $src .= file_get_contents($file->getPathname());
+        }
+        preg_match_all("/'image\\.approvals\\.[a-z]+'/", $src, $named);
+        self::assertSame(["'image.approvals.list'"], array_values(array_unique($named[0])), 'the only operation towards nexusd that names approvals is the read-only list');
+    }
+
+    public function testInstallOnANodeWithoutTheApprovalFailsWithTheNodesCode(): void
+    {
+        $this->publish();
+        $this->makeRoom();
+        $this->nexusd->approved = []; // the node's own list is empty, whatever the control plane thinks of the template
+        $job = $this->install();
+        self::assertSame('failed', $job['status'], json_encode($job));
+        self::assertSame('image.not_approved', $job['error']['code'] ?? null);
+    }
+
+    public function testInstallOnAnApprovedNodeSucceeds(): void
+    {
+        $this->publish();
+        $this->makeRoom();
+        $this->nexusd->approved = [self::CRAFTY_KEY]; // the operator ran the command on the host
+        $job = $this->install();
+        self::assertSame('succeeded', $job['status'], json_encode($job));
+    }
+
+    public function testNexusdRefusalOfAnUnapprovedImageIsAConflictOfTheApi(): void
+    {
+        self::assertSame(409, \App\Hosting\HostingErrors::map(new NexusdException('image.not_approved', 403))?->status);
+    }
 }

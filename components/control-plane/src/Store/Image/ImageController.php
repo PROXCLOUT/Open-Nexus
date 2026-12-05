@@ -13,6 +13,7 @@ use App\Entity\User;
 use App\Hosting\HostingErrors;
 use App\Hosting\Platform;
 use App\Nexusd\Actor;
+use App\Store\LocalStore;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Security\Http\Attribute\CurrentUser;
@@ -23,7 +24,7 @@ use Symfony\Component\Security\Http\Attribute\CurrentUser;
  */
 final class ImageController extends ApiController
 {
-    public function __construct(private readonly ImageRegistries $registries, private readonly Platform $platform, private readonly Audit $audit, private readonly Actor $actor)
+    public function __construct(private readonly ImageRegistries $registries, private readonly Platform $platform, private readonly Audit $audit, private readonly Actor $actor, private readonly LocalStore $local, private readonly ImageApprovals $approvals)
     {
     }
 
@@ -79,6 +80,32 @@ final class ImageController extends ApiController
         ]);
 
         return $this->json($view);
+    }
+
+    /**
+     * Where the image of a template is approved (BC-04): per node `approved`, `pending`, `insecure` or `unreachable`, and the one command the operator runs
+     * on a server that still lacks it. Read only: the control plane cannot approve an image, the list of a node is written on the host.
+     */
+    #[Op('GET', '/system/store/items/{storeItemId}/image-approval', 'getStoreItemImageApproval', 'store.read')]
+    public function approval(string $storeItemId, #[CurrentUser] User $user): JsonResponse
+    {
+        $user->isOperator() || throw new ProblemException(403, 'image.operator_only');
+        $item = $this->local->find($storeItemId);
+        $head = $this->local->head($item);
+        $image = $head->getContent()['source']['image'] ?? null;
+        is_array($image) && ($head->getContent()['source']['type'] ?? '') === 'image' || throw ProblemException::notFound('storeitem.not_found');
+        $key = ImageApprovals::key($image['name'], $image['digest']);
+        $nodes = $this->approvals->status($image['name'], $image['digest']);
+        $pending = count(array_filter($nodes, static fn (array $n) => $n['state'] !== 'approved'));
+        $this->audit->log('image.approval.checked', [
+            'actor' => ['type' => 'user', 'id' => $user->getId()], 'category' => 'configuration',
+            'resource' => ['type' => 'image', 'id' => $image['name']], 'metadata' => ['name' => $image['name'], 'digest' => $image['digest'], 'nodes' => count($nodes), 'pending' => $pending, 'operator' => $user->getEmail()],
+        ]);
+
+        return $this->json([
+            'itemId' => $item->getId(), 'version' => $head->getVersion(), 'image' => ['name' => $image['name'], 'digest' => $image['digest'], 'key' => $key],
+            'command' => ImageApprovals::command($key), 'nodes' => $nodes, 'complete' => $nodes !== [] && $pending === 0,
+        ]);
     }
 
     /**

@@ -1472,6 +1472,8 @@
 "ports.forbidden": "Dieser Port darf nicht veröffentlicht werden."
 "plan.store_publish_image": "Container-Dienst: Image {image} (fest verankert auf {digest}…) wird für Kunden installierbar."
 "plan.store_publish_image_community": "Das Image {image} ist nicht offiziell oder verifiziert (Vertrauensstufe community). Prüfen Sie Herkunft und Inhalt, bevor Sie veröffentlichen."
+"image.not_approved": "Dieses Image ist auf dem Server nicht freigegeben. Der Betreiber gibt es einmal auf dem Server frei (siehe Store, Vorlage, „Auf Server freigeben“)."
+"plan.store_publish_image_approval": "Jeder Server startet nur Images von seiner eigenen Freigabeliste. Geben Sie {image} (Digest {digest}…) auf den Servern frei, sonst scheitert die Installation mit „nicht freigegeben“."
 "plan.image_install": "Das Image {image} {tag} wird als eigener, eingeschränkter Container-Dienst gestartet (feste Prüfsumme {digest}…)."
 "plan.image_community": "Das Image {image} ist nicht offiziell oder verifiziert (community). Es läuft mit eingeschränkten Rechten, Ausgaben und Inhalte sind nicht vertrauenswürdig."
 "plan.image_limits": "Harte Grenzen des Dienstes: {cpu} CPU, {memoryMB} MB Arbeitsspeicher, {diskGB} GB Systemplatte."

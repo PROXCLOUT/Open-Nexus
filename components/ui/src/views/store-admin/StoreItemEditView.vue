@@ -23,6 +23,7 @@ import ScriptsTab from './ScriptsTab.vue'
 import RightsTab from './RightsTab.vue'
 import PricingTab from './PricingTab.vue'
 import StackTab from './StackTab.vue'
+import ImageApprovalCard from './ImageApprovalCard.vue'
 import VersionsTab from './VersionsTab.vue'
 import TestRunTab from './TestRunTab.vue'
 import type { S } from '@/api/types'
@@ -57,6 +58,8 @@ function adopt(d: S['StoreItemAdminDetail']) {
 }
 watch(loaded, (d) => { if (d && !draft.value) adopt(d) }, { immediate: true })
 
+// BC-04: an image template needs the approval on the servers (their own lists) before customers can install it
+const isImageTemplate = computed(() => detail.value?.kind === 'template' && detail.value.head.source?.type === 'image')
 const dirty = computed(() => !!draft.value && !!base.value && isDirty(draft.value, base.value))
 const hasScripts = computed(() => !!draft.value && PHASES.some((p) => draft.value!.scripts[p].trim() !== ''))
 const tabs = computed<TabItem[]>(() => [
@@ -152,7 +155,10 @@ const testVersion = computed(() => detail.value?.headVersion ?? '1.0.0')
       <StackTab v-else-if="tab === 'stack'" v-model="draft" />
       <RightsTab v-else-if="tab === 'rights'" v-model="draft" />
       <PricingTab v-else-if="tab === 'pricing'" v-model="draft" />
-      <VersionsTab v-else-if="tab === 'versions'" :item-id="detail.id" :reload-key="reloadKey" :can-publish="canPublish" @publish="act('publish')" />
+      <div v-else-if="tab === 'versions'" class="stack">
+        <ImageApprovalCard v-if="isImageTemplate" :item-id="detail.id" :reload-key="reloadKey" />
+        <VersionsTab :item-id="detail.id" :reload-key="reloadKey" :can-publish="canPublish" @publish="act('publish')" />
+      </div>
       <TestRunTab v-else :item-id="detail.id" :version="testVersion" :inputs="detail.head.inputs" :dirty="dirty" :has-scripts="hasScripts" />
 
       <div v-if="tab !== 'versions' && tab !== 'test'" class="savebar" role="region" :aria-label="t('storeadmin.savebar')">

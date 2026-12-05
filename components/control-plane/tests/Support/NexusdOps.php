@@ -63,6 +63,7 @@ final class NexusdOps
                 'tlsInsecureInternal?' => 'bool', 'runAsNonRoot?' => 'bool',
             ],
             'image.resolve' => ['name' => 'str', 'tag?' => 'str', 'digest?' => 'str'],
+            'image.approvals.list' => [],
             'workload.logs' => $service + ['lines' => 'int', 'since?' => 'str'],
             'workload.start' => $service, 'workload.stop' => $service, 'workload.status' => $service,
             'workload.restart' => $service + ['env?' => 'map', 'documentRoot?' => 'str'],

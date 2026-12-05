@@ -1466,6 +1466,8 @@
 "ports.forbidden": "Este puerto no se puede publicar."
 "plan.store_publish_image": "Servicio de contenedor: la imagen {image} (fijada en {digest}…) pasa a ser instalable para los clientes."
 "plan.store_publish_image_community": "La imagen {image} no es oficial ni está verificada (nivel de confianza community). Compruebe su origen y su contenido antes de publicar."
+"image.not_approved": "Esta imagen no está aprobada en el servidor. El operador la aprueba una vez en el servidor (véase Tienda, plantilla, «Aprobar en el servidor»)."
+"plan.store_publish_image_approval": "Cada servidor solo inicia imágenes de su propia lista de aprobación. Apruebe {image} (digest {digest}…) en los servidores; de lo contrario la instalación falla con «no aprobada»."
 "plan.image_install": "La imagen {image} {tag} se inicia como servicio de contenedor propio y restringido (resumen fijado {digest}…)."
 "plan.image_community": "La imagen {image} no es oficial ni está verificada (community). Se ejecuta con derechos restringidos; su salida y su contenido no son de confianza."
 "plan.image_limits": "Límites estrictos del servicio: {cpu} CPU, {memoryMB} MB de memoria, {diskGB} GB de disco del sistema."

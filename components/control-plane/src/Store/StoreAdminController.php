@@ -178,6 +178,8 @@ final class StoreAdminController extends ApiController
         if ($content['source']['type'] === 'image') { // the operator sees what customers will be able to run before it is published
             $steps[] = ['plan.store_publish_image', ['image' => $content['source']['image']['name'], 'digest' => substr($content['source']['image']['digest'], 0, 19)]];
             ($content['source']['image']['trust'] ?? 'community') === 'community' && $steps[] = ['plan.store_publish_image_community', ['image' => $content['source']['image']['name']]];
+            // BC-04: each server keeps its own list; the operator approves there (one command), the panel shows what is still missing
+            $steps[] = ['plan.store_publish_image_approval', ['image' => $content['source']['image']['name'], 'digest' => substr($content['source']['image']['digest'], 0, 19)]];
         }
         $warnings = count(array_filter($findings, static fn (array $f) => $f['severity'] === 'warning'));
         $warnings > 0 && $steps[] = ['plan.store_publish_warnings', ['count' => $warnings]];

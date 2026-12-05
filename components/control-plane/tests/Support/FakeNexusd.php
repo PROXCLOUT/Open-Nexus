@@ -70,6 +70,10 @@ final class FakeNexusd implements NexusdClientInterface
     public static ?\Closure $actorProbe = null;
     /** @var list<string> the actor of every `image.resolve` / image `workload.deploy` */
     public array $imageActors = [];
+    /** @var list<string>|null the node's own list of approved images, `registry/name@sha256:…` (BC-04); null = the test does not enforce it. Only the "operator on the host" writes it, there is no op for it. */
+    public ?array $approved = null;
+    /** `ok` | `missing` | `insecure`: what `image.approvals.list` reports about the file */
+    public string $approvalsState = 'ok';
     /** @var list<string> the actor of every `terminal.open` with `asRoot` (the real nexusd takes it from `support` and `system` only, BC-15) */
     public array $rootActors = [];
     /** The hosting stack (platform cells, DNS, edge, mail, files, …) */
@@ -98,6 +102,10 @@ final class FakeNexusd implements NexusdClientInterface
             $actor = self::$actorProbe === null ? 'system:control-plane' : (self::$actorProbe)();
             $this->imageActors[] = $actor;
             preg_match('/^(system|automation):/', $actor) === 1 || throw new NexusdException('image.operator_only', 403);
+        }
+        if ($op === 'workload.deploy' && ($args['runtime'] ?? '') === 'image' && $this->approved !== null) { // nexusd's own list decides, whatever the control plane says (BC-04)
+            $key = \App\Store\Image\ImageApprovals::key($args['image']['name'], $args['image']['digest']);
+            $this->approvalsState === 'ok' && in_array($key, $this->approved, true) || throw new NexusdException('image.not_approved', 403);
         }
         if ($op === 'terminal.open' && ($args['asRoot'] ?? false) === true) {
             $actor = self::$actorProbe === null ? 'system:control-plane' : (self::$actorProbe)();
@@ -152,6 +160,7 @@ final class FakeNexusd implements NexusdClientInterface
             'compose.check' => ['ok' => $this->violations === [], 'violations' => array_map(static fn (array $v) => ['rule' => $v[0], 'service' => $v[1], 'path' => $v[2]], $this->violations)],
             'workload.deploy' => $this->deploy($args),
             'image.resolve' => $this->resolveImage($args),
+            'image.approvals.list' => ['path' => '/etc/opennexus/approved-images', 'state' => $this->approvalsState, 'entries' => $this->approvalsState === 'ok' ? array_map(static fn (string $k) => ['image' => $k], $this->approved ?? []) : []],
             'workload.logs' => $this->workload($args) + ['lines' => $this->logLines ?? [['time' => '2026-01-01T00:00:00Z', 'stream' => 'stdout', 'text' => 'hello']]],
             'workload.start', 'workload.stop', 'workload.restart' => $this->control($op, $args),
             'workload.status' => $this->status($args),

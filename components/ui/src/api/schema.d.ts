@@ -9188,6 +9188,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/system/store/items/{storeItemId}/image-approval": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                storeItemId: components["parameters"]["storeItemId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Freigabe des Images auf den Servern (Betreiber)
+         * @description BC-04, ADR-0028: Jeder Server führt seine **eigene** Liste freigegebener Images (`registry/name@sha256:digest`, root-eigene Datei auf dem Host); nexusd startet, lädt und aktualisiert nur Images dieser Liste (`409 image.not_approved`). Diese Ansicht **liest** die Listen aller Server (nexusd `image.approvals.list`) und zeigt je Server `approved`, `pending` (fehlt auf der Liste), `insecure` (Liste vorhanden, aber von nexusd verworfen: Besitzer oder Modus falsch, es ist nichts freigegeben) oder `unreachable`, dazu den einen Befehl `command`, den der Betreiber **auf dem Server** ausführt (`sudo opennexus images approve '<Schlüssel>'`). Es gibt **keine** Operation der API, die ein Image freigibt: eine kompromittierte Control Plane kann keine Freigabe hinzufügen. Nur Vorlagen mit Quelle `image`, sonst `404 storeitem.not_found`. Audit: `image.approval.checked`.
+         */
+        get: operations["getStoreItemImageApproval"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/system/store/items/{storeItemId}/versions": {
         parameters: {
             query?: never;
@@ -20048,6 +20070,34 @@ export interface components {
             env?: {
                 [key: string]: string;
             };
+        };
+        /** @description Stand der knotenlokalen Image-Freigabe (BC-04). Nur lesend: freigegeben wird auf dem Server, nicht über die API. */
+        ImageApprovalStatus: {
+            itemId: string;
+            /** @description Arbeitsversion, deren Image geprüft wird */
+            version: string;
+            image: {
+                name: string;
+                digest: string;
+                /**
+                 * @description Schlüssel der Liste: Registry/Name@Digest (Tags spielen keine Rolle)
+                 * @example registry.gitlab.com/crafty-controller/crafty-4@sha256:…
+                 */
+                key: string;
+            };
+            /**
+             * @description Der Befehl, den der Betreiber auf dem Server ausführt
+             * @example sudo opennexus images approve 'registry.gitlab.com/crafty-controller/crafty-4@sha256:…'
+             */
+            command: string;
+            nodes: {
+                id: string;
+                name: string;
+                /** @enum {string} */
+                state: "approved" | "pending" | "insecure" | "unreachable";
+            }[];
+            /** @description Alle Server haben das Image freigegeben */
+            complete: boolean;
         };
         /** @description Genau eines von `tag` oder `digest` */
         ImageResolveRequest: {
@@ -39804,6 +39854,30 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+        };
+    };
+    getStoreItemImageApproval: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                storeItemId: components["parameters"]["storeItemId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Stand je Server */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImageApprovalStatus"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     listStoreItemVersions: {
