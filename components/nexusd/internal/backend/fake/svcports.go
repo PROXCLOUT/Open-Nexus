@@ -34,6 +34,11 @@ func (b *Backend) PortSet(_ context.Context, a ops.PortSetArgs) (ops.PortSetResu
 	if _, err := b.cell(p.Cell); err != nil {
 		return ops.PortSetResult{}, err
 	}
+	if s := b.st.Services[p.Cell][p.Service]; s != nil && s.Runtime == "image" {
+		if err := imagePortAllowed(s, p); err != nil {
+			return ops.PortSetResult{}, err
+		}
+	}
 	if at >= 0 {
 		b.svcPorts[at] = p
 	} else {
@@ -83,4 +88,36 @@ func (b *Backend) dropSvcPorts(cell string) {
 		}
 	}
 	b.svcPorts = keep
+}
+
+// dropSvcPortsOf closes the service ports of one service (the caller holds b.mu).
+func (b *Backend) dropSvcPortsOf(cell, service string) {
+	keep := make([]ops.ServicePort, 0, len(b.svcPorts))
+	for _, sp := range b.svcPorts {
+		if sp.Cell != cell || sp.Service != service {
+			keep = append(keep, sp)
+		}
+	}
+	b.svcPorts = keep
+}
+
+// imagePortAllowed: a container service publishes only its declared public ports with the declared host port, and never the
+// port the edge routes (same rule as the incus backend).
+func imagePortAllowed(s *service, p ops.ServicePort) error {
+	if p.Proto == "tcp" && s.Port != 0 && p.TargetPort == s.Port {
+		return ops.Errorf(ops.CodePortsForbidden, "port %d is routed by the edge and may not be published as well", p.TargetPort)
+	}
+	for _, e := range s.Ports {
+		if !e.Public || e.Proto != p.Proto || !e.Covers(p.TargetPort) {
+			continue
+		}
+		pub := e.PublicPort
+		if e.ContainerPort == 0 {
+			pub = e.PublicPortFrom + (p.TargetPort - e.ContainerPortFrom)
+		}
+		if pub == p.PublicPort {
+			return nil
+		}
+	}
+	return ops.Errorf(ops.CodePortsForbidden, "container port %d/%s is not a declared public port of the service", p.TargetPort, p.Proto)
 }

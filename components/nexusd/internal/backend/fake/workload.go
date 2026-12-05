@@ -55,8 +55,10 @@ type service struct {
 	RotatedAt    string `json:"rotatedAt,omitempty"`
 	External     bool   `json:"external,omitempty"` // database.access.set: listens beyond the loopback address (ADR-0024)
 
-	Php     *phpState `json:"php,omitempty"`     // settings of php.config.set
-	Catalog string    `json:"catalog,omitempty"` // catalog template the service was deployed from
+	Ports   []ops.ImagePort   `json:"ports,omitempty"`   // runtime image: declared ports (port.set may publish only these)
+	Volumes []ops.ImageVolume `json:"volumes,omitempty"` // runtime image: declared volumes
+	Php     *phpState         `json:"php,omitempty"`     // settings of php.config.set
+	Catalog string            `json:"catalog,omitempty"` // catalog template the service was deployed from
 
 	Unhealthy bool `json:"unhealthy,omitempty"` // first deploy failed verification
 	Deploying bool `json:"-"`                   // set while a deploy runs; guards workload.busy
@@ -178,6 +180,11 @@ func (b *Backend) WorkloadDeploy(_ context.Context, a ops.DeployArgs) (ops.Deplo
 	if err := b.policyCheck(a); err != nil {
 		return ops.DeployResult{}, err
 	}
+	if a.Runtime == "image" {
+		if err := b.imageDeployChecks(a); err != nil {
+			return ops.DeployResult{}, err
+		}
+	}
 	old := b.st.Services[a.Cell][a.Service]
 	if old != nil {
 		if old.Deploying {
@@ -227,6 +234,12 @@ func (b *Backend) WorkloadDeploy(_ context.Context, a ops.DeployArgs) (ops.Deplo
 	}
 	if a.Port != nil {
 		s.Port = *a.Port
+	}
+	if a.Runtime == "image" {
+		s.Ports, s.Volumes = a.Ports, a.Volumes
+		if old != nil && len(old.Volumes) > 0 {
+			s.logf(now, "stdout", "volumes of the previous revision adopted by name")
+		}
 	}
 	if a.Catalog != nil {
 		s.Catalog = a.Catalog.ID
@@ -373,6 +386,7 @@ func (b *Backend) WorkloadDelete(_ context.Context, a ops.WorkloadDeleteArgs) (o
 		return ops.Empty{}, ops.Errorf(ops.CodeArgsInvalid, "'%s' is a database: use database.delete", a.Service)
 	}
 	b.removeService(a.Cell, a.Service)
+	b.dropSvcPortsOf(a.Cell, a.Service)
 	return ops.Empty{}, b.save()
 }
 
