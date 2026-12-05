@@ -201,7 +201,9 @@ final class TenantIsolationContractTest extends ApiTestCase
                     $answer = [500, $e::class, ''];
                 }
                 ++$checked;
-                if ($answer !== [403, 'auth.forbidden', $capability]) {
+                // the contract names a dedicated code for the one gate where a customer must learn "operators only" (ADR-0028, phase 1)
+                $named = $id === 'resolveImage' && $answer[0] === 403 && $answer[1] === 'image.operator_only';
+                if (!$named && $answer !== [403, 'auth.forbidden', $capability]) {
                     $wrong[] = sprintf('%s: %s %s %s needs %s, answered %d %s', $name, $id, $op['method'], $op['path'], $capability, $answer[0], $answer[1]);
                 }
             }

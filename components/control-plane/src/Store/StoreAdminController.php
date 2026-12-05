@@ -62,6 +62,7 @@ final class StoreAdminController extends ApiController
         $content = LocalStore::merge(LocalStore::defaults(), $this->local->parseContent($b));
         $kind = $this->local->parseKind($b);
         $this->local->assertKindWithContent($kind, $content);
+        $this->local->assertImageOperator($user, $content);
         $findings = $this->local->assertValid($content);
         $item = new StoreItem(
             $slug, $b->string('name', 1, 80), $b->optionalString('description', 0, 8000), $this->icon($b), $this->category($b) ?? 'other',
@@ -95,6 +96,7 @@ final class StoreAdminController extends ApiController
         strlen($request->getContent()) <= StoreBundle::MAX_BYTES || throw new ProblemException(413, 'storeitem.bundle_too_large');
         $b = Body::from($request);
         $bundle = $this->bundles->check(array_diff_key($b->all(), array_flip(['mode', 'newId', 'dryRun'])));
+        $this->local->assertImageOperator($user, ['source' => is_array($bundle['item']['source'] ?? null) ? $bundle['item']['source'] : []]);
         $newId = $b->optionalString('newId', 1, 61);
         if ($b->all()['dryRun'] ?? false) {
             return $this->json($this->bundles->preview($bundle, $newId));
@@ -124,6 +126,7 @@ final class StoreAdminController extends ApiController
         $merged = LocalStore::merge($head->getContent(), $changes);
         $kind = $this->local->parseKind($b, $item->getKind());
         $this->local->assertKindWithContent($kind, $merged);
+        $this->local->assertImageOperator($user, $merged);
         $findings = $this->local->assertValid($merged);
         $name = $b->optionalString('name', 1, 80);
         $category = $this->category($b);
@@ -162,6 +165,7 @@ final class StoreAdminController extends ApiController
         $item->getStatus() !== 'disabled' && !$head->isSealed() || throw ProblemException::conflict('storeitem.invalid_state', ['status' => $item->getStatus()]);
         $content = $head->getContent();
         $findings = $this->local->assertValid($content);
+        $this->local->assertPublishable($content);
         $content['source']['type'] === 'script' && ($content['scripts']['install'] ?? null) === null && throw new ProblemException(422, 'storeitem.script_invalid', ['phase' => 'install', 'rule' => 'store.finding.no_install_script']);
         $steps = [['plan.store_publish', ['name' => $item->getName(), 'version' => $head->getVersion()]]];
         if ($item->getPublishedVersion() !== null) {
@@ -170,6 +174,10 @@ final class StoreAdminController extends ApiController
                 'added_permissions' => implode(', ', array_diff($content['permissions'], $before['permissions'])), 'added_egress' => implode(', ', array_diff($content['egress'], $before['egress'])),
                 'scripts_changed' => $before['scripts'] === $content['scripts'] ? 'false' : 'true',
             ]];
+        }
+        if ($content['source']['type'] === 'image') { // the operator sees what customers will be able to run before it is published
+            $steps[] = ['plan.store_publish_image', ['image' => $content['source']['image']['name'], 'digest' => substr($content['source']['image']['digest'], 0, 19)]];
+            ($content['source']['image']['trust'] ?? 'community') === 'community' && $steps[] = ['plan.store_publish_image_community', ['image' => $content['source']['image']['name']]];
         }
         $warnings = count(array_filter($findings, static fn (array $f) => $f['severity'] === 'warning'));
         $warnings > 0 && $steps[] = ['plan.store_publish_warnings', ['count' => $warnings]];

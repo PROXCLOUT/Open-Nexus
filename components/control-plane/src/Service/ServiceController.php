@@ -54,6 +54,7 @@ final class ServiceController extends ApiController
         private readonly StoreUpdates $storeUpdates,
         private readonly LocalStore $local,
         private readonly TemplateRuns $templateRuns,
+        private readonly ImageService $images,
     ) {
     }
 
@@ -145,7 +146,7 @@ final class ServiceController extends ApiController
         $template = $parsed['kind'] === 'catalog' ? $this->store->template((string) $parsed['spec']['catalogId']) : null;
         $stack = $template['stack'] ?? null;
         // a template declares what it needs (`resources.memoryMB`): refuse before anything is created or charged when the cell is smaller
-        $need = (int) ($template['minResources']['memoryMB'] ?? 0);
+        $need = ($template['source']['type'] ?? '') === 'image' ? 0 : (int) ($template['minResources']['memoryMB'] ?? 0); // an image service has its own instance and limits, checked in `ImageService`
         $have = $environment->cellLimits()['memoryMB'];
         $need > $have && throw ProblemException::conflict('service.resources_insufficient', ['resource' => 'memoryMB', 'need' => $need, 'have' => $have]);
         $prepared = null;
@@ -154,8 +155,10 @@ final class ServiceController extends ApiController
             $reuse = Body::of($body->optionalObject('catalog') ?? [])->optionalObject('stack')['reuseDatabaseId'] ?? null;
             $prepared = $this->stacks->prepare($environment, $name, $parsed, $stack, is_string($reuse) && $reuse !== '' ? $reuse : null);
         }
+        // a container service (ADR-0028): tier, registry allowlist and quota are checked before anything is created; the plan lists image, limits, volumes, ports and egress
+        $imagePlan = isset($parsed['spec']['image']) ? $this->images->check($environment, $parsed['spec']['image']) : null;
         $start = fn (): Job => $prepared === null ? $this->creator->create($environment, $name, $parsed, $user) : $this->stacks->start($environment, $prepared, $user);
-        $planSteps = fn (): array => [...$before, ...($prepared['plan'] ?? ($replaces === null ? [] : [['plan.store_reinstall_script', ['name' => $name]]])), ...$after];
+        $planSteps = fn (): array => [...$before, ...($prepared['plan'] ?? ($replaces === null ? [] : [['plan.store_reinstall_script', ['name' => $name]]])), ...($imagePlan ?? []), ...$after];
         if ($due !== null) { // a paid local template that is not free for this subscription: price in the plan, charged on confirm
             $this->storeBilling->assertCollectable($due, $environment->getSubscription());
             if (!$body->confirmed()) {
@@ -175,7 +178,7 @@ final class ServiceController extends ApiController
 
             return $this->accepted($job);
         }
-        if (($prepared !== null || $replaces !== null) && !$body->confirmed()) {
+        if (($prepared !== null || $replaces !== null || $imagePlan !== null) && !$body->confirmed()) {
             return $this->json((new Plan('service.create', $planSteps()))->toArray());
         }
 
@@ -301,6 +304,9 @@ final class ServiceController extends ApiController
 
         $result = $this->cells->call($service, 'workload.logs', $args);
         $items = $result['lines'] ?? [];
+        if ($service->isImageService()) { // the output of a foreign image is data: nexusd already strips control sequences and cuts lines, this is the second hand (no ESC, no markup is ever interpreted)
+            $items = array_map(static fn ($l) => is_array($l) && is_string($l['text'] ?? null) ? ['text' => mb_substr(preg_replace('/[\x00-\x08\x0b-\x1f\x7f]/u', '', $l['text']) ?? '', 0, 4000)] + $l : $l, $items);
+        }
         if (!$this->access->can('service.manage', $service)) {
             // one-time setup keys of installed programs (Lodestone: "First time setup key") let whoever reads them first claim the
             // owner account: only roles that may manage the service see them (security review 2026-12-03, M1)

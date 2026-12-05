@@ -17,6 +17,9 @@ use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInt
 #[AsEventListener]
 final readonly class CapabilityListener
 {
+    /** operationId => the error code a customer gets instead of `auth.forbidden` (the contract names it: image services are operator-only in phase 1) */
+    private const DENIAL = ['resolveImage' => 'image.operator_only'];
+
     public function __construct(private TokenStorageInterface $tokens)
     {
     }
@@ -29,7 +32,9 @@ final readonly class CapabilityListener
         }
         $user = $this->tokens->getToken()?->getUser();
         if (!$user instanceof User || !$user->grants()->has($capability)) {
-            throw new ProblemException(403, 'auth.forbidden', ['capability' => $capability]);
+            $code = self::DENIAL[(string) $event->getRequest()->attributes->get('_route')] ?? null;
+
+            throw $code !== null ? new ProblemException(403, $code) : new ProblemException(403, 'auth.forbidden', ['capability' => $capability]);
         }
     }
 }

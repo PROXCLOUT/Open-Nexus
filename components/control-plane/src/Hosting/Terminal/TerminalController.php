@@ -20,6 +20,7 @@ use App\Hosting\Files\FileGateway;
 use App\Hosting\Files\SignedLinks;
 use App\Hosting\Stream\StreamRelay;
 use App\Security\Access;
+use App\Security\OperatorRoles;
 use App\System\Settings;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -76,7 +77,9 @@ final class TerminalController extends ApiController
         count($open) >= self::MAX_OPEN_PER_USER && throw ProblemException::conflict('terminal.limit');
 
         $opened = $this->files->call($target, 'terminal.open', ['cols' => $cols, 'rows' => $rows, 'maxMinutes' => $maxMinutes, 'idleMinutes' => $idle, 'record' => false] + ($asRoot ? ['asRoot' => true] : []));
-        $session = new TerminalSession($environment, $user->getId(), $target instanceof Service ? $target->getId() : null, $maxMinutes, $idle, false, new \DateTimeImmutable('+'.SignedLinks::TTL.' seconds'));
+        // `service`: the shell runs in the instance of an image service (ADR-0028), not in the cell (user, directory and environment come from the instance, never from here)
+        $inInstance = $target instanceof Service && $target->isImageService();
+        $session = new TerminalSession($environment, $user->getId(), $target instanceof Service ? $target->getId() : null, $maxMinutes, $idle, false, new \DateTimeImmutable('+'.SignedLinks::TTL.' seconds'), $inInstance ? TerminalSession::SERVICE : TerminalSession::CELL);
         $this->em->persist($session);
         $this->em->flush();
         $node = $environment->getProject()->getNode();
@@ -91,6 +94,11 @@ final class TerminalController extends ApiController
                 'resource' => ['type' => 'environment', 'id' => $environment->getId()],
                 'metadata' => ['operation' => 'createTerminalSession', 'content' => 'terminal_root', 'access_reason' => $reason, 'as_root' => true, 'name' => $environment->getName()],
             ]);
+        }
+        $this->audit->log('terminal.session.started', $this->sessionAudit($session, $environment, $target, $user, ['reason' => $reason, 'as_root' => $asRoot, 'max_minutes' => $maxMinutes, 'recording' => false] + $this->instance($target, $opened, $asRoot)));
+        if ($inInstance && $user->isOperator() && !$this->isMember($user, $environment) && $user->grants()->has(OperatorRoles::CONTENT)) {
+            // every operator session on a service target is a content access (ADR-0021): the gate (`x-content`) has recorded the request, this adds what the customer needs to see
+            $this->audit->log('operator.content_access', $this->sessionAudit($session, $environment, $target, $user, ['operation' => 'createTerminalSession', 'content_type' => 'terminal', 'access_reason' => $reason, 'as_root' => $asRoot] + $this->instance($target, $opened, $asRoot), 'support'));
         }
         $this->events->publish('terminal.session_started', ['environment' => $environment->getName(), 'user' => $user->getEmail(), 'recording' => false, 'asRoot' => $asRoot], $this->ids($environment));
 
@@ -108,10 +116,57 @@ final class TerminalController extends ApiController
         if (!$session->isClosed()) {
             $minutes = $session->close();
             $this->em->flush();
+            $killed = $session->getUserId() !== $user->getId();
+            $service = $session->getServiceId() === null ? null : $this->em->find(Service::class, $session->getServiceId());
+            $this->audit->log($killed ? 'terminal.session.killed' : 'terminal.session.ended', $this->sessionAudit($session, $environment, $service ?? $environment, $user, ['minutes' => $minutes, 'recording' => false, 'reason' => $killed ? 'closed_by_admin' : 'closed_by_user']));
             $this->events->publish('terminal.session_ended', ['environment' => $environment->getName(), 'user' => $user->getEmail(), 'reason' => 'closed', 'minutes' => $minutes], $this->ids($environment));
         }
 
         return new Response(status: 204);
+    }
+
+    /**
+     * The audit record of a session (category `access_control`, never inputs or outputs): the target is always named, for an instance also the service and the image digest.
+     *
+     * @param array<string, mixed> $metadata
+     *
+     * @return array<string, mixed>
+     */
+    private function sessionAudit(TerminalSession $session, Environment $environment, Environment|Service $target, User $user, array $metadata, string $category = 'access_control'): array
+    {
+        $metadata += ['target' => $session->getTarget(), 'service_id' => $session->getServiceId(), 'environment' => $environment->getName()];
+        $session->getTarget() === TerminalSession::SERVICE && $target instanceof Service && $metadata += ['image_digest' => $target->getSpec()['image']['image']['digest'] ?? null];
+
+        return [
+            'actor' => $user->isOperator() ? ['type' => 'support', 'id' => $user->getId()] : ['type' => 'user', 'id' => $user->getId()], 'category' => $category, 'severity' => 'info',
+            'customer_id' => $environment->customerId(), 'subscription_id' => $environment->subscriptionId(), 'project_id' => $environment->projectId(), 'environment_id' => $environment->getId(),
+            'resource' => ['type' => 'terminal_session', 'id' => $session->getId()], 'metadata' => $metadata,
+        ];
+    }
+
+    /**
+     * Instance and effective user of a session on a service target: what nexusd reports (`instance`, `uid`), else the opaque service id and, for `asRoot`, uid 0.
+     *
+     * @param array<string, mixed> $opened
+     *
+     * @return array<string, mixed>
+     */
+    private function instance(Environment|Service $target, array $opened, bool $asRoot): array
+    {
+        return $target instanceof Service && $target->isImageService()
+            ? ['instance' => is_string($opened['instance'] ?? null) ? $opened['instance'] : $target->getWorkload(), 'uid' => is_int($opened['uid'] ?? null) ? $opened['uid'] : ($asRoot ? 0 : null)]
+            : [];
+    }
+
+    private function isMember(User $user, Environment $environment): bool
+    {
+        foreach ($user->getMemberships() as $m) {
+            if ($m->isActive() && ($m->getSubscription()?->getId() === $environment->subscriptionId() || $m->getCustomer()?->getId() === $environment->customerId())) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** @return array<string, string> */

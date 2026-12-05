@@ -104,6 +104,7 @@ final class Store
             ($field['hidden'] ?? false) === true && $item['inputs'][$n]['default'] = null;
         }
         isset($item['source']['git']) && $item['source'] = ['type' => $item['source']['type'] ?? 'script'];
+        ($item['source']['type'] ?? '') === 'image' && $item['source']['env'] = (object) array_map(static fn (array $e) => isset($e['input']) ? ['input' => $e['input']] : (object) [], $item['source']['env'] ?? []); // fixed values of the operator stay on the server
 
         return $item;
     }

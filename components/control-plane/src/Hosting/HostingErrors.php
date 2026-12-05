@@ -19,7 +19,11 @@ final class HostingErrors
         'ssh.key_invalid' => 422, 'ssh.login_exists' => 409, 'terminal.limit' => 409, 'hostshell.disabled' => 403, 'hostshell.busy' => 409, 'cell.quarantined' => 409,
         'runtime.version_unavailable' => 422, 'runtime.version_eol' => 422, 'runtime.extension_forbidden' => 422, 'runtime.command_invalid' => 422,
         'package.integrity_mismatch' => 409, 'package.snapshot_unknown' => 422, 'package.not_deactivated' => 409, 'package.not_found' => 404,
-        'dns.record_invalid' => 422, 'dns.zone_exists' => 409, 'mail.grace_period_active' => 409, 'mail.quarantine_not_found' => 404, 'ingress.origin_forbidden' => 422,
+        'dns.record_invalid' => 422,
+        // container services (ADR-0028): the API answers 422 where nexusd's 400 is a validation of the request, 409 for state
+        'image.registry_forbidden' => 422, 'image.unsupported_platform' => 422, 'image.too_large' => 422, 'image.operator_only' => 403, 'image.pull_failed' => 409, 'image.digest_mismatch' => 409,
+        'platform.image_unpinned' => 422, 'incus.oci_unsupported' => 409, 'terminal.no_shell' => 409, 'container.volume_invalid' => 422, 'container.runtime_unsupported_tier' => 409,
+        'dns.zone_exists' => 409, 'mail.grace_period_active' => 409, 'mail.quarantine_not_found' => 404, 'ingress.origin_forbidden' => 422,
     ];
 
     /**

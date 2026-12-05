@@ -46,6 +46,7 @@ final readonly class DeployRunner
         private JobLog $log,
         private \App\Store\StoreScriptRuns $scriptRuns,
         private \App\Hosting\Ports\ServicePorts $ports,
+        private \App\Nexusd\Actor $actor,
     ) {
     }
 
@@ -84,7 +85,12 @@ final readonly class DeployRunner
             $this->runTemplateScripts($deployment, $service, $job, $stackScript);
         }
         $this->runtimes->install($service, $job);
-        $result = $this->log->step($job, 'deploy', 'workload.deploy', $service->getWorkload(), fn () => $this->cells->call($service, 'workload.deploy', $this->payload($service, $deployment->getRef()), $job->step('workload.deploy')));
+        $result = $this->log->step($job, 'deploy', 'workload.deploy', $service->getWorkload(), function () use ($service, $deployment, $job) {
+            $deploy = fn () => $this->cells->call($service, 'workload.deploy', $this->payload($service, $deployment->getRef()), $job->step('workload.deploy'));
+
+            // an image service is a curated template install: nexusd accepts `runtime: image` only from a system actor (the job and its user stay in our audit)
+            return $service->isImageService() ? $this->actor->asSystem($deploy) : $deploy();
+        });
         $this->php->configure($service, $job);
 
         $check = $this->check($service);
@@ -155,7 +161,12 @@ final readonly class DeployRunner
         $this->assertRunnable($service);
         $missing = $this->env->missing($service);
         $missing === [] || throw new JobFailure('service.secret_missing', ['keys' => implode(',', $missing)]);
-        $this->cells->call($service, 'workload.restart', ['env' => (object) (isset($service->getSpec()['binary']) ? $this->binaryEnv($service) : $this->env->forDeploy($service))], $job->step('restart:'.$service->getId()));
+        $env = match (true) {
+            $service->isImageService() => $this->imageEnv($service),
+            isset($service->getSpec()['binary']) => $this->binaryEnv($service),
+            default => $this->env->forDeploy($service),
+        };
+        $this->cells->call($service, 'workload.restart', ['env' => (object) $env], $job->step('restart:'.$service->getId()));
         $service->setStatus('online');
         $service->setEnvDirty(false);
         $this->em->flush();
@@ -170,6 +181,9 @@ final readonly class DeployRunner
         ];
         $git = static fn (array $s): array => ['git' => $s['url'], 'ref' => $ref ?? $s['branch']];
 
+        if ($service->isImageService()) { // a store template of source image (ADR-0028): its own OCI instance, pinned by digest, started as the image says
+            return ImageService::payload($spec['image'], $this->imageEnv($service), $this->label($service)) + ['source' => null, 'catalog' => null];
+        }
         if (isset($spec['binary'])) { // an app of runtime binary, or a store template of source binary (a catalog service that runs a workload)
             return $this->binaryPayload($service, $spec) + $payload + ['env' => (object) $this->binaryEnv($service), 'healthCheck' => $this->nexusdCheck($service), 'exclusiveVolume' => (bool) ($spec['exclusiveVolume'] ?? false), 'policyExceptions' => []];
         }
@@ -186,6 +200,25 @@ final readonly class DeployRunner
         };
 
         return $payload + ['env' => (object) $this->env->forDeploy($service), 'healthCheck' => $this->nexusdCheck($service), 'exclusiveVolume' => (bool) ($spec['exclusiveVolume'] ?? false), 'policyExceptions' => []];
+    }
+
+    /**
+     * The environment of an image service: only what the template maps from its inputs (plain inputs from the spec, password inputs from the managed
+     * `CATALOG_*` variables) and its own defaults. Neither the shared variables of the customer nor platform variables reach a foreign image.
+     *
+     * @return array<string, string>
+     */
+    private function imageEnv(Service $service): array
+    {
+        $managed = $this->env->plain($service);
+        $secret = [];
+        foreach ($this->catalog->template((string) $service->getSpec()['catalogId'])['inputs'] ?? [] as $field) {
+            if ($field['type'] === 'secret' && isset($managed[EnvStore::catalogKey($field['key'])])) {
+                $secret[$field['key']] = (string) $managed[EnvStore::catalogKey($field['key'])];
+            }
+        }
+
+        return ImageService::resolveEnv($service->getSpec()['image']['env'] ?? [], $service->getSpec()['inputs'] ?? [], $secret);
     }
 
     /**
@@ -342,6 +375,9 @@ final readonly class DeployRunner
     /** @return list<array<string, mixed>> the public ports a local store template of source `binary` declares (empty for everything else) */
     private function binaryTemplatePorts(Service $service): array
     {
+        if ($service->isImageService()) { // the public ports of a container service (typed, a range expanded): the same way, within the limits, never a failure
+            return ImageService::publicPorts($service->getSpec()['image']);
+        }
         $id = (string) ($service->getSpec()['catalogId'] ?? '');
         $template = $service->getKind() === 'catalog' && str_starts_with($id, 'local.') ? $this->catalog->template($id) : null;
         if ($template === null || ($template['source']['type'] ?? '') !== 'binary') {

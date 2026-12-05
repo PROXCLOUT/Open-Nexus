@@ -66,6 +66,10 @@ final class FakeNexusd implements NexusdClientInterface
     /** Compose violations `compose.check` finds: list of [rule, service, path] */
     public array $violations = [];
     private int $counter = 0;
+    /** Test hook: returns the nexusd actor of the call in progress (`Actor::current()`); the real nexusd refuses image ops from anybody but system/automation */
+    public static ?\Closure $actorProbe = null;
+    /** @var list<string> the actor of every `image.resolve` / image `workload.deploy` */
+    public array $imageActors = [];
     /** The hosting stack (platform cells, DNS, edge, mail, files, …) */
     public readonly FakeHosting $hosting;
 
@@ -88,6 +92,11 @@ final class FakeNexusd implements NexusdClientInterface
         $this->requestIds[] = $requestId;
         $this->args[] = $args;
         $this->approvals[] = $approval;
+        if ($op === 'image.resolve' || ($op === 'workload.deploy' && ($args['runtime'] ?? '') === 'image')) {
+            $actor = self::$actorProbe === null ? 'system:control-plane' : (self::$actorProbe)();
+            $this->imageActors[] = $actor;
+            preg_match('/^(system|automation):/', $actor) === 1 || throw new NexusdException('image.operator_only', 403);
+        }
         if (($why = NexusdOps::violation($op, $args)) !== null) {
             throw new NexusdException('op.invalid', 400, $why);
         }
@@ -135,6 +144,7 @@ final class FakeNexusd implements NexusdClientInterface
             'build.run' => $this->build + ['buildId' => $args['buildId'], 'outcome' => 'succeeded', 'imageDigest' => 'sha256:'.str_repeat('b', 64), 'sbomRef' => 'sbom-'.$args['buildId'], 'durationSeconds' => 3],
             'compose.check' => ['ok' => $this->violations === [], 'violations' => array_map(static fn (array $v) => ['rule' => $v[0], 'service' => $v[1], 'path' => $v[2]], $this->violations)],
             'workload.deploy' => $this->deploy($args),
+            'image.resolve' => $this->resolveImage($args),
             'workload.logs' => $this->workload($args) + ['lines' => $this->logLines ?? [['time' => '2026-01-01T00:00:00Z', 'stream' => 'stdout', 'text' => 'hello']]],
             'workload.start', 'workload.stop', 'workload.restart' => $this->control($op, $args),
             'workload.status' => $this->status($args),
@@ -445,6 +455,23 @@ final class FakeNexusd implements NexusdClientInterface
         }
 
         return ['revision' => $revision, 'startedAt' => '2026-01-01T00:00:00Z', 'finishedAt' => '2026-01-01T00:00:01Z'] + $result;
+    }
+
+    /** Metadata merged over what `image.resolve` answers (a hostile image: control characters, huge lists, `trust`) */
+    public array $imageInfo = [];
+
+    /** `image.resolve` as nexusd answers it (ADR-0028): the registry allowlist of nexusd (the defaults), a tag becomes a digest, metadata only. */
+    private function resolveImage(array $args): array
+    {
+        $first = explode('/', $args['name'])[0];
+        $host = str_contains($args['name'], '/') && (str_contains($first, '.') || str_contains($first, ':')) ? $first : 'docker.io';
+        in_array($host, ['docker.io', 'ghcr.io', 'registry.gitlab.com', 'quay.io'], true) || throw new NexusdException('image.registry_forbidden', 400);
+
+        return $this->imageInfo + [
+            'name' => $args['name'], 'digest' => $args['digest'] ?? 'sha256:'.hash('sha256', $args['name'].':'.$args['tag']), 'registry' => $host, 'os' => 'linux', 'arch' => 'amd64',
+            'entrypoint' => ['/entrypoint.sh'], 'cmd' => ['crafty'], 'user' => 'root', 'exposedPorts' => ['8443/tcp', '25565/tcp'], 'volumes' => ['/crafty/servers'],
+            'sizeBytes' => 600000000, 'layerCount' => 12, 'trust' => 'community',
+        ];
     }
 
     /** nexusd checks the container rules itself, whatever the control plane did before (`compose.*`) */

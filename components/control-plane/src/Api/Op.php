@@ -13,8 +13,9 @@ use Symfony\Component\Routing\Attribute\Route;
 #[\Attribute(\Attribute::TARGET_METHOD | \Attribute::IS_REPEATABLE)]
 final class Op extends Route
 {
-    public function __construct(string $method, string $path, string $operationId, string $capability = 'authenticated')
+    /** @param int $priority higher is matched first: a fixed path that shares its prefix with a `{parameter}` path must win (`/…/sources/registries` before `/…/sources/{id}`) */
+    public function __construct(string $method, string $path, string $operationId, string $capability = 'authenticated', int $priority = 0)
     {
-        parent::__construct($path, $operationId, defaults: ['_cap' => $capability], methods: $method);
+        parent::__construct($path, $operationId, defaults: ['_cap' => $capability], methods: $method, priority: $priority);
     }
 }

@@ -68,6 +68,22 @@ final class Actor
         }
     }
 
+    /**
+     * Runs the closure as `system:control-plane`. Image services are fail-closed in nexusd (ADR-0028): `image.resolve` and `workload.deploy` with
+     * `runtime: image` are only accepted from a `system` or `automation` actor (a curated template install, never a typed request). The human who
+     * asked stays in the audit of the control plane (`image.resolved`, the job); only the signed nexusd actor changes.
+     */
+    public function asSystem(\Closure $run): mixed
+    {
+        $previous = $this->current;
+        $this->current = self::SYSTEM;
+        try {
+            return $run();
+        } finally {
+            $this->current = $previous;
+        }
+    }
+
     /** "system", "automation:<id>" or an e-mail address of a deleted user → a valid actor of at most 128 ASCII characters */
     private static function asNexusdActor(string $actor): string
     {

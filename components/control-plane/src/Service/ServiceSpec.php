@@ -93,6 +93,9 @@ final class ServiceSpec
     private static function app(Body $b): array
     {
         $runtime = $b->optionalString('runtime') ?? 'container';
+        // a free image for a customer is never accepted (ADR-0028, phase 1): image services come only from curated store templates (a catalog service)
+        $runtime === 'image' && throw new ProblemException(403, 'image.operator_only');
+        $b->has('image') && throw ProblemException::invalid('app.image', 'only with runtime image');
         in_array($runtime, ['container', 'node', 'binary'], true) || throw ProblemException::invalid('app.runtime', 'container, node or binary');
         if ($runtime === 'binary') {
             return self::binaryApp($b);
@@ -194,9 +197,12 @@ final class ServiceSpec
             ? ['binary' => BinarySpec::parse($item['source'], 'source'), 'healthCheck' => self::healthCheck(['path' => $item['source']['healthPath'] ?? '/']), 'exclusiveVolume' => (bool) ($item['source']['exclusiveVolume'] ?? true)]
             : [];
 
+        // an entry of source `image` is a container service of its own (ADR-0028): the curated, already validated definition is copied into the spec
+        $image = ($item['source']['type'] ?? '') === 'image' ? ['image' => ImageService::specOf($item['source'], $inputs)] : [];
+
         return [
             'kind' => 'catalog',
-            'spec' => ['catalogId' => $item['id'], 'version' => $item['version'], 'inputs' => $inputs['plain'], 'port' => $item['port'] ?? null] + $binary,
+            'spec' => ['catalogId' => $item['id'], 'version' => $item['version'], 'inputs' => $inputs['plain'], 'port' => $item['port'] ?? null] + $binary + $image,
             'secrets' => $inputs['secret'],
         ];
     }

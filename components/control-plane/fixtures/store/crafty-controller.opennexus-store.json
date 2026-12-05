@@ -1,0 +1,36 @@
+{
+  "format": "opennexus-store-item",
+  "formatVersion": 1,
+  "source": { "id": "local.crafty-controller", "version": "1.0.0" },
+  "item": {
+    "name": "Crafty Controller",
+    "description": "Webbasierte Verwaltung für Minecraft-Server (Community-Image, vom Betreiber zu prüfen).",
+    "category": "other",
+    "kind": "template",
+    "changelog": "Beispielvorlage nach contracts/entwurf-container-workloads.md. Der Digest fehlt absichtlich: Er wird im Store-Editor mit 'Digest auflösen' bestimmt, nie geraten.",
+    "visibility": { "mode": "operators", "planIds": [] },
+    "source": {
+      "type": "image",
+      "image": { "name": "registry.gitlab.com/crafty-controller/crafty-4", "tag": "latest", "trust": "community" },
+      "tlsInsecureInternal": true,
+      "ports": [
+        { "name": "panel", "proto": "tcp", "containerPort": 8443, "public": false, "upstream": "https" },
+        { "name": "game", "proto": "tcp", "containerPort": 25565, "public": true, "publicPort": 25565 }
+      ],
+      "volumes": [
+        { "name": "servers", "path": "/crafty/servers", "sizeGB": 10 },
+        { "name": "backups", "path": "/crafty/backups", "sizeGB": 5 },
+        { "name": "logs", "path": "/crafty/logs", "sizeGB": 1 },
+        { "name": "config", "path": "/crafty/app/config", "sizeGB": 1 },
+        { "name": "import", "path": "/crafty/import", "sizeGB": 3 }
+      ],
+      "env": { "TZ": { "input": "TIMEZONE", "default": "Europe/Berlin" } },
+      "resources": { "memoryMB": 4096, "diskGB": 20, "cpu": 2 },
+      "network": { "egress": ["piston-meta.mojang.com:443", "launchermeta.mojang.com:443", "api.papermc.io:443", "api.adoptium.net:443"] },
+      "healthCheck": { "tcp": 8443 }
+    },
+    "inputs": [
+      { "key": "TIMEZONE", "type": "text", "label": "Zeitzone", "required": false, "default": "Europe/Berlin" }
+    ]
+  }
+}

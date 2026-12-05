@@ -12,6 +12,9 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Table(name: 'terminal_sessions')]
 class TerminalSession implements InProject
 {
+    public const CELL = 'cell';
+    public const SERVICE = 'service';
+
     #[ORM\Id, ORM\Column(length: 26)]
     private string $id;
 
@@ -38,6 +41,9 @@ class TerminalSession implements InProject
         /** End of the one-time address (60 s) */
         #[ORM\Column]
         private \DateTimeImmutable $expiresAt,
+        /** `cell`: the shell of the cell; `service`: the instance of an image service (ADR-0028) */
+        #[ORM\Column(length: 7, options: ['default' => 'cell'])]
+        private string $target = self::CELL,
     ) {
         $this->id = Wire::id();
         $this->createdAt = new \DateTimeImmutable();
@@ -73,6 +79,11 @@ class TerminalSession implements InProject
         return $this->userId;
     }
 
+    public function getTarget(): string
+    {
+        return $this->target;
+    }
+
     public function getServiceId(): ?string
     {
         return $this->serviceId;
@@ -103,6 +114,7 @@ class TerminalSession implements InProject
             'id' => $this->id,
             'environmentId' => $this->environment->getId(),
             'serviceId' => $this->serviceId,
+            'target' => $this->target,
             'wsUrl' => $wsUrl,
             'expiresAt' => Wire::iso($this->expiresAt),
             'recording' => $this->recording,
