@@ -12,7 +12,7 @@ use App\Entity\Subscription;
 use Doctrine\ORM\EntityManagerInterface;
 
 /**
- * The 31 fixed security rules of contracts/security-rules.md, in code (no rule language): layer, kind, who enforces, check interval, default mode,
+ * The 34 fixed security rules of contracts/security-rules.md, in code (no rule language): layer, kind, who enforces, check interval, default mode,
  * allowed modes, whether an exception is ever acceptable, and the actions a finding of the rule recommends (only those the control plane can carry out).
  * Modes rise: observe < warn < enforce < quarantine. The effective mode is the strictest of default, server, subscription and project level (ceiling principle):
  * it can only be tightened; loosening is an exception (owner, reason, expiry), never a mode change.
@@ -46,11 +46,14 @@ final class Rules
         'support.access_time_limited' => ['subscription', 'preventive', ['control_plane'], null, 'enforce', ['enforce'], false, []],
         'member.removed_rotates_secrets' => ['subscription', 'preventive', ['control_plane'], null, 'enforce', ['warn', 'enforce'], true, ['token.rotate']],
         'quota.within_limits' => ['subscription', 'detective', ['control_plane', 'nexusd'], 15, 'warn', ['observe', 'warn', 'enforce'], true, []],
-        // project (15)
+        // project (18)
         'compose.no_privileged' => ['project', 'preventive', ['control_plane', 'nexusd'], null, 'enforce', ['warn', 'enforce'], true, []],
         'compose.no_host_network' => ['project', 'preventive', ['control_plane', 'nexusd'], null, 'enforce', ['warn', 'enforce'], true, []],
         'compose.no_host_mounts' => ['project', 'preventive', ['control_plane', 'nexusd'], null, 'enforce', ['warn', 'enforce'], true, []],
         'compose.no_added_caps' => ['project', 'preventive', ['control_plane', 'nexusd'], null, 'enforce', ['warn', 'enforce'], true, []],
+        'container.no_devices' => ['project', 'preventive', ['control_plane', 'nexusd'], null, 'enforce', ['enforce'], false, []],
+        'container.no_nesting' => ['project', 'preventive', ['control_plane', 'nexusd'], null, 'enforce', ['enforce'], false, []],
+        'container.config_forbidden' => ['project', 'preventive', ['nexusd'], null, 'enforce', ['enforce'], false, []],
         'compose.no_public_db_ports' => ['project', 'preventive', ['control_plane', 'nexusd'], null, 'enforce', ['warn', 'enforce'], true, []],
         'db.never_public' => ['project', 'detective', ['nexusd', 'edge'], 15, 'enforce', ['enforce', 'quarantine'], false, ['cell.quarantine']],
         'tls.required' => ['project', 'detective', ['edge'], 60, 'warn', ['warn', 'enforce'], true, []],

@@ -43,6 +43,8 @@ final class EventCatalog
         'service.health_recovered' => ['info', [], '/services/{serviceId}'],
         'service.deployed' => ['info', self::DEVELOPER, '/services/{serviceId}'],
         'service.deploy_failed' => ['warning', self::DEVELOPER, '/services/{serviceId}'],
+        'service.image_updated' => ['info', self::CUSTOMER, '/services/{serviceId}'],
+        'image.pulled' => ['info', self::OP, '/services/{serviceId}'],
         'domain.verified' => ['info', self::CUSTOMER, '/domains/{domainId}'],
         'domain.renamed' => ['info', self::CUSTOMER, '/domains/{domainId}'],
         'domain.verification_failed' => ['warning', self::CUSTOMER, '/domains/{domainId}'],

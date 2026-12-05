@@ -14,7 +14,7 @@ use App\Security\Role;
 use App\Tests\ApiTestCase;
 use Symfony\Component\Yaml\Yaml;
 
-/** Rules (31, tighten only), overview (green only from fresh evidence), findings, exceptions, quarantine, isolation between customers. */
+/** Rules (34, tighten only), overview (green only from fresh evidence), findings, exceptions, quarantine, isolation between customers. */
 final class SecurityCentreTest extends ApiTestCase
 {
     private User $owner;
@@ -43,8 +43,8 @@ final class SecurityCentreTest extends ApiTestCase
     {
         $doc = file_get_contents(dirname(__DIR__, 4).'/contracts/security-rules.md');
         preg_match_all('/^\| `([a-z0-9_.]+)` \|.*?\| (e|w|o|q) \| ((?:[owe q]+)) \| (ja|nein) \|$/m', $doc, $rows, PREG_SET_ORDER);
-        self::assertCount(31, Rules::ids());
-        self::assertCount(31, $rows);
+        self::assertCount(34, Rules::ids());
+        self::assertCount(34, $rows);
         $letters = ['o' => 'observe', 'w' => 'warn', 'e' => 'enforce', 'q' => 'quarantine'];
         foreach ($rows as [, $id, $default, $allowed, $exception]) {
             $rule = Rules::get($id);
