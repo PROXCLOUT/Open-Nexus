@@ -142,6 +142,10 @@ func FuzzArgs_host_info(f *testing.F) { fuzzOp(f, "host.info") }
 
 func FuzzArgs_host_keys_rotate(f *testing.F) { fuzzOp(f, "host.keys.rotate") }
 
+func FuzzArgs_host_shell_open(f *testing.F) { fuzzOp(f, "host.shell.open") }
+
+func FuzzArgs_image_resolve(f *testing.F) { fuzzOp(f, "image.resolve") }
+
 func FuzzArgs_ingress_tunnel_set(f *testing.F) { fuzzOp(f, "ingress.tunnel.set") }
 
 func FuzzArgs_ingress_tunnel_status(f *testing.F) { fuzzOp(f, "ingress.tunnel.status") }
@@ -226,12 +230,6 @@ func FuzzArgs_node_isolate(f *testing.F) { fuzzOp(f, "node.isolate") }
 
 func FuzzArgs_node_ports_set(f *testing.F) { fuzzOp(f, "node.ports.set") }
 
-func FuzzArgs_port_set(f *testing.F) { fuzzOp(f, "port.set") }
-
-func FuzzArgs_port_delete(f *testing.F) { fuzzOp(f, "port.delete") }
-
-func FuzzArgs_port_list(f *testing.F) { fuzzOp(f, "port.list") }
-
 func FuzzArgs_node_release(f *testing.F) { fuzzOp(f, "node.release") }
 
 func FuzzArgs_php_config_set(f *testing.F) { fuzzOp(f, "php.config.set") }
@@ -239,6 +237,12 @@ func FuzzArgs_php_config_set(f *testing.F) { fuzzOp(f, "php.config.set") }
 func FuzzArgs_platform_cell_ensure(f *testing.F) { fuzzOp(f, "platform.cell.ensure") }
 
 func FuzzArgs_platform_cell_status(f *testing.F) { fuzzOp(f, "platform.cell.status") }
+
+func FuzzArgs_port_delete(f *testing.F) { fuzzOp(f, "port.delete") }
+
+func FuzzArgs_port_list(f *testing.F) { fuzzOp(f, "port.list") }
+
+func FuzzArgs_port_set(f *testing.F) { fuzzOp(f, "port.set") }
 
 func FuzzArgs_route_delete(f *testing.F) { fuzzOp(f, "route.delete") }
 
@@ -264,13 +268,13 @@ func FuzzArgs_ssh_user_delete(f *testing.F) { fuzzOp(f, "ssh.user.delete") }
 
 func FuzzArgs_ssh_user_set(f *testing.F) { fuzzOp(f, "ssh.user.set") }
 
+func FuzzArgs_store_script_cancel(f *testing.F) { fuzzOp(f, "store.script.cancel") }
+
 func FuzzArgs_store_script_run(f *testing.F) { fuzzOp(f, "store.script.run") }
 
 func FuzzArgs_store_script_start(f *testing.F) { fuzzOp(f, "store.script.start") }
 
 func FuzzArgs_store_script_status(f *testing.F) { fuzzOp(f, "store.script.status") }
-
-func FuzzArgs_store_script_cancel(f *testing.F) { fuzzOp(f, "store.script.cancel") }
 
 func FuzzArgs_system_update_apply(f *testing.F) { fuzzOp(f, "system.update.apply") }
 
@@ -305,5 +309,3 @@ func FuzzArgs_wp_maintenance(f *testing.F) { fuzzOp(f, "wp.maintenance") }
 func FuzzArgs_wp_search_replace(f *testing.F) { fuzzOp(f, "wp.search_replace") }
 
 func FuzzArgs_wp_update(f *testing.F) { fuzzOp(f, "wp.update") }
-
-func FuzzArgs_host_shell_open(f *testing.F) { fuzzOp(f, "host.shell.open") }

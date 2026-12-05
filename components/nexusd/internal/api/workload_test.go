@@ -55,9 +55,9 @@ func TestDeployKindRules(t *testing.T) {
 		// website: port must be null
 		`{"cell":"@cellA","service":"@ww","kind":"website","runtime":"static","port":80}`: "op.invalid",
 		// app without port
-		`{"cell":"@cellA","service":"@ww","kind":"app","runtime":"image","image":{"name":"nginx","tag":"1"}}`: "op.invalid",
+		`{"cell":"@cellA","service":"@ww","kind":"app","runtime":"auto","source":{"git":"https://h/x.git","ref":"main"}}`: "op.invalid",
 		// app image with source
-		`{"cell":"@cellA","service":"@ww","kind":"app","runtime":"image","image":{"name":"nginx","tag":"1"},"source":{"git":"https://h/x.git","ref":"main"},"port":80}`: "op.invalid",
+		`{"cell":"@cellA","service":"@ww","kind":"app","runtime":"image","image":{"name":"nginx","tag":"1","digest":"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},"source":{"git":"https://h/x.git","ref":"main"},"port":80,"limits":{"cpu":1,"memoryMB":512,"diskGB":5}}`: "op.invalid",
 		// catalog needs compose + catalog
 		`{"cell":"@cellA","service":"@ww","kind":"catalog","runtime":"compose","port":80}`: "op.invalid",
 		// unknown kind / bad runtime
@@ -71,7 +71,6 @@ func TestDeployKindRules(t *testing.T) {
 		}
 	}
 	for _, args := range []string{
-		`{"cell":"@cellA","service":"@aa","kind":"app","runtime":"image","image":{"name":"nginx","tag":"1"},"port":80,"env":{"A":"b"}}`,
 		`{"cell":"@cellA","service":"@bb","kind":"app","runtime":"auto","source":{"git":"https://h/x.git","ref":"main"},"port":3000}`,
 		`{"cell":"@cellA","service":"@cc","kind":"catalog","runtime":"compose","catalog":{"id":"wordpress","inputs":{"title":"x"}},"port":80}`,
 	} {

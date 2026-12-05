@@ -42,6 +42,8 @@ type Image struct {
 // HealthCheck is the deploy verification of N10. Zero fields mean defaults:
 // path "/", any 2xx/3xx, timeout 5 s, observation 60 s.
 type HealthCheck struct {
+	// TCP, if set, is the whole check: a TCP connect to this port (runtime image only); every other field stays zero.
+	TCP            *int   `json:"tcp,omitempty"`
 	Path           string `json:"path"`
 	ExpectedStatus int    `json:"expectedStatus"`
 	TimeoutSeconds int    `json:"timeoutSeconds"`
@@ -53,6 +55,12 @@ type HealthCheck struct {
 
 // Validate checks the ranges.
 func (h HealthCheck) Validate() error {
+	if h.TCP != nil {
+		if *h.TCP < 1 || *h.TCP > 65535 || h.Path != "" || h.ExpectedStatus != 0 || h.TimeoutSeconds != 0 || h.ObserveSeconds != 0 {
+			return invalid("healthCheck.tcp is a port (1-65535) and excludes the other fields")
+		}
+		return nil
+	}
 	if !healthPath.MatchString(h.Path) {
 		return invalid("invalid healthCheck.path")
 	}
@@ -182,6 +190,14 @@ type DeployArgs struct {
 	Node *NodeDeploy `json:"node,omitempty"`
 	// Binary: only for kind app with runtime binary (a prebuilt release program), null otherwise.
 	Binary *BinaryDeploy `json:"binary,omitempty"`
+	// Only for runtime image (container services, ADR-0028); absent otherwise.
+	Ports               []ImagePort    `json:"ports,omitempty"`
+	Volumes             []ImageVolume  `json:"volumes,omitempty"`
+	Limits              *Limits        `json:"limits,omitempty"`
+	Egress              []string       `json:"egress,omitempty"`
+	Upstream            *ImageUpstream `json:"upstream,omitempty"`
+	TLSInsecureInternal bool           `json:"tlsInsecureInternal,omitempty"`
+	RunAsNonRoot        bool           `json:"runAsNonRoot,omitempty"`
 }
 
 func opInvalid(format string, a ...any) error { return Errorf(CodeOpInvalid, format, a...) }
@@ -241,13 +257,16 @@ func (a DeployArgs) Validate() error {
 			if a.Source != nil {
 				return opInvalid("source must be null for runtime image")
 			}
+			if err := a.validateImage(); err != nil {
+				return err
+			}
 		default:
 			return invalid("app runtime must be dockerfile, compose, auto, node, binary or image")
 		}
 		if a.Catalog != nil {
 			return opInvalid("catalog must be null for kind app")
 		}
-		if a.Port == nil {
+		if a.Port == nil && a.Runtime != "image" { // a container service may have no web port (a game server)
 			return opInvalid("port is required for kind app")
 		}
 	case "catalog":
@@ -266,6 +285,9 @@ func (a DeployArgs) Validate() error {
 	default:
 		return invalid("kind must be website, app or catalog")
 	}
+	if a.imageFieldsSet() && (a.Kind != "app" || a.Runtime != "image") {
+		return opInvalid("ports, volumes, limits, egress, upstream, tlsInsecureInternal and runAsNonRoot are only allowed for runtime image")
+	}
 	if a.Port != nil && (*a.Port < 1 || *a.Port > 65535) {
 		return invalid("port must be 1-65535")
 	}
@@ -277,7 +299,7 @@ func (a DeployArgs) Validate() error {
 			return err
 		}
 	}
-	if i := a.Image; i != nil && (!imageName.MatchString(i.Name) || !imageTag.MatchString(i.Tag) ||
+	if i := a.Image; i != nil && a.Runtime != "image" && (!imageName.MatchString(i.Name) || !imageTag.MatchString(i.Tag) ||
 		(i.Digest != "" && !imgDigest.MatchString(i.Digest))) {
 		return invalid("invalid image name, tag or digest")
 	}
@@ -314,6 +336,9 @@ func (a DeployArgs) Validate() error {
 		if err := a.Binary.Validate(); err != nil {
 			return err
 		}
+	}
+	if a.Kind == "app" && a.Runtime == "image" {
+		return nil // validateImage checked the environment with the stricter rules
 	}
 	return a.Env.Validate(a.Kind == "app" && a.Runtime == "compose")
 }

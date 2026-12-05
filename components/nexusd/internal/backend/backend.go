@@ -52,6 +52,8 @@ type Backend interface {
 	OpenExport(id, token string) ([]byte, error)
 	BuildRun(context.Context, ops.BuildRunArgs) (ops.BuildResult, error)
 	WorkloadDeploy(context.Context, ops.DeployArgs) (ops.DeployResult, error)
+	// ImageResolve reads the metadata of a container image (ADR-0028); nothing is pulled or started.
+	ImageResolve(context.Context, ops.ImageResolveArgs) (ops.ImageResolveResult, error)
 	WorkloadLogs(context.Context, ops.LogsArgs) (ops.LogsResult, error)
 	WorkloadStart(context.Context, ops.ServiceRef) (ops.WorkloadStatus, error)
 	WorkloadStop(context.Context, ops.ServiceRef) (ops.WorkloadStatus, error)
@@ -189,6 +191,11 @@ type Unsupported struct{}
 
 func unsupported(what string) error {
 	return ops.Errorf(ops.CodeBackend, "%s is not implemented in this backend (scaffold)", what)
+}
+
+// ImageResolve is not implemented.
+func (Unsupported) ImageResolve(context.Context, ops.ImageResolveArgs) (ops.ImageResolveResult, error) {
+	return ops.ImageResolveResult{}, unsupported("image.resolve")
 }
 
 // CellClone is not implemented.

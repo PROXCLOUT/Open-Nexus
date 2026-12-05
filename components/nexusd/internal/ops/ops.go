@@ -465,6 +465,8 @@ type LogLine struct {
 // LogsResult is the result of workload.logs.
 type LogsResult struct {
 	Lines []LogLine `json:"lines"`
+	// Truncated is set when bytes, lines or the length of a line were cut (container services; always present).
+	Truncated bool `json:"truncated"`
 }
 
 // UpdateResult is the result of system.update.apply.

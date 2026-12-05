@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"name\":\"ghcr.io/org/app\",\"digest\":\"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}")

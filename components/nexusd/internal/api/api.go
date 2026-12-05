@@ -217,6 +217,7 @@ func New(b backend.Backend, keys []ed25519.PublicKey, log *slog.Logger, opt Opti
 		"compose.check":            bind(h.composeCheck),
 		"workload.deploy":          bind(b.WorkloadDeploy),
 		"workload.logs":            bind(b.WorkloadLogs),
+		"image.resolve":            bind(b.ImageResolve),
 		"workload.start":           bind(b.WorkloadStart),
 		"workload.stop":            bind(b.WorkloadStop),
 		"workload.restart":         bind(b.WorkloadRestart),
@@ -493,6 +494,7 @@ func (h *Handler) execute(ctx context.Context, req request, act actor) (int, []b
 		return e.Status(), marshal(response{Error: e})
 	}
 	call := &call{req: req, act: act, spec: spec, meta: map[string]any{}}
+	ctx = ops.WithMeta(ctx, call.meta) // backends add identifiers (image digest, effective uid) to the event
 	if h.Gate != nil && req.Op != "node.info" {
 		if err := h.Gate(); err != nil {
 			e := ops.Errorf(ops.CodeNodeNotJoined, "%v", err)
@@ -504,6 +506,10 @@ func (h *Handler) execute(ctx context.Context, req request, act actor) (int, []b
 		return h.finish(call, nil, derr)
 	}
 	call.args = args
+	if imageOperatorOnly(req.Op, args) && !operatorImageActor(act) {
+		call.denied = true
+		return h.finish(call, nil, ops.Errorf(ops.CodeImageOperatorOnly, "container images are limited to operator-curated templates"))
+	}
 	if req.Op == "host.shell.open" && !h.shell.Enabled() { // before the approval is consumed: a switched-off host shell must not eat a signature
 		call.denied = true
 		return h.finish(call, nil, ops.Errorf(ops.CodeHostShellDisabled, "the host shell is switched off on this host"))

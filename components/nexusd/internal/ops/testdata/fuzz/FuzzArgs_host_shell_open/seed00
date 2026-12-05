@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"reason\":\"Wartung des Hosts\",\"ttlSeconds\":900,\"cols\":120,\"rows\":30}")

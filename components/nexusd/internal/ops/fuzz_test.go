@@ -48,7 +48,9 @@ var (
 	limits  = `{"cpu":1,"memoryMB":512,"diskGB":5}`
 	deployW = `{"cell":` + fc + `,"service":` + fs + `,"label":"Shop","kind":"website","runtime":"static","source":null,"image":null,"catalog":null,"port":null,"env":{"A":"b"}}`
 	deployA = `{"cell":` + fc + `,"service":` + fs + `,"kind":"app","runtime":"image","image":{"name":"nginx","tag":"1","digest":"sha256:` + strings.Repeat("a", 64) + `"},"port":80,"env":null,` +
-		`"healthCheck":{"path":"/health","expectedStatus":200,"timeoutSeconds":5,"observeSeconds":60},"exclusiveVolume":true,"policyExceptions":["compose.no_privileged"]}`
+		`"healthCheck":{"path":"/health","expectedStatus":200,"timeoutSeconds":5,"observeSeconds":60},"limits":` + limits + `,` +
+		`"ports":[{"name":"db","proto":"tcp","containerPort":5432,"public":false}],"volumes":[{"name":"data","path":"/var/lib/data","sizeGB":1}],` +
+		`"upstream":{"scheme":"http"},"runAsNonRoot":true}`
 	deployC = `{"cell":` + fc + `,"service":` + fs + `,"kind":"app","runtime":"compose","source":{"git":"https://h.example/x.git","ref":"main"},"port":80,"env":{"web":{"A":"1"}}}`
 	pemKey  = "-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\\n-----END PUBLIC KEY-----\\n"
 )
@@ -97,6 +99,7 @@ var seedArgs = map[string][]string{
 		`"limits":{"cpu":2,"memoryMB":2048,"diskGB":10,"timeoutSeconds":600}}`},
 	"compose.check":            {`{"spec":"services:\n  a:\n    privileged: true\n","exceptions":["compose.no_privileged"]}`},
 	"workload.deploy":          {deployW, deployA, deployC},
+	"image.resolve":            {`{"name":"nginx","tag":"1.27"}`, `{"name":"ghcr.io/org/app","digest":"sha256:` + strings.Repeat("b", 64) + `"}`},
 	"workload.logs":            {`{"cell":` + fc + `,"service":` + fs + `,"lines":100}`},
 	"workload.start":           {`{"cell":` + fc + `,"service":` + fs + `}`},
 	"workload.stop":            {`{"cell":` + fc + `,"service":` + fs + `}`},
