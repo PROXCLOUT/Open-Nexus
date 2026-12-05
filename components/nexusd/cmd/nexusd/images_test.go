@@ -15,8 +15,16 @@ const cliDigest = "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccc
 
 func imagesRun(t *testing.T, euid int, args ...string) (string, error) {
 	t.Helper()
+	if len(args) > 0 && args[0] == "approve" {
+		args = append(append([]string{}, args...), "--yes")
+	}
+	return imagesRunIn(t, euid, "", args...)
+}
+
+func imagesRunIn(t *testing.T, euid int, stdin string, args ...string) (string, error) {
+	t.Helper()
 	var out bytes.Buffer
-	err := runImagesCmd(args, &out, euid)
+	err := runImagesCmd(args, strings.NewReader(stdin), &out, euid)
 	return out.String(), err
 }
 
