@@ -133,3 +133,101 @@ Umgesetzt in `components/nexusd` (Go, Mock-getestet, **auf echtem Host weiterhin
 | **BC-17** | teilweise behoben | `44aaae4` | Unicode-Formatzeichen (Richtungssteuerung, Marken, Zero-Width, BOM) und U+2028/2029 werden aus Protokollzeilen entfernt (`TestStripControl`). **Rest:** (a) die Zeit der Zeilen bleibt der Abrufzeitpunkt (Vertragsfeld, Änderung beträfe die Control Plane); (b) die Adresserschöpfung des gemeinsamen /24 ist nicht angegangen. |
 
 Vertragsänderungen (minimal, `contracts/nexusd-ops.md` „Container-Dienste“ und „Terminal“): abgelöster Pull und Quota, Routen-/Adressbehandlung beim Update, fail-closed bei gestoppter Edge, `snapshot.restore` verweigert, Capability-Prüfung, Abgleich beim Start, `asRoot` nur für `support`/`system`, `runAsNonRoot`-Regel. `contracts/security-rules.md`: Wortlaut von `container.config_forbidden`.
+
+---
+
+## Nachprüfung (2026-12-05, unabhängig)
+
+- **Stand:** `main` `81fa262`; geprüft `git diff 388a7ba 81fa262 -- components/nexusd components/control-plane/src contracts scripts`. Nur gelesen, nichts am Code geändert, nichts eingecheckt.
+- **Vorgehen:** Der Code wurde gelesen, nicht die Tabelle „Nachbesserung“. Pfade relativ zu `components/nexusd/`, sofern nicht anders angegeben.
+- **Ausgeführt (alle grün):** `go test ./internal/imageapproval`, `./cmd/nexusd -run TestImages`, `./internal/backend/incus -run 'TestUpdate|TestDelete|TestReconcile|TestRollback|TestPull|TestUnapproved|TestApproval|TestRevoked|TestUntrusted|TestSyscall|TestCapability|TestUnknownKernel|TestDrift|TestRunAsNonRoot|TestTerminalNever|TestSnapshotRestore|TestDigest'`. Keine vollständige Suite, kein Dev-Stack, kein phpunit.
+- **Am Host gemessen (ohne Incus-Instanz):** (1) Die installierte `liblxc` 6.0.4 liest Argumentregeln mit dem Muster `[%i,%23[^,],%30[^0-9^,],%23[^,]` und kennt `SCMP_CMP_EQ` und `SCMP_CMP_MASKED_EQ`; die Schreibweise der neuen Regeln passt dazu. (2) Die installierte `libseccomp` nimmt die Regeln an (`clone` mit `MASKED_EQ` je Flag, `socket` mit `EQ`), löst alle neuen Namen auf x86-64 auf und meldet bei doppelten Einträgen (die fünf Aufrufe der Incus-Standardliste stehen auch in der nexusd-Liste, mit anderem `errno`) **keinen** Fehler.
+- **Nicht gemessen:** alles, was eine OCI-Instanz braucht (Host-Incus 6.0.4 ohne OCI). Solche Punkte tragen **[unsicher]**.
+- **Grenzen:** Fake-Backend und Panel-Oberfläche nicht vertieft; in der Control Plane nur `ImageApprovals.php`, `ImageController.php`, `TerminalController.php` gelesen.
+
+### N1. Ergebnis
+
+**0 Kritisch · 0 Hoch · 3 Mittel · 6 Niedrig** (neue Befunde BC-21 bis BC-29).
+
+| Gegenstand | Urteil |
+|---|---|
+| **Prüfpunkt B** (Härtungsprofil, Reduktion, Netzregeln) | **bestanden mit Auflagen.** BC-01 ist behoben, der Grund für „nicht bestanden“ ist entfallen. Auflagen: BC-21, BC-22, BC-25 und die Phase-0-Nachweise. |
+| **Prüfpunkt C** (Ausnahme „Shell“) | **bestanden mit Auflagen.** BC-08 und BC-15 sind behoben. Offen bleibt nur der Phase-0-Nachweis, dass eine Exec-Shell (auch `asRoot`) dieselbe Reduktion trägt wie der Container; wegen BC-21 mit einem 32-Bit-Aufruf. |
+| **BC-04** (Freigabeliste je Server) | **bestanden mit Auflagen.** Kein Weg gefunden, über den Control Plane, Kunde oder Zelle die Liste schreiben oder die Prüfung umgehen. Auflagen: BC-22 (Durchsetzung hängt an einem laufenden nexusd), BC-23 (der Freigabebefehl stammt aus dem Panel), BC-27 (Konsolenbefehl). |
+
+### N2. Neue Befunde
+
+| Nr. | Schwere | Wo | Szenario | Behebung |
+|---|---|---|---|---|
+| **BC-21** | Mittel **[unsicher]** | `internal/backend/incus/ocicfg.go:124-125` | nexusd setzt `security.syscalls.deny_compat=true` **und** die eigene Liste in `security.syscalls.deny`. Nach meiner Kenntnis des Incus-Quelltexts (nicht am Host nachprüfbar, kein Quelltext vorhanden) hängt Incus bei `deny_compat` erst einen Abschnitt `[x86_64]` an und danach die eigene Liste. Die Liste stünde dann im Abschnitt der nativen Architektur und nicht unter `[all]`. LXC wendet solche Regeln nur auf native Aufrufe an. Ein Programm im Container, das die 32-Bit-Schnittstelle nutzt (`int 0x80`, x32), erreichte dann `io_uring_*`, `unshare`, `clone` mit Namespace-Flags, `bpf`, `keyctl`, `ptrace` und die gesperrten Socket-Familien ungefiltert; nur die fünf Incus-Standardsperren gälten dort. Die ganze Ergänzung aus BC-05 wäre für ein gezielt gebautes Image wirkungslos. Capability-Drop und `user.max_user_namespaces=0` halten weiter. Bestand in gleicher Form schon vor der Nachbesserung. | Den Wert von `security.syscalls.deny` mit einer eigenen Zeile `[all]` beginnen (Test `TestSyscallDenyListIsPinned` anpassen). Phase 0: erzeugtes Profil der Instanz lesen (`/var/lib/incus/security/seccomp/<name>`) und mit einem statischen i386-Programm `io_uring_setup`, `unshare(CLONE_NEWUSER)` und `socket(AF_ALG)` über `int 0x80` aufrufen; alle müssen scheitern. |
+| **BC-22** | Mittel | `cmd/nexusd/main.go:238-251`; `internal/backend/incus/ocisvc.go:205`; `cmd/nexusd/images.go:92` | Die Freigabe wird nur von nexusd durchgesetzt. Eine laufende Instanz trägt `boot.autostart=true`. (a) Nach einem Host-Neustart startet **Incus** sie selbst, bevor nexusd prüft; läuft nexusd nicht (Absturz, abgeschaltet, Startfehler), läuft ein entzogenes oder verändertes Image unbegrenzt weiter. (b) `ReconcileServices` läuft genau einmal beim Start; schlägt es fehl (Incus antwortet noch nicht), wird nur gewarnt und nie wiederholt. Verwaiste und veränderte Instanzen bleiben dann bis zum nächsten nexusd-Neustart ungeprüft; der Fünf-Minuten-Takt prüft nur die Freigabe, der erste Lauf kommt nach fünf Minuten. (c) `nexusd images revoke` verspricht „stoppt innerhalb von fünf Minuten“, prüft aber nicht, ob nexusd läuft. | Dienst-Instanzen dauerhaft mit `boot.autostart=false` führen und sie von nexusd nach bestandener Prüfung (Abweichung, Freigabe, Capabilities) selbst starten lassen. Mindestens: `ReconcileServices` vor dem Öffnen der Listener wiederholen, bis es gelingt, und periodisch laufen lassen; `images revoke` meldet deutlich, wenn nexusd nicht aktiv ist. |
+| **BC-23** | Mittel (Entwurf) | `components/control-plane/src/Store/Image/ImageApprovals.php:41-44`; `cmd/nexusd/images.go:64-97` | Der Schlüssel, den der Betreiber als root freigibt, kommt aus dem Panel (Befehl zum Kopieren). Eine kompromittierte Control Plane zeigt dort Name und Digest ihrer Wahl; der Konsolenbefehl prüft nur Form und Registry, zeigt nichts Unabhängiges und fragt nicht nach. „Nicht still hinzufügen“ gilt, „nicht hinzufügen lassen“ nur, wenn der Betreiber den Digest außerhalb des Panels vergleicht. ADR-0028 nennt nur „Klick-Müdigkeit“, nicht diese Quelle. Zusätzlich wird ein fremder Text aus dem Panel in eine root-Shell kopiert; die Zeichenmenge des Schlüssels prüft nur die Control Plane selbst. | Handbuch und Panel-Hinweis: Digest vor der Freigabe gegen eine zweite Quelle prüfen (Registry-Seite, Veröffentlichung des Herstellers). Konsolenbefehl: Name und Digest groß ausgeben und eine Bestätigung verlangen (zum Beispiel die letzten acht Zeichen des Digests eintippen), abschaltbar mit `--yes`. In R-37 aufnehmen. |
+| **BC-24** | Niedrig | `cmd/nexusd/main.go:265-276`; `internal/backend/incus/ocireconcile.go:131-158`; `internal/backend/incus/ocisvc.go:417-421` | (a) `ReconcileEdge` (bis zu zehn Minuten Wiederholung) und `ReconcileApprovals` laufen neben den Operationen, ohne die Operationssperre der API. `reconcileServiceRoutes` liest Datensatz und Adresse und stellt danach um; schaltet ein Update dazwischen um, zeigt die Route danach wieder auf die alte, dann freigegebene Adresse. (b) Der Routenabgleich läuft nur einmal je nexusd-Start. Ein später wiederhergestellter oder neu gestarteter Edge und ein fehlgeschlagenes Zurückstellen im Rollback (nur protokolliert) werden nicht mehr korrigiert. Die Sperrzeit deckt 30 Minuten, danach ist die Adresse wieder vergebbar. | Abgleiche unter derselben Sperre wie Operationen ausführen. Routenabgleich periodisch und nach jedem Start des Edge wiederholen. |
+| **BC-25** | Niedrig | `internal/backend/incus/ocisvc.go:499-501`, `:513`; `internal/backend/incus/egress.go:255-257`; `internal/backend/incus/ocinet.go:151-153` | Die DNAT-Regeln folgen der neuen Instanz vor dem Löschen der alten (`applyNft` ruft `refreshPorts`), aber nur als Versuch: ein Fehler wird protokolliert und die alte Instanz trotzdem gelöscht. Die Aussage „scheitert das, bleibt die alte Instanz“ gilt für Routen, nicht für DNAT. Außerdem werden beim Umschalten nur die Verbindungen entfallener Ports geschlossen: ein bestehender UDP-Fluss eines weiter geöffneten Ports bleibt in Conntrack auf die alte Adresse abgebildet, solange der Client sendet, auch über die Sperrzeit hinaus **[unsicher: Conntrack-Verhalten nicht gemessen]**. | Fehler beim Neuladen der Porttabelle vor dem Löschen wie einen Routenfehler behandeln (alte Instanz behalten). Beim Umschalten `closeFlows` für alle öffentlichen Ports des Dienstes. |
+| **BC-26** | Niedrig | `internal/backend/incus/ipcool.go:30-36`, `:43-60`; `internal/backend/incus/ocisvc.go:544-547` | Sperrzeit: (a) die Adresse wird erst **nach** dem Löschen vermerkt, ein Absturz dazwischen verliert den Vermerk; (b) ein Schreibfehler der Datei wird verworfen, nach einem Neustart ist die Adresse sofort frei; (c) enthält `ip-cooldown.json` den Text `null`, wird die Karte `nil` und `releaseIP` bricht mit einer Panik ab; (d) jede Aktualisierung bindet eine Adresse 30 Minuten im gemeinsamen /24: rund 240 Updates in 30 Minuten erschöpfen den Server (verschärft BC-17b); (e) Zellenadressen haben keine Sperrzeit (als Rest genannt, bleibt offen). | Vermerk vor dem Löschen schreiben, Schreibfehler als Fehler der Operation behandeln, nach dem Einlesen `nil` abfangen, Updates je Dienst begrenzen oder das Netz vergrößern, Sperrzeit auf Zellen ausdehnen. |
+| **BC-27** | Niedrig | `cmd/nexusd/images.go:80`, `:105-165`; `internal/imageapproval/imageapproval.go:170`, `:188-190` | Konsolenbefehl als root: (a) der Kommentar ist nicht in der Länge begrenzt; eine Zeile über 64 KiB macht die ganze Liste „unbrauchbar“, alle Image-Dienste des Servers stoppen binnen fünf Minuten und `approve` verweigert danach die Arbeit; (b) `SUDO_USER` wird ungefiltert in die Datei geschrieben (der eigene Kommentar wird gefiltert, dieser Wert nicht); (c) keine Sperre: zwei gleichzeitige Aufrufe verlieren eine Änderung; (d) das Verzeichnis wird nach dem Umbenennen nicht synchronisiert; (e) die neue Datei wird vor dem Umbenennen nicht mit `Load` gegengelesen; (f) nach einer reparierten Liste starten angehaltene Dienste nicht von selbst (Autostart aus, kein Vermerk). Atomares Schreiben, Modus `0644`, Besitzer, Symlink-Verweigerung und Argumentprüfung sind in Ordnung. | Kommentar und `SUDO_USER` auf druckbare Zeichen und 200 Zeichen begrenzen, `flock` auf eine Sperrdatei, temporäre Datei vor dem Umbenennen mit `Load` prüfen, Verzeichnis synchronisieren, Wiederanlauf im Handbuch beschreiben. |
+| **BC-28** | Niedrig | `internal/backend/incus/ocipull.go:182`, `:232-236` | Abgelöster Pull: (a) die Frist von 20 Minuten beginnt vor dem Warten auf die knotenweite Pull-Sperre; wartende Pulls laufen ab, ohne begonnen zu haben; (b) nach dem Warten wird die Freigabe nicht erneut geprüft: ein inzwischen entzogenes Image wird noch geladen und gespeichert (nicht gestartet); (c) **[unsicher]** läuft die Frist ab, bricht nexusd ab, die Incus-Operation möglicherweise nicht. Kein Instanz-Leck: der Pull liegt vor jeder Anlage. Goroutinen sind begrenzt: eine je Digest, und jeder Digest braucht eine Freigabe. | Frist erst nach Erhalt der Sperre starten, Freigabe dort erneut prüfen, Incus-Operation bei Abbruch löschen. |
+| **BC-29** | Niedrig | `internal/backend/incus/ocicell.go:162-170` | Das Aufheben einer Quarantäne taut Dienste auf und setzt `boot.autostart=true`, ohne Prüfung von Abweichung, Freigabe und Capabilities. Es ist der einzige Weg zu einer laufenden Instanz an `startInstance` vorbei. Die Freigabe greift nach höchstens fünf Minuten, die Abweichungsprüfung gar nicht. | Vor dem Auftauen dieselben drei Prüfungen wie in `startInstance`; schlägt eine fehl, anhalten statt auftauen. |
+
+### N3. Urteil je ursprünglichem Befund
+
+| Nr. | Urteil | Was am Code geprüft wurde |
+|---|---|---|
+| **BC-01** | **bestätigt behoben** | Reihenfolge in `deployImage` (`ocisvc.go:481-521`): Routen umstellen, Datensatz speichern, Firewall und Porttabelle neu laden, erst dann alte Instanz löschen. Scheitert das Umstellen der Routen, stellt der Rollback zurück und die alte Instanz bleibt. `Repoint` trifft nur Routen mit dem Präfix aus Zelle und Dienst (beide Namen sind ULID-förmig, kein Punkt möglich) und alle `reverse_proxy`-Handler der Route, auch die der Fehlerseiten. Sperrzeit: `allocIP` überspringt ruhende Adressen für Zellen und Dienste, die Datei übersteht den Neustart. Alle Freigabewege laufen über `removeInstance`: Update (`:513`), Rollback und fehlgeschlagener Deploy (`:422`), Löschen (`:737`), Purge der Zelle (`ocicell.go:213`). Reste: BC-25, BC-26. |
+| **BC-02** | **bestätigt behoben** | `routeAccess`/`dropServiceRoutes` (`ocinet.go:181-237`): kein Edge = keine Routen; Edge vorhanden, aber nicht „Running“ oder nicht erreichbar = Fehler. Löschen, Purge und Update brechen ab, bevor eine Adresse frei wird. Abgleich beim Start vorhanden. Rest: BC-24. |
+| **BC-03** | **bestätigt behoben** | Rollback und Abschluss mit `context.WithoutCancel` und zwei Minuten Frist. Endet der Aufruf während des Pulls, ist noch nichts angelegt (kein Volume, keine Instanz, alte Instanz unberührt). Ein Pull je Digest, kein zweiter für denselben Digest. Die Freigabe wird vor dem Pull geprüft. `ReconcileServices` hält an und löscht nie (`haltInstance` ändert nur Autostart und Zustand). Reste: BC-22 (b), BC-28. |
+| **BC-04** | **behoben, mit Auflagen** | Siehe N4. |
+| **BC-05** | **teilweise** | Liste, `clone`-Filter, `clone3`, Socket-Familien und ausdrückliche Aktion sind da; Syntax gegen die installierte liblxc und libseccomp geprüft. Offen: BC-21 (Abschnitt der Liste), Wirkung in einer echten Instanz. |
+| **BC-06** | **teilweise** (wie angegeben) | Quota-Prüfung vorhanden; die Größenprüfung bleibt nachträglich. |
+| **BC-07** | **bestätigt behoben** | `SnapshotRestore` verweigert bei Datensatz oder eigener Instanz (`incus.go:820-833`). |
+| **BC-08** | **bestätigt behoben** | Numerische uid über 0 verlangt, nach der Anlage und bei jedem Start geprüft; Terminal bricht bei fehlender oder ungültiger uid/gid ab. |
+| **BC-09** | **bestätigt behoben** | Kein Rückgriff auf den Alias. Folge: bis Phase 0 das richtige Feld kennt, scheitert auf einem echten Host jeder Pull (fail-closed, funktional). |
+| **BC-10** | nur Dokumentation (wie angegeben) | nicht erneut bewertet |
+| **BC-11** | **bestätigt behoben** | `Unmap()` und erweiterte Bereiche; `WorkingDir`/`StopSignal` in der Prüfung. |
+| **BC-12** | **bestätigt behoben** | `KernelCapsCheck` bei Deploy und jedem Start, unlesbarer Wert verweigert. |
+| **BC-13** | **bestätigt behoben** (Stichprobe) | Ganze Allowlist bei jedem Start durch nexusd und beim nexusd-Start. Der Autostart durch Incus bleibt ungeprüft bis nexusd läuft (BC-22). |
+| **BC-14** | **bestätigt behoben** | Wortlaut in `contracts/security-rules.md` gelesen. |
+| **BC-15** | **bestätigt behoben** | Prüfung in der API-Schicht vor der Operation; `automation` und `user` abgewiesen. Eine kompromittierte Control Plane setzt `support` selbst (unvermeidbar ohne zweite Signatur). |
+| **BC-16** | nur Dokumentation (wie angegeben) | nicht erneut bewertet |
+| **BC-17** | **teilweise** (wie angegeben) | Formatzeichen werden entfernt; (b) offen und durch BC-26 (d) verschärft. |
+
+### N4. BC-04 im Einzelnen
+
+**Schreibwege (kein Befund):**
+
+- Keine Operation schreibt die Liste; `image.approvals.list` liest nur. Das Paket `imageapproval` hat keine Schreibfunktion; geschrieben wird nur in `cmd/nexusd/images.go`.
+- nexusd läuft mit `ProtectSystem=strict`; `ReadWritePaths` enthält `/etc/opennexus` nicht (`scripts/host-setup.sh:936-937`).
+- Keine sudoers-Regel für das Panel gefunden (nur die Entwickler-Regel `opennexus-dev-redeploy`, auf Produktionshosts verweigert).
+- `Load`: Verzeichnis mit `Lstat` (Symlink abgelehnt), Datei mit `O_NOFOLLOW` geöffnet, Besitzer, Modus und Typ am **geöffneten** Deskriptor geprüft (kein Tausch zwischen Prüfung und Lesen), Größe begrenzt, NUL verweigert. Jede Abweichung ergibt eine leere Liste.
+- Auf einem Host mit Incus-Backend gilt immer uid 0; `--owner-uid` wirkt nur im Konsolenbefehl und im Fake-Backend.
+
+**Schlüssel und Schreibweisen (kein Befund):**
+
+- Liste, Deploy, Pull und Startprüfung bilden den Schlüssel mit derselben Funktion (`ops.ParseImage`). `nginx` und `docker.io/library/nginx` sind gleich.
+- Großbuchstaben, Tag oder `@` im Namen und ein Port in der Registry werden abgelehnt.
+- `index.docker.io` und `registry-1.docker.io` sind eigene Namen und stehen nicht auf der Registry-Allowlist, also keine Verwechslung.
+- Gleicher Digest unter anderem Namen und gleicher Name mit anderem Digest sind nicht freigegeben. Ein Tag spielt nirgends eine Rolle; ohne Digest wird vorher abgelehnt.
+- Ungültige Zeilen werden übersprungen und können nichts freigeben.
+
+**Durchsetzung:**
+
+| Weg | Geprüft |
+|---|---|
+| `workload.deploy`, Anlage und Update | ja, vor Auflösung, Pull und jeder Änderung (`ocisvc.go:310`) |
+| Pull und Wiederverwendung eines geladenen Images | ja (`ocipull.go:168`) |
+| `workload.start`, `workload.restart`, Wiederanlauf mit der Zelle, Rollback auf die alte Instanz | ja, alle über `startInstance` (`ocisvc.go:186`) |
+| Aufheben einer Quarantäne | **nein**, erst der Takt (BC-29) |
+| Autostart durch Incus nach Host-Neustart | **nein**, erst nexusd (BC-22) |
+| Laufende Instanz nach Entzug | Takt alle fünf Minuten, nur solange nexusd läuft (BC-22) |
+
+### N5. Vor dem Einsatz auf einem echten Host
+
+1. **BC-21** beheben (`[all]` voranstellen) und in Phase 0 mit einem 32-Bit-Aufruf nachweisen.
+2. **BC-22** beheben: Dienste nicht von Incus starten lassen, oder mindestens den Startabgleich wiederholen und periodisch ausführen.
+3. **BC-25** beheben: Fehler der Porttabelle hält die alte Instanz; Verbindungen aller Ports beim Umschalten schließen.
+4. **BC-27 (a)** beheben: Kommentar begrenzen und Datei vor dem Umbenennen gegenlesen (ein Tippfehler darf nicht alle Dienste stoppen).
+5. **Phase-0-Nachweise** wie bisher (Abschnitt 3 und BC-05e, BC-06, BC-07, BC-09, BC-10), zusätzlich: erzeugtes Seccomp-Profil lesen, Feld für den Digest des Images bestimmen, Freigabe und Entzug auf dem Host durchspielen (einschließlich Host-Neustart mit entzogenem Image).
+
+**Vor Mehrmandanten-Betrieb:** BC-23 (Bestätigung im Konsolenbefehl, Handbuch, R-37), BC-24, BC-26, BC-28, BC-29, dazu die offenen Punkte der ersten Prüfung (BC-06 Rest, BC-16, BC-17b).
+
+Über die Annahme der Restrisiken entscheidet ein Mensch.
