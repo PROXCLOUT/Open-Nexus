@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -39,16 +39,22 @@ func imagesCmd(args []string) error {
 // never produces a long one.
 const maxCommentLen = 200
 
-// nexusdState says whether the daemon runs, for the message after a revoke (BC-22c). A variable for the tests.
+// nexusdState says whether the daemon runs, for the message after a revoke (BC-22c): something accepts a connection on the listen
+// address of nexusd (the shell is not used: nexusd has no exec). A variable for the tests.
 var nexusdState = func() string {
-	outp, err := exec.Command("systemctl", "is-active", "nexusd.service").Output()
-	switch s := strings.TrimSpace(string(outp)); {
-	case s == "active":
-		return "active"
-	case s != "" && err != nil:
-		return "inactive"
+	listen := env("NEXUSD_LISTEN", "127.0.0.1:7701")
+	for _, addr := range strings.Split(listen, ",") {
+		addr = strings.TrimSpace(addr)
+		network := "tcp"
+		if p, ok := strings.CutPrefix(addr, "unix:"); ok {
+			network, addr = "unix", p
+		}
+		if c, err := net.DialTimeout(network, addr, 2*time.Second); err == nil {
+			c.Close()
+			return "active"
+		}
 	}
-	return "unknown"
+	return "inactive"
 }
 
 // cleanText keeps printable characters only, folds line breaks and '#' (the comment mark) to blanks and trims.
@@ -152,7 +158,7 @@ func runImagesCmd(args []string, in io.Reader, out io.Writer, euid int) error {
 			case "active":
 				fmt.Fprintln(out, "nexusd is running: a running service of this image is stopped by its next check, within five minutes")
 			case "inactive":
-				fmt.Fprintln(out, "WARNING: nexusd is NOT running. Nothing stops a running service of this image until nexusd runs again (it checks at start and then every five minutes). Start nexusd, or stop the instance yourself (incus stop <instance>). Incus does not start services by itself after a reboot.")
+				fmt.Fprintln(out, "WARNING: nexusd is NOT running (nothing answers on its listen address). Nothing stops a running service of this image until nexusd runs again (it checks at start and then every five minutes). Start nexusd, or stop the instance yourself (incus stop <instance>). Incus does not start services by itself after a reboot.")
 			default:
 				fmt.Fprintln(out, "could not find out whether nexusd is running. A running service of this image is stopped by nexusd's next check (every five minutes), but only if nexusd runs. Check: systemctl status nexusd")
 			}
