@@ -2,7 +2,7 @@
 
 Wie die Festung aufgebaut ist, welche Regeln gelten, wie Befunde, Quarantäne und Ausnahmen funktionieren und was Sie als Betreiber tun müssen.
 
-> Stand: in Umsetzung. Der Regelkatalog (31 Regeln), die Ereignisse und die Schnittstellen für Befunde, Ausnahmen, Quarantäne, Beweise und Support-Freigaben sind festgelegt. Die Sicherheitszentrale im Panel ist noch nicht eingeblendet.
+> Stand: in Umsetzung. Der Regelkatalog (34 Regeln), die Ereignisse und die Schnittstellen für Befunde, Ausnahmen, Quarantäne, Beweise und Support-Freigaben sind festgelegt. Die Sicherheitszentrale im Panel ist noch nicht eingeblendet.
 
 ## Worum geht es?
 
@@ -16,13 +16,25 @@ Sicherheit ist bei OpenNexus keine einzelne Funktion, sondern drei Schichten, di
 | **Abonnement** | Der Kunde: Identität, Sitzungen, Rechte, Kontingente | MFA für Admins, Sitzungslänge, Befristung von Zugängen |
 | **Projekt** | Die Anwendung und ihre Daten | Compose-Regeln, Datenbanken nie öffentlich, Sicherungen und Restore-Tests |
 
-## Die 31 Regeln
+## Die 34 Regeln
 
 Jede Regel gehört genau einer Schicht. Der vollständige Katalog mit Art, Modus und Ausnahmen steht im [Vertrag](../../../contracts/security-rules.md). Die Verteilung:
 
 - Schicht Server: 10 Regeln, zum Beispiel Port 25 gesperrt, Image verifiziert, Audit-Kette intakt.
 - Schicht Abonnement: 6 Regeln, zum Beispiel MFA für Admins, Sitzungslänge, Befristung des Support-Zugriffs.
-- Schicht Projekt: 15 Regeln, zum Beispiel keine privilegierten Container, keine öffentlichen Datenbanken, Sicherungen mit bestandenem Test.
+- Schicht Projekt: 18 Regeln, zum Beispiel keine privilegierten Container, keine öffentlichen Datenbanken, Sicherungen mit bestandenem Test. Dazu gehören drei Regeln `container.*` für Container-Dienste aus Images (siehe unten).
+
+### Regeln für Container-Dienste
+
+Ein Container-Dienst läuft aus einem fertigen Image ([Anleitung](container-dienste-aus-images.md)). Für ihn gelten die Container-Regeln des Projekts unverändert und zusätzlich:
+
+| Regel | Was sie sicherstellt | Ausnahme |
+|---|---|---|
+| `container.no_devices` | Kein Gerät, kein Proxy-Gerät und kein Host-Laufwerk in der Instanz; nur die deklarierten Datenträger. | nie |
+| `container.no_nesting` | Kein Nesting, keine Privilegien, kein Host-Netz in der Instanz. | nie |
+| `container.config_forbidden` | Die Instanz-Konfiguration besteht nur aus erlaubten Schlüsseln, nie aus rohen Kernel- oder Treiberoptionen. | nie |
+
+Feste Verbote ohne eigene Regel: Kunden können kein Image angeben (nur der Betreiber über eine geprüfte Vorlage, sonst `403 image.operator_only`), ein Image ohne festen Digest wird abgelehnt, und Umgebungen mit gehärteter oder dedizierter Isolation führen noch keine Container-Dienste aus.
 
 ## Modi
 
