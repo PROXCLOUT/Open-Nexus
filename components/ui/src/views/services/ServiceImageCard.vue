@@ -54,6 +54,7 @@ const terminalTo = computed(() => `/services/${props.service.id}/terminal`)
         </template>
       </dl>
       <p v-if="spec.tlsInsecureInternal" class="warn row" role="note" data-test="image-card-tls"><ShieldAlert :size="16" aria-hidden="true" /> <span>{{ t('service.image.tls_warning') }}</span></p>
+      <p class="warn row" role="note" data-test="image-card-no-backup"><ShieldAlert :size="16" aria-hidden="true" /> <span>{{ t('service.image.no_backup') }}</span></p>
       <div v-if="can('terminal.use')" class="row">
         <Button variant="secondary" :icon="SquareTerminal" :to="terminalTo" data-test="image-terminal">{{ t('service.image.terminal') }}</Button>
         <span class="small faint">{{ t('service.image.terminal_hint') }}</span>

@@ -169,5 +169,6 @@
   "plan.quota_bar.disk": "Stockage",
   "plan.quota_bar.of": "{used} sur {max}",
   "plan.quota_bar.of_mb": "{used} sur {max} Mo",
-  "plan.quota_bar.of_gb": "{used} sur {max} Go"
+  "plan.quota_bar.of_gb": "{used} sur {max} Go",
+  "service.image.no_backup": "La sauvegarde, le clonage et l'export d'un environnement avec des services de conteneur ne sont pas encore possibles ; le serveur les refuse. Sauvegardez vous-même les volumes d'ici là."
 }

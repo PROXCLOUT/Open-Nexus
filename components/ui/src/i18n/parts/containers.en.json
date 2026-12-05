@@ -169,5 +169,6 @@
   "plan.quota_bar.disk": "Storage",
   "plan.quota_bar.of": "{used} of {max}",
   "plan.quota_bar.of_mb": "{used} of {max} MB",
-  "plan.quota_bar.of_gb": "{used} of {max} GB"
+  "plan.quota_bar.of_gb": "{used} of {max} GB",
+  "service.image.no_backup": "Backup, clone and export of an environment with container services are not possible yet; the server refuses them. Back up the volumes yourself until then."
 }
