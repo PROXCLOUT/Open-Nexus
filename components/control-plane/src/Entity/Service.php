@@ -166,7 +166,16 @@ class Service implements InProject
      */
     public function isScriptTemplate(): bool
     {
-        return $this->kind === 'catalog' && str_starts_with((string) ($this->spec['catalogId'] ?? ''), 'local.') && !isset($this->spec['binary']);
+        return $this->kind === 'catalog' && str_starts_with((string) ($this->spec['catalogId'] ?? ''), 'local.') && !isset($this->spec['binary']) && !isset($this->spec['image']);
+    }
+
+    /**
+     * A container service of a store template of source `image` (ADR-0028): its own Incus OCI instance at nexusd (a workload, controlled like an app),
+     * with its volumes, typed ports and a terminal into the instance.
+     */
+    public function isImageService(): bool
+    {
+        return $this->kind === 'catalog' && is_array($this->spec['image'] ?? null);
     }
 
     public function getStackParentId(): ?string
@@ -291,6 +300,7 @@ class Service implements InProject
         }
 
         $runtime = \App\Hosting\Runtime\RuntimeCatalog::info($this->kind, $spec);
+        unset($spec['image']['env']); // how the template maps inputs to variables is of no use to the client
         unset($spec['phpState'], $spec['web'], $spec['maintenance'], $spec['updateFailure']); // server-side state (web settings and maintenance have their own endpoints, hashes never leave) (installed patch level), not part of what a client edits
 
         return [

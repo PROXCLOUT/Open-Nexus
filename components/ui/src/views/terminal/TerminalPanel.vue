@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Clock, Info, Plug, Power, RotateCw, ShieldAlert, SquareTerminal, Timer } from 'lucide-vue-next'
+import { Box, Clock, Info, Plug, Power, RotateCw, Server, ShieldAlert, SquareTerminal, Timer } from 'lucide-vue-next'
 import { api, ApiError, errorMessage, unwrap } from '@/composables/useApi'
 import { viewOnly } from '@/api/impersonation'
 import type { S } from '@/api/types'
@@ -22,6 +22,7 @@ const { t, te } = useI18n()
 const host = useTemplateRef<HTMLElement>('host')
 const phase = ref<TerminalPhase>('idle')
 const error = ref('')
+const noShell = ref(false)
 const session = ref<S['TerminalSession'] | null>(null)
 const remaining = ref(0)
 const warning = ref('')
@@ -57,6 +58,7 @@ async function start() {
   if (!props.canUse || disabledByImpersonation.value) return
   cleanup()
   error.value = ''
+  noShell.value = false
   warning.value = ''
   closedReason.value = null
   opened = false
@@ -72,6 +74,7 @@ async function start() {
     // 501/404: the terminal endpoint itself is not available yet
     if (status === 501 || status === 404) { phase.value = 'unavailable'; return }
     error.value = errorMessage(e)
+    noShell.value = e instanceof ApiError && e.problem.code === 'terminal.no_shell'
     phase.value = status === 403 ? 'denied' : 'idle'
     return
   }
@@ -174,6 +177,7 @@ onBeforeUnmount(() => {
           <Badge :tone="phase === 'connected' ? 'ok' : 'info'" dot>{{ phase === 'connected' ? t('terminal.connected') : t('terminal.connecting') }}</Badge>
           <Badge v-if="phase === 'connected'" :icon="Timer">{{ t('terminal.remaining', { time: formatRemaining(remaining) }) }}</Badge>
           <Badge v-if="session?.recording" tone="warn" :icon="Clock">{{ t('terminal.recording') }}</Badge>
+          <Badge v-if="session" :icon="session.target === 'service' ? Box : Server" data-test="terminal-target">{{ t(`terminal.target.${session.target}`) }}</Badge>
           <span class="grow" />
           <Button size="s" :icon="Power" @click="stop">{{ t('terminal.end') }}</Button>
         </template>
@@ -183,6 +187,7 @@ onBeforeUnmount(() => {
       </div>
 
       <p v-if="error" class="err" role="alert">{{ error }}</p>
+      <p v-if="noShell" class="muted" role="note" data-test="terminal-no-shell"><Info :size="16" aria-hidden="true" /> {{ t('terminal.no_shell.hint') }}</p>
       <p v-if="warning && active" class="warning" role="status">{{ warning }}</p>
 
       <div v-if="phase === 'unavailable'" class="soon" role="status">

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { nextTick, onUnmounted, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Sparkles, RefreshCw, Pause, Play } from 'lucide-vue-next'
+import { Sparkles, RefreshCw, Pause, Play, ShieldAlert } from 'lucide-vue-next'
 import { api, errorMessage, unwrap } from '@/composables/useApi'
 import { useAuth } from '@/composables/useAuth'
 import { useDialogs } from '@/composables/useDialogs'
@@ -16,6 +16,7 @@ import Switch from '@/components/ui/Switch.vue'
 import SelectField from '@/components/ui/SelectField.vue'
 import type { LogLine, S, Service } from '@/api/types'
 import { ansiSegments } from '@/utils/ansi'
+import { isImageService } from './workload'
 
 const props = defineProps<{ service: Service }>()
 const { t, te, d } = useI18n()
@@ -100,6 +101,7 @@ const tone = { info: 'info', warning: 'warn', critical: 'danger' } as const
       </div>
     </Card>
 
+    <p v-if="isImageService(service)" class="small faint row" role="note" data-test="logs-untrusted"><ShieldAlert :size="12" aria-hidden="true" /> {{ t('logs.untrusted') }}</p>
     <LoadState :loading="loading" :error="error" :ready="!loading" :lines="8" @retry="load">
       <div ref="box" class="log" tabindex="0" role="log" :aria-label="t('logs.title')">
         <p v-if="!lines.length" class="muted pad">{{ t('logs.empty') }}</p>

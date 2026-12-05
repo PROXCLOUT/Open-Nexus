@@ -45,6 +45,10 @@ final class NexusdOpsTableTest extends TestCase
         foreach (['workload.deploy' => ['node', 'php', 'binary']] as $op => $fields) {
             $documented[$op][1] = [...$documented[$op][1], ...$fields];
         }
+        // the image fields are written as "nur bei `runtime: image`: ports, volumes, limits, egress, upstream" (read as required fields by this parser) and `tag\|digest` as one field
+        $documented['workload.deploy'][0] = array_values(array_diff($documented['workload.deploy'][0], ['nur', 'volumes', 'limits', 'egress', 'upstream']));
+        $documented['workload.deploy'][1] = [...$documented['workload.deploy'][1], 'ports', 'volumes', 'limits', 'egress', 'upstream'];
+        $documented['image.resolve'] = [['name'], ['tag', 'digest']];
         self::assertSame([], array_diff(array_keys($documented), array_keys($table)), 'operations of the contract missing in the fake');
         foreach ($table as $op => $schema) {
             self::assertArrayHasKey($op, $documented, "{$op} is not in the contract");

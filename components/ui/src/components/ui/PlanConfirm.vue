@@ -15,6 +15,7 @@ import JobProgress from './JobProgress.vue'
 import Skeleton from './Skeleton.vue'
 import PlanSteps from '@/components/domain/PlanSteps.vue'
 import PlanImpact from '@/components/domain/PlanImpact.vue'
+import ImageQuotaBars from './ImageQuotaBars.vue'
 import type { Job, Plan } from '@/api/types'
 
 /** Plan, then confirm: nothing is executed before the explicit confirmation. Destructive plans are highlighted. */
@@ -49,6 +50,7 @@ function done(job: Job) {
       <p class="muted">{{ t('plan.intro') }}</p>
       <PlanImpact v-if="plan.impact" :impact="plan.impact" />
       <PlanSteps :plan="plan" />
+      <ImageQuotaBars v-if="plan.steps.some((s) => s.key === 'plan.image_quota')" :plan="plan" />
       <p v-if="plan.destructive" class="warn"><AlertTriangle :size="16" aria-hidden="true" /> <strong>{{ t('plan.destructive_warning') }}</strong></p>
       <div v-if="showPolicy && !jobId" class="policy" data-test="deletion-policy">
         <p class="policy-title"><ShieldCheck :size="16" aria-hidden="true" /> <strong>{{ t('deletion.policy.title') }}</strong></p>

@@ -7,6 +7,13 @@ Versionierung geplant nach [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+### Container-Dienste aus Images: Control Plane und Panel (ADR-0028 Phase 3, 2026-12-05)
+
+- Store-Quelle `image` (nur Vorlagen, nur Betreiber): fester sha256-Digest Pflicht (`platform.image_unpinned`), Registry-Allowlist (`image.registry_forbidden`, Standard docker.io, ghcr.io, registry.gitlab.com, quay.io; **keine Vertrauenskontrolle**), getypte Ports, Datenträger mit Größe und Pfadregeln (`container.volume_invalid`), Umgebungsnamen, exakte Egress-Ziele. `GET/PUT /system/store/sources/registries` (Routen-Priorität gegen `{storeSourceId}`), `POST /images/resolve` (nur Betreiber, Metadaten bereinigt, Audit `image.resolved`). Kunden können `runtime: image` nicht selbst senden (`403 image.operator_only`).
+- Installation: Plan und Bestätigung, Kontingent aus Zelle, anderen Image-Diensten, Dienst und Datenträgern (`limit.exceeded` mit `limit`, `max`, `need`), VM-Stufe abgelehnt (`container.runtime_unsupported_tier`), kein automatischer Name, nur Umgebungsvariablen der Vorlage. Logs bereinigt; `TerminalSession.target` (Migration `Version20261231000300`), Audit `terminal.session.*` und `operator.content_access` bei Betreibersitzungen in Kundendiensten.
+- Panel: Editor-Quelle „Container-Image“ (Digest auflösen, Vertrauensstufe, Warnungen), Karte „Erlaubte Registries“, Container-Karte am Dienst, Verbrauchsbalken im Plan; i18n de/en/fr/es. Beispielvorlage Crafty Controller (`components/control-plane/fixtures/store/crafty-controller.opennexus-store.json`, Digest absichtlich leer). Handbuch: [Container-Dienste aus Images](docs/handbuch/admin/container-dienste-aus-images.md), [Sicherheit](docs/handbuch/admin/sicherheit.md) (34 Regeln).
+- Tests: PHPUnit `ImageServiceTest`, `NexusdOpsTableTest`, `ContractTest` (718 Operationen); Vitest `imageservice.test.ts`. **Auf echtem Host ungetestet** (Fake-Backend).
+
 ### Incus aus Zabbly als Opt-in, LTS und gepinnt; OCI-Spike und Umstiegsprobe (ADR-0028 Phase 0, 2026-12-04)
 
 - Überarbeitung nach Sicherheitsprüfung (Checkpoint A). `scripts/host-setup.sh`: **Debians Incus bleibt Standard**; Zabbly nur mit `--incus-source zabbly`, nie automatisch. Kanal `lts-7.0` (Konstante; `stable` nicht wählbar), exakte Version `ZABBLY_INCUS_VERSION` (`1:7.0.2-debian13-202611302340`, aus dem Packages-Index gelesen, **unverifiziert bis zur Phase-0-Probe**), apt-Pin: `incus`, `incus-base`, `incus-client` in dieser Version 1001, alles andere aus Zabbly -1, `incus*` aus Debian -1; kein `incus-ui-canonical`, keine automatischen Incus-Aktualisierungen. Strenge Schlüsselprüfung bleibt (Fingerabdruck `4EFC…DCFD`, nur https, `Signed-By`, bei jedem Lauf).

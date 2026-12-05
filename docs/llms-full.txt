@@ -464,6 +464,7 @@ Alle Seiten des Handbuchs nach Zielgruppe, jeweils mit einer Zeile Zusammenfassu
 - Abrechnung mit Stripe (siehe admin/abrechnung-stripe) [Stand: umgesetzt, bisher nur gegen simulierte Stripe-Antworten getestet (Entwicklungsstand 2026-11); ein Lauf mit einem echten Stripe-Testkonto steht noch aus]: Wie Sie den Zahlungsdienst Stripe anbinden, Preise zuordnen, Webhooks einrichten und den Zahlungsverzug steuern.
 - Automatisierungen (siehe admin/automatisierungen) [Stand: verfügbar (Entwicklungsstand)]: Wie Sie Abläufe automatisieren, die auf Ereignisse, Webhooks oder einen Zeitplan reagieren, und wie Freigaben dabei funktionieren.
 - Benachrichtigungen und Webhooks (siehe admin/benachrichtigungen-und-webhooks) [Stand: verfügbar (Entwicklungsstand) für E-Mail, Webhooks, Ruhezeiten und die Wiederholung von Zustellungen]: Wie Meldungen an Personen und Fremdsysteme verteilt werden, welche Empfänger es gibt und wie Sie einen Webhook sicher prüfen.
+- Container-Dienste aus Images (siehe admin/container-dienste-aus-images) [Stand: simuliert getestet (Fake-Backend, Mock)]: Wie Sie ein fertiges Docker/OCI-Image als Dienst anbieten: Vorlage im Store pflegen, Digest auflösen, Registries festlegen und was Kunden dabei sehen und bekommen.
 - DNS und Cloudflare verwalten (siehe admin/dns-cloudflare) [Stand: verfügbar (Entwicklungsstand), nur gegen einen nachgebauten Cloudflare-Server getestet]: Dieses Kapitel richtet sich an Betreiber. Hintergrund und Entscheidungen: ADR-0025 .
 - Einzelbetrieb (nur mein Server, keine Kunden) (siehe admin/einzelbetrieb) [Stand: umgesetzt gegen das Fake-Backend (Entwicklungsstand 2026-11-29): Einstellung, Sperren der ausgeblendeten Bereiche, direkte Projektanlage und Wiederherstellung sind getestet]: Wie Sie Kunden, Abonnements und Zahlung ausschalten, wenn der Server nur Ihnen gehört.
 - Endgültig löschen (ohne Wartezeit) (siehe admin/endgueltig-loeschen) [Stand: umgesetzt gegen das Fake-Backend (Entwicklungsstand 2026-11-27)]: Wie Administratoren etwas sofort und unwiderruflich löschen, statt die Wartezeit abzuwarten, und warum dafür trotzdem eine zweite Signatur mit dem Passkey nötig sein kann.
@@ -2205,7 +2206,7 @@ Eine neue Plattformrolle `panel` (`platform.cell.ensure {role: "panel"}`, Zelle 
 
 | Gerät | Art | Zweck |
 |---|---|---|
-| `nexusd` | Proxy, lauscht **in der Zelle** auf `/run/nexusd/nexusd.sock` (Besitzer `nexus-cp`, 0660), verbindet mit dem Unix-Socket von nexusd auf dem Host | die Control Plane erreicht nexusd mit `NEXUSD_URL=unix:///run/nexusd/nexusd.sock`; nexusd braucht `--listen unix:…` (Pflicht, sonst klare Fehlermeldung) |
+| `nexusd` | Proxy, lauscht **in der Zelle** auf `/var/lib/opennexus-panel/nexusd.sock` (Besitzer `nexus-cp`, 0660; erst nach der Einrichtung angelegt, weil Incus das Gerät vor systemd startet und `/run/nexusd` dann fehlt), verbindet mit dem Unix-Socket von nexusd auf dem Host. `/run/nexusd/nexusd.sock` in der Zelle ist eine Verknüpfung dorthin (systemd-tmpfiles, bei jedem Start) | die Control Plane erreicht nexusd mit `NEXUSD_URL=unix:///run/nexusd/nexusd.sock`; nexusd braucht `--listen unix:…` (Pflicht, sonst klare Fehlermeldung) |
 | `relay` | Proxy `127.0.0.1:7720` (Zelle) zu `127.0.0.1:7720` (Host) | Terminal und binäre Datei-Übertragung über `nexus-relay`, das nur auf Loopback des Hosts lauscht |
 | `cpkeys` | Platte, `/etc/opennexus-cp` des Hosts, **nur lesend**, idmapped (`shift`) | Schlüssel der Control Plane (`nexusd-client.key`, `audit.key`, `update.pub`), auf dem Host Besitzer uid 2000 = `nexus-cp` in der Zelle, Modus 0400/0600 |
 
@@ -2302,7 +2303,7 @@ Geprüft und angepasst: die drei Dev-Stand-in-Routen (`/dbadmin`, `/webmail`, `/
 - `route.set` kennt genau eine Plattform-Ausnahme: Zelle `p-panel`, Dienst `panel`.
 - `host-setup.sh --panel-egress`; neue Skripte `install-panel.sh`, `update-panel.sh`, `build-panel-release.sh`, `lib/nexusd-call.sh` (signierte nexusd-Aufrufe aus der Shell, gleiche Signatur wie die Control Plane).
 - `nexus:user:create --password-stdin`.
-- **Was nur eine echte Installation beweist:** Paketnamen und -versionen von Debian 13 (PHP 8.4, PostgreSQL 17, Caddy 2.x: `resolve_root_symlink`, `trusted_proxies`, `flush_interval` im `php_fastcgi`-Block); der idmapped Mount des Schlüsselordners (`shift=true`, Besitzer uid 2000) und ob `nexus-cp` in der Zelle die Dateien liest; die Proxy-Geräte mit Unix-Socket (`bind=instance`) in beide Richtungen; dass die Edge-Route zu `10.77.0.7:80` bei Tunnel und bei direkter Anbindung funktioniert; das Zusammenspiel von Caddy-`trusted_proxies`, `REMOTE_ADDR` in FPM und Symfony-`trusted_proxies`; SSE hinter Caddy und Edge ohne Pufferung; Dauer der ersten Paketinstallation gegen das 140-s-Limit von nexusd; Migrationen auf echter PostgreSQL (nur auf SQLite ausgeführt, die Migrationen sind Schema-API); der Rückfall mit Dump; Speicherbedarf von PHP-FPM, Worker und PostgreSQL in 2 GB.
+- **Was nur eine echte Installation beweist:** Paketnamen und -versionen von Debian 13 (PHP 8.4, PostgreSQL 17, Caddy 2.6.2 in Debian 13: kein `resolve_root_symlink` und kein `trusted_proxies`, daher entfernt, am echten VPS festgestellt; `flush_interval` im `php_fastcgi`-Block); der idmapped Mount des Schlüsselordners (`shift=true`, Besitzer uid 2000) und ob `nexus-cp` in der Zelle die Dateien liest; die Proxy-Geräte mit Unix-Socket (`bind=instance`) in beide Richtungen; dass die Edge-Route zu `10.77.0.7:80` bei Tunnel und bei direkter Anbindung funktioniert; das Zusammenspiel von `REMOTE_ADDR` in FPM (Edge-Adresse) und Symfony-`trusted_proxies`; SSE hinter Caddy und Edge ohne Pufferung; Dauer der ersten Paketinstallation gegen das 140-s-Limit von nexusd; Migrationen auf echter PostgreSQL (nur auf SQLite ausgeführt, die Migrationen sind Schema-API); der Rückfall mit Dump; Speicherbedarf von PHP-FPM, Worker und PostgreSQL in 2 GB.
 - Weiter offen: Sicherung des Umfangs „System“ nach extern (Q22), Restore-Test der Panel-Datenbank, Aufteilung von Live-Metriken aus FPM, unabhängige Sicherheitsprüfung des Schlüsselwegs (Schlüsselordner, Proxy-Geräte, `route.set` für `p-panel`).
 
 # Seite: adr/adr-0023-ssh-gateway-reverse-proxy (Quelle: docs/decisions/adr-0023-ssh-gateway-reverse-proxy.md; Zielgruppe: referenz)
@@ -2720,6 +2721,229 @@ Restrisiken, die der Prüfpunkt ansehen soll: (a) die Kombination Administratork
 - Tests: Go (`hostshell`, `api/hostshell_test.go`, `nosh`, `incus` `asRoot`), PHPUnit `SystemShellTest`, Vitest `systemshell.test.ts`.
 - **Auf echtem Host ungetestet:** Terminalbetrieb unter systemd, Relay-Weg, Verhalten von `incus exec` aus der Shell. Beim nächsten Fable-Prüfpunkt prüfen (siehe `docs/versions/1.2.md`): Reihenfolge Schalter/Signatur in `execute`, Bindung der Signatur an Operation und Node (nicht an Grund und Dauer), Ein-Sitzung-Zustand und Ticket, Aufzeichnungsfehler → Ende, `asRoot`-Pfad (Berechtigung, Kundensichtbarkeit), die Socket-Einheit und der Peer-Check des Helfers (der Preis der abgeschalteten Härtung entfällt).
 
+# Seite: adr/adr-0028-container-workloads (Quelle: docs/decisions/adr-0028-container-workloads.md; Zielgruppe: referenz)
+
+## ADR-0028: Container-Workloads (OCI-Images als Dienste) und Terminal in den Container
+
+| | |
+|---|---|
+| Status | **angenommen** (Phase 1–3 freigegeben 2026-12-05, mock-getestet; Phase 0 auf Wegwerf-VM und Prüfpunkt B/C offen) |
+| Datum | 2026-12-04 (überarbeitet nach Prüfpunkt A; angenommen 2026-12-05) |
+| Konfidenz | `[Wahrscheinlich]` für die Richtung, `[Geraten]` für Firewall-Zuordnung, Backup-Pfad und das Verhalten von Incus 7.0 LTS (alles Phase 0) |
+| Baut auf | ADR-0002 (siehe adr/adr-0002-cell-per-project) (Zelle pro Projekt), ADR-0003 (siehe adr/adr-0003-agent-not-ssh) (kein Shell-Zugriff von nexusd), ADR-0015 (siehe adr/adr-0015-extension-library) (Lieferkette, Compose nur in Zellen), ADR-0017 (siehe adr/adr-0017-pruefpunkt-1-entscheidungen) (Snapshot vor Datenvernichtung), ADR-0018 (siehe adr/adr-0018-store-editor-install-scripts) (Store-Vorlagen), ADR-0021 (siehe adr/adr-0021-operator-roles-content-access) (`content.access`), ADR-0027 (siehe adr/adr-0027-break-glass-system-terminal) (Terminal-Ausnahmen) |
+| Verträge | Verbindlich: contracts/nexusd-ops.md (siehe contracts/nexusd-ops) (Abschnitt „Container-Dienste“), [contracts/openapi.yaml](../../contracts/openapi.yaml) (`ImageSettings`, `/images/resolve`, `StoreItemSourceImage`, `/system/store/sources/registries`, `TerminalSession.target`), security-rules.md (siehe contracts/security-rules) (`container.*`), i18n.md (siehe contracts/i18n); Verweisdatei entwurf-container-workloads.md (siehe contracts/entwurf-container-workloads) |
+
+## Kontext
+
+Der Betreiber will Docker-/OCI-Images als Dienste betreiben, zuerst per Einmalklick-Vorlage im Store, Beispiel **Crafty Controller** (`registry.gitlab.com/crafty-controller/crafty-4`), und aus dem Panel-Terminal in den laufenden Container gelangen.
+
+Ist-Stand (geprüft 2026-12-04):
+
+- nexusd (Incus-Backend) betreibt PHP-Websites, Node-Apps und Binär-Apps. `dockerfile`, `compose`, `image` und `catalog` antworten `backend.error` „nicht implementiert“; es gibt nur die Regelprüfung `compose.check`. Der Vertrag (`workload.deploy`) kennt `runtime: image` mit `image:{name, tag, digest?}` und die Regeln `compose.*` bereits.
+- Der Store kennt die Quellen `script`, `compose`, `npm`, `apt`, `binary`; Vorlagen (`kind: template`) erlauben nur `script|binary`.
+- Eine Umgebung ist eine Incus-Systemcontainer-„Zelle“ (unprivilegiert, `security.idmap.isolated`, **kein** `security.nesting`, kein `privileged`; Prüfpunkt 1). Der Edge (Caddy in `p-edge`) routet auf die Zelle, öffentliche Spiel-Ports per nftables-DNAT (`port.set`).
+- **Host-Incus ist Debian 13 `incus 6.0.4-2+deb13u12` (LTS).** OCI-Anwendungscontainer gibt es ab Incus 6.3 (`instance_oci`); Image-Namen mit festem Hash (`@sha256:…`) ab 6.17. Die installierte 6.0.4 hat das nicht.
+
+## Entscheidung
+
+### 0. Leitplanken aus Prüfpunkt A und Betreiberentscheidungen
+
+- **Phase 1 = nur vom Betreiber kuratierte Store-Vorlagen.** Kein freies Image-Feld für Mandanten, bis die feindlichen Image-Tests (Abschnitt 3) bestanden sind. Das Feld `image` im Vertrag bleibt für Betreiber/Vorlagen, nicht für Kunden.
+- **Nur öffentliche Images** in Phase 1, keine Registry-Zugangsdaten (`credentialRef` entfällt).
+- **Incus aus Zabbly ist OPT-IN** (Abschnitt 7). Debian bleibt Standard, bis eine Migrationsprobe bestanden ist.
+- Kein Image-Dienst in `hardened`/dedizierten (VM-Stufe) Umgebungen (Abschnitt 1.3).
+
+### 1. Ausführungsmodell: (a) native Incus-OCI-Instanzen als eigene Dienst-Instanzen
+
+Jeder Image-Dienst ist **eine eigene, unprivilegierte Incus-OCI-Instanz** (nicht in der Zelle verschachtelt), gehört fachlich zur Umgebung und wird mit ihr angelegt, gezählt, gesichert und gelöscht.
+
+| | (a) Incus-OCI-Instanz | (b) Rootless Podman/Docker in der Zelle | (c) Docker auf dem Host |
+|---|---|---|---|
+| Isolation | eigene Instanz, eigener Idmap-Bereich, AppArmor, kein Nesting | braucht `security.nesting=true`: schwächt die in Prüfpunkt 1 festgehaltene Härtung | Docker-Socket = Generalschlüssel; verboten (ADR-0002) |
+| Hostpaket | **neuere Incus-Version nötig** | läuft heute | n. v. |
+| Image-Abruf | `incusd` auf dem Host (**als root, parst Mandanten-Images**, siehe 3); Zelle braucht keinen Registry-Zugang | Zelle müsste die Registry erreichen | n. v. |
+| Terminal | Incus-Exec-WebSocket, anderes Ziel | `podman exec`: zweiter Prozesspfad | n. v. |
+| Kosten | kein Engine-Grundbedarf | Engine je Zelle | n. v. |
+
+**Empfehlung (a).** (b) bleibt Rückfalloption, **nicht** Teil dieses Vorschlags (ändert das reviewte Isolationsmodell).
+
+#### 1.1 Härtung: Allowlist statt Sperrliste
+
+nexusd setzt die Konfiguration einer Dienst-Instanz **vollständig selbst aus einer Allowlist von Config- und Geräteschlüsseln**; jede andere Eingabe wird abgelehnt (`policy.violation`). Festgelegt: unprivilegiert, `security.idmap.isolated=true` mit eigenem Bereich, kein `security.privileged`/`security.nesting`, `security.guestapi=false`, `limits.processes`, `limits.disk.priority`, hartes Speicherlimit **und** Swap-Regel (kein Swap über das Limit), explizite Profile (nie das implizite `default`), Begrenzung von Neustartschleifen, Standard-AppArmor. **Verboten sind** `raw.*`, `linux.*`, `nvidia.*`, `security.syscalls.intercept.*` (nie), Proxy-Geräte, `unix-*`, `gpu`, `usb`, `disk` mit Host-Quelle außer den deklarierten Volumes, Host-Netz. Die Allowlist wird in `internal/backend/incus/hardening_test.go` getestet (Test erweitern: jede Instanz-Konfiguration besteht nur aus Allowlist-Schlüsseln). Die Regeln `compose.no_privileged`, `no_host_network`, `no_host_mounts`, `no_added_caps` gelten unverändert und werden in nexusd erneut geprüft.
+
+#### 1.2 Bedrohungsmodell ändert sich: Mandantencode läuft als Userns-root
+
+In Zellen läuft Mandantencode als uid 1000. In OCI-Instanzen läuft er laut Image oft als **root im Benutzer-Namespace** (Crafty: root). Das ist eine größere Angriffsfläche auf den gemeinsamen Kernel (R-27). Festlegung:
+
+- Phase 0 bestimmt eine **feste, von nexusd gesetzte Reduktion**, mit der Crafty noch läuft: Capability-Drop, `security.syscalls.deny`-Liste, `user.max_user_namespaces`. Diese Reduktion ist nicht vom Aufrufer änderbar und kommt ins Härtungsprofil (Prüfpunkt B).
+- Optional `runAsNonRoot` je Vorlage (Image-Benutzer ungleich 0 oder Vorlage erzwingt uid).
+- `security.syscalls.intercept.*` wird nie gesetzt.
+- Das Restrisiko wird in der Risikoliste geführt (R-34).
+
+#### 1.3 VM-Stufe
+
+Für Umgebungen der Stufe `hardened`/dediziert (VM, ADR-0002) wird `runtime: image` **abgelehnt** mit neuem Fehlercode `container.runtime_unsupported_tier` (409), bis ein Modell „Image in der VM“ separat geprüft ist (offene Entscheidung 8). Ein OCI-Container direkt auf dem Host-Kernel würde die Isolation dieser Stufe unterlaufen.
+
+#### 1.4 Identität und Eigentum der Instanzen
+
+Instanz- und Volume-Namen sind **opak, von nexusd erzeugt** (z. B. `s-<zufallsid>`), nie aus Zellen- oder Dienstnamen abgeleitet. Eigentum steht in von nexusd gesetzten Config-Schlüsseln (`user.opennexus.parent`, `.service`, `.kind`). nexusd **parst nie Namen** und prüft bei **jeder** Operation den Parent-Schlüssel gegen die aufrufende Umgebung (Schutz vor Fremdzugriff und Namenskollision).
+
+### 2. Ressourcen, Netz, Speicher
+
+- **Grenzen:** `limits.cpu`, `limits.memory` (hart), Root-Größe je Instanz; Summe aus Zelle und Diensten zählt gegen das Plan-Kontingent (Control Plane rechnet, nexusd erzwingt je Instanz).
+- **Netz und Firewall (normativ):**
+  - Die **Eltern-Zelle ist die einzige Quelle der Wahrheit** für Quarantäne und Ausgangsmodus. Ein Dienst hat keinen eigenen Zustand dafür.
+  - Regeln für Zelle **und alle ihre Dienst-Instanzen** werden in **einer** nft-Transaktion gesetzt/entfernt (kein Fenster, in dem eine Instanz ohne Regeln läuft). Eine neue Instanz startet erst nach den Regeln (fail-closed, vgl. B-01).
+  - Dienst-NIC bekommt dieselben `nicFilters` wie Zellen (MAC/IP-Filter, B-02), **statische Adresse** und `security.port_isolation=true`.
+  - Ausgangsmodus für Dienste ist **`strict`** (Standard „alles zu“, Freigaben nur aus dem Manifest plus Betreiberfreigabe; Port 25 nie; kein Standardmodus, siehe 2.3).
+  - **Phase 1: kein Verkehr Zelle zu Dienst** (und keiner Dienst zu Zelle/Nachbarn). Erlaubt sind nur Edge zu Dienst (Route) und öffentliche Ports per DNAT.
+  - **Quarantäne** friert die Dienst-Instanzen ein, legt **Snapshots von Rootfs und Volumes** an und setzt `boot.autostart=false`. **Gleiches** gilt bei Stop, Delete und Purge (kein Wiederanlauf nach Host-Neustart, B-07).
+  - **`cell.purge`** entfernt Instanzen, Volumes, Routen, DNAT-Regeln und Adressreservierungen, **bevor** die IP wiederverwendet wird.
+  - Je ein Test pro Regel (Abschnitt Konsequenzen).
+- **Routen:** Siehe 2.2.
+- **Öffentliche Ports (Spiele):** Ports sind **typisiert** (`{proto, port}` oder `{proto, from, to}`), Bereiche nur ausdrücklich deklariert und durch `MaxServicePorts` begrenzt; die vorhandenen reservierten-Port-Prüfungen gelten. `port.set` mit Ziel Dienst-Instanz. UDP-Dienste können als Reflektor/Verstärker missbraucht werden: Hinweis im Manifest, Ratenbegrenzung am Host ist Phase-3-Aufgabe (Eigentümer: Netz-/Firewall-Arbeit).
+- **2.1 Speicher:**
+  - Persistente Daten nur in **benannten Volumes** (Incus-Custom-Volumes, opake Namen), nur deklarierte Pfade; Pfadregeln: absolut, normalisiert, kein `..`, keine doppelten Mountpunkte, keine Überlappung (`/a` und `/a/b`), nicht unter `/proc`, `/sys`, `/dev`, `/run`; nie Host-Pfade.
+  - **Größe ist Pflicht** und zählt in das Kontingent (Volume-Quota). **Eine Instanz je Volume**; kein geteiltes Volume (insbesondere kein `shifted` über Instanzen).
+  - Phase 0 testet: Idmap bleibt über ein Instanz-Update stabil (Dateibesitz), und ein **Symlink als Mount-Ziel** im Image führt nicht aus dem Container heraus.
+  - Das Rootfs ist Wegwerf.
+  - **Sicherung/Wiederherstellung/Export/Verschieben** der Umgebung schließt Volumes **ein oder verweigert** die Operation (kein stilles Weglassen). **Vor `purgeData`** legt nexusd automatisch einen Snapshot an (ADR-0017). Backup-Pfad der Custom-Volumes `[Geraten]`, Phase 0.
+- **2.2 Routen und `tlsInsecureInternal`:** `tlsInsecureInternal` ist eine **Eigenschaft des Dienstes, gesetzt beim Deploy** (Vorlage/Betreiber); `route.set` **leitet** sie davon ab und nimmt sie nicht vom Aufrufer an. Die **Upstream-Adresse löst nexusd immer selbst aus (Zelle, Dienst) auf**; der Aufrufer liefert nie eine Adresse. Skip-Verify gilt nur im Transport **dieser** Route. Routen werden **vor** Freigabe der Adresse entfernt. `checkTarget` verhindert, dass ein über den Edge gerouteter Port zugleich per DNAT veröffentlicht wird. Das Crafty-Panel ist standardmäßig eine **eingeschränkte Route** (nicht öffentlich ohne Betreiberfreigabe) mit Warnhinweis „selbstsigniertes Zertifikat intern“.
+- **2.3 Egress-Grenze:** Platzhalter-Einträge (`*.adoptium.net`) lösen den Apex einmal auf (`parseAllow`) und erfassen Subdomains nicht zuverlässig; Vorlagen listen exakte Hosts. Der Standardmodus der Ausgangssperre wird für Dienste nicht verwendet, nur `strict`.
+- **Logs und Gesundheit:** Konsolenprotokoll **begrenzt** (Bytes und Zeilen), **Steuersequenzen entfernt**, Zeilenlänge gekappt. Formulierung im Produkt: „nexusd fügt keine Umgebungswerte hinzu; Ausgaben der Anwendung sind nicht vertrauenswürdig“ (nicht „nie Umgebungswerte“). Gesundheit: `healthCheck` HTTP oder `{tcp: port}`.
+- **Umgebungswerte (Env):** Name nach Regex `^[A-Z_][A-Z0-9_]{0,63}$`, Wert ohne NUL/CR/LF, Längen- und Anzahlgrenzen, Abbildung **nur** auf `environment.<NAME>` der Instanz. Image-Konfiguration (Env, Labels, Volumes) mit Steuerzeichen wird abgelehnt. **Kein Entrypoint-/Cmd-Override in Phase 1.** `VOLUME`/`EXPOSE` des Images dienen nur der Anzeige (escaped), nie als Konfiguration. **Env-Geheimnisse liegen im Klartext in der Incus-Datenbank und in deren Backups** (dokumentiert, Risikoliste); sie bleiben aus Ereignissen und Protokollen.
+
+### 3. Lieferkette
+
+- **Pull nur per Digest** (`image.digest` Pflicht, `sha256:…`; ohne: `platform.image_unpinned`). Tags dienen nur der Anzeige/Auflösung (`image.resolve`). nexusd **verifiziert den gespeicherten Digest nach dem Pull** (`image.digest_mismatch`), führt **eine eigene Abbildung Digest zu Incus-Fingerabdruck** und setzt `auto_update=false`.
+- **Registry-Client (nexusd, `image.resolve` und Pull-Vorbereitung):** nur https; keine Redirects außerhalb der Allowlist; bei Bearer-Authentifizierung wird der Host des `realm` geprüft; Größen-/Zeit-/Zählgrenzen für Antworten; **kein Proxy**. Phase 1 nur öffentliche Images, keine Zugangsdaten. **Die Registry-Allowlist ist keine Vertrauenskontrolle** (auch `docker.io` hostet beliebige Images); Vertrauen entsteht durch Kuratierung und Digest. Allowlist-Standard: `docker.io`, `ghcr.io`, `registry.gitlab.com`, `quay.io`; alles andere `image.registry_forbidden`. **Gemeinsamer Cache:** Images mit gleichem Digest teilen sich den Image-Speicher des Hosts (kein Mandanten-Seitenkanal über Inhalte, aber sichtbar als „schon vorhanden“); dokumentiert.
+- **Der Host entpackt Mandanten-Images als root** (`incusd`, ggf. `skopeo`/`umoci`; ob diese mitgeliefert werden, hält Phase 0 fest). Daher Pflichtgrenzen:
+  - maximale **komprimierte Größe aus dem Manifest vor dem Pull**, maximale **Layer-Anzahl**, Grenze für die **entpackte Größe**;
+  - **Image-Speicher und Temp nicht auf dem Host-Rootfs** (`storage.images_volume` mit Quota);
+  - **ein Pull je Node** gleichzeitig, Mindest-Freiplatz, Timeout.
+- **Feindliche-Image-Tests (Phase 0, Bedingung für freie Mandanten-Images):** Dekompressionsbombe; `/etc/passwd`, `resolv.conf`, `hosts`, `hostname` als Symlinks auf Host-Pfade; Gerätedateien, setuid, Hardlinks. **Bis sie bestanden sind: nur Betreiber-Vorlagen.**
+- **Scan:** Prüfung (OSV/Trivy, Inventar, Malware-Scan) läuft in einer **Wegwerf-Zelle** (wie `build.run`), nie als root auf dem Host. Abdeckung (Inventar, Schwachstellen-Feed, Malware-Scan) oder dokumentierte Lücke je Vorlage. Vertrauensstufe `community` aus, solange `store.allowCommunity=false`; Crafty ist `community` bis zu einer Betreiber-Allowlist.
+- **Update = neuer Digest = neues `workload.deploy`** (neue Revision, `rolled_back` bei Fehlschlag, Volumes bleiben, `exclusiveVolume: true`). Nie automatisch bei neuen Ports, Volumes oder Netzzielen. Compose-`policyExceptions` gelten **nie** für Image-Dienste.
+- Image-Erkennung im Backend per **API-Erweiterung** (`instance_oci`, Digest-Erweiterung), nicht per Versionsnummer.
+
+### 4. Terminal in den Container
+
+- `createTerminalSession` / `terminal.open` mit `service` ungleich `null`: Ziel ist die Dienst-Instanz (Incus-Exec-WebSocket, **kein** `podman exec`, kein neuer Prozesspfad).
+- **Fester Vektor:** nexusd prüft per Incus-Datei-API (kein Prozess), ob `/bin/bash` existiert (`/bin/bash -l`), sonst `/bin/sh`. **Kein `-c`**, keine Aufrufer-Argumente. Fehlt beides: `terminal.no_shell` (409), kein Einschleusen, kein Debug-Sidecar in Phase 1.
+- **Benutzer, Arbeitsverzeichnis, Umgebung kommen aus der Instanz-Konfiguration** (`oci.uid`/`oci.gid`/`oci.cwd`, Env aus der Instanz), nicht vom Aufrufer; `asRoot` bleibt Betreiberrecht mit `content.access`. Bei Crafty ist das root im eigenen Idmap-Bereich (kein Host-root).
+- **Zugriff:** gleiche Prüfung, Reauth, Laufzeitgrenze, Leerlauf, Mitschnitt, `terminal.session.*` mit `target: service`. **Quarantäne-Prüfung an der Eltern-Zelle.** **Jede Operator-Sitzung auf einen Ziel-Dienst** läuft durch das `content.access`-Tor (ADR-0021) und erzeugt ein Audit `operator.content_access` mit **effektiver uid, Instanz und Image-Digest**.
+- **Keine Plattform-Helfer im Mandanten-Image:** kein `installComposer`, kein `filesRoot` für Dienste; es werden keine Plattform-Binärdateien in Mandanten-Images geschoben.
+- **nosh (explizite, geprüfte Erweiterung):** Das Literal `/bin/sh` (und der feste Kandidat `/bin/bash`) steht **nur** in `internal/backend/incus/terminal.go`. Das **ändert** den Test `TestNoShellAnywhere`: die Ausnahme für genau diese Datei und genau diese Literale wird eingetragen; die frühere Aussage „bleibt unverändert“ war falsch. `TestTerminalIsNarrow` wird um Kandidatenliste und Zielwahl erweitert. **Sicherheitsprüfpunkt C.**
+
+### 5. Store-Integration
+
+- Neue additive `source.type: image` (Einzel-Image-Dienst); `compose` bleibt für Mehrcontainer. `kind: template` erlaubt künftig `script|binary|image`, **in Phase 1 nur durch den Betreiber gepflegt**.
+- Manifest deklariert alles: `ports`, `volumes` (mit Größe), `env`, `resources`, `network.egress`, `permissions`, `tlsInsecureInternal`. Änderungen am Manifest nie automatisch.
+- Beispiel Crafty: contracts/entwurf-container-workloads.md (siehe contracts/entwurf-container-workloads). Weitere Spielserver-Ports nur durch den Betreiber (Eingabe `extraGamePorts`, typisiert, siehe 2).
+
+### 6. Compose (später)
+
+Compose-Vorlagen werden **übersetzt**: je Dienst eine Dienst-Instanz (gleiche Härtung), kein Docker-Engine. Eigene Phase mit Prüfpunkt D. Die frühere Aussage „Engine pro Zelle“ (ADR-0002, `architecture/cells.md`) wird dort ersetzt.
+
+### 7. Incus-Quelle, Vertrauen und Migration
+
+**Entscheidung des Betreibers:** Zabbly ist **OPT-IN**, Debian bleibt Standard, bis eine **Migrationsprobe** (unten) bestanden ist. Kanal **`lts-7.0`** mit **exakter, getesteter Versionsbindung** (Bestätigung durch den Menschen ausstehend) und bewusstem Anhebe-Verfahren (nie automatisch). **Phase 0 prüft**, dass 7.0 LTS digest-gepinntes OCI kann (`instance_oci` plus die Digest-API-Erweiterung); sonst entfällt dieser Vorschlag oder der Kanal wird neu gewählt.
+
+**Vertrauen in die Paketquelle ist root-gleich** (Betreiber der Quelle kann Pakete mit root-Rechten liefern, vgl. B-13). Pflichtmaßnahmen (in `scripts/host-setup.sh`, nicht Teil dieser Revision):
+
+- **Schlüssel-Pin:** Fingerabdruck `4EFC 5906 96CB 15B8 7C73 A3AD 82CC 8797 C838 DCFD`, **vom Menschen außerhalb des Kanals bestätigt**; bei jedem Lauf erneut geprüft.
+- apt-Pin: `Package: *` aus Zabbly Priorität **-1**; nur die benötigten Pakete **auf der exakten Version mit Priorität 1001**; Debians `incus*` auf **-1**; **kein `incus-ui-canonical`**; **keine automatischen Upgrades** (kein unattended-upgrades für diese Quelle).
+- Festhalten, ob `skopeo`/`umoci` mitgeliefert werden (sie parsen unvertrauenswürdige Eingaben als root).
+- Abschnitt „Drittanbieter“ im Prüfpunkt-1-Bericht (1.4) und die Risikoliste (R-33) sind ergänzt.
+
+**Migration (Debian 6.0.4 zu Zabbly 7.0 LTS), Probe auf VM-Klon vor jedem echten Host:**
+
+1. Sicherung von `/var/lib/incus` **und** Datenbank-Dump. **Kein Downgrade** (Rückweg nur über Wiederherstellung).
+2. Prüfen: Unit-Namen und die `opennexus`-Drop-ins (Firewall **vor** Incus), AppArmor-Profile, lxcfs.
+3. Alle Zellen neu starten.
+4. Probe auf einem Klon mit **allen Zellentypen**: Projektzelle, VM-Stufe, `p-edge`, `p-mail`, `p-ssh`, `p-panel`.
+5. Prüfpunkt-1-Tests **T-02, T-07, T-13, T-15** und Idmap-Bereiche erneut.
+6. `host-setup.sh` **verweigert** die Umstellung auf Hosts mit Instanzen ohne Migrations-Flag und **nie** auf Hosts mit echten Daten (bis die Probe dokumentiert bestanden ist).
+
+## Alternativen
+
+- **Podman/Docker in der Zelle (b):** Nesting; nein.
+- **Host-Docker:** abgelehnt.
+- **Container als Zellenersatz:** kein Dienste-/SSH-/Dateimanager-Modell; nein.
+- **Image in eine Zelle entpacken (wie `binary`):** verliert Entrypoint-Semantik, keine Isolation je Dienst.
+
+## Konsequenzen
+
+- Neue Quelle auf dem Host (nur opt-in): Sicherheitsfrage mit Pflichtmaßnahmen in 7. Test des gesamten Zellenbetriebs auf der neuen Version vor allem anderen.
+- Verträge: siehe Verträge-Zeile oben (`workload.deploy`, `image.resolve`, Terminal-Ziel, neue Fehlercodes inkl. `container.runtime_unsupported_tier`).
+- **Tests (später), je einer für:** Digest fehlt; Registry außerhalb Allowlist; Config-Allowlist verletzt (privilegiert, Host-Netz, Gerät, `raw.*`, Proxy, Intercept); Env-Regex und Steuerzeichen; Volume-Pfadregeln; VM-Stufe abgelehnt; Dienst erreicht Nachbarzelle/Zelle nicht; Quarantäne friert Dienste ein und snapshottet; Stop/Delete/Purge (inkl. Autostart aus, IP-Wiederverwendung erst nach Bereinigung); Regeln in einer nft-Transaktion; Ausgangssperre gilt für Dienst; `checkTarget` Edge-Port nicht auch DNAT; Terminal ohne Shell; `nosh`-Tests; Audit `operator.content_access`; Update mit Fehlschlag `rolled_back`; Backup/Export mit Volumes oder Ablehnung; Snapshot vor `purgeData`.
+- `docs/feature-status.md`, `architecture/cells.md`, Schwachstellen-Matrix und ADR-Index werden bei Annahme nachgezogen.
+
+## Offene Entscheidungen (Mensch)
+
+Stand 2026-12-05: **1, 4, 7, 8, 9 bleiben offen.** **2, 3, 5, 6 sind „vorläufig nach Empfehlung“ entschieden** (Umsetzung Phase 1–3 darf darauf aufbauen; ein Mensch kann sie später ändern).
+
+1. **Incus-Zielversion:** `lts-7.0` mit exakter Version bestätigen (Betreiber vorbehaltlich Bestätigung); Fingerabdruck außerhalb des Kanals bestätigen.
+2. **Nesting-Ausnahme (b):** **vorläufig nach Empfehlung: nein** (kein Nesting, keine Ausnahme).
+3. **Terminal ohne Shell:** **vorläufig nach Empfehlung: nur Fehler** (`terminal.no_shell`), kein Debug-Sidecar.
+4. **Registry-Standardliste** (Phase 1: nur öffentliche Images; private Registries ausgeschlossen).
+5. **Crafty-Panel:** **vorläufig nach Empfehlung: `tlsInsecureInternal` als Dienst-Eigenschaft** (nur Vorlage/Betreiber, wirkt nur auf die Route).
+6. **Abrechnung:** **vorläufig nach Empfehlung: nur gegen das Umgebungs-Kontingent** (Zelle + Dienste + Volume-Größen).
+7. **Backup-Pfad** der Custom-Volumes (Phase 0).
+8. **Image-Dienste in VM-Stufe:** späteres Modell „Image in der VM“?
+9. **Freie Mandanten-Images:** erst nach bestandenen feindlichen Image-Tests und eigener Freigabe.
+
+## Entscheidungen des Betreibers (2026-12-04)
+
+1. **Incus:** Zabbly als **Opt-in**-Quelle (Debian bleibt Standard bis zur bestandenen Migrationsprobe); Kanal `lts-7.0` mit exakter Version (Bestätigung ausstehend).
+2. **Registry:** Phase 1 nur öffentliche Images, keine Zugangsdaten (`credentialRef` entfernt).
+3. **Phase 1:** nur vom Betreiber kuratierte Store-Vorlagen, kein freies Image-Feld, bis die feindlichen Image-Tests bestanden sind.
+
+## Freigabe des Betreibers (2026-12-05)
+
+Der Betreiber hat die Umsetzung der **Phasen 1–3** angeordnet (Tests gegen Mock und Fake-Backend; der echte Host bleibt Incus 6.0.4 ohne OCI, Phase 0 auf einer Wegwerf-VM steht aus). Die Verträge sind verbindlich übernommen (siehe Verträge-Zeile). Bleibt Bedingung: Aussagen zum Incus-Backend sind „Mock-getestet, auf echtem Host ungetestet“; Prüfpunkt B (Härtungsprofil, Reduktion, Netzregeln) und C (Ausnahme „Shell“) stehen vor einer Produktivfreigabe aus; freie Mandanten-Images bleiben gesperrt (Entscheidung 9). Entscheidungen 2, 3, 5, 6 siehe oben (vorläufig nach Empfehlung).
+
+## Prüfpunkt A — Befunde und Auflösung
+
+Sicherheitsprüfung (Prüfpunkt A, Entwurfsstand 2026-12-04). „Gelöst“ = normativ im Text; „verschoben“ nennt Eigentümer und Phase.
+
+| Nr. | Befund | Auflösung |
+|---|---|---|
+| 1 | Kanal/Version, Digest-OCI in 7.0 LTS | gelöst: Abschnitt 7 (`lts-7.0`, exakte Version, Anhebe-Verfahren); Phase 0 prüft `instance_oci` + Digest |
+| 2 | Paketquelle root-gleich | gelöst: Abschnitt 7 (Schlüssel-Pin, apt-Pins -1/1001, kein UI-Paket, keine Auto-Upgrades), Prüfpunkt-1-Bericht 1.4, R-33; `skopeo`/`umoci` als Phase-0-Nachweis |
+| 3 | Migration | gelöst: Abschnitt 7 (Sicherung, kein Downgrade, Probe, Tests T-02/T-07/T-13/T-15, Verweigerung) |
+| 4 | Mandantencode als Userns-root | gelöst: 1.2 (feste Reduktion, Phase 0 bestimmt Werte), R-34 |
+| 5 | VM-Stufe | gelöst: 1.3 (`container.runtime_unsupported_tier`) |
+| 6 | Host entpackt Images als root | gelöst: Abschnitt 3 (Grenzen, `storage.images_volume`, Tests, nur Vorlagen) |
+| 7 | Firewall/Quarantäne/Lebenszyklus | gelöst: Abschnitt 2 (Netz und Firewall normativ), Tests je Regel |
+| 8 | Opake IDs, Eigentum | gelöst: 1.4 |
+| 9 | Kein Zelle-zu-Dienst-Verkehr | gelöst: Abschnitt 2 |
+| 10 | Config-Allowlist | gelöst: 1.1, `hardening_test.go` erweitern (Phase 1) |
+| 11 | Env/Image-Konfiguration | gelöst: Abschnitt 2 (Env) |
+| 12 | Volumes | gelöst: 2.1; Phase-0-Tests Idmap-Update und Symlink-Mountziel |
+| 13 | Backup/Restore/Export/Move, Snapshot vor Purge | gelöst: 2.1; Umsetzung Phase 4 (Eigentümer: nexusd-Backup-Arbeit) |
+| 14 | Registry-Client, Digest-Verifikation | gelöst: Abschnitt 3 |
+| 15 | Terminal-nosh-Erweiterung, Audit | gelöst: Abschnitt 4 (inkl. Korrektur `TestNoShellAnywhere`), Prüfpunkt C |
+| 16 | Konsolenprotokoll | gelöst: Abschnitt 2 (Logs) |
+| 17 | Scan in Wegwerf-Zelle | gelöst im Prinzip: Abschnitt 3; **verschoben** Abdeckung Inventar/Feed/Malware auf Phase 3 (Eigentümer: Store/Lieferkette) oder dokumentierte Lücke |
+| 18 | `tlsInsecureInternal`, Adressauflösung | gelöst: 2.2, Entwurf korrigiert |
+| 19 | Typisierte Ports, UDP-Reflexion | gelöst: Abschnitt 2; **verschoben** Ratenbegrenzung UDP auf Phase 3 (Eigentümer: Netz/Firewall) |
+| 20 | Egress-Wildcard | gelöst: 2.3 (Hinweis, exakte Hosts) |
+| 21 | OCI-Erkennung per API-Erweiterung | gelöst: Abschnitt 3 |
+| 22 | Env-Geheimnisse im Klartext | gelöst: dokumentiert in Abschnitt 2, R-34 |
+| 23 | `policyExceptions` | gelöst: Abschnitt 3 |
+
+## Phasen und Sicherheitsprüfpunkte
+
+| Phase | Inhalt | Größe |
+|---|---|---|
+| 0 | Wegwerf-VM, Incus aus Zabbly `lts-7.0` (opt-in), **Nachweisliste:** (1) 7.0 LTS kann digest-gepinntes OCI (`instance_oci` + Digest-Erweiterung); (2) Schlüssel-Fingerabdruck außerhalb des Kanals bestätigt, apt-Pins greifen, `skopeo`/`umoci` mitgeliefert ja/nein; (3) Migrationsprobe auf VM-Klon mit allen Zellentypen, T-02/T-07/T-13/T-15, Idmap; (4) Crafty per Digest startet unter der festen Reduktion (Capabilities, Syscall-Deny, `user.max_user_namespaces`); (5) feindliche Image-Tests (Bombe, Symlinks auf `passwd`/`resolv.conf`/`hosts`/`hostname`, Geräte, setuid, Hardlinks) und Grenzwerte (Größe/Layer/entpackt, `storage.images_volume`); (6) Firewall: eine nft-Transaktion, Quarantäne/Stop/Delete/Purge, NIC-Filter, `port_isolation`, statische Adresse, DNAT; (7) Volumes: Idmap über Update, Symlink-Mountziel, Quota, Backup-Pfad; (8) Exec ohne Shell/mit Shell. **Prüfpunkt A abgeschlossen mit dieser Revision; Phase-0-Ergebnisse gehen an Prüfpunkt B.** | S (2–3 Tage) |
+| 1 | nexusd: `runtime: image` nur für Betreiber-Vorlagen (Deploy, Start/Stop, Delete, Logs, Health, Volumes, Ports, Limits, Config-Allowlist, opake IDs), `image.resolve`, Registry-Client-Regeln, Fake-/Mock-Tests, `hardening_test.go`. **Prüfpunkt B:** Härtungsprofil, Reduktion, Netzregeln. | M (1–1,5 Wochen) |
+| 2 | Terminal in Dienst-Instanz, `nosh`-Test-Änderung, `terminal.no_shell`, Audit `operator.content_access`. **Prüfpunkt C:** Ausnahme „Shell“. | S (2–3 Tage) |
+| 3 | Control Plane + Store: `source.type image`, Vorlagen-Art, Eingaben, Kontingent, UI, Crafty-Vorlage, Scan in Wegwerf-Zelle, UDP-Ratenbegrenzung. Freie Mandanten-Images erst nach bestandenen Tests und eigener Freigabe. | M (1–1,5 Wochen) |
+| 4 | Update per Digest, Rückfall, Sicherung/Wiederherstellung/Export mit Volumes, Snapshot vor Purge, Software-Update-Center. | S–M (3–5 Tage) |
+| 5 | Compose-Übersetzung. **Prüfpunkt D.** | L (2–3 Wochen) |
+
 # Seite: adr/open-decisions (Quelle: docs/decisions/open-decisions.md; Zielgruppe: referenz)
 
 ## Offene Entscheidungen
@@ -2744,6 +2968,7 @@ Quelle: Gesamtkonzept Kapitel 20.
 | 14 | DNS: Zeitplan des Abgleichs mit Cloudflare | Vorläufig je Zone höchstens alle 6 Stunden im `nexus:reconcile`; als Einstellung offen (Phase 5) |
 
 Status dieser Liste: **offen** — vor Stufe-1-Produktentscheidungen klären; technische Annahmen (4, 5) dürfen im Beweis (Stufe 0) vorläufig bleiben.
+| 15 | Container-Workloads (ADR-0028): Incus `lts-7.0` aus Zabbly (opt-in) | Exakte Version und Schlüssel-Fingerabdruck außerhalb des Kanals bestätigen; Debian bleibt Standard bis zur bestandenen Migrationsprobe; Freigabe freier Mandanten-Images erst nach feindlichen Image-Tests; Image-Dienste in der VM-Stufe offen |
 
 # Seite: admin/abrechnung-stripe (Quelle: docs/handbuch/admin/abrechnung-stripe.md; Zielgruppe: admin)
 
@@ -3074,6 +3299,131 @@ Eingehende Webhooks starten Automatisierungen. Der Absender signiert mit einem Z
 | `http_401` beim Empfänger | Die Signatur wird nicht akzeptiert. | Prüfen Sie das Secret und die Prüfung auf dem Empfänger. |
 | `timeout` | Der Empfänger antwortet nicht in 5 Sekunden. | Antworten Sie sofort und verarbeiten Sie im Hintergrund. |
 | Keine E-Mails | Worker läuft nicht, oder der Versandweg ist falsch. | Prüfen Sie den Worker und `MAILER_DSN`. |
+
+# Seite: admin/container-dienste-aus-images (Quelle: docs/handbuch/admin/container-dienste-aus-images.md; Zielgruppe: admin)
+
+## Container-Dienste aus Images
+
+Wie Sie ein fertiges Docker/OCI-Image als Dienst anbieten: Vorlage im Store pflegen, Digest auflösen, Registries festlegen und was Kunden dabei sehen und bekommen.
+
+Stand: simuliert getestet (Fake-Backend, Mock). Auf dem echten Host ist noch kein Image-Dienst gelaufen (Crafty Controller ist der erste Kandidat). Entscheidung: [ADR-0028 (siehe adr/adr-0028-container-workloads).]
+
+## Worum geht es?
+
+Manche Software gibt es nur als fertiges Container-Image, zum Beispiel Crafty Controller für Minecraft-Server. OpenNexus startet ein solches Image als **eigenen, eingeschränkten Dienst** in der Zelle des Kunden, mit festen Grenzen für Arbeitsspeicher, CPU und Speicher.
+
+Wichtig vorab:
+
+- **Nur Sie als Betreiber** legen Image-Vorlagen an und ändern sie. Kunden können kein Image eintippen (`403 image.operator_only`); sie installieren nur Ihre geprüfte Vorlage.
+- Ein Image wird **nur über seinen festen Digest** geladen (`sha256:…`). Ein beweglicher Tag allein reicht nie.
+- **Die Allowlist der Registries ist keine Vertrauenskontrolle.** Auch eine erlaubte Registry hostet beliebige Images. Vertrauen entsteht durch Ihre Prüfung der Vorlage und den festen Digest.
+- Ausgaben, Logs und Beschreibungen eines Images stammen von Dritten. Das Panel zeigt sie nur als Text, nie als Seiteninhalt.
+- Umgebungen mit gehärteter oder dedizierter Isolation führen noch keine Container-Dienste aus (`container.runtime_unsupported_tier`).
+
+## Registries festlegen
+
+*Store verwalten → Karte „Erlaubte Registries für Container-Images“.* Voreingestellt sind `docker.io`, `ghcr.io`, `registry.gitlab.com` und `quay.io`.
+
+| Feld | Kurz | Was ist das? | Beispiel |
+|---|---|---|---|
+| Neue Registry | Nur der Hostname, ohne `https://` und ohne Port. | Der Name einer Registry, aus der Vorlagen Images laden dürfen. IP-Adressen und interne Namen sind nicht erlaubt. Zugangsdaten gibt es nicht: nur öffentliche Images. | `registry.example.org` |
+| Erlaubt (Schalter) | An: Vorlagen dürfen hier laden. | Schalten Sie eine Registry ab, werden Vorlagen mit Images von dort nicht mehr veröffentlicht und nicht mehr installiert. | `ghcr.io` an |
+
+## Vorlage anlegen
+
+*Store verwalten → Neu → Art „Vorlage“ → Tab „Quelle“ → Art „Container-Image“.* Mit „Beispielvorlage Crafty laden“ füllen Sie die Felder mit dem Beispiel aus dem Vertrag. Der Digest bleibt dabei leer: Er wird aufgelöst, nie geraten.
+
+### Image
+
+| Feld | Kurz | Was ist das? | Beispiel |
+|---|---|---|---|
+| Image-Name | Registry und Pfad, ohne Tag und Digest. | Der vollständige Name des Images in Kleinbuchstaben. Die Registry muss in der Allowlist stehen. | `registry.gitlab.com/crafty-controller/crafty-4` |
+| Tag | Nur Anzeige und zum Auflösen. | Ein Tag wie `latest` bewegt sich. Gestartet wird immer der feste Digest. | `latest` |
+| Digest | Pflicht: `sha256:` und 64 Zeichen. | Die Prüfsumme des Images. Sie legt fest, welche Bytes laufen. | `sha256:3f1a…` |
+| Digest auflösen | Holt den Digest bei der Registry. | Der Server fragt die Registry nach den Metadaten (nichts wird gestartet oder geladen) und trägt Digest und Vertrauensstufe ein. Nur Betreiber dürfen das. | Knopf neben dem Digest |
+
+Nach dem Auflösen sehen Sie Registry, Plattform, Einstiegspunkt, Standardbefehl, Benutzer, angebotene Ports und Datenträger, Größe und Schichten. **Alles davon sagt das Image über sich selbst**; es wird als Text angezeigt und ist Information, keine Zusicherung.
+
+Die **Vertrauensstufe** (Offiziell, Verifiziert, Community) kommt aus der Auflösung und ist nur ein Hinweis. Bei **Community** zeigt das Panel eine Warnung, auch dem Kunden. Prüfen Sie Herkunft, Inhalt und Pflege selbst, bevor Sie veröffentlichen.
+
+### Ports
+
+| Feld | Kurz | Was ist das? | Beispiel |
+|---|---|---|---|
+| Name | Kurzer, eindeutiger Name. | Nur zur Anzeige und Zuordnung. | `panel` |
+| Protokoll | TCP oder UDP. | Webseiten nutzen TCP, Spiele oft UDP. | `TCP` |
+| Port im Container | 1 bis 65535. | Der Port, auf dem das Programm im Container lauscht. | `8443` |
+| Öffentlich freigeben | An: von außen erreichbar, soweit der Tarif es erlaubt. | Nur für Dienste, die direkt erreichbar sein müssen (Spielserver). Ports unter 1024 und reservierte Ports sind nicht möglich. Die Freigabe ist nie ein Grund, dass die Installation scheitert. | `25565` |
+| Öffentlicher Port | Wunschnummer ab 1024. | Ist sie vergeben, wählt die Plattform eine freie. | `25565` |
+| Bedienoberfläche | Höchstens ein Port; HTTP oder HTTPS. | Die Adresse des Dienstes leitet auf diesen Port. Sie ist standardmäßig **nicht öffentlich**: Ihre Kunden verbinden bewusst selbst eine Adresse. | `HTTPS` |
+
+### Datenträger
+
+| Feld | Kurz | Was ist das? | Beispiel |
+|---|---|---|---|
+| Name | Kurzer, eindeutiger Name. | Nur zur Anzeige und Zuordnung. | `servers` |
+| Pfad im Container | Absolut, ohne `..`, ohne doppelten Schrägstrich, nicht `/proc`, `/sys`, `/dev`, `/run`. | Dort sieht das Programm die Daten. Pfade dürfen sich nicht überlappen. | `/crafty/servers` |
+| Größe in GB | Pflicht, mindestens 1. | Der Datenträger bekommt genau diese Größe. Es gibt keinen Datenträger ohne Obergrenze, und er zählt gegen das Kontingent des Kunden. | `10` |
+
+Daten auf dem Host (Bind-Mounts) gibt es nicht; nur diese deklarierten Datenträger.
+
+### Umgebungsvariablen
+
+| Feld | Kurz | Was ist das? | Beispiel |
+|---|---|---|---|
+| Name | Großbuchstaben, Ziffern, Unterstrich. | Systemvariablen (`PATH`) sowie `LD_…` und `NEXUS_…` sind nicht erlaubt. | `TZ` |
+| Eingabefeld | Kennung eines Eingabefeldes der Vorlage. | Der Kunde füllt es bei der Installation aus. Die Kennung ist ein Name in Großbuchstaben und wird im Tab „Eingaben“ angelegt. | `TIMEZONE` |
+| Fester Wert | Vorgabe, wenn das Feld leer bleibt. | Kunden sehen feste Werte nicht. Der Container bekommt nur diese Variablen, nie die Umgebungsvariablen des Kunden. | `Europe/Berlin` |
+
+### Grenzen
+
+| Feld | Kurz | Was ist das? | Beispiel |
+|---|---|---|---|
+| Arbeitsspeicher (MB) | Harte Grenze, mindestens 64. | Mehr bekommt der Dienst nie. | `4096` |
+| CPU-Kerne | Harte Grenze, mindestens 0,1. | Rechenzeit des Dienstes. | `2` |
+| Systemplatte (GB) | Mindestens 1. | Platz für das Dateisystem des Containers (ohne Datenträger). | `20` |
+
+Die Installation rechnet **Zelle, andere Image-Dienste, diesen Dienst und alle Datenträger** gegen den Tarif des Kunden. Reicht der Tarif nicht, lehnt die Plattform ab (`limit.exceeded` mit Angabe der Ressource, des Höchstwerts und des Bedarfs), bevor etwas angelegt wird. Im Plan zeigen Balken den Verbrauch für CPU, Arbeitsspeicher und Speicher.
+
+### Netz und Zustand
+
+| Feld | Kurz | Was ist das? | Beispiel |
+|---|---|---|---|
+| Erlaubte Ziele im Internet | Eines pro Zeile als `host:port`, exakt. | Nur diese Ziele erreicht der Dienst von innen. Platzhalter und Portbereiche gibt es nicht; Port 25 und private Ziele sind gesperrt. | `api.papermc.io:443` |
+| Zustandsprüfung | Keine, Port erreichbar oder Webadresse antwortet. | Woran die Plattform erkennt, dass der Dienst läuft. Der Port muss unter „Ports“ vorkommen. | `Port erreichbar`, `8443` |
+| Selbstsigniertes Zertifikat intern | Nur wenn die Bedienoberfläche HTTPS mit eigenem Zertifikat spricht. | Die Verbindung zwischen Server und Dienst prüft das Zertifikat dann nicht. Das gilt nur für diesen internen Weg, nicht für Besucher. Das Panel warnt davor. | Crafty |
+
+## Veröffentlichen und installieren
+
+1. Speichern. Eine Vorlage ohne gültigen Digest wird abgelehnt (`platform.image_unpinned`); ein Import landet immer als Entwurf.
+2. *Veröffentlichen* zeigt einen Plan mit Image, Digest und, bei Community-Images, einem Hinweis. Erst nach Ihrer Bestätigung wird die Vorlage für Kunden sichtbar.
+3. Der Kunde sieht beim Installieren einen Plan: Image, Grenzen, Datenträger, Verbrauch gegen den Tarif, öffentliche Ports und erlaubte Ziele. Erst nach seiner Bestätigung wird etwas angelegt.
+
+## Logs und Terminal
+
+- **Logs:** Das Konsolenprotokoll des Dienstes, begrenzt in Zeilen und Länge, ohne Steuerzeichen und nur als Text. Ein Hinweis erinnert daran, dass die Ausgaben nicht vertrauenswürdig sind.
+- **Terminal:** „Terminal im Container öffnen“ öffnet eine Shell **im Container** des Dienstes, nicht auf dem Server. Das Terminal zeigt, ob es auf die Zelle oder auf den Container zielt. Hat das Image keine Shell, steht dort `terminal.no_shell`: dann helfen die Logs.
+- Jede Sitzung wird protokolliert (`terminal.session.started`, `.ended`, `.killed` mit Ziel, nie mit Ein- oder Ausgaben). Öffnet ein Betreiber eine Sitzung in einem Kundendienst, ist das ein **Zugriff auf Kundeninhalt**: Er braucht die Rolle mit `content.access`, gibt einen Grund an, und der Kunde sieht den Zugriff (`operator.content_access`) im Zugriffsprotokoll.
+
+## Gut zu wissen
+
+- Eine Vorlage ist wie jede Version versioniert. Ändert sich das Image, pflegen Sie eine neue Version mit neuem Digest; nichts aktualisiert sich von selbst.
+- Dateien im Container sind über den Dateimanager nicht erreichbar; das Terminal und die Datenträger sind der Weg.
+- Die Egress-Liste des Crafty-Beispiels ist eine Annahme (Mojang, Paper, Adoptium) und vor dem Veröffentlichen an einem echten Lauf zu bestätigen.
+
+## Wenn etwas nicht klappt
+
+| Meldung | Bedeutung und Lösung |
+|---|---|
+| `image.registry_forbidden` | Die Registry steht nicht (mehr) in der Allowlist. Eintragen oder wieder erlauben. |
+| `platform.image_unpinned` | Der Digest fehlt oder ist ungültig. „Digest auflösen“ nutzen. |
+| `image.operator_only` | Nur Betreiber dürfen Images auflösen oder Image-Vorlagen pflegen. |
+| `image.unsupported_platform`, `image.too_large` | Das Image passt nicht zur Plattform oder ist zu groß. Ein anderes Image oder Tag wählen. |
+| `image.pull_failed`, `image.digest_mismatch` | Laden fehlgeschlagen oder das Image passt nicht zum Digest. Der laufende Dienst bleibt unverändert; Digest neu auflösen und prüfen. |
+| `container.volume_invalid` | Pfad, Name oder Größe eines Datenträgers prüfen (das Feld steht in der Meldung). |
+| `limit.exceeded` | Der Tarif des Kunden reicht für Zelle, Dienste und Datenträger zusammen nicht. |
+| `container.runtime_unsupported_tier` | Gehärtete und dedizierte Umgebungen führen noch keine Container-Dienste aus. |
+| `incus.oci_unsupported` | Der Server kennt die OCI-Erweiterung noch nicht (Incus aktualisieren). |
 
 # Seite: admin/dns-cloudflare (Quelle: docs/handbuch/admin/dns-cloudflare.md; Zielgruppe: admin)
 
@@ -4087,6 +4437,10 @@ Wer darf das ändern: Betreiber mit dem Recht „Kunden ändern“ und der **Inh
 3. Legen Sie die Sicherheitsstufe und die Isolation fest. Siehe Servicepläne und Limits (siehe admin/serviceplaene-und-limits).
 4. Bestätigen Sie. Das Abonnement wird eingerichtet und wechselt auf „aktiv“, sobald die Einrichtung abgeschlossen ist.
 
+### Einrichtung hängt oder ist fehlgeschlagen
+
+Bleibt ein Abonnement auf „wird eingerichtet“ oder steht es auf „Fehler“ (zum Beispiel weil der Hintergrunddienst den Auftrag nach allen Wiederholungen verworfen hat, `job.lost`), zeigt die Abonnementseite den Hinweis „Die Einrichtung ist fehlgeschlagen.“ bzw. „Die Einrichtung hängt.“ mit der Schaltfläche **Einrichtung erneut starten**. Sie stellt den Einrichtungsauftrag mit den ursprünglichen Angaben (auch dem ersten Projekt) neu ein; der Auftrag ist wiederholbar. Solange noch ein Einrichtungsauftrag läuft, geht das nicht (`409 subscription.not_ready`). Ein hängendes Abonnement lässt sich außerdem über „Endgültig löschen“ entfernen (Betreiber) oder normal löschen.
+
 ## Plan wechseln, Limits anpassen
 
 - **Plan wechseln:** Wählen Sie den neuen Serviceplan und bestätigen Sie den Plan. Der Plan zeigt, ob Ihre aktuelle Nutzung in den neuen Plan passt. Passt sie nicht, wird der Wechsel abgelehnt.
@@ -4868,7 +5222,7 @@ Der Grundschutz (Isolation, sichere Standards, Sitzungsverwaltung, begrenzte Zug
 
 Wie die Festung aufgebaut ist, welche Regeln gelten, wie Befunde, Quarantäne und Ausnahmen funktionieren und was Sie als Betreiber tun müssen.
 
-[Stand: in Umsetzung. Der Regelkatalog (31 Regeln), die Ereignisse und die Schnittstellen für Befunde, Ausnahmen, Quarantäne, Beweise und Support-Freigaben sind festgelegt. Die Sicherheitszentrale im Panel ist noch nicht eingeblendet.]
+[Stand: in Umsetzung. Der Regelkatalog (34 Regeln), die Ereignisse und die Schnittstellen für Befunde, Ausnahmen, Quarantäne, Beweise und Support-Freigaben sind festgelegt. Die Sicherheitszentrale im Panel ist noch nicht eingeblendet.]
 
 ## Worum geht es?
 
@@ -4882,13 +5236,25 @@ Sicherheit ist bei OpenNexus keine einzelne Funktion, sondern drei Schichten, di
 | **Abonnement** | Der Kunde: Identität, Sitzungen, Rechte, Kontingente | MFA für Admins, Sitzungslänge, Befristung von Zugängen |
 | **Projekt** | Die Anwendung und ihre Daten | Compose-Regeln, Datenbanken nie öffentlich, Sicherungen und Restore-Tests |
 
-## Die 31 Regeln
+## Die 34 Regeln
 
 Jede Regel gehört genau einer Schicht. Der vollständige Katalog mit Art, Modus und Ausnahmen steht im Vertrag (siehe contracts/security-rules). Die Verteilung:
 
 - Schicht Server: 10 Regeln, zum Beispiel Port 25 gesperrt, Image verifiziert, Audit-Kette intakt.
 - Schicht Abonnement: 6 Regeln, zum Beispiel MFA für Admins, Sitzungslänge, Befristung des Support-Zugriffs.
-- Schicht Projekt: 15 Regeln, zum Beispiel keine privilegierten Container, keine öffentlichen Datenbanken, Sicherungen mit bestandenem Test.
+- Schicht Projekt: 18 Regeln, zum Beispiel keine privilegierten Container, keine öffentlichen Datenbanken, Sicherungen mit bestandenem Test. Dazu gehören drei Regeln `container.*` für Container-Dienste aus Images (siehe unten).
+
+### Regeln für Container-Dienste
+
+Ein Container-Dienst läuft aus einem fertigen Image (Anleitung (siehe admin/container-dienste-aus-images)). Für ihn gelten die Container-Regeln des Projekts unverändert und zusätzlich:
+
+| Regel | Was sie sicherstellt | Ausnahme |
+|---|---|---|
+| `container.no_devices` | Kein Gerät, kein Proxy-Gerät und kein Host-Laufwerk in der Instanz; nur die deklarierten Datenträger. | nie |
+| `container.no_nesting` | Kein Nesting, keine Privilegien, kein Host-Netz in der Instanz. | nie |
+| `container.config_forbidden` | Die Instanz-Konfiguration besteht nur aus erlaubten Schlüsseln, nie aus rohen Kernel- oder Treiberoptionen. | nie |
+
+Feste Verbote ohne eigene Regel: Kunden können kein Image angeben (nur der Betreiber über eine geprüfte Vorlage, sonst `403 image.operator_only`), ein Image ohne festen Digest wird abgelehnt, und Umgebungen mit gehärteter oder dedizierter Isolation führen noch keine Container-Dienste aus.
 
 ## Modi
 
@@ -5153,10 +5519,43 @@ Beim Testlauf (Store verwalten, Reiter „Testlauf“) sehen Sie unter dem Forts
 - **Kopieren und Herunterladen:** „Kopieren“ legt das ganze Protokoll in die Zwischenablage, „Herunterladen“ speichert es als Textdatei (`job-<Nummer>.log`); in der API liefert `GET /jobs/{jobId}/log?format=text` dasselbe. Für den Support genügt diese Datei.
 - **Größe und Aufbewahrung:** Höchstens 60 Einträge und rund 384 KiB je Auftrag; wird es mehr, werden zuerst die Ausgaben älterer Schritte gekürzt. Das Protokoll wird mit dem Auftrag aufbewahrt und gelöscht.
 
+## Fertiges Programm statt Skript (Quelle `binary`)
+
+Skripte dürfen keine Hintergrundprozesse hinterlassen. Für ein dauerhaft laufendes, fertig gebautes Programm (zum Beispiel Lodestone Host, ein Rust-Programm zur Minecraft-Verwaltung) gibt es die Quellenart **`binary`**: Der Eintrag hat dann **kein Skript**, sondern beschreibt das Programm:
+
+```json
+{ "type": "binary", "url": "https://github.com/.../lodestone_core", "sha256": "<64 Hex-Zeichen>", "archive": "none",
+  "entrypoint": "lodestone", "args": [], "port": 16662, "healthPath": "/", "tls": true }
+```
+
+- **Sicherheit:** nur `https`-Adressen, die Prüfsumme ist Pflicht. nexusd lädt die Datei **in der Zelle des Kunden** (nie auf dem Server selbst), prüft die SHA-256-Summe, **bevor** etwas entpackt oder ausführbar gemacht wird, und startet das Programm als eigenen Benutzer ohne Shell und ohne Schreibrechte außerhalb seines Datenverzeichnisses (`NEXUS_DATA_DIR`). Bei falscher Prüfsumme bricht die Installation ab, nichts läuft.
+- **Eingaben** des Eintrags werden zur Umgebung des Programms (unter ihrem eigenen Namen); Passwort-Eingaben bleiben verschlüsselt gespeichert.
+- **Netzfreigabe:** Die Download-Adresse (zum Beispiel `github.com:443`) gehört in die Netzfreigaben des Eintrags; steht die Zelle auf „streng“, muss sie dort stehen.
+- **Dienst:** Die Installation legt einen normalen Dienst an, der wie eine App verwaltet wird (Starten, Stoppen, Neustart, Protokolle, Umgebung). Updates des Programms bedeuten eine neue Version des Eintrags und eine Neuinstallation; das Datenverzeichnis bleibt über Bereitstellungen eines Dienstes erhalten. `exclusiveVolume` (Standard `true`) verhindert, dass beim Update ein zweites Exemplar parallel läuft.
+- **Kunden-Seite:** Dasselbe geht ohne Store-Eintrag als Dienst „Fertiges Programm“ (App mit Laufzeit `binary`).
+- **Grenzen:** Ein Testlauf im Store-Editor gibt es für diese Quellenart nicht (er führt Skripte aus). Die Bereitstellung ist bisher nur gegen Mock-Tests geprüft, **auf echtem Host ungetestet**.
+
+### Programm mit Website: Lodestone und sein Dashboard (Quelle `binary` mit Stack)
+
+Eine Vorlage mit Quelle `binary` darf zusätzlich einen **Stack nur mit Website** haben. Der Vorlagendienst selbst läuft dann als Programm, die Website liefert eine dazugehörige Oberfläche, die gebaut werden muss. Beispiel ist [Lodestone](../../superpowers/specs/store-scripts/lodestone/store-item.json): der Core (fertiges Programm, Port 16662) plus das Dashboard (statischer Next.js-Export, kein Release-Anhang des Projekts).
+
+- **Eine Installation, ein Plan:** Website anlegen (mit eigener Adresse), Skript `install` in der Zelle der Website mit anschließender `healthcheck`, dann das Programm mit seinen öffentlichen Ports. Der Plan nennt jeden Schritt (`plan.stack_website_create`, `plan.stack_address`, `plan.stack_script`, `plan.stack_binary`); bestätigt wird einmal.
+- **Regeln beim Anlegen des Eintrags:** `stack.requires` bleibt leer (das Programm bekommt keine Datenbank-Verbindung), und mit einer Stack-Website ist `scripts.install` Pflicht. Skripte ohne Stack-Website sind bei `binary` nicht erlaubt (sie würden nie laufen).
+- **Reihenfolge und Fehler:** Das Skript läuft **vor** dem Start des Programms, nur bei der ersten Bereitstellung, nie bei einem Neustart oder erneuten Deployment des Programms. Scheitert es, werden die Website und der Vorlagendienst samt Adresse wieder entfernt, das Programm wird nie gestartet, eine Gebühr wird freigegeben (wie bei jedem Stack).
+- **Adressen:** Die Adresse des Vorlagendienstes bleibt der Core (Port der Quelle). Die Website hat ihre eigene automatische Adresse und ist das Dashboard. Im Dashboard wird der Core mit der Adresse des Dienstes, Port 443 und Protokoll https hinzugefügt.
+- **Update:** Das Programm wird über eine neue Version des Eintrags und Neuinstallation aktualisiert. Das Skript `update.sh` liegt für das Dashboard bereit, der Store-Update-Ablauf (`service.store_update`) führt es für diese Quellenart **bisher nicht** aus.
+
+**Das Dashboard bauen (Lodestone):** `install.sh` klont den öffentlichen Quelltext flach über https beim Tag `v0.5.1`, **prüft, dass `git rev-parse HEAD` genau dem festgelegten Commit entspricht** (sonst Abbruch ohne Bau und ohne Veröffentlichung), führt `npm ci --legacy-peer-deps` aus (die Skripte der Pakete laufen mit, denn `postinstall` ist `patch-package`; die Patches des Projekts gehören zum Build) und `npm run build` (`next build && next export`) mit `NODE_OPTIONS=--max-old-space-size=2560`. Das Ergebnis `out/` wird zusammen mit der Gesundheitsdatei atomar (ein `mv`) zur Dokumentenwurzel der Website. Bauverzeichnis, npm-Zwischenspeicher und Bauprotokoll werden immer entfernt, auch bei Fehlern. Die Ausgabe der Werkzeuge landet in einer Datei, im Auftragsprotokoll stehen nur die letzten 25 Zeilen eines Fehlers. Zwei bewusste Änderungen am Quelltext des Projekts: die Zeile, die im Produktionsbau Google Analytics startet, wird entfernt (kein Aufruf beim Besuch des Dashboards); und `index.php` liefert `index.html` für Pfade ohne eigene Datei (Single-Page-App auf einer PHP-Website, damit ein direkter Aufruf einer Unterseite nicht ins Leere läuft).
+
+- **Node.js:** Der Stack bietet Node.js 22 und 24 (nexusd). Gewählt ist **22**, die Version, die der Upstream-Dockerfile (Node 21) am nächsten hat und die Next 13.2 baut (auf einem echten Host noch nicht bestätigt).
+- **Arbeitsspeicher:** Der Build braucht grob 2 bis 3 GB. Website und Programm teilen die Zelle der Umgebung (Mindestgröße des Eintrags 4096 MB, `resources.memoryMB`); bei der Erstinstallation läuft das Programm noch nicht, der Build hat die Zelle für sich. Eine spätere Wiederholung des Builds bei laufenden Minecraft-Servern kann knapp werden.
+- **Netzfreigaben:** zusätzlich zu den Download-Zielen des Programms `github.com:443` (Klon), `codeload.github.com:443` (Rückfall) und `registry.npmjs.org:443` (Pakete und die SWC-Binärdatei von Next). Schriftarten kommen aus dem Paket (`@next/font/local`), die Telemetrie von Next ist abgeschaltet (`NEXT_TELEMETRY_DISABLED=1`).
+- **Stand:** simuliert getestet (PHPUnit `BinaryStackTest`); der Bau selbst (`npm ci`, `next build` mit Node 22, Speicherbedarf, Laufzeit) und der SPA-Rückfall über `index.php` sind **auf echtem Host ungetestet**.
+
 ## Grenzen
 
 - Das **Update-Skript** läuft beim Aktualisieren eines Services (siehe unten), das **Deinstallationsskript** beim Löschen eines Services; ein fehlschlagendes Deinstallationsskript hält das Löschen nie auf.
-- Eine Datenbank je Stack. Der Vorlagendienst selbst zählt als Dienst auf dem Limit.
+- Eine Datenbank je Stack (bei Quelle `binary` keine). Der Vorlagendienst selbst zählt als Dienst auf dem Limit.
 - Löscht der Kunde den Vorlagendienst später, bleiben Website und Datenbank als eigene Dienste bestehen.
 - PHP-Erweiterungen außerhalb der Grundausstattung (zum Beispiel `imagick`) werden beim Bereitstellen der Website als Debian-Pakete installiert; die Zelle braucht dafür Zugriff auf die Paketquellen.
 
@@ -6569,7 +6968,10 @@ Zum Schließen klicken Sie in der Liste auf **Schließen**. Wird der Dienst gel�
 
 - Ihr Dienst muss auf **allen Adressen (`0.0.0.0`)** lauschen, nicht nur auf `127.0.0.1`. Sonst kommt keine Verbindung an.
 - Steht in der Liste nur eine Nummer ohne Servernamen, hat der Betreiber noch keinen öffentlichen Namen für den Server eingetragen. Fragen Sie ihn nach der Adresse.
-- Ports unter 1024 und Ports der Plattform sind immer gesperrt. Möchten Sie eine bestimmte Nummer außerhalb des Bereichs (zum Beispiel einen festen Standardport), muss der Betreiber den Port für Sie vergeben.
+- Als **Port im Dienst** sind die Ports der Plattform gesperrt (`port.target_forbidden`): 22, 80, 443, 3306, 5432, 6379, TCP 19000 bis 19999, TCP 40000 bis 59999 und der Web-Port Ihres Dienstes (er wird über Ihre Domain mit HTTPS und Schutzfilter ausgeliefert). Ein Spielserver braucht deshalb einen eigenen Port neben seiner Weboberfläche (UDP 19132 für Minecraft Bedrock ist erlaubt).
+- Ports unter 1024 und Ports der Plattform sind als öffentliche Nummer immer gesperrt.
+- Pro Absender-Adresse und Port sind höchstens 64 gleichzeitige Verbindungen und 30 neue Verbindungen je Sekunde möglich; mehr wird verworfen. Viele Spieler hinter einer gemeinsamen Adresse (zum Beispiel ein Schulnetz) teilen sich dieses Limit.
+- **Die Adresse des Servers wird öffentlich bekannt.** Spieler verbinden sich direkt mit dem Server, nicht über Ihre Domain-Absicherung (Cloudflare, Schutzfilter der Website). Der Schutz einer Website gilt für einen freigegebenen Port nicht. Sichern Sie Ihren Spielserver selbst (Zugriffsliste, Passwörter, Updates). Möchten Sie eine bestimmte Nummer außerhalb des Bereichs (zum Beispiel einen festen Standardport), muss der Betreiber den Port für Sie vergeben.
 - Wird der Server ausgesetzt oder die Umgebung gelöscht, sind die Ports geschlossen; sie öffnen sich wieder, wenn der Dienst wieder läuft.
 
 ## Grenzen
@@ -7800,8 +8202,9 @@ ADR-0014/0015. Kategorien wie angegeben; `metadata` enthält nur Kennungen, Name
 - `service.port_opened|port_closed` (Service, Umgebung, Protokoll, `publicPort`, `targetPort`; Kategorie `network`; öffentliche TCP/UDP-Ports eines Dienstes)
 - `runtime.version_changed` (Service, von/nach), `runtime.settings_changed` (Feldnamen, Vorher/Nachher der Zahlen/Schalter; Befehle nur Länge und erstes Programm), `sftp`/`ssh`: `ssh.user.created|updated|deleted|enabled|disabled`, `ssh.key_added|removed` (Fingerabdruck, Typ; nie der Schlüsseltext), `ssh.shell_enabled|disabled`, `ssh.gateway.changed` (Kategorie `access_control`);
 - `files.saved` (Pfad, Größe, `snapshot_id`, `ephemeral`; **nie der Inhalt**), `files.uploaded|deleted|moved|copied|extracted|compressed|chmod|downloaded` (Pfade und Zahlen; Kategorie `data_export` bei `downloaded`), `files.listed` wird nicht einzeln protokolliert; Betreiber auf Kundendateien: zusätzlich `support_access.used`;
-- `terminal.session.started|ended|killed` (Umgebung, Service, Grund, Dauer, `recording: bool`; **nie Ein- oder Ausgaben**; Kategorie `access_control`), `terminal.recording.changed` (Einstellung);
-- `store.item.created|updated|published|disabled|enabled|deleted` (Eintrag, Version, bei `updated` die Namen der geänderten Felder, `version_created`; **nie Skripttext oder Eingabewerte**), `store.script.run|run_failed` (Eintrag, Version, Phase, Umgebung, Prüfsumme des Skripts, Exit-Code, Dauer; **nie Ausgabe oder Umgebung**; Kategorie `extension`; auch für `update` und `uninstall` eines Dienstes aus einer Vorlage, dann mit `service`), `store.service.updated|update_failed` (Eintrag, Dienst, von, nach, `backupId`, bei `updated` die Prüfsumme der Version, bei `update_failed` der Fehlercode; **nie getippte Werte oder Ausgabe**), `store.item.test_run` (Umgebung, Ergebnis); `store.item.charged|charge_released|charge_release_failed` (Eintrag, Betrag, Währung, Intervall, bzw. Grund; Kunde und Abonnement als Bezug; Kategorie `billing`);
+- `image.pulled` (Name, Digest, Größe; Kategorie `deployment`), `service.image_updated` (Dienst, alter und neuer Digest; `deployment`), `image.resolved` (Name, Digest, Betreiber; `configuration`; ADR-0028; **nie Env oder Labels des Images**);
+- `terminal.session.started|ended|killed` (Umgebung, Service, `target: cell|service`, Grund, Dauer, `recording: bool`, bei `target: service` zusätzlich Instanz und Image-Digest, bei Betreibern effektive uid; **nie Ein- oder Ausgaben**; Kategorie `access_control`), `terminal.recording.changed` (Einstellung);
+- `store.item.created|updated|published|disabled|enabled|deleted|exported|imported` (bei `imported` zusätzlich `mode`, Ursprungs-Kennung und -Version; Eintrag, Version, bei `updated` die Namen der geänderten Felder, `version_created`; **nie Skripttext oder Eingabewerte**), `store.script.run|run_failed` (Eintrag, Version, Phase, Umgebung, Prüfsumme des Skripts, Exit-Code, Dauer; **nie Ausgabe oder Umgebung**; Kategorie `extension`; auch für `update` und `uninstall` eines Dienstes aus einer Vorlage, dann mit `service`), `store.service.updated|update_failed` (Eintrag, Dienst, von, nach, `backupId`, bei `updated` die Prüfsumme der Version, bei `update_failed` der Fehlercode; **nie getippte Werte oder Ausgabe**), `store.item.test_run` (Umgebung, Ergebnis); `store.item.charged|charge_released|charge_release_failed` (Eintrag, Betrag, Währung, Intervall, bzw. Grund; Kunde und Abonnement als Bezug; Kategorie `billing`);
 - `package.installed|removed|disabled|enabled|scan_overridden|scripts_allowed` (Quelle, Name, Version, Prüfsumme (gekürzt), Befunde-IDs, Begründung bei Skripten als Text des Benutzers), `store.source.created|updated|deleted|synced` (Typ, URL ohne Zugangsdaten, `trust`; Kategorie `extension`);
 - `server_domain.connect_requested|updated|disconnected` (Hostname, Node, Anbietertyp, `isDefault`, `customerSelectable`, Zahl der entfernten Adressen; Kategorie `network`; **nie ein Anbieter-Token**), `domain.temporary_issued|temporary_extended` (Hostname, Service, `expiresAt`; Kategorie `network`; ADR-0019);
 - `ingress.configured|tested|tunnel_token_set|enabled|disabled` (Modus; **nie Token**; Kategorie `network`), `platform_cell.ensured|updated` (Rolle, Version, Image-Digest; Kategorie `system`).
@@ -8034,6 +8437,53 @@ Abschnitt `capacity` (`settings.read|manage`, Erneute Bestätigung bei Änderung
 ## i18n
 
 `capacity.resource.<ressource>` (je `.simple`: „Rechenleistung“, „Arbeitsspeicher“, „Speicherplatz“, „Build-Leistung“, „Build-Speicher“), `capacity.segment.<system_reserved|others|selection|free|used>` (je `.simple`: „Reserviert für das System“, „Andere Projekte“, „Diese Auswahl“, „Frei“, „Aktuell genutzt“), `capacity.status.<ok|warning|critical>`, `capacity.warning.<code>` (je `.simple`), `capacity.unit.<cores|MB|GB|percent>`, `plan.capacity_warning` (`resource`, `pctAfter`, `status`), Einstellungsfelder `settings.capacity.<feldpfad>.label|hint|help|example`.
+
+# Seite: contracts/entwurf-container-workloads (Quelle: contracts/entwurf-container-workloads.md; Zielgruppe: referenz)
+
+## Container-Workloads: Verweis auf die verbindlichen Verträge (ADR-0028)
+
+> **Nicht mehr Entwurf.** Die Vertragsänderungen sind seit 2026-12-05 verbindlich übernommen (Phase 1–3 freigegeben, Mock-getestet, auf echtem Host ungetestet). Diese Datei ist nur noch Verweis und enthält das Crafty-Beispiel. Quelle der Wahrheit:
+>
+> - nexusd-ops.md (siehe contracts/nexusd-ops), Abschnitt „Container-Dienste (`runtime: image`, ADR-0028)“: `workload.deploy`-Felder, `image.resolve`, `workload.logs`, `terminal.open` mit Dienst-Ziel, `port.set`/`route.set`, Lebenszyklus, Fehlercodes, Ereignisse
+> - [openapi.yaml](openapi.yaml): `AppSpec.runtime: image` mit `ImageSettings`, `POST /images/resolve` (`ImageResolveRequest`, `ImageInfo`), `StoreItemSourceImage`, `GET /services/{serviceId}/logs`, `TerminalSession.target`, `GET|PUT /system/store/sources/registries` (`StoreRegistryList`)
+> - security-rules.md (siehe contracts/security-rules): `container.no_devices`, `container.no_nesting`, `container.config_forbidden`
+> - i18n.md (siehe contracts/i18n), events.md (siehe contracts/events), audit-events.md (siehe contracts/audit-events)
+> - Entscheidung und offene Punkte: ADR-0028 (siehe adr/adr-0028-container-workloads)
+>
+> **Phase 1:** `runtime: image` nur für vom Betreiber kuratierte Store-Vorlagen; ein freies Image-Feld für Mandanten wird mit `image.operator_only` (403) abgelehnt. Nur öffentliche Images, keine Registry-Zugangsdaten.
+
+## Beispiel: Crafty Controller als Vorlage (Betreiber kuratiert)
+
+```json
+{
+  "kind": "template",
+  "name": "Crafty Controller",
+  "source": {
+    "type": "image",
+    "image": { "name": "registry.gitlab.com/crafty-controller/crafty-4", "tag": "latest", "digest": "sha256:<bei der Pflege aufgelöst, nie geraten>" },
+    "tlsInsecureInternal": true,
+    "ports": [
+      { "name": "panel", "proto": "tcp", "containerPort": 8443, "public": false, "upstream": "https" },
+      { "name": "game",  "proto": "tcp", "containerPort": 25565, "public": true, "publicPort": 25565 }
+    ],
+    "volumes": [
+      { "name": "servers", "path": "/crafty/servers", "sizeGB": 10 },
+      { "name": "backups", "path": "/crafty/backups", "sizeGB": 5 },
+      { "name": "logs",    "path": "/crafty/logs", "sizeGB": 1 },
+      { "name": "config",  "path": "/crafty/app/config", "sizeGB": 1 },
+      { "name": "import",  "path": "/crafty/import", "sizeGB": 3 }
+    ],
+    "env": { "TZ": { "input": "timezone", "default": "Europe/Berlin" } },
+    "resources": { "memoryMB": 4096, "diskGB": 20, "cpu": 2 },
+    "network": { "egress": ["piston-meta.mojang.com:443", "launchermeta.mojang.com:443", "api.papermc.io:443", "api.adoptium.net:443"] },
+    "healthCheck": { "tcp": 8443 }
+  },
+  "inputs": [ { "id": "timezone", "type": "string" }, { "id": "extraGamePorts", "type": "string", "optional": true } ],
+  "trust": "community"
+}
+```
+
+Hinweise: Die Egress-Liste ist eine Annahme (Mojang/Paper/Adoptium) und vor Veröffentlichung am echten Lauf zu bestätigen; es stehen exakte Hosts, weil Platzhalter den Apex nur einmal auflösen. Der Panel-Zugang ist standardmäßig eine **eingeschränkte Route** über den Edge (nicht öffentlich ohne Betreiberfreigabe), `tlsInsecureInternal` ist Dienst-Eigenschaft und wirkt nur auf diese Route. Die Reduktion (Capabilities, Syscall-Deny, `user.max_user_namespaces`) legt Phase 0 fest; Crafty läuft als root im Userns, daher kein `runAsNonRoot`. Spiel-Port über `port.set`. Weitere Spielserver-Ports nur ausdrücklich durch den Betreiber.
 
 # Seite: contracts/error-states (Quelle: contracts/error-states.md; Zielgruppe: referenz)
 
@@ -8422,6 +8872,8 @@ ADR-0014/0015. Zielgruppe `–` = nur Ereignis. Parameter: Anzeigewerte (`hostna
 | `ingress.tunnel_recovered` | `node` | `info` | operator | Tunnel wieder verbunden |
 | `platform_cell.updated` | `role`, `node`, `version` | `info` | operator | `platform.cell.ensure` mit neuer Version |
 | `files.saved` | `path`, `service`, `snapshotId` | `info` | – | `PUT …/files/content` (nur Ereignis für Automatisierungen; kein Inhalt) |
+| `image.pulled` | `service`, `digest` | `info` | operator | Pull eines Dienst-Images abgeschlossen (nexusd `image.pulled`; nie Env) |
+| `service.image_updated` | `service`, `from`, `to` (Digests) | `info` | customer | neuer Digest ausgerollt (`workload.deploy`, Revision; bei `rolled_back` stattdessen `service.deploy_rolled_back`) |
 | `terminal.session_started` | `environment`, `user`, `recording` | `info` | – | `POST …/terminal-sessions` (bei Betreibern in Freigabe: zusätzlich Hinweis an den Kunden `support_access.used`) |
 | `terminal.session_ended` | `environment`, `user`, `reason`, `minutes` | `info` | – | Sitzungsende |
 | `ssh.key_added` | `environment`, `username`, `fingerprint` | `info` | customer | SSH-Benutzer/Schlüssel hinzugefügt |
@@ -8562,6 +9014,7 @@ Das Panel ist ein Produkt mit Rollen-Modi (ADR-0007 (siehe adr/adr-0007-panel-st
 | `runtime.kind.<art>`, `runtime.engine.<engine>`, `runtime.eol.<status>`, `runtime.node.package_manager.<npm\|pnpm\|yarn>`, `runtime.command.hint` | Laufzeiten | UI |
 | `files.ephemeral_warning` („Diese Änderungen gehen beim nächsten Deployment verloren, weil die Dateien aus Git/Compose stammen. Ändern Sie sie im Repository.“; `.simple` ohne Fachwörter), `files.type.<file\|dir\|symlink>`, `files.op.<mkdir\|move\|copy\|chmod\|delete\|extract\|compress>`, `files.restore_before_save` („Zurück zum Stand vor dem Speichern“), `files.conflict.hint`, `files.binary_notice` | Dateimanager und Editor | UI |
 | `terminal.title`, `terminal.disclaimer` („Sie arbeiten in der Zelle dieser Umgebung, nicht auf dem Server.“), `terminal.recording_banner` („Diese Sitzung wird aufgezeichnet.“), `terminal.idle_warning` (`{seconds}`), `terminal.closed.<idle\|max_time\|closed_by_user\|closed_by_admin\|node_offline\|policy>` | Web-Terminal | UI |
+| `terminal.target.<cell\|service>` (+ `.simple`), `terminal.no_shell.hint`; `service.image.*` (`title`, `digest`, `logs`, `logs.untrusted` („Ausgaben der Anwendung sind nicht vertrauenswürdig.“), `terminal`, `volumes`, `ports.public`, `route.tls_insecure_internal` („Das Panel nutzt intern ein selbstsigniertes Zertifikat.“), `trust.<official\|verified\|community>`); `store.source.image.*` (Vorlagenfelder `image`, `ports`, `volumes`, `egress`, `tlsInsecureInternal` je `.label` / `.hint` / `.help` / `.example`); `settings.store.registries.*` (`label`, `hint`, `help`, `example`, `allowlist_not_trust`) | Container-Dienste (ADR-0028): Dienst-Karte, Terminal, Protokoll, Store-Vorlage, Registry-Einstellung | UI |
 | `ssh.access.title`, `ssh.sftp_only`, `ssh.shell_enabled`, `ssh.key_type.<ed25519\|ecdsa\|rsa>`, `ssh.ftp.off`, `ssh.ftp.ftps_legacy`, `ssh.connect_example` (`{port}`, `{user}`, `{env}`, `{host}`) | SSH/SFTP | UI |
 | `package.source.<npm\|apt>`, `package.status.<status>`, `package.finding.severity.<stufe>`, `package.scripts.notice` („Installationsskripte sind aus. Erlauben nur mit Begründung.“), `package.block_reason.<grund>`, `package.trust.<stufe>` | Pakete | UI |
 | `store.source.type.<art>`, `store.source.status.<status>`, `store.item.source.<compose\|npm\|apt\|sysext\|template>` | Bibliothek und Quellen | UI |
@@ -8573,7 +9026,7 @@ Das Panel ist ein Produkt mit Rollen-Modi (ADR-0007 (siehe adr/adr-0007-panel-st
 
 ## Fehlercodes (Problem `code`)
 
-Allgemein (unverändert): `auth.invalid_credentials` (401), `auth.unauthorized` (401), `auth.forbidden` (403, `params.capability`), `auth.too_many_attempts` (429, `params.retryAfter`), `validation.failed` (422, `params.field`), `request.invalid`, `request.invalid_json` (400), `internal.error` (500), `route.not_found` (404), `route.method_not_allowed` (405), `job.not_found`, `notification.not_found`, `helprequest.not_found`, `webhook.not_found`, `webhook.url_forbidden` (422), `webhook.limit_reached` (409), `update.none_available` (404), `update.version_changed` (409), `cell.not_found`, `deployment.not_found`, `deployment.in_progress` (409), `deployment.no_snapshot` (409; Rollback-Punkt fehlt), `deployment.is_current` (409), `domain.not_found`, `domain.exists` (409), `domain.reserved` (422), `domain.already_verified` (409), `domain.not_temporary` (409; Adresse ist keine temporäre), Server-Domains (ADR-0019): `serverdomain.not_found` (404), `serverdomain.exists` (409; schon verbunden oder überschneidet sich), `serverdomain.not_ready` (409), `serverdomain.not_available` (422; nicht auf dem Node des Services oder nicht für Kunden freigegeben), `serverdomain.default_required` (409), `serverdomain.disconnecting` (409), Job-Fehler `serverdomain.verification_failed`, `serverdomain.dns_failed`, `serverdomain.certificate_failed`, `serverdomain.record_missing` (`params.hostname`); Plan-Schlüssel `plan.serverdomain_verify_txt|verify_provider|record|record_manual|certificate|ready|disconnect_addresses|disconnect_certificate|disconnect_record`; Limit `limit.exceeded` mit `params.limit: maxTemporaryAddresses`; `op.invalid`, `nexusd.unavailable` (503), `nexusd.op_timeout` (Vorgang länger als 140 s von nexusd abgebrochen; Job-Fehler), `store.script_lost` (Job-Fehler; Skriptlauf ohne Ergebnis verschwunden, `params.phase`), `nexusd.key_missing`, `nexusd.error`, Wartungsfenster `window.weekday`, `window.start`, `window.timezone` (422).
+Allgemein (unverändert): `auth.invalid_credentials` (401), `auth.unauthorized` (401), `auth.forbidden` (403, `params.capability`), `auth.too_many_attempts` (429, `params.retryAfter`), `validation.failed` (422, `params.field`), `request.invalid`, `request.invalid_json` (400), `internal.error` (500), `route.not_found` (404), `route.method_not_allowed` (405), `job.not_found`, `notification.not_found`, `helprequest.not_found`, `webhook.not_found`, `webhook.url_forbidden` (422), `webhook.limit_reached` (409), `update.none_available` (404), `update.version_changed` (409), `cell.not_found`, `deployment.not_found`, `deployment.in_progress` (409), `deployment.no_snapshot` (409; Rollback-Punkt fehlt), `deployment.is_current` (409), `domain.not_found`, `domain.exists` (409), `domain.reserved` (422), `domain.already_verified` (409), `domain.not_temporary` (409; Adresse ist keine temporäre), Server-Domains (ADR-0019): `serverdomain.not_found` (404), `serverdomain.exists` (409; schon verbunden oder überschneidet sich), `serverdomain.not_ready` (409), `serverdomain.not_available` (422; nicht auf dem Node des Services oder nicht für Kunden freigegeben), `serverdomain.default_required` (409), `serverdomain.disconnecting` (409), Job-Fehler `serverdomain.verification_failed`, `serverdomain.dns_failed`, `serverdomain.certificate_failed`, `serverdomain.record_missing` (`params.hostname`); Plan-Schlüssel `plan.serverdomain_verify_txt|verify_provider|record|record_manual|certificate|ready|disconnect_addresses|disconnect_certificate|disconnect_record`; Limit `limit.exceeded` mit `params.limit: maxTemporaryAddresses`; `op.invalid`, `nexusd.unavailable` (503), `nexusd.op_timeout` (Vorgang länger als 140 s von nexusd abgebrochen; Job-Fehler), `store.script_lost` (Job-Fehler; Skriptlauf ohne Ergebnis verschwunden, `params.phase`), `job.lost` (Job-Fehler; der Hintergrunddienst hat die Nachricht nach allen Wiederholungen verworfen, `params.reason`), `nexusd.key_missing`, `nexusd.error`, Wartungsfenster `window.weekday`, `window.start`, `window.timezone` (422).
 
 Neu oder umbenannt (ersetzt `project.*`, `site.*`, `snapshot.*`):
 
@@ -8610,11 +9063,12 @@ Neu oder umbenannt (ersetzt `project.*`, `site.*`, `snapshot.*`):
 | Mail | `mailserver.not_found`, `maildomain.not_found`, `mailbox.not_found`, `mailalias.not_found`, `mailapppassword.not_found` (404), `mailserver.in_use` (409), `mailserver.relay_not_set` (409), `mailserver.relay_test_failed` (502, `params.reason`: `connect`, `auth`, `tls`), `mail.domain_exists` (409), `mail.server_unavailable` (422), `mail.failover_unsupported` (409), `mail.quota_below_usage` (409), `mail.alias_conflict` (409), `mail.alias_loop` (422), `mail.password_policy` (422, `params.reason`), `mail.app_password_limit` (409), `mail.check_rate_limited` (429) |
 | Laufzeiten | `runtime.version_eol` (422), `runtime.version_unavailable` (422), `runtime.extension_forbidden` (422, `params.extension`), `runtime.command_invalid` (422, `params.field`), `runtime.lockfile_missing` (422), `runtime.setting_invalid` (422, `params.field`) |
 | Dateien | `files.path_invalid` (422), `files.path_denied` (403), `files.not_found` (404), `files.conflict` (409, `params.currentMtime`), `files.exists` (409), `files.too_large` (413, `params.maxKB`), `files.not_text` (415), `files.archive_unsafe` (422), `files.mode_invalid` (422), `files.stream_unavailable` (409; kein Stream-Relay, Rückfall auf den Text-Upload), `relay.unavailable` (502) |
-| Terminal | `terminal.disabled` (403), `terminal.limit` (409), `terminal.not_found` (404), `terminal.zone_not_running` (409) |
+| Terminal | `terminal.disabled` (403), `terminal.limit` (409), `terminal.not_found` (404), `terminal.zone_not_running` (409), `terminal.no_shell` (409; das Image enthält weder `/bin/bash` noch `/bin/sh`) |
+| Container-Dienste (ADR-0028) | `image.operator_only` (403; Phase 1: freies Image-Feld nur für Betreiber, Vorlagen ausgenommen), `image.registry_forbidden` (422, `params.host`), `image.unsupported_platform` (422, `params.arch`), `image.too_large` (422, `params.reason`: `compressed`, `layers`, `unpacked`), `image.pull_failed` (409; Auftragsfehler), `image.digest_mismatch` (409; Auftragsfehler), `platform.image_unpinned` (422), `incus.oci_unsupported` (409; Betreiber, Host ohne OCI-Erweiterung), `container.volume_invalid` (422, `params.field`), `container.runtime_unsupported_tier` (409), `container.config_forbidden` / `container.no_devices` / `container.no_nesting` (nur als Regel-ID in `policy.violation`, `params.rules`) |
 | Datenbank-Verwaltung im Browser | `dbadmin.disabled` (403), `dbadmin.tool_unsupported` (422, `params.tool`), `database.not_ready` (409) |
 | SSH | `sshuser.not_found` (404), `ssh.username_exists` (409), `ssh.key_invalid` (422, `params.reason`: `type_not_allowed`, `too_short`, `format`, `options_not_allowed`), `ssh.disabled` (409) |
 | Bibliothek und Pakete | `package.not_found` (404), `package.source_not_allowed` (422), `package.vulnerable` (422, `params.ids`), `package.license_forbidden` (422, `params.license`), `package.integrity_mismatch` (409), `package.plan_changed` (409), `package.not_deactivated` (409), `package.scripts_reason_required` (422), `package.too_many_dependencies` (422), `storesource.not_found` (404), `storesource.in_use` (409), `storesource.url_forbidden` (422), `storesource.unreachable` (502) |
-| Store-Verwaltung (ADR-0018) | `storeitem.id_exists` (409), `storeitem.not_editable` (409), `storeitem.invalid_state` (409), `storeitem.in_use` (409, `params.installations`), `storeitem.version_immutable` (409), `storeitem.script_invalid` (422, `params.phase`, `params.rule`), `storeitem.disabled` (409), `store.payment_required` (409, `params.reason`: `billing_disabled`, `no_payment_method`, `subscription_not_billed`), Plan-Schritt `plan.store_charge_once|monthly|yearly` (`name`, `price`), `extension.input_missing` (422, `params.key`), `extension.environment_required` (422), `store.script_failed` (409, Job; `params.phase`, `params.exitCode`), `store.test_run_failed` (Job; `params.code`, `params.step`, `params.op`, `params.message`, `params.output`), `store.script_hash_mismatch` (nexusd, 400), Stack (Nachtrag): `stack.database_incompatible` (422, `params.engine`, `params.minVersion`), Plan-Schritte `plan.stack_database_create|reuse`, `plan.stack_website_create`, `plan.stack_address`, `plan.stack_script`, `plan.stack_rollback`, Auftrag `stack.install` (Kindaufträge `service.create`), Updates (Nachtrag 2026-11-28): `store.not_updatable` (409), `store.up_to_date` (409), `store.update_requires_reinstall` (409, `params.reason`: `stack_changed`, `no_update_script`), `store.update_failed` (Job; `params.phase`, `params.exitCode`, `params.backupId`), `store.already_reinstalled` (409, `params.name`), Plan-Schritte `plan.store_update_versions|notes|snapshot|script|healthcheck|inputs|rollback|blocked_stack|blocked_script|reinstall`, `plan.store_reinstall_keep_old|script|then_delete`, Auftrag `service.store_update`, UI `storeupdate.*`, Befunde `store.finding.*` (`pipe_to_shell`, `too_large`, `not_utf8`, `egress_invalid`, `egress_port25`, `egress_private`, `rm_root`, `no_scripts`, `shellcheck`) |
+| Store-Verwaltung (ADR-0018) | `storeitem.id_exists` (409), `storeitem.not_editable` (409), `storeitem.invalid_state` (409), `storeitem.in_use` (409, `params.installations`), `storeitem.version_immutable` (409), `storeitem.bundle_too_large` (413), `storeitem.script_invalid` (422, `params.phase`, `params.rule`), `storeitem.disabled` (409), `store.payment_required` (409, `params.reason`: `billing_disabled`, `no_payment_method`, `subscription_not_billed`), Plan-Schritt `plan.store_charge_once|monthly|yearly` (`name`, `price`), `extension.input_missing` (422, `params.key`), `extension.environment_required` (422), `store.script_failed` (409, Job; `params.phase`, `params.exitCode`), `store.test_run_failed` (Job; `params.code`, `params.step`, `params.op`, `params.message`, `params.output`), `store.script_hash_mismatch` (nexusd, 400), Stack (Nachtrag): `stack.database_incompatible` (422, `params.engine`, `params.minVersion`), Plan-Schritte `plan.stack_database_create|reuse`, `plan.stack_website_create`, `plan.stack_address`, `plan.stack_script`, `plan.stack_binary` (Quelle `binary` mit Stack-Website), `plan.stack_rollback`, Auftrag `stack.install` (Kindaufträge `service.create`), Updates (Nachtrag 2026-11-28): `store.not_updatable` (409), `store.up_to_date` (409), `store.update_requires_reinstall` (409, `params.reason`: `stack_changed`, `no_update_script`), `store.update_failed` (Job; `params.phase`, `params.exitCode`, `params.backupId`), `store.already_reinstalled` (409, `params.name`), Plan-Schritte `plan.store_update_versions|notes|snapshot|script|healthcheck|inputs|rollback|blocked_stack|blocked_script|reinstall`, `plan.store_reinstall_keep_old|script|then_delete`, Auftrag `service.store_update`, UI `storeupdate.*`, Befunde `store.finding.*` (`pipe_to_shell`, `too_large`, `not_utf8`, `egress_invalid`, `egress_port25`, `egress_private`, `rm_root`, `no_scripts`, `shellcheck`) |
 | Ingress | `ingress.switch_needs_confirm` (409), `ingress.token_invalid` (422), `ingress.api_unreachable` (502), `ingress.mode_invalid` (422) |
 | Updates | `update.postpone_too_long` (422) |
 | Einstellungen | `settings.section_not_found` (404), `settings.version_conflict` (409), `settings.invalid` (422, `params.field`, `params.reason`: u. a. `contrast`, `operator_without_mfa`, `below_floor`, `plan_not_purchasable`), `settings.signup_requires_billing` (409), `settings.mail_test_failed` (502, `params.reason`: `connect`, `auth`, `tls`, `rejected`) |
@@ -9345,7 +9799,7 @@ Jede Antwort (auch Fehler, außer `401`/`op.invalid` vor der Prüfung) trägt ei
 
 `action` ist `nexusd.<op>`, `result` ist `success`, `failure` oder `denied` (Signatur-, Akteur-, Zweit-Signatur- oder Ratenfehler), `metadata` enthält nur Kennungen und Zahlen, nie `env`, Passwörter oder Tokens.
 
-Fehlercodes dieser Operationen: `service.not_found` (404), `workload.busy` (409), `database.exists` (409), `database.not_found` (404), `export.not_found` (404), `node.not_joined` (409), `actor.invalid` (401), `approval.required` (403), `approval.invalid` (403), `approval.unknown_credential` (403), `destructive.rate_limited` (429), `egress.port25_forbidden` (400), `egress.invalid` (400), `policy.violation` (400, `params.rules`), `cell.quarantined` (409), `cell.not_quarantined` (409), `cell.pending_deletion` (409), `cell.not_pending_deletion` (409), `cell.grace_period_active` (409), `build.timeout` (200 mit `outcome`), `build.queue_full` (409), `events.after_invalid` (400), `auth.node_mismatch` (401).
+Fehlercodes dieser Operationen: `service.not_found` (404), `workload.busy` (409), `database.exists` (409), `database.not_found` (404), `export.not_found` (404), `node.not_joined` (409), `actor.invalid` (401), `approval.required` (403), `approval.invalid` (403), `approval.unknown_credential` (403), `destructive.rate_limited` (429), `egress.port25_forbidden` (400), `egress.invalid` (400), `policy.violation` (400, `params.rules`), `cell.quarantined` (409), `cell.not_quarantined` (409), `cell.pending_deletion` (409), `cell.not_pending_deletion` (409), `cell.grace_period_active` (409), `build.timeout` (200 mit `outcome`), `build.queue_full` (409), `events.after_invalid` (400), `auth.node_mismatch` (401), `image.registry_forbidden` (400), `image.pull_failed` (409), `image.digest_mismatch` (409), `image.unsupported_platform` (400), `image.too_large` (400), `image.operator_only` (403), `incus.oci_unsupported` (409), `terminal.no_shell` (409), `container.volume_invalid` (400), `container.runtime_unsupported_tier` (409) (Container-Dienste, siehe „Container-Dienste“).
 
 `error.code` ist ein stabiler Schlüssel (siehe i18n.md (siehe contracts/i18n)); `message` ist nur für Logs (Englisch).
 HTTP-Status: 200 bei `ok`, 400 Validierung, 401 Signatur, 404 unbekannte Ressource, 409 Konflikt, 500 Backend.
@@ -9372,7 +9826,7 @@ Pro Projekt gibt es **eine Zelle je Umgebung** (Produktion, Staging, Vorschau); 
 
 | op | args | result |
 |---|---|---|
-| `host.info` | – | `{hostname, version, channel, uptimeSeconds, cpuCount, memoryTotalMB, memoryUsedMB, backend}` |
+| `host.info` | – | `{hostname, version, channel, uptimeSeconds, cpuCount, memoryTotalMB, memoryUsedMB, backend, update?}` (`update` additiv, nur im Installer-Modus: letzter Update-Lauf, siehe „Systemupdate im Installer-Modus“) |
 | `host.health` | – | `{ok, checks:[{name, ok, detail}]}` |
 | `node.baseline` | – | `{ok, checkedAt, checks:[{id, ok, detail}]}` (Ids siehe unten) |
 | `cell.create` | `{name, label?, isolation:"standard"\|"hardened"\|"dedicated", limits:{cpu, memoryMB, diskGB}}` | `Cell` |
@@ -9400,7 +9854,7 @@ Pro Projekt gibt es **eine Zelle je Umgebung** (Produktion, Staging, Vorschau); 
 | `cell.import` | `{name, label?, isolation, limits:{cpu, memoryMB, diskGB}, from:{address, exportId, transferToken, sha256}}` | `Cell` |
 | `build.run` | `{buildId, cell, source:{git, ref}, dockerfile?, limits:{cpu, memoryMB, diskGB, timeoutSeconds}}` | `{buildId, outcome:"succeeded"\|"failed"\|"timeout"\|"oom", imageDigest\|null, sbomRef\|null, durationSeconds}` |
 | `compose.check` | `{spec: string (Compose-YAML, ≤ 256 KiB), exceptions:[ruleId]}` | `{ok, violations:[{rule, service, path}]}` |
-| `workload.deploy` | `{cell, service, label?, kind, runtime, source:{git, ref}\|null, image:{name, tag, digest?}\|null, catalog:{id, inputs}\|null, port (1–65535)\|null, env:{KEY:value}, healthCheck:{path, expectedStatus, timeoutSeconds, observeSeconds}\|null, exclusiveVolume:bool, policyExceptions:[ruleId], documentRoot?:string}` | `{revision, startedAt, finishedAt, outcome:"switched"\|"rolled_back", verified:bool, observedFor, restarts}` |
+| `workload.deploy` | `{cell, service, label?, kind, runtime, source:{git, ref}\|null, image:{name, tag?, digest}\|null (bei `runtime: image` Digest Pflicht, weitere Felder siehe „Container-Dienste“), catalog:{id, inputs}\|null, port (1–65535)\|null, env:{KEY:value}, healthCheck:{path, expectedStatus, timeoutSeconds, observeSeconds}\|null, exclusiveVolume:bool, policyExceptions:[ruleId], documentRoot?:string, nur bei `runtime: image`: ports, volumes, limits, egress, upstream, tlsInsecureInternal?, runAsNonRoot?}` | `{revision, startedAt, finishedAt, outcome:"switched"\|"rolled_back", verified:bool, observedFor, restarts}` |
 | `workload.logs` | `{cell, service, lines (1–1000), since?}` | `{lines:[{time, stream, text}]}` |
 | `workload.start` / `workload.stop` | `{cell, service}` | `WorkloadStatus` |
 | `workload.restart` | `{cell, service, env?:{KEY:value}, documentRoot?:string}` | `WorkloadStatus` (siehe unten) |
@@ -9416,13 +9870,21 @@ Pro Projekt gibt es **eine Zelle je Umgebung** (Produktion, Staging, Vorschau); 
 | `node.release` | `{}` | `{releasedAt}` (nur nach bestandenem `node.baseline`, sonst `node.baseline_failed`) |
 | `node.decommission` | `{}` | `{}` (**2. Signatur**, zerstörend: löscht Vertrauensschlüssel und WireGuard-Konfiguration; Daten bleiben bis zur Übergabe) |
 | `host.keys.rotate` | `{add:[pem], remove:[pem]}` | `{trustedKeys:int}` (**2. Signatur**, zerstörend; mindestens ein Schlüssel muss bleiben) |
-| `system.update.apply` | `{version}` | `{previous, staged, rebootRequired}` (Incus: nur auf dem OpenNexus-OS-Image, siehe „Systemupdate auf Incus“ unten; sonst `update.unsupported_host`) |
+| `system.update.apply` | `{version}` | `{previous, staged, rebootRequired}` (Incus: auf dem OpenNexus-OS-Image, siehe „Systemupdate auf Incus“, oder auf einem mit `scripts/install.sh` eingerichteten Debian-Host, siehe „Systemupdate im Installer-Modus“; sonst `update.unsupported_host`) |
 
 `GET /v1/events?after=<seq>&limit=<n>` (signiert, siehe „Ereignisstrom“) ist keine Operation, sondern ein lesender Zugriff.
 
 ### Systemupdate auf Incus
 
 `system.update.apply` ruft auf dem **OpenNexus-OS-Image** (`/usr/lib/os-release` mit `IMAGE_ID=opennexus-os`; `host.info.version` ist dort `IMAGE_VERSION`) über `hostexec` genau `systemd-sysupdate update <x.y.z>` auf: das nächste `/usr`-Image samt Verity-Baum und Signatur kommt aus dem signierten Kanal (`/etc/sysupdate.d`, `Verify=yes`) in den freien A/B-Slot, ein neuer Boot-Eintrag mit Zähler entsteht. **Kein `--reboot`**: das laufende System bleibt unberührt, das Ergebnis meldet `rebootRequired: true`, der Neustart ist ein eigener, angekündigter Schritt (`systemd-bless-boot` und das Gesundheitstor des Images schalten bei Misserfolg auf den alten Slot zurück). Die Positivliste kennt nur diese eine Form (`update` und eine Version `n.n.n`; kein `--reboot`, `--root`, `--definitions`, `vacuum`, `reboot`). Der Aufruf kann länger dauern als eine Anfrage (140 s): er läuft abgekoppelt (Grenze 30 Minuten), die Anfrage wartet; läuft sie vorher ab, antwortet sie `update.in_progress` (409), und derselbe Aufruf erneut hängt sich an den laufenden Vorgang an und liefert dessen Ergebnis (nie ein zweiter Prozess; eine andere Version während des Laufs ebenfalls `update.in_progress`). Entspricht `version` der laufenden Version, geschieht nichts (`rebootRequired: false`). Auf jedem anderen Host (Entwicklungs-Host) läuft nichts: `update.unsupported_host` (409). Das Fake-Backend simuliert weiter. Nur mit `hostexec`-Fake getestet; der Image-Bau und das Verhalten von `sysupdate` sind **nicht** erprobt.
+
+### Systemupdate im Installer-Modus
+
+Ein Debian-Host, den `scripts/install.sh` eingerichtet hat (Produktions-VPS, `/opt/opennexus-os/current`), hat kein A/B-Image. `system.update.apply {version}` startet dort den Installer erneut, an die neue Version gebunden. **Erkennung** (Image zuerst; alles Folgende muss stimmen, sonst `update.unsupported_host`): gültiger Installationsvermerk `/etc/opennexus/install.conf`, Release-Schlüssel `/etc/opennexus/release.pub` (ssh-ed25519); beide Dateien werden mit `lstat`/`O_NOFOLLOW` geprüft: reguläre Datei, Eigentümer uid 0, ohne Gruppen- oder Fremdschreibrecht, sonst gilt der Host nicht als Installer-Host (`nexusd update-run` verweigert dann) und `/opt/opennexus-os/current` als Link auf `releases/<n.n.n>`. `scripts/host-setup.sh` (Aufruf durch `install.sh`) schreibt beide Dateien, nur wenn das Release unter `/opt/opennexus-os/releases` liegt und die Anmelde-Herkunft `https://panel.<domain>[:port]` ist (Entwicklungs-Hosts bekommen sie nie). `install.conf`: `KEY=VALUE`, streng geprüft, **keine Geheimnisse** (kein Tunnel-Token-Pfad, keine E-Mail: ein Update behält die bestehenden Einstellungen): `DOMAIN`, `INGRESS` (`tunnel|direct`), `PANEL_PORT` (nur direct), `APPROVAL_LISTEN`/`APPROVAL_ORIGIN`, `ALLOW_HOST_SHELL` (`0|1`), `RELEASE_BASE` (`https://github.com/<org>/<repo>/releases/download`, aus `GH_ORG`/`GH_REPO` des Installers). `release.pub` ist der in `install.sh` eingebettete Schlüssel dieses Releases.
+
+**Ablauf:** (1) `version` strikt `n.n.n` (sonst `args.invalid`); gleich der laufenden: nichts (`previous = staged = laufende`, `rebootRequired: false`); älter: `update.downgrade` (422). (2) Läuft schon ein Lauf: dieselbe Version hängt sich an (gleiche Antwort, kein zweiter Prozess), eine andere → `update.in_progress` (409). (3) nexusd lädt von `<RELEASE_BASE>/v<version>/` (feste Basis, nie aus der Anfrage) `SHA256SUMS`, `SHA256SUMS.sig`, `install.sh` (https, Größengrenzen; Fehler: `update.download_failed`, 502), prüft `SHA256SUMS.sig` mit `ssh-keygen -Y verify -I release@opennexus -n opennexus-release` gegen `release.pub` (**nicht** gegen etwas aus dem Download), verlangt, dass das signierte `SHA256SUMS` das Host-Archiv **dieser** Version und Architektur listet (`opennexus-host-<version>-linux-<amd64|arm64>.tar.gz`; sonst könnte der Asset-Host ein älteres, echtes Tripel unter `v<neu>` ausliefern) und prüft `install.sh` gegen seine Zeile in `SHA256SUMS` (SHA-256); jede Abweichung: `update.verify_failed` (422), nichts wird ausgeführt. nexusd legt `SHA256SUMS`, `SHA256SUMS.sig` und `install.sh` (0600, nie ausführbar) unter `/var/lib/opennexus/nexusd/update/<version>/` ab. (4) **Vertrauensentscheidung außerhalb der Sandbox:** dieses Verzeichnis ist für das sandboxierte nexusd beschreibbar und gilt deshalb als **nicht vertrauenswürdig** (Anfragevermerk `update/status.json` eingeschlossen). `nexusd update-run <version>` läuft abgekoppelt in der einen festen transienten Einheit `opennexus-update.service` (`systemd-run --unit=opennexus-update --collect --property=RuntimeDirectory=opennexus-update --property=RuntimeDirectoryMode=0700 --property=StateDirectory=opennexus-update --property=StateDirectoryMode=0755 --property=RuntimeMaxSec=2700 --description=… <nexusd> update-run <version>`, nur Argumentvektor, keine Shell; die Einheit hängt nicht an nexusd, überlebt dessen Neustart, und systemd beendet nach 45 Minuten die ganze cgroup samt Kindprozessen) und wiederholt die Prüfung selbst: liest die drei Dateien einmal in den Speicher, prüft Signatur (`ssh-keygen -Y verify` mit Dateien in `/run/opennexus-update`, Schlüssel aus `release.pub`), Versionsbindung und `install.sh`-Hash, schreibt genau die geprüften Bytes als `/run/opennexus-update/install.sh` (0700, root, für nexusd nicht beschreibbar) und startet **diese** Kopie. Fehlende oder ungültige Signatur, fremde Version oder abweichender Hash: Abbruch, es läuft nichts. **Ein Lauf zugleich:** `update-run` hält ein `flock` auf `/run/opennexus-update.lock` (der Kernel gibt es beim Tod des Halters frei); ein zweiter Lauf, auch einer anderen Version nach unklarem Einheitenzustand, bricht mit „another update is running“ ab. `install.sh` läuft mit `HOME=/root` (nur dieser Aufruf; sonst bleibt die Umgebung fest) und `--domain … --ingress … [--panel-port …] [--approval-listen … --approval-origin …] [--allow-host-shell] --version <version> --yes --lang en` (nur die aufgezeichneten Optionen, in fester Reihenfolge), leitet die Ausgabe ins Journal der Einheit (`journalctl -u opennexus-update`) und schreibt das Ergebnis **nur** nach `/var/lib/opennexus-update/status.json` (StateDirectory der Einheit, root:root, Verzeichnis 0755, Datei 0644: nexusd darf lesen, nicht schreiben; liegt außerhalb seiner `ReadWritePaths`; nur Anzeige; Schreiben mit `O_EXCL|O_NOFOLLOW`, kein Symlink wird verfolgt). nexusd schreibt nur einen eigenen Anfragevermerk (`running`); `host.info.update` nimmt das Ergebnis, wenn es zur selben Version gehört und nach dem Start der Anfrage endete. **Eine feste Einheit** gibt die Ausschließlichkeit über systemd: ein zweites `systemd-run` mit demselben Namen scheitert, solange die Einheit aktiv ist, und wird zu `update.in_progress` (RuntimeDirectory wird so nie unter einer laufenden Einheit entfernt). `update-run` verweigert Version <= installierte (Link `current`, gleiche Regel wie nexusd, kein Downgrade). **Lesen nicht vertrauenswürdiger Dateien:** alle Lesezugriffe von `update-run` auf von nexusd beschreibbare Dateien (die drei gestagten Dateien) öffnen mit `O_NOFOLLOW|O_NONBLOCK`, verlangen eine reguläre Datei (fstat) und lesen höchstens die Größengrenze + 1 Byte (Symlink, FIFO, Gerät oder Übergröße: Abbruch, kein Hängen, kein Speicherverbrauch). `install.sh` lädt und prüft das gesamte Release noch einmal mit seinem eigenen eingebetteten Schlüssel und aktualisiert Host und Panel (mit Rückfall).
+
+**Antwort:** sobald der Lauf **gestartet** und geprüft ist: `{previous, staged: version, rebootRequired: false}`. Das Update startet nexusd und das Panel neu; **Abschluss und Erfolg stehen nicht in dieser Antwort**, sondern in `host.info`: `version` ist die Version des `current`-Links (ändert sich, sobald der Installer umschaltet) und das additive Feld `update: {state: "running"|"succeeded"|"failed", version, startedAt, finishedAt?}` (nur im Installer-Modus) zeigt den letzten Lauf; ein `running`-Vermerk ohne laufende Einheit (Neustart, Abbruch) gilt als `failed`. Fehlercodes: `update.downgrade` (422), `update.verify_failed` (422), `update.download_failed` (502), `update.in_progress` (409), `update.unsupported_host` (409), `args.invalid`, `backend.error` (Einheit startete nicht). Positivliste (`hostexec`): `ssh-keygen -Y verify -f <d>/allowed_signers -I release@opennexus -n opennexus-release -s <d>/SHA256SUMS.sig` (`<d>` = `<root>/<v>` für nexusd oder `/run/opennexus-update` für `update-run`, `<root>` = `/var/lib/opennexus/nexusd/update`, `<v>` = `n.n.n`), `systemctl is-active opennexus-update.service`, `systemd-run` in genau der obigen Form (`<v>` strikt `n.n.n`, auch beim Skriptaufruf geprüft) und das Skript `/run/opennexus-update/install.sh` mit genau dem obigen Optionsvektor; aus dem beschreibbaren Zustandsverzeichnis wird nie etwas ausgeführt; keine andere Form. Nur mit `hostexec`-Fake und Fake-Downloader getestet, **nicht** auf einem echten Host.
 
 ### workload.* und database.*
 
@@ -9634,7 +10096,7 @@ Plattformdienste laufen in **Plattformzellen**, nicht auf dem Host. Namen: `p-ed
 
 | Rolle | Ports (proto) | Hinweis |
 |---|---|---|
-| `edge` | 80, 443 (tcp), 443 (udp, HTTP/3) | entfällt im Modus Tunnel (dann nur loopback für `cloudflared`) |
+| `edge` | 80, 443 (tcp), 443 (udp, HTTP/3); **`hostPort` frei → 4200 (tcp)** = Panel-Listener | entfällt im Modus Tunnel (dann nur loopback für `cloudflared`). Direktbetrieb: das Panel (`route.set` auf `p-panel`) wird **nur** auf dem Panel-Listener der Edge (`:4200`, Caddy-Server `nexus-panel-tls`, Zertifikat per HTTP-01 auf 80) bedient, auf `:443` und im Klartext auf `:80` (außer `/.well-known/acme-challenge/`) mit 404 abgewiesen; der Installer wählt den Host-Port (`--panel-port`, Standard 4200) |
 | `dns` | 53 (tcp, udp) | nur wenn der Node die Nameserver-Adresse trägt; Zonenübertragung (AXFR) nur an konfigurierte Sekundäre (`dns.secondary.set`) |
 | `mail` | **25 (tcp)** eingehend, 465, 587, 993 (tcp) | 25 **nur** zu `p-mail`; 110/143/995 (unverschlüsselt/POP3) nie |
 | `db` | `hostPort` frei (nicht reserviert) → 3306 oder 5432 (tcp) der **Projektzelle** `cell` | ADR-0024: nur wenn ein Betreiber es für das Abonnement erlaubt hat; `cell` und eine **nicht leere** Quellliste `from` sind Pflicht, sonst `ports.forbidden`; `cell` muss eine Projektzelle sein (keine Plattformzelle); beim Laden nach einem Neustart entfällt die Weiterleitung einer inzwischen gelöschten Zelle (geschlossen) |
@@ -9646,11 +10108,21 @@ Plattformdienste laufen in **Plattformzellen**, nicht auf dem Host. Namen: `p-ed
 
 | op | args | result |
 |---|---|---|
-| `port.set` | `{cell, service, proto:"tcp"\|"udp", publicPort, targetPort, from?:[cidr]}` | `{port:{cell, service, proto, publicPort, targetPort, from?}}` (leitet `<Host>:publicPort` an `<Adresse der Zelle>:targetPort` weiter; **idempotent**: derselbe Aufruf ändert nichts, derselbe Port des **selben** Dienstes mit anderem Ziel ersetzt den Eintrag; ein Port, den ein anderer Dienst oder die Plattform (`node.ports.set`) hält: `port.in_use` (409); `from` nur IPv4-Netze; reservierte Ports und ungeeignete Zellen: `ports.forbidden` (400); höchstens 1024 Einträge je Node) |
+| `port.set` | `{cell, service, proto:"tcp"\|"udp", publicPort, targetPort, from?:[cidr]}` | `{port:{cell, service, proto, publicPort, targetPort, from?}}` (leitet `<Host>:publicPort` an `<Adresse der Zelle>:targetPort` weiter; **idempotent**: derselbe Aufruf ändert nichts, derselbe Port des **selben** Dienstes mit anderem Ziel ersetzt den Eintrag; ein Port, den ein anderer Dienst oder die Plattform (`node.ports.set`) hält: `port.in_use` (409); `from` nur IPv4-Netze; reservierte Ports und ungeeignete Zellen: `ports.forbidden` (400); ein Zielport der Plattform in der Zelle: `port.target_forbidden` (400); höchstens 1024 Einträge je Node; `service` darf ein Image-Dienst sein, siehe „Container-Dienste“) |
 | `port.delete` | `{cell, service, proto, publicPort}` | `{}` (**idempotent**: ein nicht vorhandener Port ist kein Fehler; gehört der Port einem anderen Dienst: `port.in_use`, 409, damit kein Dienst den Port eines Nachbarn schließt) |
 | `port.list` | `{service?}` | `{ports:[{cell, service, proto, publicPort, targetPort, from?}]}` (lesend, sortiert nach Protokoll und Port) |
 
 Reserviert (immer `ports.forbidden`): alle Ports unter 1024 (damit auch 22, 25, 53, 80, 443, 465, 587, 993), 7700–7799 (nexusd und Entwicklungsstack), 18000–18999 (Tunnel-Ursprung), 20241, 5173, 2222 (Standard des SSH-Gateways), 3306 und 5432 (Datenbankfreigaben). Es gibt keine Bereiche und keine Platzhalter: **ein** Port je Aufruf, nur `tcp` und `udp`. Welche Ports ein Kunde bekommt, entscheidet die Control Plane (Bereich, Tarifgrenze); nexusd prüft nur die harten Grenzen.
+
+**Dynamisch reserviert (`ports.forbidden`, zusätzlich zur festen Liste):** was nexusd aus seiner eigenen Konfiguration kennt: der Port der Freigabeseite (`--approval-listen`), die Ports seiner Listener (`--listen`), die erwarteten Listener (`--expected-ports`, vom Host-Setup mit `--allow-tcp` geöffnet) und der Port des SSH-Gateways, wie er in `p-ssh` konfiguriert ist. Beim Start gespeicherte Einträge auf einer solchen Nummer werden übersprungen.
+
+**Verbotene Zielports (`port.target_forbidden`, 400):** ein Dienstport darf nie auf einen Port zeigen, den die Plattform in der Zelle selbst belegt, sonst umginge der Kunde Edge (TLS, WAF) oder erreichte ein internes Werkzeug: 22 (sshd der Zelle), 80 und 443 (Webserver der Zelle), 3306, 5432, 6379 (Datenbank-Engines, Cache; die Datenbankfreigabe hat ADR-0024), **TCP** 19000–19999 (Sitzungsport des Datenbank-Werkzeugs, `dbAdminPort`) und **TCP** 40000–59999 (Kandidatenports einer Bereitstellung); UDP 19132 (Minecraft Bedrock) bleibt möglich. Außerdem der Web-Port **jedes Dienstes der Zelle** (`svcMeta.port`: die Edge liefert ihn mit TLS und WAF aus). Die Control Plane spiegelt die feste Liste (`ServicePorts::targetForbidden`), nexusd hat das letzte Wort.
+
+**Kollision mit `node.ports.set`:** die Plattformliste gewinnt. Deckt eine Weiterleitung (zum Beispiel `db`) die Nummer eines Dienstports ab, entfällt der Dienstport (Warnung im Log, offene Verbindungen enden), `node.ports.set` scheitert deshalb **nie**; der Abgleich der Control Plane sieht es in `port.list`.
+
+**Flutschutz (nur Dienstports, nicht die Plattformrollen):** je Dienstport und Quelladresse höchstens 64 gleichzeitige Flüsse (`ct count over 64`) und 30 neue Flüsse je Sekunde (Burst 60, `limit rate over`); Überschuss wird verworfen, bevor er die Zelle erreicht (Kette `limits` im Weiterleitungshaken der Tabelle `inet opennexus_ports`). Die Werte sind Konstanten (`ServiceConnLimit`, `ServiceNewRate`, `ServiceNewBurst`), noch nicht einstellbar. **Ein veröffentlichter Port macht die Ursprungsadresse des Nodes bekannt, auch hinter einem Cloudflare-Tunnel:** Spieler verbinden sich direkt mit `<Host>:<Port>`; der Tunnel und die Edge-WAF schützen diesen Weg nicht (Betreiber: eigener Hostname für Spiele, Schutz durch den Anbieter des Servers, `from`-Quellfilter).
+
+**DNAT-Regel:** nur IPv4 (`meta nfproto ipv4`) und nur Pakete an eine Adresse des Hosts (`fib daddr type local`), nicht für durchgeleiteten Verkehr. **Verbindungen beim Schließen:** `port.delete` (und das Ersetzen des Ziels, das Entfallen durch `cell.purge`/`node.ports.set`) löscht die Conntrack-Einträge der Nummer (`conntrack -D -p <proto> --orig-port-dst <port> --mark 0x6f6e`, einzige Form der Positivliste `hostexec`, Fehler ohne Treffer sind unerheblich), damit eine offene Verbindung den Port nicht überlebt. **Abgleich mit den Zellen:** nach jeder Änderung der Zellentabelle (`applyNft`) werden Dienstports von Zellen entfernt, die es nicht mehr gibt (die Adresse kann neu vergeben werden), und die Regeln neu geschrieben, wenn sich eine Adresse geändert hat; beim Anlegen einer Zelle entfallen übrig gebliebene Ports gleichen Namens. **Start:** ein ungültiger gespeicherter Eintrag (Liste oder Dienstport) wird übersprungen und protokolliert, der Rest lädt (kein Alles-oder-nichts mehr). **Auf echtem Host ungetestet** (nft-Syntax der dynamischen Mengen mit `ct count` und `limit rate`, conntrack).
 
 **Umsetzung auf Incus (`port.*`):** dieselbe nftables-Tabelle `inet opennexus_ports` wie `node.ports.set`, Rolle `service`, eine DNAT-Regel je Port. Gewählt wurde **kein Incus-Proxy-Gerät** (`listen=tcp:0.0.0.0:<p>`), weil ein lauschender Socket auf dem Host eine Annahmeregel in der Host-Tabelle `opennexus_host` (`policy drop`, gehört `scripts/host-setup.sh`) bräuchte, die nexusd nicht schreiben darf, die echte Client-Adresse verbirgt (Einbruchsabwehr, Sperren im Spiel) und je Port einen Prozess kostet. Mit DNAT bleibt die Host-Tabelle unberührt, und es ist genau das offen, was in der Liste steht; die Weiterleitungstabelle der Zellen lässt nur die markierten Flüsse in die Brücke (nach den Quarantäneregeln). Die Dienstliste liegt in `<state-dir>/ports.json` (Feld `servicePorts`, neben `forwards`) und wird beim Start mit geladen und wie ein neuer Aufruf geprüft; `node.ports.set` verwirft sie nie und darf keinen ihrer Ports überdecken (`port.in_use`). Die Regel zeigt auf die **Adresse der Zelle**: der Dienst muss auf der Zellenadresse (`0.0.0.0`) lauschen, nicht nur auf `127.0.0.1`. Beim endgültigen Löschen der Zelle (`cell.purge`) entfallen ihre Ports zuerst, weil die Adresse neu vergeben werden könnte; nach einem Neustart entfällt die Weiterleitung einer inzwischen gelöschten Zelle. Eine unter Quarantäne gestellte Zelle bleibt abgeschnitten. Nur IPv4. **Mock- und Fake-getestet, auf echtem Host ungetestet** (offen: DNAT von außen, UDP, Verhalten nach Neustart von Zelle und Host).
 
@@ -9667,7 +10139,7 @@ Caddy wird über seine **Admin-API** (Unix-Socket innerhalb der Zelle) mit einer
 | `edge.cert.renew` | `{host}` | `{status}` (stößt Ausstellung an; Ratenbegrenzung des Ausstellers wird vorab geprüft) |
 | `edge.cert.custom.set` | `{host, certPem, keyPem, issuer:"custom"\|"cloudflare-origin"}` | `{notAfter}` (prüft Schlüssel-Zertifikat-Paar, Hostname, Ablauf; Schlüssel nur in der Zelle) |
 | `edge.cert.delete` | `{host}` | `{}` |
-| `edge.acme.set` | `{email, staging:bool, accountKeyPem?, dns01:{provider:"cloudflare"\|"pdns"\|null, apiToken?}, renewBeforeDays}` | `{accountKeyFingerprint}` (ACME-Konto; **gemeinsamer Konto-Schlüssel** aller Nodes, DNS-01-Anbieter für Platzhalter und Hosts hinter dem Tunnel; PowerDNS-Anbieter nutzt den lokalen HTTP-API-Schlüssel der Zelle `p-dns`) |
+| `edge.acme.set` | `{email, staging:bool, accountKeyPem?, dns01:{provider:"cloudflare"\|"pdns"\|null, apiToken?}, renewBeforeDays}` | `{accountKeyFingerprint}` (ACME-Konto; leer ohne `accountKeyPem`: dann registriert Caddy sein eigenes Konto in `p-edge`. Ein übergebener Schlüssel muss zu einem **bestehenden** Konto gehören, Caddy sucht ihn nur und registriert ihn nicht; **gemeinsamer Konto-Schlüssel** aller Nodes, DNS-01-Anbieter für Platzhalter und Hosts hinter dem Tunnel; PowerDNS-Anbieter nutzt den lokalen HTTP-API-Schlüssel der Zelle `p-dns`) |
 | `edge.pages.set` | `{pages:{"<seite>.<sprache>":{html, sha256}}, branding:{productName, accent:"#rrggbb"\|null, logoSvg:string\|null}, panelUrl:"https://…"\|null}` | `{pages, bytes, appliedAt}` (setzt die **gesamte** Menge der Standardseiten des Nodes, ersetzt die alte; `{}` = nur die eingebauten Seiten, siehe „Standardseiten“; `seite` ∈ `empty-site`, `not-connected`, `service-stopped`, `maintenance`, `suspended`, `error-502`, `sprache` ∈ `de`, `en`, `fr`, `es`; je Seite höchstens 64 KiB, `sha256` über den UTF-8-Text, kein `<script>`, `<iframe>`, Ereignis-Attribut oder `javascript:` (`args.invalid`); `logoSvg` höchstens 16 KiB, reines `<svg>` ohne Skript, `foreignObject`, Bilder, Verweise, Animation oder externe Adressen; `productName` 1–60 Zeichen ohne Markup; ändert den Node, ist also nicht „nur lesend“) |
 
 `route.set` bleibt gültig und ist gleich `edge.route.set` mit `tls:{issuer:"letsencrypt", challenge:null, wildcard:false}` (Challenge automatisch). `route.delete`/`route.list` unverändert. `issuer: "none"` (nur Tunnel-Modus: TLS endet bei Cloudflare, Cloudflare ↔ Edge intern über Loopback/HTTP). `challenge: "http-01"` ohne öffentlichen Port 80 liefert `route.challenge_unavailable` (400).
@@ -9779,6 +10251,23 @@ Die lokale KI-Runtime läuft in der Plattformzelle **`p-ai`** (Adresse **`.8`** 
 - Befehle in `settings` bei `node`: `installCommand`, `buildCommand`, `startCommand` kommen als **Argumentlisten** an (`["npm","ci"]`), nie als Zeichenkette; das erste Element muss in `{node, npm, npx, pnpm, yarn}` liegen, jedes Argument erfüllt `^[A-Za-z0-9._:/@=,+-]{1,200}$`, sonst `runtime.command_invalid` (400). Die Control Plane zerlegt Eingaben nach einer strengen Grammatik (Leerzeichen trennen, keine Anführungszeichen, keine Operatoren).
 - `workload.deploy` wird additiv erweitert: `kind: app` mit `runtime: "node"` und Feld `node:{version, packageManager, installCommand:[…], buildCommand:[…]\|null, startCommand:[…], requireLockfile:bool, workingDirectory, nodeEnv}`; `kind: website` mit `runtime: "php"\|"php-legacy"` und Feld `php:{version, engine, workerMode, settings:{memoryLimit, uploadMaxFilesize, postMaxSize, maxExecutionTime, maxInputVars, opcache:{enabled, validateTimestamps}}, extensions:[…], node?:"22"}`. Nicht passende Felder müssen `null` sein bzw. fehlen (`op.invalid`). `php` wird **streng** wie `php.config.set` geprüft: `version` 8.1–8.5, `engine` ∈ `frankenphp`, `php-fpm`, `apache-fpm`, `workerMode` nur mit `frankenphp`, die Werte aus `settings` mit denselben Mustern und Bereichen wie die ini-Schlüssel (`memory_limit`, `upload_max_filesize`, `post_max_size` als `^[0-9]{1,5}M$`, `max_execution_time` 1–600, `max_input_vars` 100–100000, `opcache.enable`, `opcache.validate_timestamps`; sonst `args.invalid`), unbekannte Felder `op.invalid`. Das Incus-Backend schreibt die Werte als `php_admin_value[…]` in den FPM-Pool der Zelle (feste Schlüssel, keine freien Zeilen; sie bleiben bei `workload.restart` mit `env` erhalten), installiert Erweiterungen außerhalb des Grundsatzes als Debian-Pakete (`bcmath`, `pgsql`/`pdo_pgsql`, `redis`, `imagick`, `apcu`) und liefert `runtime.version_unavailable` (404), wenn die Zelle die gewünschte Nebenversion nicht hat (Debian 13: 8.4). **`php.node`** (optional, Hauptversion `"22"` oder `"24"`, sonst `runtime.version_unavailable` 404): legt Node.js samt npm für Build-Skripte der Website auf den `PATH` der Zelle (`/usr/local/bin/{node,npm,npx}`). Quelle ist **nur** der offizielle Tarball `https://nodejs.org/dist/v<Version>/node-v<Version>-linux-<x64|arm64>.tar.xz` (URL aus der festen Tabelle `ops.NodeToolsReleases`, `curl --proto =https`, kein `curl | sh`, kein NodeSource-apt-Schlüssel); entpackt wird erst, wenn `sha256sum --check` gegen die in nexusd festgelegte Prüfsumme besteht (sonst `args.invalid`, nichts wird entpackt). Läuft als root der Zelle in der Bereitstellungsphase (wie `apt`), idempotent über eine Markierung je Release; die Zelle braucht in dieser Phase Zugriff auf `nodejs.org:443`. Die Control Plane setzt es aus `stack.website.node` einer Store-Vorlage. Die Engine `frankenphp` wird im Incus-Backend vorerst von php-fpm bedient, `workerMode` ist dort `backend.error`; `node` wird akzeptiert (Befehle als Argumentlisten, `runtime: "node"`), das Incus-Backend führt Node-Apps aber noch nur mit `runtime: "auto"` aus (`backend.error` für `runtime: "node"`). Erweiterungen müssen in der Allowlist des Store-Eintrags der Laufzeit liegen (`runtime.extension_forbidden`, 400). EOL-Versionen: `runtime.version_eol` für neue Zellen; `runtime.version_unavailable` (404), wenn sie nicht im Node-Store liegt.
 
+### Laufzeit `binary` (fertiges Release-Programm)
+
+`workload.deploy` mit `kind: app`, `runtime: "binary"` und Feld `binary:{url, sha256, archive:"none"\|"tar.gz"\|"zip", entrypoint, args:[…], tls:bool}` führt ein fertig gebautes Programm dauerhaft in der Zelle aus (erster Nutzer: Lodestone Host, ein Rust-Programm). `port` und `healthCheck` gelten wie bei anderen Apps; `source`, `image` und `catalog` müssen `null` sein, `binary` ist bei jeder anderen Laufzeit `op.invalid`. Es kommt **keine neue Operation** hinzu.
+
+Prüfungen (`args.invalid`): `url` nur `https://`, ohne Zugangsdaten, höchstens 500 Zeichen, kein führendes `-`, keine Leer-/Steuerzeichen und keine Shell-Sonderzeichen; `sha256` **Pflicht**, 64 Hex-Zeichen klein; `archive` ∈ `none`, `tar.gz`, `zip` (Standard `none`); `entrypoint` relativ, `[A-Za-z0-9._+-]` je Segment, höchstens 10 Ebenen, kein `..`, bei einem Archiv Pflicht, ohne Archiv ein einfacher Dateiname (Standard `app`); `args` höchstens 64 Einträge zu je höchstens 512 Zeichen, ohne Steuerzeichen (C0 `0x00`–`0x1f` und DEL `0x7f`).
+
+Ablauf (alles **in der Zelle**, feste Argumentvektoren, nie eine Shell, nie ein Prozess auf dem Host):
+
+1. `curl` als Benutzer `project` (`-q --globoff --proto =https --proto-redir =https --tlsv1.2`, ohne `~/.curlrc`, ohne URL-Globbing, Größe auf 2 GB und Zeit auf 15 min begrenzt) lädt in eine neue Revision `/srv/project/.releases/<service>/<rev>/`. Die Ausgangssperre der Zelle gilt: bei `strict` muss der Download-Host in der Freigabeliste stehen.
+2. `sha256sum -- <Datei>` als Benutzer `project` (fester Argumentvektor); nexusd vergleicht die ausgegebene Summe mit `binary.sha256`, **bevor** entpackt oder ausführbar gemacht wird; bei Abweichung wird der Download gelöscht und der Aufruf endet mit `args.invalid` (keine Einheit, kein Start).
+3. Entpacken (`tar --extract --gzip --no-same-owner --no-same-permissions` bzw. `unzip`) oder Datei umbenennen; der Einstiegspunkt muss nach `readlink -f` eine Datei **unterhalb der Revision** sein (Symlink aus dem Archiv nach außen: `args.invalid`), dann `chmod 0755`.
+4. Datenverzeichnis `/srv/project/data/<service>` (`project`, 0750) wird **als `project`** angelegt und geprüft (kein Symlink, gehört `project`); root legt unterhalb von `/srv/project` nichts an, ändert nichts per `chown` und schreibt dort keine Datei (der Benutzer könnte vorher einen Symlink auf `/etc` setzen; deshalb auch keine Summendatei im Release-Verzeichnis). Es bleibt über Revisionen erhalten (nur `workload.delete` mit `purgeData` löscht es).
+5. Einheit `<service>.service` (Benutzer `project`): `ExecStart` = Einstiegspunkt plus `args` als einzeln in Anführungszeichen gesetzte Wörter (`%` und `$` maskiert, keine Ersetzung), `WorkingDirectory`, `HOME` und `NEXUS_DATA_DIR` = Datenverzeichnis, `PORT`, die Umgebung des Dienstes (`/etc/opennexus/env/<service>.env`, 0600), `NoNewPrivileges`, `ProtectSystem=strict` mit `ReadWritePaths` nur auf das Datenverzeichnis, `PrivateTmp`, `PrivateDevices`, `ProtectHome`, `ProtectKernel*` (inkl. `ProtectKernelLogs`), `ProtectControlGroups`, `ProtectClock`, `ProtectHostname`, `ProtectProc=invisible`, `RestrictSUIDSGID`, `RestrictNamespaces`, `LockPersonality`, `RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK`, `SystemCallFilter=@system-service`, `UMask=0077`, `Restart=on-failure`, `After=`/`Wants=network-online.target`. Vom Projektbaum sieht die Einheit nur ihr Release-Verzeichnis `/srv/project/.releases/<service>` (nur lesend) und ihr Datenverzeichnis (`TemporaryFileSystem=/srv/project` + `BindReadOnlyPaths` + `BindPaths`): die `.env`-Dateien und `wp-config.php` anderer Dienste sind unsichtbar. `/etc` (resolv.conf) und `/run` (Resolver-Stub) bleiben lesbar. Bewusst **nicht** gesetzt: `MemoryDenyWriteExecute` (Java/JIT-Programme, die das Programm selbst nachlädt).
+6. Wie bei Node-Apps (N10): Kandidat auf anderem Port, Prüfung, atomarer Wechsel des `current`-Links, Prüfung des echten Ports, bei Fehler der vorige Stand (`outcome: rolled_back`). Programme, die nicht doppelt laufen können (eigene Ports, exklusive Daten), setzen `exclusiveVolume: true`: dann entfällt der Kandidat. `tls: true`: die Prüfung spricht HTTPS ohne Zertifikatsprüfung (Ziel ist die Zellenadresse im Node).
+
+Das Incus-Backend ist hier nur gegen die Mock-Tests geprüft (**auf echtem Host ungetestet**). Der Kandidat nutzt dasselbe Datenverzeichnis. Jeder Fehler nach dem Wechsel (auch beim Schreiben der Einheit, `daemon-reload`, `enable`, `restart`) läuft über denselben Rückweg (voriger Link, vorige Einheit, Neustart; `outcome: rolled_back`). Die Einheit des echten Dienstes wird erst beim Wechsel geschrieben (ein gescheiterter Kandidat lässt sie unverändert); scheitert die Prüfung nach dem Wechsel, stellt nexusd mit dem vorigen `current`-Link auch die vorige Einheit (Einstiegspunkt und `args`) wieder her.
+
 ### Dateien (Dateimanager, ohne Shell)
 
 Alle `files.*` wirken **in der Zelle** über die Incus-Datei-API (kein Prozessaufruf, kein Shell); `root` ist das Web-/App-Wurzelverzeichnis des Services bzw. der Umgebung, das nexusd aus Zelle und Service **selbst** ableitet (kein Argument). Pfadregeln, von nexusd unabhängig von der Control Plane durchgesetzt: relativ zu `root`, normalisiert, höchstens 1024 Zeichen, kein `..`, kein NUL, keine Steuerzeichen; **Symlinks werden in der Zelle aufgelöst** (`realpath`) und der aufgelöste Pfad muss unter `root` liegen (`files.path_invalid`, 400); die Sperrliste gilt für den **angefragten und den aufgelösten** Pfad (ein Link auf `.releases` oder `.git/config` öffnet nichts, B-23). Das Auflösen und das Öffnen sind **nicht atomar** (die Incus-Datei-API kennt kein `RESOLVE_BENEATH`; ein Prozess der Zelle kann den Pfad dazwischen austauschen): die Zelle ist die Sicherheitsgrenze, der Fehlerfall bleibt in ihr (nexusd liest oder schreibt als root der Zelle eine Datei der Zelle, kein Weg auf den Host). Ein fester Helfer in der Zelle mit `openat2(RESOLVE_BENEATH)` ist nicht gebaut; versteckte Systempfade sind verboten (`files.path_denied`, 403: u. a. `/.nexus/**`, `.git/config`, die Umgebungsdatei des Services, Pfade außerhalb von `root`). Größen sind begrenzt.
@@ -9818,7 +10307,7 @@ Die **Schnappschüsse vor dem Speichern** (N3) legt nexusd **selbst** an (ADR-00
 |---|---|---|
 | `terminal.open` | `{cell, service\|null, cols (20–500), rows (5–200), maxMinutes (1–60), idleMinutes (1–60), record:bool, asRoot?:bool}` | `{ticket, expiresAt}` (Einmal-Ticket, 60 s; der **Stream-Relay** verbindet seinen WebSocket mit `GET /v1/terminal/{ticket}` von nexusd über die Verwaltungsverbindung und reicht Frames durch, siehe „Stream-Relay“) |
 
-**Begründung der Ausnahme „Shell“:** nexusd führt **keine Shell auf dem Host** aus und nimmt keine Befehle entgegen. `terminal.open` startet über den **Incus-Exec-WebSocket** der Zelle einen interaktiven Prozess mit **festem Argumentvektor** `["/bin/bash","-l"]`, **festem Benutzer** (unprivilegierter Projektbenutzer, uid/gid der Zelle, nie root), **fester Umgebung** (`TERM=xterm-256color`, `HOME`, `LANG`, `PATH`; keine Variablen vom Aufrufer) und Arbeitsverzeichnis `root` des Services. Das ist erlaubt, weil (1) die Zelle die eigene, isolierte Umgebung des Kunden ist (ADR-0002; Befehle im Terminal sind so wirksam wie ein `RUN` im Dockerfile des Kunden), (2) der Host, die Verwaltungsverbindung, Geheimnisse anderer Projekte und Nachbarzellen von der Zelle aus nicht erreichbar sind (Ausgangssperre, kein gemeinsames Netz), (3) Zugang nur mit erneuter Bestätigung, Berechtigung, Laufzeitgrenze und Audit besteht. Verboten bleibt jede Variante, bei der Eingaben des Aufrufers Argumente, Benutzer oder Umgebung des gestarteten Prozesses bestimmen. Frames: binäre PTY-Daten, JSON für `resize`/`ping`; Leerlauf-Timeout und harte Obergrenze trennt nexusd selbst (`closed`-Frame mit `reason`). Mitschnitt nur mit `record: true` (in den Beweisspeicher des Nodes, nie in Logs). `terminal.open` auf eine Zelle in Quarantäne: `cell.quarantined`.
+**Begründung der Ausnahme „Shell“:** nexusd führt **keine Shell auf dem Host** aus und nimmt keine Befehle entgegen. `terminal.open` startet über den **Incus-Exec-WebSocket** der Zelle einen interaktiven Prozess mit **festem Argumentvektor** `["/bin/bash","-l"]`, **festem Benutzer** (unprivilegierter Projektbenutzer, uid/gid der Zelle, nie root), **fester Umgebung** (`TERM=xterm-256color`, `HOME`, `LANG`, `PATH`; keine Variablen vom Aufrufer) und Arbeitsverzeichnis `root` des Services. Das ist erlaubt, weil (1) die Zelle die eigene, isolierte Umgebung des Kunden ist (ADR-0002; Befehle im Terminal sind so wirksam wie ein `RUN` im Dockerfile des Kunden), (2) der Host, die Verwaltungsverbindung, Geheimnisse anderer Projekte und Nachbarzellen von der Zelle aus nicht erreichbar sind (Ausgangssperre, kein gemeinsames Netz), (3) Zugang nur mit erneuter Bestätigung, Berechtigung, Laufzeitgrenze und Audit besteht. **Dienst-Ziel (`runtime: image`):** siehe „Container-Dienste“ (anderer Vektor, andere Instanz). Verboten bleibt jede Variante, bei der Eingaben des Aufrufers Argumente, Benutzer oder Umgebung des gestarteten Prozesses bestimmen. Frames: binäre PTY-Daten, JSON für `resize`/`ping`; Leerlauf-Timeout und harte Obergrenze trennt nexusd selbst (`closed`-Frame mit `reason`). Mitschnitt nur mit `record: true` (in den Beweisspeicher des Nodes, nie in Logs). `terminal.open` auf eine Zelle in Quarantäne: `cell.quarantined`.
 
 **`asRoot` (Nachtrag, ADR-0027):** mit `asRoot: true` läuft dieselbe Shell **in der Zelle** als root (uid/gid 0, `HOME=/root`); Argumentvektor, übrige Umgebung und Arbeitsverzeichnis bleiben fest. Nie auf dem Host. Die Control Plane setzt es nur für Betreiber mit `content.access` und begründet, auditiert und macht es für den Kunden sichtbar (ADR-0021).
 
@@ -9915,9 +10404,57 @@ Dienste in Plattform- und Projektzellen werden über die **Incus-API** (`POST /1
 
 **Host-Dienste:** `cloudflared.service` (Entwicklungs-Host) steuert nexusd über die systemd-D-Bus-Schnittstelle (`StartUnit`/`StopUnit`/`RestartUnit` auf diese eine, feste Einheit), nicht über einen Prozessaufruf. *Stand der Umsetzung (B-26):* der Entwicklungs-Host nutzt `systemctl` (feste Argumentvektoren in `hostexec`) und die Pfade `/etc/opennexus/…` (Genehmiger, `host.nft`) und `/var/lib/opennexus/nexusd/…` (Zustand, `trusted-keys.pem`) statt `/etc/nexusd/…`. Der Host führt sonst keine Hosting-Software aus (Basisprüfung `host.no_hosting_software`: kein Caddy, PowerDNS, Postfix, Dovecot, PHP, Node.js, sshd auf dem Host).
 
+### Container-Dienste (`runtime: image`, ADR-0028, verbindlich ab 2026-12-05)
+
+Status: Phase 1–3 freigegeben, **Mock-getestet, auf echtem Host ungetestet** (der Host-Incus ist 6.0.4 ohne OCI; Phase 0 auf einer Wegwerf-VM steht aus). Alle bisherigen Regeln von `workload.deploy` (Idempotenz, Deployment erst bei bestandener Prüfung, `policy.violation`, Zellen-Eigentum) gelten unverändert. Jeder Image-Dienst ist eine **eigene, unprivilegierte Incus-OCI-Instanz** der Eltern-Zelle (nicht in der Zelle verschachtelt).
+
+**Phase-1-Beschränkung:** `runtime: image` ist nur für **vom Betreiber kuratierte Store-Vorlagen** zulässig (Installation als `kind: catalog`/Vorlagendienst). Ein freies Image-Feld, das ein Mandant selbst setzt (`app.runtime: image` über die Kunden-API, `image.resolve`), wird mit `image.operator_only` (403) abgelehnt; die Control Plane lehnt es vor nexusd ab, nexusd prüft die Herkunft (Vorlage) erneut („jede Schicht hält allein“). Nur öffentliche Images, **keine Registry-Zugangsdaten** (es gibt kein `credentialRef`). Freie Mandanten-Images erst nach bestandenen feindlichen Image-Tests und eigener Freigabe (ADR-0028, offene Entscheidung 9).
+
+**`workload.deploy` (`kind: app`, `runtime: image`), Felder:**
+
+| Feld | Regel |
+|---|---|
+| `image` | `{name, digest (Pflicht, sha256:…), tag?}`; ohne Digest `platform.image_unpinned` (400). `tag` dient nur der Anzeige |
+| `port` | 1–65535 oder `null` |
+| `upstream` | `{scheme:"http"\|"https"}` |
+| `tlsInsecureInternal?` | bool; **Eigenschaft des Dienstes**, nur beim Deploy durch Vorlage/Betreiber gesetzt, nie vom Aufrufer von `route.set` |
+| `ports` | `[{name, proto:"tcp"\|"udp", containerPort \| containerPortFrom+containerPortTo, public:bool, publicPort \| publicPortFrom+publicPortTo}]`, typisiert; Anzahl durch `MaxServicePorts` begrenzt; reservierte Ports abgelehnt (`ports.forbidden`) |
+| `volumes` | `[{name, path, sizeGB (Pflicht)}]`; nur absolute, normalisierte Container-Pfade, kein `..`, keine doppelten Mountpunkte, keine Überlappung (`/a` und `/a/b`), nicht unter `/proc`, `/sys`, `/dev`, `/run`; nie Host-Pfade; ein Volume gehört genau einer Instanz; sonst `container.volume_invalid` (400) |
+| `limits` | `{cpu, memoryMB, diskGB}` (hart; Summe aus Zelle und Diensten zählt gegen das Plan-Kontingent, die Control Plane rechnet, nexusd erzwingt je Instanz) |
+| `healthCheck` | `{path, expectedStatus, timeoutSeconds, observeSeconds}` \| `{tcp: port}` \| `null` |
+| `egress` | `["host:port"]`, exakte Hosts (Platzhalter lösen nur den Apex auf) |
+| `env` | `{NAME: wert}`; Name `^[A-Z_][A-Z0-9_]{0,63}$`, Wert ohne NUL/CR/LF, Längen- und Anzahlgrenzen, Abbildung nur auf `environment.<NAME>` der Instanz |
+| `exclusiveVolume` | Standard `true` |
+| `runAsNonRoot?` | bool |
+
+**Kein** Entrypoint-/Cmd-Override. Image-Konfiguration (Env, Labels, Volumes) mit Steuerzeichen wird abgelehnt (`args.invalid`); `VOLUME`/`EXPOSE` des Images sind nur Anzeige (escaped), nie Konfiguration. Compose-`policyExceptions` gelten **nie** für Image-Dienste (nicht leer: `op.invalid`). Umgebungswerte liegen im Klartext in der Incus-Datenbank und deren Backups (dokumentiert, Risiko R-34), erscheinen aber nie in Ereignissen, Protokollen oder Antworten. Für `hardened`/dedizierte (VM-)Umgebungen wird `runtime: image` mit `container.runtime_unsupported_tier` (409) abgelehnt.
+
+**Härtung ist nicht einstellbar.** nexusd erzeugt die Instanz-Konfiguration vollständig aus einer **Allowlist** von Config- und Geräteschlüsseln (ADR-0028, 1.1): unprivilegiert, `security.idmap.isolated=true`, kein `security.privileged`/`security.nesting`, `security.guestapi=false`, hartes Speicherlimit und Swap-Regel, explizite Profile, Standard-AppArmor, feste Reduktion (Capabilities, Syscall-Deny, `user.max_user_namespaces`; Werte legt Phase 0 fest). Alles andere: `policy.violation` (400) mit `params.rules` aus den `compose.*`-Regeln sowie `container.no_devices`, `container.no_nesting` und `container.config_forbidden` (`raw.*`, `linux.*`, `nvidia.*`, `security.syscalls.intercept.*`, Proxy-Geräte, `unix-*`, `gpu`, `usb`, Host-`disk`, Host-Netz); das sind Regel-IDs (security-rules.md (siehe contracts/security-rules)), keine eigenen Fehlercodes. Instanz- und Volume-Namen sind **opake, von nexusd erzeugte Kennungen** (`s-<zufallsid>`); Eigentum steht in nexusd-gesetzten Config-Schlüsseln (`user.opennexus.parent`, `.service`, `.kind`) und wird bei **jeder** Operation gegen die Eltern-Zelle geprüft; Namen werden nie geparst.
+
+| op | args | result |
+|---|---|---|
+| `image.resolve` | `{name, tag\|digest}` | `{name, digest, registry, os, arch, entrypoint, cmd, user, exposedPorts:[…], volumes:[…], sizeBytes, layerCount, trust:"official"\|"verified"\|"community"}` (löst einen Tag zu einem Digest auf, liest nur Metadaten, startet nichts; Registry nicht in der Allowlist: `image.registry_forbidden` (400); falsche Plattform: `image.unsupported_platform` (400); Größe, Layer-Anzahl oder entpackte Größe über der Grenze: `image.too_large` (400); Phase 1 nur für Betreiber, sonst `image.operator_only`) |
+| `workload.logs` | `{cell, service, lines (1–1000), since?}` | `{lines:[…], truncated}` (lesend; Konsolenprotokoll des Dienstes; Bytes, Zeilen und Zeilenlänge begrenzt, Steuersequenzen entfernt; „nexusd fügt keine Umgebungswerte hinzu, Ausgaben der Anwendung sind nicht vertrauenswürdig“; `service.not_found` (404)) |
+
+**Registry-Client (`image.resolve` und Pull-Vorbereitung):** nur `https`; keine Redirects außerhalb der Allowlist; bei Bearer-Authentifizierung wird der Host des `realm` gegen die Allowlist geprüft; Grenzen für Größe, Zeit und Anzahl der Antworten; **kein Proxy**. Allowlist-Standard: `docker.io`, `ghcr.io`, `registry.gitlab.com`, `quay.io`; alles andere `image.registry_forbidden`. Die Allowlist ist **keine Vertrauenskontrolle** (Vertrauen entsteht durch Kuratierung und Digest).
+
+**Pull:** nur per Digest; vor dem Pull werden komprimierte Größe aus dem Manifest, Layer-Anzahl und entpackte Größe geprüft (`image.too_large`); nach dem Pull wird der gespeicherte Digest verifiziert (`image.digest_mismatch`, 409); nexusd führt eine eigene Abbildung Digest zu Incus-Fingerabdruck und setzt `auto_update=false`; ein Pull je Node gleichzeitig, Mindest-Freiplatz, Timeout; Image-Speicher auf eigenem Volume (`storage.images_volume` mit Quota), nicht auf dem Host-Rootfs. Pull-Fehler (Netz, Registry, Zeitüberschreitung): `image.pull_failed` (409). Fehlt dem Incus die OCI-Erweiterung (Erkennung per API-Erweiterung `instance_oci` und Digest-Erweiterung, **nicht** per Versionsnummer): `incus.oci_unsupported` (409). **Update = neuer Digest = neues `workload.deploy`** (neue Revision, `rolled_back` bei Fehlschlag, Volumes bleiben); nie automatisch bei neuen Ports, Volumes oder Netzzielen.
+
+**`terminal.open` mit Dienst-Ziel:** Ist `service` ein Image-Dienst, ist das Ziel die **Dienst-Instanz** (Incus-Exec-WebSocket, kein anderer Prozesspfad). Fester Vektor: nexusd prüft per Incus-Datei-API (kein Prozess), ob `/bin/bash` existiert (`["/bin/bash","-l"]`), sonst `["/bin/sh"]`; **kein `-c`**, keine Aufrufer-Argumente. Fehlt beides: `terminal.no_shell` (409) (nur Fehler, kein Debug-Sidecar in Phase 1). Benutzer, Arbeitsverzeichnis und Umgebung stammen aus der Instanz-Konfiguration (`oci.uid`/`oci.gid`/`oci.cwd`, Env der Instanz), nie vom Aufrufer; `asRoot` bleibt Betreiberrecht mit `content.access` (root im eigenen Idmap-Bereich der Instanz, nie Host-root). Quarantäne-Prüfung an der **Eltern-Zelle** (`cell.quarantined`). Jede Operator-Sitzung auf ein Dienst-Ziel läuft durch das `content.access`-Tor (ADR-0021) mit Audit `operator.content_access` (zusätzlich `target: service`, effektive uid, Instanz, Image-Digest). Kein `installComposer`/`filesRoot` für Dienste; keine Plattform-Helfer in Mandanten-Images. Die Literale `/bin/sh` und `/bin/bash` stehen **nur** in `internal/backend/incus/terminal.go`; `TestNoShellAnywhere` trägt genau diese Ausnahme ein, `TestTerminalIsNarrow` wird um Kandidatenliste und Zielwahl erweitert (Sicherheitsprüfpunkt C).
+
+**`port.set`:** `service` darf ein Image-Dienst sein; Ziel ist die von nexusd aufgelöste statische Adresse der Dienst-Instanz (`targetPort` = Container-Port eines `ports`-Eintrags mit `public: true`). `checkTarget` lehnt einen Port ab, der zugleich über den Edge geroutet und per DNAT veröffentlicht würde (`ports.forbidden`).
+
+**`route.set`:** Die Upstream-Adresse löst nexusd immer aus (Zelle, Dienst) selbst auf; der Aufrufer liefert keine Adresse. `tlsInsecureInternal` und `upstream.scheme` werden vom Dienst abgeleitet, nicht vom Aufrufer; Skip-Verify gilt nur im Transport **dieser** Route. Routen werden **vor** Freigabe der Adresse entfernt. Es gibt in Phase 1 keine Verkehrsfreigabe Zelle zu Dienst.
+
+**Lebenszyklus (normativ):** Die Eltern-Zelle ist die einzige Quelle der Wahrheit für Quarantäne und Ausgangsmodus; ein Dienst hat keinen eigenen Zustand dafür. Regeln für Zelle **und alle ihre Dienst-Instanzen** werden in **einer** nft-Transaktion gesetzt oder entfernt; eine neue Instanz startet erst nach den Regeln (fail-closed). Dienst-NIC: dieselben `nicFilters` wie Zellen, statische Adresse, `security.port_isolation=true`; Ausgangsmodus immer `strict` (Port 25 nie). Quarantäne, Stop, Delete und Purge frieren die Dienst-Instanzen ein bzw. stoppen sie, legen **Snapshots von Rootfs und Volumes** an und setzen `boot.autostart=false`. `cell.purge` entfernt Instanzen, Volumes, Routen, DNAT-Regeln und Adressreservierungen, **bevor** die IP wiederverwendet wird. Vor `purgeData` legt nexusd automatisch einen Snapshot an (ADR-0017). Sicherung, Wiederherstellung, Export und Verschieben der Zelle schließen Volumes ein oder werden verweigert (kein stilles Weglassen; Umsetzung Phase 4).
+
+**Neue Ereignisse:** `image.pulled` (Name, Digest, Größe), `service.image_updated` (Dienst, alter und neuer Digest), `operator.content_access` mit Ziel Dienst (siehe events.md (siehe contracts/events), audit-events.md (siehe contracts/audit-events)). Umgebungswerte erscheinen nie in Ereignissen.
+
+**Mock-getestet, auf echtem Host ungetestet:** alle Aussagen dieses Abschnitts zum Incus-Backend (OCI-Instanzen, Allowlist, Pull, Exec, nft-Transaktion, Volumes) sind bis zum Abschluss von Phase 0 nur gegen Mock und Fake-Backend zu prüfen; sie sind kein Nachweis für das Verhalten auf Incus 6.0.4 oder 7.0 LTS.
+
 ### Fehlercodes dieser Operationen
 
-`platform.cell_protected` (409), `platform.image_unpinned` (400), `platform.image_unverified` (400), `platform.role_invalid` (400), `ports.forbidden` (400), `port.in_use` (409), `update.unsupported_host` (409), `update.in_progress` (409), `exec.forbidden` (400), `route.challenge_unavailable` (400), `dns.zone_not_found` (404), `dns.zone_exists` (409), `dns.record_invalid` (400), `mail.domain_not_found` (404), `mail.mailbox_not_found` (404), `mail.quarantine_not_found` (404), `mail.password_hash_invalid` (400), `mail.grace_period_active` (409), `ingress.origin_forbidden` (400), `runtime.version_unavailable` (404), `runtime.version_eol` (400), `runtime.extension_forbidden` (400), `runtime.command_invalid` (400), `package.integrity_mismatch` (409), `package.snapshot_unknown` (400), `package.not_deactivated` (409), `package.not_found` (404), `files.*` (siehe oben), `ssh.key_invalid` (400), `ssh.login_exists` (409), `terminal.limit` (409), `store.script_hash_mismatch` (400), `store.run_not_found` (404), `store.run_conflict` (409), `hostshell.disabled` (403), `hostshell.busy` (409).
+`platform.cell_protected` (409), `platform.image_unpinned` (400), `platform.image_unverified` (400), `platform.role_invalid` (400), `ports.forbidden` (400), `port.in_use` (409), `port.target_forbidden` (400), `update.unsupported_host` (409), `update.in_progress` (409), `exec.forbidden` (400), `route.challenge_unavailable` (400), `dns.zone_not_found` (404), `dns.zone_exists` (409), `dns.record_invalid` (400), `mail.domain_not_found` (404), `mail.mailbox_not_found` (404), `mail.quarantine_not_found` (404), `mail.password_hash_invalid` (400), `mail.grace_period_active` (409), `ingress.origin_forbidden` (400), `runtime.version_unavailable` (404), `runtime.version_eol` (400), `runtime.extension_forbidden` (400), `runtime.command_invalid` (400), `package.integrity_mismatch` (409), `package.snapshot_unknown` (400), `package.not_deactivated` (409), `package.not_found` (404), `files.*` (siehe oben), `ssh.key_invalid` (400), `ssh.login_exists` (409), `terminal.limit` (409), `store.script_hash_mismatch` (400), `store.run_not_found` (404), `store.run_conflict` (409), `hostshell.disabled` (403), `hostshell.busy` (409), `image.registry_forbidden` (400), `image.pull_failed` (409), `image.digest_mismatch` (409), `image.unsupported_platform` (400), `image.too_large` (400), `image.operator_only` (403), `incus.oci_unsupported` (409), `terminal.no_shell` (409), `container.volume_invalid` (400), `container.runtime_unsupported_tier` (409) (Container-Dienste, siehe „Container-Dienste“).
 
 ### Offene Fragen (Plattform-Zellen)
 
@@ -10277,7 +10814,7 @@ Quelle: Begleitdokument 3.3 („etwa 30 fest eingebaute, getestete Regeln plus e
 - **Decke**: Wirksamer Modus = das Strengste aus Standardmodus, Server-, Abonnement- und Projekt-Überschreibung. `PUT /security/rules/{id}/mode` darf nur verschärfen (`409 security.loosening_forbidden`). Lockern geht nur per **Ausnahme** `{scope, rule, reason, owner, expiresAt}` (`/system/policy-exceptions`, Betreiber, Plan und Bestätigung, erneute Bestätigung, höchstens 90 Tage). `exceptionAllowed: false` gilt für Regeln, bei denen eine Ausnahme nie vertretbar ist.
 - Jeder Verstoß erzeugt (je nach Modus) einen **Befund** mit Schlüssel `finding.<regel-id>.title|what|action.*` (und jeweils `.simple` für Kunden) und Ereignis `policy.violation`.
 
-## Regelkatalog (31)
+## Regelkatalog (34)
 
 Spalten: Standardmodus (**D**), erlaubte Modi (**M**: o = observe, w = warn, e = enforce, q = quarantine), Ausnahme (**A**). Titel-Schlüssel: `security.rule.<id>.title` (und `.simple`).
 
@@ -10307,7 +10844,7 @@ Spalten: Standardmodus (**D**), erlaubte Modi (**M**: o = observe, w = warn, e =
 | `member.removed_rotates_secrets` | Entfernen eines Mitglieds beendet dessen Zugänge und stößt die Rotation geteilter Secrets an | preventive | control_plane | e | w e | ja |
 | `quota.within_limits` | Verbrauch (Projekte, Services, Domains, Datenbanken, CPU, RAM, Platte) liegt innerhalb der Limits | detective, 15 min | control_plane, nexusd | w | o w e | ja |
 
-### Schicht Projekt (15)
+### Schicht Projekt (18)
 
 | ID | Beschreibung | Art | Durchsetzung | D | M | A |
 |---|---|---|---|---|---|---|
@@ -10315,6 +10852,9 @@ Spalten: Standardmodus (**D**), erlaubte Modi (**M**: o = observe, w = warn, e =
 | `compose.no_host_network` | Kein Host-Netz | preventive | control_plane, nexusd | e | w e | ja |
 | `compose.no_host_mounts` | Keine Host-Einhängungen außerhalb des Projekts (inkl. Docker-Socket) | preventive | control_plane, nexusd | e | w e | ja |
 | `compose.no_added_caps` | Keine zusätzlichen Kernel-Fähigkeiten (`cap_add`) | preventive | control_plane, nexusd | e | w e | ja |
+| `container.no_devices` | Kein Gerät, Proxy-Gerät oder Host-Laufwerk in einer Image-Dienst-Instanz (nur die deklarierten Volumes; ADR-0028 (siehe adr/adr-0028-container-workloads)) | preventive | control_plane, nexusd | e | e | nein |
+| `container.no_nesting` | Kein `security.nesting`, kein `security.privileged` und kein Host-Netz in einer Image-Dienst-Instanz | preventive | control_plane, nexusd | e | e | nein |
+| `container.config_forbidden` | Die Instanz-Konfiguration besteht nur aus Schlüsseln der Allowlist (nie `raw.*`, `linux.*`, `nvidia.*`, `security.syscalls.intercept.*`) | preventive | nexusd | e | e | nein |
 | `compose.no_public_db_ports` | Keine öffentlich veröffentlichten Datenbank-Ports | preventive | control_plane, nexusd | e | w e | ja |
 | `db.never_public` | Datenbanken sind nie aus dem Internet erreichbar; eigener Benutzer je Anwendung | detective, 15 min | nexusd, edge | e | e q | nein |
 | `tls.required` | Jede geroutete Domain hat ein gültiges Zertifikat; HTTP leitet auf HTTPS um | detective, 60 min | edge | w | w e | ja |
@@ -10326,6 +10866,8 @@ Spalten: Standardmodus (**D**), erlaubte Modi (**M**: o = observe, w = warn, e =
 | `runtime.supported` | Laufzeit und Datenbank-Version werden noch unterstützt (Support-Ende angekündigt) | detective, 1440 min | control_plane | w | o w e | ja |
 | `findings.no_critical_open` | Es gibt keine kritischen offenen Befunde über der Frist | detective, 60 min | control_plane | w | o w | ja |
 | `extension.pinned_and_trusted` | Installierte Erweiterungen sind auf Prüfsumme festgelegt; `community` nur deklarativ oder streng isoliert | detective, 60 min | control_plane | w | w e | ja |
+
+Die Regeln `container.*` gelten für Image-Dienste (`runtime: image`, ADR-0028). Verstöße melden nexusd und die Control Plane als `policy.violation` mit `params.rules`; `compose.no_privileged`, `compose.no_host_network`, `compose.no_host_mounts` und `compose.no_added_caps` gelten für Image-Dienste unverändert, **Ausnahmen gibt es nie** (`policyExceptions` sind für Image-Dienste unzulässig). Zusätzliche feste Verbote ohne eigene Regel-ID: freies Image-Feld für Mandanten in Phase 1 (`image.operator_only`, 403), Image ohne Digest (`platform.image_unpinned`), Image-Dienst in der VM-Stufe (`container.runtime_unsupported_tier`).
 
 ## Befundschlüssel
 
@@ -10511,6 +11053,20 @@ Signatur: Datei `{channel}.json.sig` = Base64(Ed25519 über die rohen Bytes von 
 
 Jeder Fehler (Signatur, Form, veraltet, fehlerhafte Release) → Feed wird verworfen, Operator-Benachrichtigung `update.feed_invalid` mit `params: {channel, reason}` (`signature`, `shape`, `release`, `generatedAt`, `stale`, `rollback`, `insecure`, `unavailable`).
 
+**Feed fehlt oder ist nicht erreichbar (`unavailable`: 404, Netzfehler, Zeitüberschreitung, Größenlimit) ist vorübergehend.** Direkt nach einem Release fehlt `stable.json` bis `feeds.yml` es hochgeladen hat (Minuten; `release.yml` ruft `feeds.yml` direkt nach dem Veröffentlichen auf). Deshalb: Liegt die letzte gültige Prüfung (`update.feedOkAt`) weniger als **48 Stunden** zurück, bleibt der Zustand unverändert (`update.available`, `feedValid`) und es gibt weder `update.feed_invalid` noch eine Änderung. Danach (oder ohne je gültigen Feed) gilt `unavailable` wie jeder andere Fehler. Inhaltliche Fehler (`signature`, `shape`, `release`, `generatedAt`, `stale`, `rollback`, `insecure`) sind nie vorübergehend.
+
+**Abruf-Grenzen (`FeedSource`):** höchstens 5 Weiterleitungen, 10 s ohne Daten, 30 s gesamt; gestreamt mit Größenlimit: Update-Feed 4 MiB, `vulnerabilities.json` 16 MiB, `.sig` 64 KiB. Überschreitung = `unavailable`.
+
+## Veröffentlichung durch den Hersteller
+
+Die Feeds liegen als Release-Dateien auf GitHub; die Control Plane folgt der Weiterleitung von `latest/download` (Symfony HttpClient, bis 5 Weiterleitungen):
+
+- `NEXUS_UPDATE_FEED=https://github.com/PROXCLOUT/Open-Nexus/releases/latest/download` → `stable.json`, `stable.json.sig`, `vulnerabilities.json`, `vulnerabilities.json.sig` am jeweils neuesten Release. `scripts/install.sh` trägt das (und `NEXUS_UPDATE_PUBKEY`) in `panel.env` ein, auch bei Updates, wenn die Zeilen fehlen (`install-panel.sh ensure-env`; vorhandene Werte und `APP_SECRET` bleiben).
+- **Eigener Feed-Schlüssel** (Ed25519, Secret `OPENNEXUS_UPDATE_FEED_SIGNING_KEY`, lokal `~/.opennexus-release-keys/update-feed-key.pem`), getrennt vom Release- und vom Store-Schlüssel: ein Feed-Schlüssel signiert nie Software, ein Release-Schlüssel nie einen Feed. Der öffentliche Teil ist das Release-Asset `update-feed-pubkey.pem`; es steht in `SHA256SUMS` und ist damit durch die Release-Signatur gedeckt (der Installer prüft es darüber und legt es als `NEXUS_UPDATE_PUBKEY` ab).
+- `.github/workflows/release.yml` (Tag `v*`) baut das Release mit dem Asset und ruft danach `.github/workflows/feeds.yml` auf. Dieser Workflow läuft zusätzlich **täglich**, listet die veröffentlichten Releases (ohne Entwürfe und Vorabversionen, nur `vX.Y.Z`), erzeugt `stable.json` (`generatedAt` = jetzt, höchstens 20 Versionen), signiert es und hängt es mit `gh release upload --clobber` an das `latest`-Release. Die tägliche Erneuerung hält die Frist `NEXUS_UPDATE_MAX_AGE_DAYS` ein. Das Secret fehlt: der Lauf bricht mit einer klaren Meldung ab.
+- **Release-Text** = Tag-Nachricht (`git tag -a v1.2.0`): deutscher Text, optional eine Zeile `---en---` und der englische Text (ohne ihn gilt Deutsch auch für `en`); höchstens 1000 Zeichen je Sprache. Die Marke `[security]` irgendwo im Text setzt `security: true` und wird aus den Notizen entfernt.
+- Ein Release vor der Feed-Einführung hat kein `update-feed-pubkey.pem`: der Installer meldet es und richtet keinen Feed ein; ein neues Release behebt das.
+
 ## Ablauf
 
 1. **Prüfen** — Befehl `bin/console nexus:updates:check` (stündlich per Timer) oder `POST /api/v1/system/updates/check`.
@@ -10521,7 +11077,12 @@ Jeder Fehler (Signatur, Form, veraltet, fehlerhafte Release) → Feed wird verwo
    - Zielgruppe `operator`. Kunden (Studio) sehen nur angekündigte Wartung (`maintenance.scheduled`).
 4. **Anzeigen** — Operator-UI: Glocke + Banner; Release-Notes in Benutzersprache, Fallback `en`, dann `de`.
 5. **Einspielen** — `POST /api/v1/system/updates/apply` ohne `confirm` liefert den Plan (Body `{"version"}` optional); mit `{"confirm": true, "version": "<Version aus dem Plan>"}` startet ein Job. `version` ist Pflicht und muss der aktuell verfügbaren Version entsprechen, sonst `409 update.version_changed` (der Betreiber bestätigt nur, was er gesehen hat) → nexusd `system.update.apply`.
-   Erfolg/Fehlschlag erzeugt `update.applied` bzw. `update.failed`.
+   Erfolg/Fehlschlag erzeugt `update.applied` bzw. `update.failed`, aber erst, wenn das Ergebnis feststeht (siehe 6.).
+6. **Ergebnis** — der Job wertet die Antwort von `system.update.apply` aus:
+   - Fehler `update.unsupported_host` (409; ebenso 404/`op.not_implemented` eines älteren nexusd ohne die Operation) lässt den Job mit `update.unsupported_host` scheitern, `update.in_progress` (409) hängt sich an, wenn `host.info.update` einen laufenden Lauf **derselben** Version zeigt (Zustand wie nach dem Start), sonst scheitert der Job mit `update.in_progress`; auf Image-Hosts, deren Anfrage ablief, wiederholt der Job den Aufruf (hängt sich dort an). Jeder andere Fehler scheitert bzw. wird wiederholt wie üblich. Nie erzeugt ein Fehler `update.applied`.
+   - **Image-Host** (`rebootRequired: true`, oder `false` ohne `host.info.update`, d. h. Version schon aktuell): die Version ist bereitgestellt, sofort `update.applied` `{version, previous, rebootRequired}`; der Neustart ist ein eigener Schritt.
+   - **Installer-Host** (`rebootRequired: false` und `host.info.update` vorhanden): der Lauf ist nur **gestartet**; er startet nexusd und das Panel (Worker) neu, daher wartet kein Prozess darauf. Der Job endet mit `result.phase: "waiting"` und merkt den Lauf (`update.run`: `state: running`, `version`, `jobId`, `previous`, `startedAt`). `nexus:updates:check` (Timer) und `GET /system/updates` rufen zuerst `host.info` ab und schließen den Lauf **genau einmal** ab (Dedupe-Schlüssel: Job): `update.state: succeeded` für die Zielversion, oder `host.info.version` ≥ Zielversion ohne `failed`/`running` für sie → `update.applied` (`rebootRequired: false`), `update.available` und offene Hinweise bis zu dieser Version werden zurückgenommen; `update.state: failed` → `update.failed` mit Code `update.install_failed`; nach 30 Minuten ohne Ergebnis → `update.failed` mit `update.timeout`. Nicht erreichbares nexusd/Panel während des Neustarts ist kein Ergebnis (nächster Versuch). Beim Abschluss wird der Job mitgeführt (`result.phase: "applied"`, bzw. Status `failed` mit dem Fehlercode).
+   - `UpdateStatus.run` (`state: running|succeeded|failed`, `version`, `startedAt`, `finishedAt?`, `code?`) zeigt dem Betreiber „Update läuft“ und das Endergebnis (Operator-UI: Hinweiszeile, aktualisiert sich bis zum Ende).
 
 Kanäle wechseln: `PUT /api/v1/system/updates/channel`.
 
@@ -10551,6 +11112,14 @@ Weitere Zustellwege (E-Mail, Webhook, Ruhezeiten; Push folgt) sind in webhooks.m
 
 Ergänzung zu security-ops.md (siehe contracts/security-ops) (Schwachstellen-Abgleich, ADR-0016) und update-feed.md (siehe contracts/update-feed) (Signatur, Frische, Herabstufung). Der Feed ist **eine** signierte Datei `vulnerabilities.json` mit Signatur `vulnerabilities.json.sig` neben den Kanal-Dateien (`NEXUS_UPDATE_FEED`, Schlüssel `NEXUS_UPDATE_PUBKEY`). Die Control Plane lädt nie ungeprüfte Daten und fragt keine Fremddienste ab.
 
+## Veröffentlichung durch den Hersteller
+
+`.github/workflows/feeds.yml` (täglich, manuell auslösbar, nach jedem Release) baut die Datei mit `scripts/build-update-feeds.mjs vulnerabilities`, signiert sie mit dem Feed-Schlüssel (derselbe wie für `stable.json`, siehe update-feed.md (siehe contracts/update-feed)) und hängt sie an das `latest`-Release: `{NEXUS_UPDATE_FEED}/vulnerabilities.json` ist genau, wo `FeedSync` liest (`FeedSource::fetchNamed`), also unter `…/releases/latest/download/`. Ein eigenes rollendes Release (z. B. Tag `feeds`) hätte `latest` nicht verändert, wäre aber eine zweite Adresse gewesen: die Control Plane kennt nur eine Feed-Basis.
+
+**Umfang** (nur was Bestand und Abgleich kennen, kein Vollabzug von OSV): je Paket eine Abfrage an `api.osv.dev` für Debian 13 `openssl`, `nginx`, `nodejs`, `php8.4` sowie Debian 12 `php8.2`. Debian benennt PHP je Nebenversion; der Feed bildet `php8.N` auf `php` ab und begrenzt jeden Bereich auf `8.N.x` (ungepatchte Einträge: `last_affected` `8.N.99999`), sonst träfe ein Fund für 8.4 jede PHP-Version. Mehrere OSV-Einträge derselben CVE (`DEBIAN-CVE-…`, `DSA-…`) werden zu **einem** Eintrag je CVE zusammengeführt (die CVE ist der Schlüssel in `FeedSync`). `details` ist auf 2000 Zeichen gekürzt. `kev` und `epss` enthalten nur Zeilen für CVEs des Feeds (CISA Known Exploited Vulnerabilities, FIRST EPSS).
+
+**Schweregrad:** Debian-Einträge tragen keinen CVSS-Wert, nur eine Dringlichkeit. Sie wird auf `database_specific.cvss_score` abgebildet (high 8,0, medium 5,5, low 3,0; Zusatzfeld `cvss_source: "debian-urgency"`). Das ist eine Näherung; KEV und EPSS heben die Priorität unabhängig davon. Nicht abgedeckt: WordPress-Kern und Store-Erweiterungen (`oci`), andere PHP-Nebenversionen, Pakete innerhalb der Zellen. Fällt eine Quelle aus oder liefert OSV nichts, wird der Feed **nicht** veröffentlicht (der alte Stand bleibt, der Lauf schlägt fehl); `stable.json` wird trotzdem erneuert.
+
 ## Aufbau
 
 ```json
@@ -10563,7 +11132,7 @@ Ergänzung zu security-ops.md (siehe contracts/security-ops) (Schwachstellen-Abg
 }
 ```
 
-`vulnerabilities[]` folgt dem [OSV-Schema](https://ossf.github.io/osv-schema/): `id`, `aliases[]`, `summary`, `details`, `published`, `modified`, `severity[]` (CVSS-Vektor), `affected[].package.{ecosystem,name,purl}`, `affected[].ranges[].events[]` (`introduced`, `fixed`, `last_affected`), `references[]`. Zusatzfeld `database_specific.cvss_score` (Zahl), weil OSV nur den Vektor trägt; daraus entsteht der Schweregrad (≥ 9,0 kritisch, ≥ 7,0 hoch, ≥ 4,0 mittel). Ein CVE-Alias wird zur Kennung; sonst gilt `id`.
+`vulnerabilities[]` folgt dem [OSV-Schema](https://ossf.github.io/osv-schema/): `id`, `aliases[]`, `summary`, `details`, `published`, `modified`, `severity[]` (CVSS-Vektor), `affected[].package.{ecosystem,name,purl}`, `affected[].ranges[].events[]` (`introduced`, `fixed`, `last_affected`), `references[]`. Zusatzfeld `database_specific.cvss_score` (Zahl), weil OSV nur den Vektor trägt; daraus entsteht der Schweregrad (≥ 9,0 kritisch, ≥ 7,0 hoch, ≥ 4,0 mittel). Kennung (Schlüssel) ist die **erste gültige CVE-Kennung** unter `id` und `aliases[]` in dieser Reihenfolge (Muster `^CVE-\d{4}-\d+$` und Kennungsmuster `^[A-Za-z0-9._:-]{3,40}$`), sonst `id`; `build-update-feeds.mjs` (auch für `kev`/`epss`) und `FeedSync::primaryId` wenden dieselbe Regel an. Landen zwei Einträge auf derselben Kennung, behält `FeedSync` den mit dem neueren `modified` (bei Gleichstand den ersten): ein Schlüssel kommt nie zweimal in einen Schreibvorgang.
 
 **Ökosysteme:** `Debian:<n>` → `debian`, `npm`, `Packagist` → `packagist`, `WordPress` → `wordpress`, `Go`, `PyPI`, alles andere `oci`. Versionsbereiche mit mehreren `introduced`/`fixed`-Paaren (je Nebenversion) sind erlaubt: der Abgleich sortiert die Ereignisse und nennt die **nächste behobene Version oberhalb** der installierten.
 
@@ -11579,6 +12148,8 @@ Store verwalten: eigene Einträge, Versionen und Installationsskripte (Betreiber
 | `listStoreUpdates` | GET | `/system/store/updates` | Store-Updates: Dienste mit neuerer Vorlagenversion | `store.read` |  |
 | `listStoreItems` | GET | `/system/store/items` | Eigene Store-Einträge auflisten (Betreiber, mit Entwürfen und deaktivierten) | `store.read` |  |
 | `createStoreItem` | POST | `/system/store/items` | Store-Eintrag anlegen (Entwurf) | `store.manage` |  |
+| `importStoreItem` | POST | `/system/store/items/import` | Vorlage aus einer Bundle-Datei importieren (immer als Entwurf) | `store.manage` |  |
+| `exportStoreItem` | GET | `/system/store/items/{storeItemId}/export` | Vorlage als Bundle-Datei exportieren | `store.read` |  |
 | `getStoreItemAdmin` | GET | `/system/store/items/{storeItemId}` | Store-Eintrag mit Arbeitsversion abrufen | `store.read` |  |
 | `updateStoreItem` | PATCH | `/system/store/items/{storeItemId}` | Store-Eintrag ändern | `store.manage` |  |
 | `deleteStoreItem` | DELETE | `/system/store/items/{storeItemId}` | Store-Eintrag löschen (Plan, dann bestätigen) | `store.manage` | reauth |
@@ -11597,6 +12168,7 @@ Erweiterungsbibliothek: Pakete (npm, apt) in Zellen, Bibliotheksquellen und Spie
 
 | operationId | Methode | Pfad | Zusammenfassung | x-capability | Schutz |
 |---|---|---|---|---|---|
+| `resolveImage` | POST | `/images/resolve` | Image auflösen (Betreiber) | `storesource.manage` |  |
 | `lookupPackage` | GET | `/store/packages/lookup` | Paket nachschlagen (npm, apt) | `package.read` |  |
 | `listProjectPackages` | GET | `/projects/{projectId}/packages` | Installierte Pakete des Projekts auflisten | `package.read` |  |
 | `installProjectPackage` | POST | `/projects/{projectId}/packages` | Paket installieren (Plan, dann bestätigen) | `package.manage` |  |
@@ -11605,6 +12177,8 @@ Erweiterungsbibliothek: Pakete (npm, apt) in Zellen, Bibliotheksquellen und Spie
 | `deleteProjectPackage` | DELETE | `/projects/{projectId}/packages/{packageId}` | Paket entfernen (Plan, dann bestätigen) | `package.manage` |  |
 | `listStoreSources` | GET | `/system/store/sources` | Bibliotheksquellen auflisten (Betreiber) | `storesource.read` |  |
 | `createStoreSource` | POST | `/system/store/sources` | Bibliotheksquelle anlegen | `storesource.manage` | reauth |
+| `getStoreRegistries` | GET | `/system/store/sources/registries` | Registry-Allowlist für Image-Dienste lesen (Betreiber) | `storesource.read` |  |
+| `setStoreRegistries` | PUT | `/system/store/sources/registries` | Registry-Allowlist für Image-Dienste setzen (Betreiber) | `storesource.manage` | reauth |
 | `getStoreSource` | GET | `/system/store/sources/{storeSourceId}` | Bibliotheksquelle abrufen | `storesource.read` |  |
 | `updateStoreSource` | PATCH | `/system/store/sources/{storeSourceId}` | Bibliotheksquelle ändern | `storesource.manage` | reauth |
 | `deleteStoreSource` | DELETE | `/system/store/sources/{storeSourceId}` | Bibliotheksquelle entfernen (Plan, dann bestätigen) | `storesource.manage` | reauth |
@@ -11622,6 +12196,7 @@ Abonnements = Berechtigungs-, Kontingent- und Abrechnungsgrenze (Decke); Team, S
 | `updateSubscription` | PATCH | `/subscriptions/{subscriptionId}` | Abonnement umbenennen | `subscription.update` |  |
 | `deleteSubscription` | DELETE | `/subscriptions/{subscriptionId}` | Abonnement löschen (Plan, dann bestätigen) | `subscription.delete` | reauth |
 | `purgeSubscriptionNow` | POST | `/subscriptions/{subscriptionId}/purge-now` | Abonnement sofort endgültig löschen (Plan, dann bestätigen) | `system.purge` | reauth, approval |
+| `retrySubscriptionProvision` | POST | `/subscriptions/{subscriptionId}/retry-provision` | Einrichtung erneut starten | `subscription.create` |  |
 | `changeSubscriptionPlan` | POST | `/subscriptions/{subscriptionId}/change-plan` | Serviceplan wechseln (Plan, dann bestätigen) | `subscription.limits` |  |
 | `setSubscriptionLimitOverrides` | PUT | `/subscriptions/{subscriptionId}/limit-overrides` | Limits überschreiben (Plan, dann bestätigen) | `subscription.limits` |  |
 | `setSubscriptionAccessOverrides` | PUT | `/subscriptions/{subscriptionId}/access-overrides` | Zugangsschalter des Abonnements überschreiben | `subscription.limits` |  |

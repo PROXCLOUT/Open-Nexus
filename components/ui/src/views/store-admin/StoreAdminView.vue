@@ -15,6 +15,7 @@ import FormDialog from '@/components/ui/FormDialog.vue'
 import SelectField from '@/components/ui/SelectField.vue'
 import TextField from '@/components/ui/TextField.vue'
 import { CATEGORIES, ICONS } from '@/components/store/storeAdmin'
+import RegistriesCard from './RegistriesCard.vue'
 import StoreImportDialog from '@/components/store/StoreImportDialog.vue'
 import StoreExportDialog from '@/components/store/StoreExportDialog.vue'
 import type { S } from '@/api/types'
@@ -65,6 +66,7 @@ async function create() {
     <template #more><RouterLink to="/store">{{ t('storeadmin.to_store') }}</RouterLink></template>
   </PageHeader>
   <StepIntro :what="t('storeadmin.intro')" :next="t('storeadmin.intro_next')" class="intro" />
+  <RegistriesCard class="registries" />
   <ListView
     :table="table" :columns="columns" :row-key="(i) => i.id" :caption="t('storeadmin.title')" :empty-title="t('storeadmin.empty')" :empty-text="t('storeadmin.empty_hint')" :empty-icon="Store"
     :filtered="!!(filters.status || filters.category)" :row-to="(i) => `/system/store-items/${i.id}`"
@@ -108,5 +110,6 @@ async function create() {
 
 <style scoped>
 .intro { margin-bottom: var(--sp-4); }
+.registries { margin-bottom: var(--sp-4); }
 .name { display: inline-flex; gap: var(--sp-3); align-items: center; }
 </style>

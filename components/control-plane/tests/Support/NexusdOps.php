@@ -50,14 +50,19 @@ final class NexusdOps
                 'image' => ['name' => 'str', 'tag' => 'str', 'digest?' => 'str', '|null' => true],
                 'catalog' => ['id' => 'str', 'inputs' => 'map', '|null' => true],
                 'port' => 'int|null', 'env' => 'map',
-                'healthCheck' => ['path' => 'str', 'expectedStatus' => 'int', 'timeoutSeconds' => 'int', 'observeSeconds' => 'int', '|null' => true],
+                // runtime image: `{tcp: port}` instead of the HTTP check (nexusd-ops.md, "Container-Dienste")
+                'healthCheck' => ['path?' => 'str', 'expectedStatus?' => 'int', 'timeoutSeconds?' => 'int', 'observeSeconds?' => 'int', 'tcp?' => 'int', '|null' => true],
                 'exclusiveVolume' => 'bool', 'policyExceptions' => 'list',
                 // additive extension of the runtimes (nexusd-ops.md, "Laufzeiten und Pakete"): only for php websites and node apps
                 'node?' => 'any|null', 'php?' => 'any|null',
                 // runtime binary (nexusd-ops.md, "Laufzeit binary"): a prebuilt release program, only for apps
                 'binary?' => ['url' => 'str', 'sha256' => 'str', 'archive' => 'enum:none|tar.gz|zip', 'entrypoint' => 'str', 'args' => 'list', 'tls' => 'bool', '|null' => true],
                 'documentRoot?' => 'str',
+                // runtime image (nexusd-ops.md, "Container-Dienste", ADR-0028): typed ports, volumes with a size, hard limits, exact egress hosts
+                'ports?' => 'list', 'volumes?' => 'list', 'limits?' => self::LIMITS, 'egress?' => 'list', 'upstream?' => ['scheme' => 'enum:http|https'],
+                'tlsInsecureInternal?' => 'bool', 'runAsNonRoot?' => 'bool',
             ],
+            'image.resolve' => ['name' => 'str', 'tag?' => 'str', 'digest?' => 'str'],
             'workload.logs' => $service + ['lines' => 'int', 'since?' => 'str'],
             'workload.start' => $service, 'workload.stop' => $service, 'workload.status' => $service,
             'workload.restart' => $service + ['env?' => 'map', 'documentRoot?' => 'str'],

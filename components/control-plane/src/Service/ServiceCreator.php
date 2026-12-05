@@ -49,7 +49,8 @@ final readonly class ServiceCreator
         foreach ($parsed['secrets'] as $input => $value) {
             $this->env->setManaged($service, EnvStore::catalogKey($input), $value, true);
         }
-        if ($kind !== 'database') {
+        // an image service gets no public address by itself: its panel is a restricted route that an operator or customer connects on purpose (ADR-0028)
+        if ($kind !== 'database' && !isset($parsed['spec']['image'])) {
             $this->em->persist($this->addresses->automatic($service)); // a temporary address on the default server domain of the node, else the old platform address
         }
         $this->em->flush();

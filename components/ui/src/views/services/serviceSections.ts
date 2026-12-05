@@ -5,8 +5,9 @@
  */
 export interface SectionSubject {
   kind: string
+  /** Image services (ADR-0028) carry `catalog.image`; their files are not reachable (no file access into the instance) */
   runtime?: { kind?: string } | null
-  catalog?: { catalogId?: string } | null
+  catalog?: { catalogId?: string; image?: unknown } | null
   /** Stack membership (ADR-0018, stack addendum): the template service is the `app` and lists its members; a member points back */
   stack?: { role?: string; appServiceId?: string; members?: { id: string; role: string }[] } | null
 }
@@ -42,6 +43,7 @@ export function isPhpWebsite(s: SectionSubject | null | undefined): boolean {
 /** Sections of the service context that do not apply to this service (the sidebar leaves them out) */
 export function hiddenServiceSections(s: SectionSubject | null | undefined): string[] {
   if (isStackApp(s)) return ['deployments'] // the app itself runs no workload: its website deploys
+  if (s?.catalog?.image) return ['files']
   return s?.kind === 'database' ? ['deployments', 'env', 'domains', 'files', 'terminal'] : []
 }
 

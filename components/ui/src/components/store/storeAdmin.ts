@@ -13,7 +13,7 @@ export const PHASES = ['install', 'update', 'uninstall', 'healthcheck'] as const
 export type Phase = (typeof PHASES)[number]
 export const CATEGORIES = ['cms', 'files', 'automation', 'monitoring', 'analytics', 'security', 'development', 'integration', 'other'] as const
 export const INPUT_TYPES = ['text', 'password', 'number', 'bool', 'select'] as const
-export const SOURCE_TYPES = ['script', 'compose', 'npm', 'apt'] as const
+export const SOURCE_TYPES = ['script', 'compose', 'npm', 'apt', 'image'] as const
 export type SourceType = (typeof SOURCE_TYPES)[number]
 export const VISIBILITY = ['all', 'plans', 'operators'] as const
 export const MAX_SCRIPT_KB = 64
@@ -41,6 +41,66 @@ export interface SourceDraft {
   composeDigest: string; composeImages: string
   package: string; version: string; integrity: string; registry: string
   snapshot: string; suite: string; sha256: string
+  image: ImageDraft
+}
+
+export const IMAGE_TRUST = ['official', 'verified', 'community'] as const
+export type ImageTrust = (typeof IMAGE_TRUST)[number]
+export const DIGEST_RE = /^sha256:[0-9a-f]{64}$/
+export interface ImagePortDraft { name: string; proto: 'tcp' | 'udp'; containerPort: string; public: boolean; publicPort: string; upstream: '' | 'http' | 'https' }
+export interface ImageVolumeDraft { name: string; path: string; sizeGB: string }
+export interface ImageEnvDraft { name: string; input: string; default: string }
+/** The container source of a template (ADR-0028, `StoreItemSourceImage`) as the form edits it: numbers stay text until sent. */
+export interface ImageDraft {
+  name: string; tag: string; digest: string; trust: ImageTrust
+  ports: ImagePortDraft[]; volumes: ImageVolumeDraft[]; env: ImageEnvDraft[]
+  memoryMB: string; diskGB: string; cpu: string
+  egress: string
+  healthKind: 'none' | 'path' | 'tcp'; healthValue: string
+  tlsInsecureInternal: boolean
+}
+
+export const emptyImage = (): ImageDraft => ({
+  name: '', tag: 'latest', digest: '', trust: 'community', ports: [], volumes: [], env: [], memoryMB: '256', diskGB: '1', cpu: '0.5', egress: '', healthKind: 'none', healthValue: '', tlsInsecureInternal: false,
+})
+export const newImagePort = (): ImagePortDraft => ({ name: '', proto: 'tcp', containerPort: '', public: false, publicPort: '', upstream: '' })
+export const newImageVolume = (): ImageVolumeDraft => ({ name: '', path: '', sizeGB: '1' })
+export const newImageEnv = (): ImageEnvDraft => ({ name: '', input: '', default: '' })
+
+/** Example template of contracts/entwurf-container-workloads.md: the digest stays empty on purpose, it is resolved (never guessed) before saving. */
+export function craftyPreset(): ImageDraft {
+  return {
+    name: 'registry.gitlab.com/crafty-controller/crafty-4', tag: 'latest', digest: '', trust: 'community', tlsInsecureInternal: true,
+    ports: [
+      { name: 'panel', proto: 'tcp', containerPort: '8443', public: false, publicPort: '', upstream: 'https' },
+      { name: 'game', proto: 'tcp', containerPort: '25565', public: true, publicPort: '25565', upstream: '' },
+    ],
+    volumes: [
+      { name: 'servers', path: '/crafty/servers', sizeGB: '10' }, { name: 'backups', path: '/crafty/backups', sizeGB: '5' }, { name: 'logs', path: '/crafty/logs', sizeGB: '1' },
+      { name: 'config', path: '/crafty/app/config', sizeGB: '1' }, { name: 'import', path: '/crafty/import', sizeGB: '3' },
+    ],
+    env: [{ name: 'TZ', input: 'TIMEZONE', default: 'Europe/Berlin' }],
+    memoryMB: '4096', diskGB: '20', cpu: '2',
+    egress: ['piston-meta.mojang.com:443', 'launchermeta.mojang.com:443', 'api.papermc.io:443', 'api.adoptium.net:443'].join('\n'),
+    healthKind: 'tcp', healthValue: '8443',
+  }
+}
+
+/** The mounted data of the template in GB: counts against the quota of every customer who installs it. */
+export const imageDiskTotal = (d: ImageDraft): number => (Number(d.diskGB) || 0) + d.volumes.reduce((n, v) => n + (Number(v.sizeGB) || 0), 0)
+
+/** What is obviously wrong with an image draft (i18n key suffixes under `storeadmin.image.problem.`); client-side mirror of the server rules, the server decides. */
+export function imageProblems(d: ImageDraft): string[] {
+  const out: string[] = []
+  if (!/^[a-z0-9]([a-z0-9._-]*[a-z0-9])?(\/[a-z0-9]([a-z0-9._-]*[a-z0-9])?)+$/.test(d.name.trim())) out.push('name')
+  if (!DIGEST_RE.test(d.digest.trim())) out.push('digest')
+  if (d.volumes.some((v) => !v.name.trim() || !/^\/[^\s]*[^/\s]$/.test(v.path) || v.path.split('/').includes('..') || v.path.includes('//') || !(Number(v.sizeGB) >= 1))) out.push('volume')
+  if (d.ports.some((p) => !p.name.trim() || !(Number(p.containerPort) >= 1 && Number(p.containerPort) <= 65535))) out.push('port')
+  if (d.ports.filter((p) => p.upstream !== '').length > 1) out.push('upstream')
+  if (d.tlsInsecureInternal && !d.ports.some((p) => p.upstream === 'https')) out.push('tls')
+  if (!(Number(d.memoryMB) >= 64) || !(Number(d.cpu) >= 0.1) || !(Number(d.diskGB) >= 1)) out.push('resources')
+  if (d.egress.split('\n').map((l) => l.trim()).filter(Boolean).some((e) => egressProblem(e) !== null || e.startsWith('*') || /:\d+-\d+$/.test(e))) out.push('egress')
+  return out
 }
 
 export const PRICE_INTERVALS = ['once', 'monthly', 'yearly'] as const
@@ -154,7 +214,7 @@ export interface Draft {
 
 const emptySource = (): SourceDraft => ({
   type: 'script', gitUrl: '', gitRef: '', imageName: '', imageDigest: '', composeDigest: '', composeImages: '',
-  package: '', version: '', integrity: '', registry: '', snapshot: '', suite: '', sha256: '',
+  package: '', version: '', integrity: '', registry: '', snapshot: '', suite: '', sha256: '', image: emptyImage(),
 })
 
 export function sourceDraft(src: Record<string, unknown> | null | undefined): SourceDraft {
@@ -163,14 +223,46 @@ export function sourceDraft(src: Record<string, unknown> | null | undefined): So
   const s = src as Record<string, any> // eslint-disable-line @typescript-eslint/no-explicit-any
   if (s.type === 'npm') Object.assign(d, { type: 'npm', package: s.package ?? '', version: s.version ?? '', integrity: s.integrity ?? '', registry: s.registry ?? '' })
   else if (s.type === 'apt') Object.assign(d, { type: 'apt', package: s.package ?? '', version: s.version ?? '', snapshot: s.snapshot ?? '', sha256: s.sha256 ?? '', suite: s.suite ?? '' })
+  else if (s.type === 'image') Object.assign(d, { type: 'image', image: imageDraftFrom(s) })
   else if (s.type === 'compose') Object.assign(d, { type: 'compose', composeDigest: s.digest ?? '', composeImages: (s.images ?? []).map((i: { name: string; digest: string }) => `${i.name} ${i.digest}`).join('\n') })
   else Object.assign(d, { type: 'script', gitUrl: s.git?.url ?? '', gitRef: s.git?.ref ?? '', imageName: s.image?.name ?? '', imageDigest: s.image?.digest ?? '' })
   return d
 }
 
+function imageDraftFrom(s: Record<string, any>): ImageDraft { // eslint-disable-line @typescript-eslint/no-explicit-any
+  const h = s.healthCheck ?? {}
+  return {
+    name: s.image?.name ?? '', tag: s.image?.tag ?? '', digest: s.image?.digest ?? '', trust: IMAGE_TRUST.includes(s.image?.trust) ? s.image.trust : 'community',
+    ports: (s.ports ?? []).map((p: Record<string, any>) => ({ name: p.name ?? '', proto: p.proto ?? 'tcp', containerPort: String(p.containerPort ?? ''), public: !!p.public, publicPort: p.publicPort ? String(p.publicPort) : '', upstream: p.upstream ?? '' })), // eslint-disable-line @typescript-eslint/no-explicit-any
+    volumes: (s.volumes ?? []).map((v: Record<string, any>) => ({ name: v.name ?? '', path: v.path ?? '', sizeGB: String(v.sizeGB ?? '') })), // eslint-disable-line @typescript-eslint/no-explicit-any
+    env: Object.entries(s.env ?? {}).map(([name, v]) => ({ name, input: (v as { input?: string }).input ?? '', default: (v as { default?: string }).default ?? '' })),
+    memoryMB: String(s.resources?.memoryMB ?? ''), diskGB: String(s.resources?.diskGB ?? ''), cpu: String(s.resources?.cpu ?? ''),
+    egress: (s.network?.egress ?? []).join('\n'),
+    healthKind: h.tcp ? 'tcp' : h.path ? 'path' : 'none', healthValue: h.tcp ? String(h.tcp) : h.path ?? '',
+    tlsInsecureInternal: !!s.tlsInsecureInternal,
+  }
+}
+
+/** The API shape of an image draft (`StoreItemSourceImage`); the unresolved digest is sent as it is and refused by the server (never guessed). */
+export function imageBody(d: ImageDraft): S['StoreItemSource'] {
+  const text = (v: string) => v.trim()
+  return {
+    type: 'image',
+    image: { name: text(d.name), ...(text(d.tag) ? { tag: text(d.tag) } : {}), ...(text(d.digest) ? { digest: text(d.digest) } : {}), trust: d.trust },
+    ports: d.ports.map((p) => ({ name: text(p.name), proto: p.proto, containerPort: Number(p.containerPort), public: p.public, ...(p.public && p.publicPort ? { publicPort: Number(p.publicPort) } : {}), ...(p.upstream ? { upstream: p.upstream } : {}) })),
+    volumes: d.volumes.map((v) => ({ name: text(v.name), path: text(v.path), sizeGB: Number(v.sizeGB) })),
+    env: Object.fromEntries(d.env.filter((e) => e.name.trim()).map((e) => [text(e.name), { ...(text(e.input) ? { input: text(e.input) } : {}), ...(e.default !== '' ? { default: e.default } : {}) }])),
+    resources: { memoryMB: Number(d.memoryMB), diskGB: Number(d.diskGB), cpu: Number(d.cpu) },
+    network: { egress: d.egress.split('\n').map((l) => l.trim()).filter(Boolean) },
+    tlsInsecureInternal: d.tlsInsecureInternal,
+    ...(d.healthKind === 'tcp' ? { healthCheck: { tcp: Number(d.healthValue) } } : d.healthKind === 'path' ? { healthCheck: { path: text(d.healthValue) } } : {}),
+  } as unknown as S['StoreItemSource']
+}
+
 /** The API shape of a source draft. */
 export function sourceBody(d: SourceDraft): S['StoreItemSource'] {
   switch (d.type) {
+    case 'image': return imageBody(d.image)
     case 'npm': return { type: 'npm', package: d.package, version: d.version, integrity: d.integrity, ...(d.registry ? { registry: d.registry } : {}) }
     case 'apt': return { type: 'apt', package: d.package, version: d.version, snapshot: d.snapshot, sha256: d.sha256, ...(d.suite ? { suite: d.suite } : {}) }
     case 'compose': return {

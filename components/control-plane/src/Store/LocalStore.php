@@ -14,6 +14,8 @@ use App\Entity\User;
 use App\Hosting\Runtime\BinarySpec;
 use App\Security\Capabilities;
 use App\Security\Visibility;
+use App\Store\Image\ImageRegistries;
+use App\Store\Image\ImageSpec;
 use App\Store\Stack\StackSpec;
 use Doctrine\ORM\EntityManagerInterface;
 
@@ -27,12 +29,12 @@ final readonly class LocalStore
 {
     public const CATEGORIES = ['cms', 'files', 'automation', 'monitoring', 'analytics', 'security', 'development', 'integration', 'other'];
     private const INPUT_TYPES = ['text', 'password', 'number', 'bool', 'select'];
-    private const SOURCES = ['script', 'compose', 'npm', 'apt', 'binary'];
+    private const SOURCES = ['script', 'compose', 'npm', 'apt', 'binary', 'image'];
     private const RESERVED_ENV = ['PATH', 'HOME', 'IFS', 'ENV', 'BASH_ENV', 'SHELL', 'USER', 'LOGNAME', 'PWD', 'OLDPWD', 'SHELLOPTS', 'PS4', 'CDPATH', 'GLOBIGNORE', 'LANG', 'LC_ALL'];
     private const CODE_FIELDS = ['source', 'inputs', 'permissions', 'egress', 'resources', 'scripts', 'timeoutSeconds', 'stack', 'ports'];
     private const INPUT_TO_CATALOG = ['text' => 'string', 'password' => 'secret', 'number' => 'int', 'bool' => 'bool', 'select' => 'select'];
 
-    public function __construct(private EntityManagerInterface $em, private ScriptChecker $checker, private StoreEntitlements $entitlements)
+    public function __construct(private EntityManagerInterface $em, private ScriptChecker $checker, private StoreEntitlements $entitlements, private ImageRegistries $registries)
     {
     }
 
@@ -55,6 +57,8 @@ final readonly class LocalStore
         $b->has('timeoutSeconds') && $out['timeoutSeconds'] = $b->int('timeoutSeconds', 1, 1800);
         $b->has('stack') && $out['stack'] = StackSpec::parse($b->optionalObject('stack'));
         $b->has('ports') && $out['ports'] = $this->ports($b->optionalList('ports', 0, 10) ?? []);
+        // an image service's exact egress hosts are part of the entry's network rights too: publishing shows them as added egress
+        ($out['source']['type'] ?? '') === 'image' && $out['egress'] = $out['source']['network']['egress'];
 
         return $out;
     }
@@ -83,6 +87,8 @@ final readonly class LocalStore
         in_array($type, self::SOURCES, true) || throw ProblemException::invalid('source.type', 'one of: '.implode(', ', self::SOURCES));
         $text = static fn (string $key, int $max = 300): string => is_string($source[$key] ?? null) && $source[$key] !== '' && strlen($source[$key]) <= $max ? $source[$key] : throw ProblemException::invalid('source.'.$key, 'text');
         switch ($type) {
+            case 'image':
+                return ImageSpec::parse($source, $this->registries);
             case 'npm':
                 preg_match('/^sha512-[A-Za-z0-9+\/=]+$/', $text('integrity')) === 1 || throw ProblemException::invalid('source.integrity', 'sha512-…');
 
@@ -298,7 +304,17 @@ final readonly class LocalStore
     /** @param array<string, mixed> $content */
     public function assertKindWithContent(string $kind, array $content): void
     {
-        ($kind !== 'template' || in_array($content['source']['type'] ?? '', ['script', 'binary'], true)) || throw ProblemException::invalid('source.type', 'script or binary required for a template');
+        ($kind !== 'template' || in_array($content['source']['type'] ?? '', ['script', 'binary', 'image'], true)) || throw ProblemException::invalid('source.type', 'script, binary or image required for a template');
+        if (($content['source']['type'] ?? '') === 'image') {
+            // an image service runs the image as it is: no script, no stack (a database or website next to it is a separate service), env only from declared inputs
+            $kind === 'template' || throw ProblemException::invalid('source.type', 'image only for a template');
+            array_filter($content['scripts'] ?? []) === [] || throw ProblemException::invalid('scripts', 'none for source image');
+            ($content['stack'] ?? null) === null || throw ProblemException::invalid('stack', 'none for source image');
+            $keys = array_column($content['inputs'] ?? [], 'key');
+            foreach ($content['source']['env'] as $name => $def) {
+                !isset($def['input']) || in_array($def['input'], $keys, true) || throw ProblemException::invalid('source.env.'.$name.'.input', 'key of an input of the template');
+            }
+        }
         ($kind === 'template' || ($content['stack'] ?? null) === null) || throw ProblemException::invalid('stack', 'only for a template');
         if (($content['source']['type'] ?? '') === 'binary') {
             // a program has no script of its own; scripts are allowed only to build the website of its stack (Lodestone dashboard): they run in the website cell
@@ -308,6 +324,20 @@ final readonly class LocalStore
             ($content['stack']['requires'] ?? []) === [] || throw ProblemException::invalid('stack.requires', 'empty for source binary');
             $scripts === [] || $website !== null || throw ProblemException::invalid('scripts', 'only with stack.website for source binary');
             $website === null || isset($scripts['install']) || throw ProblemException::invalid('scripts.install', 'required for a stack website of source binary');
+        }
+    }
+
+    /** Image services are curated by operators only (ADR-0028, phase 1): a definition with source `image` is refused for anybody else, whatever role a path might allow. @param array<string, mixed> $content */
+    public function assertImageOperator(User $user, array $content): void
+    {
+        ($content['source']['type'] ?? '') === 'image' && !$user->isOperator() && throw new ProblemException(403, 'image.operator_only');
+    }
+
+    /** Publishing checks the image source again (the registry allowlist may have changed since it was saved). @param array<string, mixed> $content */
+    public function assertPublishable(array $content): void
+    {
+        if (($content['source']['type'] ?? '') === 'image') {
+            ImageSpec::parse($content['source'], $this->registries);
         }
     }
 
@@ -460,13 +490,13 @@ final readonly class LocalStore
         $base = [
             'id' => $item->getId(), 'kind' => $item->getKind(), 'name' => $item->getName(), 'category' => $item->getCategory(), 'descriptionKey' => 'store.local.description',
             'description' => $item->getDescription(), 'version' => $latest->getVersion(), 'icon' => $item->getIcon(), 'trust' => 'local', 'publisher' => null, 'channel' => 'stable',
-            'digest' => $latest->getDigest(), 'minResources' => ['memoryMB' => $c['resources']['memoryMB'], 'diskGB' => $c['resources']['diskGB']],
+            'digest' => $latest->getDigest(), 'minResources' => ['memoryMB' => ($c['source']['resources'] ?? $c['resources'])['memoryMB'], 'diskGB' => ($c['source']['resources'] ?? $c['resources'])['diskGB']],
             'source' => $c['source'], 'local' => ['status' => $item->getStatus(), 'visibility' => $item->getVisibility()], 'releases' => $releases,
             'pricing' => $this->entitlements->listing($item, $user),
         ];
         if ($item->getKind() === 'template') {
             return $base + [
-                'inputs' => $this->catalogInputs($c['inputs']), 'databases' => 0, 'manifest' => null, 'port' => ($c['source']['type'] ?? '') === 'binary' ? $c['source']['port'] : null, 'stack' => $c['stack'] ?? null,
+                'inputs' => $this->catalogInputs($c['inputs']), 'databases' => 0, 'manifest' => null, 'port' => match ($c['source']['type'] ?? '') { 'binary' => $c['source']['port'], 'image' => ImageSpec::routePort($c['source']), default => null }, 'stack' => $c['stack'] ?? null,
             ];
         }
         $hex = substr($latest->getDigest(), 7);
