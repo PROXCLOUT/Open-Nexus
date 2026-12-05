@@ -10,7 +10,7 @@ Quelle: [Begleitdokument](../docs/vision/festung-build-store.md) 3.3 („etwa 30
 - **Decke**: Wirksamer Modus = das Strengste aus Standardmodus, Server-, Abonnement- und Projekt-Überschreibung. `PUT /security/rules/{id}/mode` darf nur verschärfen (`409 security.loosening_forbidden`). Lockern geht nur per **Ausnahme** `{scope, rule, reason, owner, expiresAt}` (`/system/policy-exceptions`, Betreiber, Plan und Bestätigung, erneute Bestätigung, höchstens 90 Tage). `exceptionAllowed: false` gilt für Regeln, bei denen eine Ausnahme nie vertretbar ist.
 - Jeder Verstoß erzeugt (je nach Modus) einen **Befund** mit Schlüssel `finding.<regel-id>.title|what|action.*` (und jeweils `.simple` für Kunden) und Ereignis `policy.violation`.
 
-## Regelkatalog (31)
+## Regelkatalog (34)
 
 Spalten: Standardmodus (**D**), erlaubte Modi (**M**: o = observe, w = warn, e = enforce, q = quarantine), Ausnahme (**A**). Titel-Schlüssel: `security.rule.<id>.title` (und `.simple`).
 
@@ -40,7 +40,7 @@ Spalten: Standardmodus (**D**), erlaubte Modi (**M**: o = observe, w = warn, e =
 | `member.removed_rotates_secrets` | Entfernen eines Mitglieds beendet dessen Zugänge und stößt die Rotation geteilter Secrets an | preventive | control_plane | e | w e | ja |
 | `quota.within_limits` | Verbrauch (Projekte, Services, Domains, Datenbanken, CPU, RAM, Platte) liegt innerhalb der Limits | detective, 15 min | control_plane, nexusd | w | o w e | ja |
 
-### Schicht Projekt (15)
+### Schicht Projekt (18)
 
 | ID | Beschreibung | Art | Durchsetzung | D | M | A |
 |---|---|---|---|---|---|---|
@@ -48,6 +48,9 @@ Spalten: Standardmodus (**D**), erlaubte Modi (**M**: o = observe, w = warn, e =
 | `compose.no_host_network` | Kein Host-Netz | preventive | control_plane, nexusd | e | w e | ja |
 | `compose.no_host_mounts` | Keine Host-Einhängungen außerhalb des Projekts (inkl. Docker-Socket) | preventive | control_plane, nexusd | e | w e | ja |
 | `compose.no_added_caps` | Keine zusätzlichen Kernel-Fähigkeiten (`cap_add`) | preventive | control_plane, nexusd | e | w e | ja |
+| `container.no_devices` | Kein Gerät, Proxy-Gerät oder Host-Laufwerk in einer Image-Dienst-Instanz (nur die deklarierten Volumes; [ADR-0028](../docs/decisions/adr-0028-container-workloads.md)) | preventive | control_plane, nexusd | e | e | nein |
+| `container.no_nesting` | Kein `security.nesting`, kein `security.privileged` und kein Host-Netz in einer Image-Dienst-Instanz | preventive | control_plane, nexusd | e | e | nein |
+| `container.config_forbidden` | Die Instanz-Konfiguration besteht nur aus Schlüsseln der Allowlist (nie `raw.*`, `linux.*`, `nvidia.*`, `security.syscalls.intercept.*`) | preventive | nexusd | e | e | nein |
 | `compose.no_public_db_ports` | Keine öffentlich veröffentlichten Datenbank-Ports | preventive | control_plane, nexusd | e | w e | ja |
 | `db.never_public` | Datenbanken sind nie aus dem Internet erreichbar; eigener Benutzer je Anwendung | detective, 15 min | nexusd, edge | e | e q | nein |
 | `tls.required` | Jede geroutete Domain hat ein gültiges Zertifikat; HTTP leitet auf HTTPS um | detective, 60 min | edge | w | w e | ja |
@@ -59,6 +62,8 @@ Spalten: Standardmodus (**D**), erlaubte Modi (**M**: o = observe, w = warn, e =
 | `runtime.supported` | Laufzeit und Datenbank-Version werden noch unterstützt (Support-Ende angekündigt) | detective, 1440 min | control_plane | w | o w e | ja |
 | `findings.no_critical_open` | Es gibt keine kritischen offenen Befunde über der Frist | detective, 60 min | control_plane | w | o w | ja |
 | `extension.pinned_and_trusted` | Installierte Erweiterungen sind auf Prüfsumme festgelegt; `community` nur deklarativ oder streng isoliert | detective, 60 min | control_plane | w | w e | ja |
+
+Die Regeln `container.*` gelten für Image-Dienste (`runtime: image`, ADR-0028). Verstöße melden nexusd und die Control Plane als `policy.violation` mit `params.rules`; `compose.no_privileged`, `compose.no_host_network`, `compose.no_host_mounts` und `compose.no_added_caps` gelten für Image-Dienste unverändert, **Ausnahmen gibt es nie** (`policyExceptions` sind für Image-Dienste unzulässig). Zusätzliche feste Verbote ohne eigene Regel-ID: freies Image-Feld für Mandanten in Phase 1 (`image.operator_only`, 403), Image ohne Digest (`platform.image_unpinned`), Image-Dienst in der VM-Stufe (`container.runtime_unsupported_tier`).
 
 ## Befundschlüssel
 

@@ -2,11 +2,11 @@
 
 | | |
 |---|---|
-| Status | **vorgeschlagen** (Entwurf, nicht umgesetzt; Sicherheitsprüfung Prüfpunkt A eingearbeitet, siehe unten) |
-| Datum | 2026-12-04 (überarbeitet nach Prüfpunkt A) |
+| Status | **angenommen** (Phase 1–3 freigegeben 2026-12-05, mock-getestet; Phase 0 auf Wegwerf-VM und Prüfpunkt B/C offen) |
+| Datum | 2026-12-04 (überarbeitet nach Prüfpunkt A; angenommen 2026-12-05) |
 | Konfidenz | `[Wahrscheinlich]` für die Richtung, `[Geraten]` für Firewall-Zuordnung, Backup-Pfad und das Verhalten von Incus 7.0 LTS (alles Phase 0) |
 | Baut auf | [ADR-0002](adr-0002-cell-per-project.md) (Zelle pro Projekt), [ADR-0003](adr-0003-agent-not-ssh.md) (kein Shell-Zugriff von nexusd), [ADR-0015](adr-0015-extension-library.md) (Lieferkette, Compose nur in Zellen), [ADR-0017](adr-0017-pruefpunkt-1-entscheidungen.md) (Snapshot vor Datenvernichtung), [ADR-0018](adr-0018-store-editor-install-scripts.md) (Store-Vorlagen), [ADR-0021](adr-0021-operator-roles-content-access.md) (`content.access`), [ADR-0027](adr-0027-break-glass-system-terminal.md) (Terminal-Ausnahmen) |
-| Verträge | Entwurf: [contracts/entwurf-container-workloads.md](../../contracts/entwurf-container-workloads.md) (noch nicht in `nexusd-ops.md` / `openapi.yaml` übernommen) |
+| Verträge | Verbindlich: [contracts/nexusd-ops.md](../../contracts/nexusd-ops.md) (Abschnitt „Container-Dienste“), [contracts/openapi.yaml](../../contracts/openapi.yaml) (`ImageSettings`, `/images/resolve`, `StoreItemSourceImage`, `/system/store/sources/registries`, `TerminalSession.target`), [security-rules.md](../../contracts/security-rules.md) (`container.*`), [i18n.md](../../contracts/i18n.md); Verweisdatei [entwurf-container-workloads.md](../../contracts/entwurf-container-workloads.md) |
 
 ## Kontext
 
@@ -19,7 +19,7 @@ Ist-Stand (geprüft 2026-12-04):
 - Eine Umgebung ist eine Incus-Systemcontainer-„Zelle“ (unprivilegiert, `security.idmap.isolated`, **kein** `security.nesting`, kein `privileged`; Prüfpunkt 1). Der Edge (Caddy in `p-edge`) routet auf die Zelle, öffentliche Spiel-Ports per nftables-DNAT (`port.set`).
 - **Host-Incus ist Debian 13 `incus 6.0.4-2+deb13u12` (LTS).** OCI-Anwendungscontainer gibt es ab Incus 6.3 (`instance_oci`); Image-Namen mit festem Hash (`@sha256:…`) ab 6.17. Die installierte 6.0.4 hat das nicht.
 
-## Entscheidung (Vorschlag)
+## Entscheidung
 
 ### 0. Leitplanken aus Prüfpunkt A und Betreiberentscheidungen
 
@@ -114,7 +114,7 @@ Instanz- und Volume-Namen sind **opak, von nexusd erzeugt** (z. B. `s-<zufallsid
 
 - Neue additive `source.type: image` (Einzel-Image-Dienst); `compose` bleibt für Mehrcontainer. `kind: template` erlaubt künftig `script|binary|image`, **in Phase 1 nur durch den Betreiber gepflegt**.
 - Manifest deklariert alles: `ports`, `volumes` (mit Größe), `env`, `resources`, `network.egress`, `permissions`, `tlsInsecureInternal`. Änderungen am Manifest nie automatisch.
-- Beispiel Crafty: Entwurfsdatei. Weitere Spielserver-Ports nur durch den Betreiber (Eingabe `extraGamePorts`, typisiert, siehe 2).
+- Beispiel Crafty: [contracts/entwurf-container-workloads.md](../../contracts/entwurf-container-workloads.md). Weitere Spielserver-Ports nur durch den Betreiber (Eingabe `extraGamePorts`, typisiert, siehe 2).
 
 ### 6. Compose (später)
 
@@ -150,18 +150,20 @@ Compose-Vorlagen werden **übersetzt**: je Dienst eine Dienst-Instanz (gleiche H
 ## Konsequenzen
 
 - Neue Quelle auf dem Host (nur opt-in): Sicherheitsfrage mit Pflichtmaßnahmen in 7. Test des gesamten Zellenbetriebs auf der neuen Version vor allem anderen.
-- Verträge: siehe Entwurf (`workload.deploy`, `image.resolve`, Terminal-Ziel, neue Fehlercodes inkl. `container.runtime_unsupported_tier`).
+- Verträge: siehe Verträge-Zeile oben (`workload.deploy`, `image.resolve`, Terminal-Ziel, neue Fehlercodes inkl. `container.runtime_unsupported_tier`).
 - **Tests (später), je einer für:** Digest fehlt; Registry außerhalb Allowlist; Config-Allowlist verletzt (privilegiert, Host-Netz, Gerät, `raw.*`, Proxy, Intercept); Env-Regex und Steuerzeichen; Volume-Pfadregeln; VM-Stufe abgelehnt; Dienst erreicht Nachbarzelle/Zelle nicht; Quarantäne friert Dienste ein und snapshottet; Stop/Delete/Purge (inkl. Autostart aus, IP-Wiederverwendung erst nach Bereinigung); Regeln in einer nft-Transaktion; Ausgangssperre gilt für Dienst; `checkTarget` Edge-Port nicht auch DNAT; Terminal ohne Shell; `nosh`-Tests; Audit `operator.content_access`; Update mit Fehlschlag `rolled_back`; Backup/Export mit Volumes oder Ablehnung; Snapshot vor `purgeData`.
 - `docs/feature-status.md`, `architecture/cells.md`, Schwachstellen-Matrix und ADR-Index werden bei Annahme nachgezogen.
 
 ## Offene Entscheidungen (Mensch)
 
+Stand 2026-12-05: **1, 4, 7, 8, 9 bleiben offen.** **2, 3, 5, 6 sind „vorläufig nach Empfehlung“ entschieden** (Umsetzung Phase 1–3 darf darauf aufbauen; ein Mensch kann sie später ändern).
+
 1. **Incus-Zielversion:** `lts-7.0` mit exakter Version bestätigen (Betreiber vorbehaltlich Bestätigung); Fingerabdruck außerhalb des Kanals bestätigen.
-2. **Nesting-Ausnahme (b):** Empfehlung nein.
-3. **Terminal ohne Shell:** nur Fehler, oder später Debug-Sidecar?
+2. **Nesting-Ausnahme (b):** **vorläufig nach Empfehlung: nein** (kein Nesting, keine Ausnahme).
+3. **Terminal ohne Shell:** **vorläufig nach Empfehlung: nur Fehler** (`terminal.no_shell`), kein Debug-Sidecar.
 4. **Registry-Standardliste** (Phase 1: nur öffentliche Images; private Registries ausgeschlossen).
-5. **Crafty-Panel:** `tlsInsecureInternal` (Dienst-Eigenschaft) oder HTTP, falls möglich.
-6. **Abrechnung:** nur gegen das Umgebungs-Kontingent (Empfehlung).
+5. **Crafty-Panel:** **vorläufig nach Empfehlung: `tlsInsecureInternal` als Dienst-Eigenschaft** (nur Vorlage/Betreiber, wirkt nur auf die Route).
+6. **Abrechnung:** **vorläufig nach Empfehlung: nur gegen das Umgebungs-Kontingent** (Zelle + Dienste + Volume-Größen).
 7. **Backup-Pfad** der Custom-Volumes (Phase 0).
 8. **Image-Dienste in VM-Stufe:** späteres Modell „Image in der VM“?
 9. **Freie Mandanten-Images:** erst nach bestandenen feindlichen Image-Tests und eigener Freigabe.
@@ -171,6 +173,10 @@ Compose-Vorlagen werden **übersetzt**: je Dienst eine Dienst-Instanz (gleiche H
 1. **Incus:** Zabbly als **Opt-in**-Quelle (Debian bleibt Standard bis zur bestandenen Migrationsprobe); Kanal `lts-7.0` mit exakter Version (Bestätigung ausstehend).
 2. **Registry:** Phase 1 nur öffentliche Images, keine Zugangsdaten (`credentialRef` entfernt).
 3. **Phase 1:** nur vom Betreiber kuratierte Store-Vorlagen, kein freies Image-Feld, bis die feindlichen Image-Tests bestanden sind.
+
+## Freigabe des Betreibers (2026-12-05)
+
+Der Betreiber hat die Umsetzung der **Phasen 1–3** angeordnet (Tests gegen Mock und Fake-Backend; der echte Host bleibt Incus 6.0.4 ohne OCI, Phase 0 auf einer Wegwerf-VM steht aus). Die Verträge sind verbindlich übernommen (siehe Verträge-Zeile). Bleibt Bedingung: Aussagen zum Incus-Backend sind „Mock-getestet, auf echtem Host ungetestet“; Prüfpunkt B (Härtungsprofil, Reduktion, Netzregeln) und C (Ausnahme „Shell“) stehen vor einer Produktivfreigabe aus; freie Mandanten-Images bleiben gesperrt (Entscheidung 9). Entscheidungen 2, 3, 5, 6 siehe oben (vorläufig nach Empfehlung).
 
 ## Prüfpunkt A — Befunde und Auflösung
 

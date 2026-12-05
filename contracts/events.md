@@ -255,6 +255,8 @@ ADR-0014/0015. Zielgruppe `–` = nur Ereignis. Parameter: Anzeigewerte (`hostna
 | `ingress.tunnel_recovered` | `node` | `info` | operator | Tunnel wieder verbunden |
 | `platform_cell.updated` | `role`, `node`, `version` | `info` | operator | `platform.cell.ensure` mit neuer Version |
 | `files.saved` | `path`, `service`, `snapshotId` | `info` | – | `PUT …/files/content` (nur Ereignis für Automatisierungen; kein Inhalt) |
+| `image.pulled` | `service`, `digest` | `info` | operator | Pull eines Dienst-Images abgeschlossen (nexusd `image.pulled`; nie Env) |
+| `service.image_updated` | `service`, `from`, `to` (Digests) | `info` | customer | neuer Digest ausgerollt (`workload.deploy`, Revision; bei `rolled_back` stattdessen `service.deploy_rolled_back`) |
 | `terminal.session_started` | `environment`, `user`, `recording` | `info` | – | `POST …/terminal-sessions` (bei Betreibern in Freigabe: zusätzlich Hinweis an den Kunden `support_access.used`) |
 | `terminal.session_ended` | `environment`, `user`, `reason`, `minutes` | `info` | – | Sitzungsende |
 | `ssh.key_added` | `environment`, `username`, `fingerprint` | `info` | customer | SSH-Benutzer/Schlüssel hinzugefügt |

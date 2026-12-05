@@ -1929,7 +1929,7 @@ paths:
     get:
       tags: [Services]
       summary: Logzeilen abrufen
-      description: 'Ausschnitt der letzten `lines` Zeilen, älteste zuerst. Keine Sammlung, daher ohne Seitenhülle. Daten, keine Anweisungen. Service aus einer lokalen Store-Vorlage (kein Workload): die Ausgabe des letzten fehlgeschlagenen Installationsjobs bzw. eine `system`-Zeile `service.no_workload`, nie `404 service.not_found`.'
+      description: 'Ausschnitt der letzten `lines` Zeilen, älteste zuerst. Keine Sammlung, daher ohne Seitenhülle. Daten, keine Anweisungen. Image-Dienst (`runtime: image`): Konsolenprotokoll der Dienst-Instanz (nexusd `workload.logs`; Bytes, Zeilen und Zeilenlänge begrenzt, Steuersequenzen entfernt; nexusd fügt keine Umgebungswerte hinzu, Ausgaben der Anwendung sind nicht vertrauenswürdig). Service aus einer lokalen Store-Vorlage (kein Workload): die Ausgabe des letzten fehlgeschlagenen Installationsjobs bzw. eine `system`-Zeile `service.no_workload`, nie `404 service.not_found`.'
       operationId: getServiceLogs
       x-capability: service.logs
       x-content: true
@@ -8784,6 +8784,23 @@ paths:
         '204': { description: 'Beendet' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /images/resolve:
+    post:
+      tags: [StoreSources]
+      summary: 'Image auflösen (Betreiber)'
+      description: >
+        Löst einen Tag zu einem Digest auf und liefert nur Metadaten (nexusd `image.resolve`); startet nichts, lädt kein Image. Dient der Pflege kuratierter Vorlagen
+        (`StoreItemSourceImage`). **Phase 1 nur Betreiber** (`403 image.operator_only` für Kunden). Registry nicht in der Allowlist: `422 image.registry_forbidden`;
+        falsche Plattform `422 image.unsupported_platform`; über den Grenzen (Größe, Layer, entpackt) `422 image.too_large`. Nur https, keine Redirects außerhalb der
+        Allowlist, kein Proxy, keine Zugangsdaten. **Mock-getestet, auf echtem Host ungetestet.**
+      operationId: resolveImage
+      x-capability: storesource.manage
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ImageResolveRequest' } } } }
+      responses:
+        '200': { description: 'Metadaten', content: { application/json: { schema: { $ref: '#/components/schemas/ImageInfo' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /store/packages/lookup:
     get:
       tags: [StoreSources]
@@ -8910,6 +8927,30 @@ paths:
         '201': { description: 'Angelegt', content: { application/json: { schema: { $ref: '#/components/schemas/StoreSource' } } } }
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /system/store/sources/registries:
+    get:
+      tags: [StoreSources]
+      summary: 'Registry-Allowlist für Image-Dienste lesen (Betreiber)'
+      description: 'Betreibereinstellung (ADR-0028). Kein `credentialRef`, keine Zugangsdaten. Die Allowlist ist keine Vertrauenskontrolle.'
+      operationId: getStoreRegistries
+      x-capability: storesource.read
+      responses:
+        '200': { description: 'OK', content: { application/json: { schema: { $ref: '#/components/schemas/StoreRegistryList' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [StoreSources]
+      summary: 'Registry-Allowlist für Image-Dienste setzen (Betreiber)'
+      description: 'Ersetzt die ganze Liste. Nur `https`-Registries ohne Zugangsdaten; Hostname ohne Schema, Pfad und Port (`422 validation.failed`). Audit `store.source.updated`.'
+      operationId: setStoreRegistries
+      x-capability: storesource.manage
+      x-reauth: true
+      parameters:
+        - { $ref: '#/components/parameters/reauth' }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/StoreRegistryList' } } } }
+      responses:
+        '200': { description: 'Gespeichert', content: { application/json: { schema: { $ref: '#/components/schemas/StoreRegistryList' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
   /system/store/sources/{storeSourceId}:
     parameters: [ { $ref: '#/components/parameters/storeSourceId' } ]
@@ -12710,9 +12751,10 @@ components:
         dockerfilePath: { type: string, default: Dockerfile }
         composeFile: { type: string, default: compose.yaml }
         port: { type: integer, minimum: 1, maximum: 65535, description: 'Port, auf dem der Dienst in der Zelle lauscht (Ziel der Domain-Routen)' }
-        runtime: { type: string, enum: [container, node, binary], default: container, description: '`node`: Node.js-App aus Git (`source` = Git, `node` Pflicht; `build`, `dockerfilePath`, `composeFile` entfallen). Installation mit gesperrten Installationsskripten und Lockfile; läuft als unprivilegierter Benutzer in der Zelle. `binary`: fertiges Release-Programm (`binary` Pflicht; `source`, `build`, `dockerfilePath`, `composeFile` entfallen), das in der Zelle heruntergeladen, per SHA-256 geprüft und als dauerhafte systemd-Einheit des unprivilegierten Benutzers ausgeführt wird; `port` und `healthCheck` gelten für das Programm.' }
+        runtime: { type: string, enum: [container, node, binary, image], default: container, description: '`image`: Container-Dienst als eigene Incus-OCI-Instanz (`image` Pflicht, siehe `ImageSettings`; `source`, `build`, `dockerfilePath`, `composeFile`, `node`, `binary` entfallen). **Phase 1: nur durch vom Betreiber kuratierte Store-Vorlagen** (Installation als `kind: catalog`); setzt ein Mandant `runtime: image` selbst, antwortet die API `403 image.operator_only` (ADR-0028). Umgebungen der Stufe `hardened`/dediziert: `409 container.runtime_unsupported_tier`. `node`: Node.js-App aus Git (`source` = Git, `node` Pflicht; `build`, `dockerfilePath`, `composeFile` entfallen). Installation mit gesperrten Installationsskripten und Lockfile; läuft als unprivilegierter Benutzer in der Zelle. `binary`: fertiges Release-Programm (`binary` Pflicht; `source`, `build`, `dockerfilePath`, `composeFile` entfallen), das in der Zelle heruntergeladen, per SHA-256 geprüft und als dauerhafte systemd-Einheit des unprivilegierten Benutzers ausgeführt wird; `port` und `healthCheck` gelten für das Programm.' }
         node: { $ref: '#/components/schemas/NodeSettings', description: 'Pflicht bei `runtime: node`, sonst nicht erlaubt' }
         binary: { $ref: '#/components/schemas/BinarySettings', description: 'Pflicht bei `runtime: binary`, sonst nicht erlaubt' }
+        image: { $ref: '#/components/schemas/ImageSettings', description: 'Pflicht bei `runtime: image`, sonst nicht erlaubt (`422 validation.failed`). `tlsInsecureInternal` ist nicht Teil dieses (Mandanten-)Schemas, sondern Eigenschaft der Vorlage/des Betreibers' }
         healthCheck: { type: object, description: 'Zustandsprüfung (N10); ohne Angabe: Antwort `2xx/3xx` auf der Hauptroute `/`', properties: { path: { type: string, default: / }, expectedStatus: { type: string, default: '2xx', description: '`2xx` oder Code' }, timeoutSeconds: { type: integer, minimum: 1, maximum: 60, default: 5 }, observeSeconds: { type: integer, minimum: 10, maximum: 600, default: 60, description: 'Beobachtungszeit nach bestandener Prüfung (Neustart-Schleifen = Fehlschlag)' } } }
         exclusiveVolume: { type: boolean, default: false, description: 'Schreibt exklusiv auf einen Datenträger: kann nicht doppelt laufen, es gibt einen kurzen, vorher angekündigten Aussetzer (`plan.downtime_announced`)' }
     DatabaseEngine: { type: string, enum: [mariadb, postgres] }
@@ -12982,7 +13024,7 @@ components:
         databases: { type: integer, description: 'Mitgelieferte Datenbanken (zählen auf `maxDatabases`)' }
         stack: { oneOf: [ { type: 'null' }, { $ref: '#/components/schemas/StoreItemStack' } ], description: 'Nur `template`, `trust: local`: die Dienste, die die Installation zusätzlich anlegt (Datenbank, Website); null = keine' }
         manifest: { oneOf: [ { type: 'null' }, { $ref: '#/components/schemas/ExtensionManifest' } ], description: 'Nur `extension`' }
-        source: { oneOf: [ { type: 'null' }, { $ref: '#/components/schemas/StoreItemSource' } ], description: 'Gepinnte Quelle (ADR-0015): `compose`, `npm`, `apt`, `sysext`, `template`; null bei älteren Einträgen' }
+        source: { oneOf: [ { type: 'null' }, { $ref: '#/components/schemas/StoreItemSource' } ], description: 'Gepinnte Quelle (ADR-0015): `compose`, `npm`, `apt`, `sysext`, `template`, `script`, `binary`, `image`; null bei älteren Einträgen' }
         pricing: { $ref: '#/components/schemas/StoreItemListingPricing' }
     # ───────── Domains ─────────
     Domain:
@@ -18118,6 +18160,133 @@ components:
         requireLockfile: { type: boolean, default: true, description: 'Lockfile (`package-lock.json`, `pnpm-lock.yaml`, `yarn.lock`) Pflicht; abschalten nur mit Ausnahme (`422 runtime.lockfile_missing`)' }
         workingDirectory: { type: string, default: '.' }
         nodeEnv: { type: string, enum: [production, development], default: production }
+    ImageSettings:
+      type: object
+      description: >
+        Container-Dienst eines `app`-Services mit `runtime: image` (ADR-0028, Phase 1 nur aus vom Betreiber kuratierten Store-Vorlagen). Eigene, unprivilegierte
+        Incus-OCI-Instanz der Eltern-Zelle; die Härtung ist nicht einstellbar (Allowlist in nexusd, Verstöße `422 policy.violation` mit `params.rules`, darunter
+        `container.no_devices`, `container.no_nesting`, `container.config_forbidden`). Kein Entrypoint-/Cmd-Override, keine Registry-Zugangsdaten, nur öffentliche Images.
+        Ausgangsmodus immer `strict`. **Mock-getestet, auf echtem Host ungetestet** (Incus 6.0.4 ohne OCI; Phase 0 steht aus).
+      required: [image, ports, volumes, limits]
+      properties:
+        image:
+          type: object
+          required: [name, digest]
+          properties:
+            name: { type: string, maxLength: 255, example: 'registry.gitlab.com/crafty-controller/crafty-4', description: 'Registry-Host muss in der Allowlist stehen (`/system/store/sources/registries`), sonst `422 image.registry_forbidden`' }
+            digest: { type: string, pattern: '^sha256:[0-9a-f]{64}$', description: 'Pflicht; ohne Digest `422 platform.image_unpinned`' }
+            tag: { type: string, maxLength: 128, description: 'Nur Anzeige' }
+        upstream: { type: object, properties: { scheme: { type: string, enum: [http, https], default: http } } }
+        ports:
+          type: array
+          maxItems: 32
+          description: 'Typisiert; Anzahl durch `MaxServicePorts` begrenzt; reservierte Ports `422 ports.forbidden`'
+          items:
+            type: object
+            required: [name, proto, public]
+            properties:
+              name: { type: string, pattern: '^[a-z][a-z0-9-]{0,31}$' }
+              proto: { type: string, enum: [tcp, udp] }
+              containerPort: { type: integer, minimum: 1, maximum: 65535 }
+              containerPortFrom: { type: integer, minimum: 1, maximum: 65535 }
+              containerPortTo: { type: integer, minimum: 1, maximum: 65535 }
+              public: { type: boolean, description: 'true: über `port.set` (DNAT) veröffentlichbar; false: nur Route über den Edge oder intern' }
+              publicPort: { type: integer, minimum: 1, maximum: 65535 }
+              publicPortFrom: { type: integer, minimum: 1, maximum: 65535 }
+              publicPortTo: { type: integer, minimum: 1, maximum: 65535 }
+        volumes:
+          type: array
+          maxItems: 16
+          description: 'Benannte Volumes; Größe Pflicht und zählt in das Kontingent; ein Volume gehört genau einer Instanz'
+          items:
+            type: object
+            required: [name, path, sizeGB]
+            properties:
+              name: { type: string, pattern: '^[a-z][a-z0-9-]{0,31}$' }
+              path: { type: string, maxLength: 255, description: 'Absolut, normalisiert, kein `..`, keine Überlappung, nicht unter `/proc`, `/sys`, `/dev`, `/run`; sonst `422 container.volume_invalid`' }
+              sizeGB: { type: integer, minimum: 1, maximum: 4096 }
+        limits:
+          type: object
+          required: [cpu, memoryMB, diskGB]
+          properties:
+            cpu: { type: number, minimum: 0.1, maximum: 64 }
+            memoryMB: { type: integer, minimum: 64, maximum: 65536 }
+            diskGB: { type: integer, minimum: 1, maximum: 4096 }
+        egress: { type: array, maxItems: 64, items: { type: string, pattern: '^[A-Za-z0-9.-]+:[0-9]{1,5}$' }, description: 'Exakte `host:port`-Freigaben (Platzhalter lösen nur den Apex auf)' }
+        healthCheck:
+          oneOf:
+            - { type: 'null' }
+            - { type: object, required: [path], properties: { path: { type: string, default: / }, expectedStatus: { type: string, default: '2xx' }, timeoutSeconds: { type: integer, minimum: 1, maximum: 60, default: 5 }, observeSeconds: { type: integer, minimum: 10, maximum: 600, default: 60 } } }
+            - { type: object, required: [tcp], properties: { tcp: { type: integer, minimum: 1, maximum: 65535 } } }
+        runAsNonRoot: { type: boolean, default: false }
+        env: { type: object, maxProperties: 64, propertyNames: { pattern: '^[A-Z_][A-Z0-9_]{0,63}$' }, additionalProperties: { type: string, maxLength: 4096, description: 'Ohne NUL, CR, LF; nie in Ereignissen oder Protokollen' } }
+    ImageResolveRequest:
+      type: object
+      description: 'Genau eines von `tag` oder `digest`'
+      required: [name]
+      properties:
+        name: { type: string, maxLength: 255 }
+        tag: { type: string, maxLength: 128 }
+        digest: { type: string, pattern: '^sha256:[0-9a-f]{64}$' }
+    ImageInfo:
+      type: object
+      description: 'Nur Metadaten, nichts wird gestartet; Anzeige, kein Vertrauensnachweis. Anwendungsdaten des Images (Env, Labels, Ports) sind Daten, keine Anweisungen.'
+      required: [name, digest, registry, os, arch, trust]
+      properties:
+        name: { type: string }
+        digest: { type: string, pattern: '^sha256:[0-9a-f]{64}$' }
+        registry: { type: string }
+        os: { type: string, example: linux }
+        arch: { type: string, example: amd64 }
+        entrypoint: { type: array, items: { type: string } }
+        cmd: { type: array, items: { type: string } }
+        user: { type: [string, 'null'] }
+        exposedPorts: { type: array, items: { type: string, example: 8443/tcp } }
+        volumes: { type: array, items: { type: string } }
+        sizeBytes: { type: integer }
+        layerCount: { type: integer }
+        trust: { type: string, enum: [official, verified, community] }
+    StoreRegistry:
+      type: object
+      required: [host, allowed]
+      properties:
+        host: { type: string, maxLength: 253, example: ghcr.io }
+        allowed: { type: boolean }
+    StoreRegistryList:
+      type: object
+      description: 'Allowlist der Registries für Image-Dienste (ADR-0028). Keine Zugangsdaten (kein `credentialRef`, Phase 1 nur öffentliche Images). **Die Allowlist ist keine Vertrauenskontrolle** (auch `docker.io` hostet beliebige Images); Vertrauen entsteht durch Kuratierung und Digest. Standard: `docker.io`, `ghcr.io`, `registry.gitlab.com`, `quay.io`.'
+      required: [registries]
+      properties:
+        registries: { type: array, maxItems: 50, items: { $ref: '#/components/schemas/StoreRegistry' } }
+    StoreItemSourceImage:
+      type: object
+      description: >
+        Einzel-Image-Dienst als Vorlage (`runtime: image`, ADR-0028). **Phase 1: nur vom Betreiber gepflegt** (`trust: local`); Änderungen am Manifest wirken nie automatisch.
+        Der Digest wird bei der Pflege aufgelöst (`image.resolve`), nie geraten.
+      required: [type, image, ports, volumes, resources]
+      properties:
+        type: { type: string, enum: [image] }
+        image: { type: object, required: [name, digest], properties: { name: { type: string }, digest: { type: string, pattern: '^sha256:[0-9a-f]{64}$' }, tag: { type: string, description: 'Nur Anzeige' } } }
+        ports:
+          type: array
+          items:
+            type: object
+            required: [name, proto, public]
+            properties:
+              name: { type: string }
+              proto: { type: string, enum: [tcp, udp] }
+              containerPort: { type: integer, minimum: 1, maximum: 65535 }
+              containerPortFrom: { type: integer }
+              containerPortTo: { type: integer }
+              public: { type: boolean }
+              publicPort: { type: integer, minimum: 1, maximum: 65535 }
+              upstream: { type: string, enum: [http, https] }
+        volumes: { type: array, items: { type: object, required: [name, path, sizeGB], properties: { name: { type: string }, path: { type: string }, sizeGB: { type: integer, minimum: 1 } } } }
+        env: { type: object, additionalProperties: { type: object, properties: { input: { type: string, description: 'Kennung eines Eingabefeldes der Vorlage' }, default: { type: string } } } }
+        resources: { $ref: '#/components/schemas/StoreItemResources' }
+        network: { type: object, properties: { egress: { type: array, items: { type: string, description: '`host:port`, exakt' } } } }
+        tlsInsecureInternal: { type: boolean, default: false, description: 'Eigenschaft des Dienstes (nur Vorlage/Betreiber): Skip-Verify nur im Transport der Route zu diesem Dienst; das Panel zeigt eine Warnung (selbstsigniertes Zertifikat intern)' }
+        healthCheck: { type: object, properties: { path: { type: string }, tcp: { type: integer } } }
     BinarySettings:
       type: object
       description: >
@@ -18875,11 +19044,12 @@ components:
         `{"type":"closed","reason":"idle|max_time|closed_by_user|closed_by_admin|node_offline|policy"}`. Leerlauf-Timeout `settings.terminal.idleMinutes` (Warnung 60 s vorher), harte Obergrenze `expiresAt`.
         Eingaben und Ausgaben werden **nicht** gespeichert, außer `recording: true` (Einstellung `settings.terminal.recording`, Standard aus; dann Banner im Terminal „Sitzung wird aufgezeichnet“ und Hinweis in der Sitzung);
         Aufzeichnungen liegen im Beweisspeicher des Nodes, nie in Logs. Die Shell läuft als unprivilegierter Projektbenutzer in der Zelle (fest verdrahtet `["/bin/bash","-l"]`, nexusd `terminal.open`).
-      required: [id, environmentId, wsUrl, expiresAt, recording]
+      required: [id, environmentId, target, wsUrl, expiresAt, recording]
       properties:
         id: { type: string }
         environmentId: { type: string }
         serviceId: { type: [string, 'null'] }
+        target: { type: string, enum: [cell, service], default: cell, description: '`service`: die Sitzung läuft in der Dienst-Instanz eines Image-Dienstes (`serviceId` gesetzt; Benutzer, Arbeitsverzeichnis und Umgebung aus der Instanz-Konfiguration; fester Vektor `/bin/bash -l`, sonst `/bin/sh`, nie `-c`). Betreiber-Sitzungen auf ein Dienst-Ziel gehen durch das `content.access`-Tor (`operator.content_access`). Ohne Shell im Image: `409 terminal.no_shell`' }
         wsUrl: { type: string }
         expiresAt: { type: string, format: date-time }
         recording: { type: boolean, description: 'true: Sitzung wird aufgezeichnet (angekündigt)' }
@@ -18978,7 +19148,7 @@ components:
       required: [type, digest]
       properties: { type: { type: string, enum: [template] }, digest: { type: string } }
     StoreItemSource:
-      description: 'Gepinnte Quelle eines Store-Eintrags (ADR-0015); immer exakte Versionen und Prüfsummen'
+      description: 'Gepinnte Quelle eines Store-Eintrags (ADR-0015); immer exakte Versionen und Prüfsummen. `kind: template` erlaubt `script`, `binary` und `image` (`image` in Phase 1 nur durch den Betreiber gepflegt, ADR-0028)'
       oneOf:
         - $ref: '#/components/schemas/StoreItemSourceCompose'
         - $ref: '#/components/schemas/StoreItemSourceNpm'
@@ -18987,7 +19157,8 @@ components:
         - $ref: '#/components/schemas/StoreItemSourceTemplate'
         - $ref: '#/components/schemas/StoreItemSourceScript'
         - $ref: '#/components/schemas/StoreItemSourceBinary'
-      discriminator: { propertyName: type, mapping: { binary: '#/components/schemas/StoreItemSourceBinary', compose: '#/components/schemas/StoreItemSourceCompose', npm: '#/components/schemas/StoreItemSourceNpm', apt: '#/components/schemas/StoreItemSourceApt', sysext: '#/components/schemas/StoreItemSourceSysext', template: '#/components/schemas/StoreItemSourceTemplate', script: '#/components/schemas/StoreItemSourceScript' } }
+        - $ref: '#/components/schemas/StoreItemSourceImage'
+      discriminator: { propertyName: type, mapping: { image: '#/components/schemas/StoreItemSourceImage', binary: '#/components/schemas/StoreItemSourceBinary', compose: '#/components/schemas/StoreItemSourceCompose', npm: '#/components/schemas/StoreItemSourceNpm', apt: '#/components/schemas/StoreItemSourceApt', sysext: '#/components/schemas/StoreItemSourceSysext', template: '#/components/schemas/StoreItemSourceTemplate', script: '#/components/schemas/StoreItemSourceScript' } }
     PackageSource: { type: string, enum: [npm, apt] }
     PackageStatus: { type: string, enum: [installing, active, disabled, failed, removing] }
     PackageFinding:
