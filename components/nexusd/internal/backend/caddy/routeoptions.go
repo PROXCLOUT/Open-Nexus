@@ -14,8 +14,15 @@ import (
 // headers, request_body, reverse_proxy handle_response, copy_response); covered by tests against the admin API mock, NOT
 // yet run against a real Caddy.
 
-func proxyHandler(upstream string, o *ops.RouteOptions) map[string]any {
+func proxyHandler(upstream string, o *ops.RouteOptions, t Transport) map[string]any {
 	h := map[string]any{"handler": "reverse_proxy", "upstreams": []any{map[string]any{"dial": upstream}}}
+	if t.HTTPS {
+		tls := map[string]any{}
+		if t.Insecure {
+			tls["insecure_skip_verify"] = true
+		}
+		h["transport"] = map[string]any{"protocol": "http", "tls": tls}
+	}
 	if o == nil || len(o.ErrorPages) == 0 {
 		return h
 	}
@@ -37,6 +44,9 @@ func proxyHandler(upstream string, o *ops.RouteOptions) map[string]any {
 				"match":  map[string]any{"status_code": []int{2}},
 				"routes": []any{map[string]any{"handle": []any{map[string]any{"handler": "copy_response", "status_code": fmt.Sprint(status)}}}},
 			}},
+		}
+		if tr, ok := h["transport"]; ok {
+			retry["transport"] = tr
 		}
 		responses = append(responses, map[string]any{
 			"match":  map[string]any{"status_code": []int{status}},

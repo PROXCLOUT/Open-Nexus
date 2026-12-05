@@ -210,7 +210,9 @@ func (b *Backend) stream(ctx context.Context, p string, w io.Writer, max int64) 
 
 // CellExport exports the state captured by a snapshot (see the file comment).
 func (b *Backend) CellExport(ctx context.Context, a ops.ExportArgs) (ops.ExportResult, error) {
-	if _, err := b.instance(ctx, a.Name); err != nil {
+	if cell, err := b.instance(ctx, a.Name); err != nil {
+		return ops.ExportResult{}, err
+	} else if err := b.refuseWithServices(cell, "the export"); err != nil {
 		return ops.ExportResult{}, err
 	}
 	if err := b.checkSnapshot(ctx, ops.SnapshotRef{Cell: a.Name, ID: a.SnapshotID}); err != nil {
@@ -516,6 +518,9 @@ func (b *Backend) CellImport(ctx context.Context, a ops.ImportArgs) (ops.Cell, e
 func (b *Backend) CellClone(ctx context.Context, a ops.CellCloneArgs) (ops.Cell, error) {
 	src, err := b.instance(ctx, a.From.Cell)
 	if err != nil {
+		return ops.Cell{}, err
+	}
+	if err := b.refuseWithServices(src, "the clone"); err != nil {
 		return ops.Cell{}, err
 	}
 	if err := b.checkSnapshot(ctx, ops.SnapshotRef{Cell: a.From.Cell, ID: a.From.SnapshotID}); err != nil {

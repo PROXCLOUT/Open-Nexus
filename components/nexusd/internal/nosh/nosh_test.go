@@ -88,6 +88,9 @@ func TestNoShellAnywhere(t *testing.T) {
 						if bad == "/bin/sh" && strings.HasSuffix(path, shellLiteralException) && s == "/bin/sh" {
 							continue
 						}
+						if bad == "/bin/sh" && strings.HasSuffix(path, terminalLiteralException) && s == "/bin/sh" {
+							continue // the fallback shell of a container service (TestTerminalIsNarrow pins the only place)
+						}
 						if bad == "/bin/bash" && strings.HasSuffix(path, terminalLiteralException) && s == "/bin/bash" {
 							continue
 						}
@@ -249,9 +252,23 @@ func TestTerminalIsNarrow(t *testing.T) {
 		`uid, home = 0, "/root"`,
 		`"environment": map[string]string{"TERM": "xterm-256color", "HOME": home, "LANG": "C.UTF-8",`,
 		`"user": uid, "group": uid, "cwd": t.cwd,`,
+		// container services (ADR-0028 Phase 2): one fallback literal, two fixed vectors, identity from the instance config
+		`const serviceShellFallback = "/bin/sh"`,
+		`cmd = []string{terminalShell, "-l"}`,
+		`cmd = []string{serviceShellFallback}`,
+		`"user": uid, "group": gid, "cwd": cwd,`,
+		`uid, gid, cwd := serviceIdentity(in, asRoot)`,
 	} {
 		if !strings.Contains(s, must) {
 			t.Errorf("terminal.go lost a pinned line: %s", must)
+		}
+	}
+	if strings.Count(s, `"/bin/sh"`) != 1 || strings.Count(s, `"/bin/bash"`) != 1 {
+		t.Error("each shell literal appears exactly once")
+	}
+	for _, bad := range []string{`"-c"`, `"--command"`, "a.Args", "a.Shell", "a.Cwd", "a.Environment"} { // no caller input in the vector
+		if strings.Contains(s, bad) {
+			t.Errorf("terminal.go must not contain %s", bad)
 		}
 	}
 	for _, bad := range []string{"hostexec", "b.exec(", "b.run(", "a.Env", "a.Command", "a.User"} {

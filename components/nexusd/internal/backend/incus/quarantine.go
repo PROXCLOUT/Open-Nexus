@@ -96,6 +96,9 @@ func (b *Backend) CellQuarantine(ctx context.Context, a ops.CellQuarantineArgs) 
 			return ops.QuarantineResult{}, err
 		}
 	}
+	if err := b.quarantineServices(ctx, a.Name, mark.At); err != nil { // the services of the cell: frozen, evidence snapshots, no autostart
+		return ops.QuarantineResult{}, err
+	}
 	if mark.SnapshotID == "" {
 		snap, err := b.SnapshotCreate(ctx, ops.SnapshotCreateArgs{Cell: a.Name, Label: "quarantine-evidence"})
 		if err != nil {
@@ -131,6 +134,9 @@ func (b *Backend) CellRelease(ctx context.Context, a ops.CellReleaseArgs) (ops.R
 		if err := b.applyNft(ctx); err != nil {
 			return ops.ReleaseResult{}, err
 		}
+	}
+	if err := b.releaseServices(ctx, a.Name); err != nil {
+		return ops.ReleaseResult{}, err
 	}
 	if in.Status == "Frozen" {
 		if mark.Prev == "running" {

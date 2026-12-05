@@ -71,6 +71,7 @@ type svcMeta struct {
 	Php        *ops.PhpDeploy        `json:"php,omitempty"`          // typed php settings of the last deploy (re-applied when the pool is rewritten)
 	PhpConf    *ops.PhpConfigSetArgs `json:"phpConf,omitempty"`      // last php.config.set (kept when the pool is rewritten)
 	DocRoot    string                `json:"documentRoot,omitempty"` // start directory of a website below www ("" = www itself)
+	Image      *imageMeta            `json:"image,omitempty"`        // runtime image: the instance and declaration of the container service (ocisvc.go)
 }
 
 func (b *Backend) meta(in instance, service string) (svcMeta, bool) {
@@ -195,6 +196,9 @@ func (b *Backend) WorkloadDeploy(ctx context.Context, a ops.DeployArgs) (ops.Dep
 	if old, ok := b.meta(in, a.Service); ok && old.Kind == "database" {
 		return ops.DeployResult{}, ops.Errorf(ops.CodeArgsInvalid, "service is a database; use database.delete")
 	}
+	if old, ok := b.meta(in, a.Service); ok && old.Image != nil && a.Runtime != "image" {
+		return ops.DeployResult{}, ops.Errorf(ops.CodeArgsInvalid, "service is a container service: delete it first")
+	}
 	hc := ops.HealthCheck{Path: "/", TimeoutSeconds: 5, ObserveSeconds: 60}
 	if a.HealthCheck != nil {
 		h := *a.HealthCheck
@@ -219,6 +223,8 @@ func (b *Backend) WorkloadDeploy(ctx context.Context, a ops.DeployArgs) (ops.Dep
 		res, err = b.deployNode(ctx, in, a, hc)
 	case a.Kind == "app" && a.Runtime == "binary":
 		res, err = b.deployBinary(ctx, in, a, hc)
+	case a.Kind == "app" && a.Runtime == "image":
+		res, err = b.deployImage(ctx, in, a)
 	default:
 		return ops.DeployResult{}, notImplemented("workload kind " + a.Kind + " runtime " + a.Runtime)
 	}
@@ -730,6 +736,13 @@ func (b *Backend) WorkloadStatus(ctx context.Context, a ops.ServiceRef) (ops.Wor
 	if err != nil {
 		return ops.WorkloadStatus{}, err
 	}
+	if m.Image != nil {
+		h, err := b.imageHandle(ctx, in, a.Service, m)
+		if err != nil {
+			return ops.WorkloadStatus{}, err
+		}
+		return b.imageStatus(ctx, h), nil
+	}
 	return b.status(ctx, in, a, m), nil
 }
 
@@ -778,6 +791,13 @@ func (b *Backend) lifecycle(ctx context.Context, a ops.ServiceRef, verb string) 
 	if err != nil {
 		return ops.WorkloadStatus{}, err
 	}
+	if m.Image != nil {
+		h, err := b.imageHandle(ctx, in, a.Service, m)
+		if err != nil {
+			return ops.WorkloadStatus{}, err
+		}
+		return b.imageLifecycle(ctx, h, verb)
+	}
 	if err := b.systemctl(ctx, a.Cell, m, verb); err != nil {
 		return ops.WorkloadStatus{}, err
 	}
@@ -790,6 +810,13 @@ func (b *Backend) WorkloadRestart(ctx context.Context, a ops.RestartArgs) (ops.W
 	in, m, err := b.service(ctx, a.Cell, a.Service)
 	if err != nil {
 		return ops.WorkloadStatus{}, err
+	}
+	if m.Image != nil {
+		h, err := b.imageHandle(ctx, in, a.Service, m)
+		if err != nil {
+			return ops.WorkloadStatus{}, err
+		}
+		return b.imageRestart(ctx, h, a)
 	}
 	if a.Env != nil {
 		switch m.Kind {
@@ -839,9 +866,16 @@ func (b *Backend) WorkloadRestart(ctx context.Context, a ops.RestartArgs) (ops.W
 
 // WorkloadLogs reads the journal of the service's main unit.
 func (b *Backend) WorkloadLogs(ctx context.Context, a ops.LogsArgs) (ops.LogsResult, error) {
-	_, m, err := b.service(ctx, a.Cell, a.Service)
+	in, m, err := b.service(ctx, a.Cell, a.Service)
 	if err != nil {
 		return ops.LogsResult{}, err
+	}
+	if m.Image != nil {
+		h, err := b.imageHandle(ctx, in, a.Service, m)
+		if err != nil {
+			return ops.LogsResult{}, err
+		}
+		return b.imageLogs(ctx, h, a.Lines)
 	}
 	r, err := b.run(ctx, a.Cell, []string{"/usr/bin/journalctl", "-u", m.Units[0], "-n", strconv.Itoa(a.Lines), "-o", "json", "--no-pager"}, execOpts{})
 	if err != nil {
@@ -888,9 +922,16 @@ func parseJournal(data []byte) []ops.LogLine {
 
 // WorkloadDelete stops and removes a service; purgeData also removes its files.
 func (b *Backend) WorkloadDelete(ctx context.Context, a ops.WorkloadDeleteArgs) (ops.Empty, error) {
-	_, m, err := b.service(ctx, a.Cell, a.Service)
+	in, m, err := b.service(ctx, a.Cell, a.Service)
 	if err != nil {
 		return ops.Empty{}, err
+	}
+	if m.Image != nil {
+		h, err := b.imageHandle(ctx, in, a.Service, m)
+		if err != nil {
+			return ops.Empty{}, err
+		}
+		return ops.Empty{}, b.imageDelete(ctx, h, a.PurgeData)
 	}
 	for _, u := range m.Units {
 		_, _ = b.exec(ctx, a.Cell, []string{"/usr/bin/systemctl", "disable", "--now", u}, execOpts{})

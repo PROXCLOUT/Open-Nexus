@@ -310,7 +310,11 @@ func (b *Backend) ResticBackup(ctx context.Context, a ops.ResticBackupArgs) (ops
 		root = b.NodeDir
 		excl = []string{filepath.Join(b.NodeDir, "exports"), b.cacheDir(), b.stageDir()}
 	} else {
-		if _, err := b.instance(ctx, a.Cell); err != nil {
+		cell, err := b.instance(ctx, a.Cell)
+		if err != nil {
+			return ops.ResticBackupResult{}, err
+		}
+		if err := b.refuseWithServices(cell, "the backup"); err != nil {
 			return ops.ResticBackupResult{}, err
 		}
 		root = filepath.Join(b.poolDir(), "containers-snapshots", a.Cell, *a.SnapshotID, "rootfs")

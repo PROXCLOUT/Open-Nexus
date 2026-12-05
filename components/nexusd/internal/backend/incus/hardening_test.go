@@ -2,6 +2,7 @@ package incus
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/ops"
@@ -125,5 +126,56 @@ func TestStoppedAndDeletedCellsDoNotAutostart(t *testing.T) {
 	}
 	if autostart(m, cellB) != "true" {
 		t.Fatalf("start after undelete restores autostart")
+	}
+}
+
+// ADR-0028 1.1 / Konsequenzen: every key and device the generator emits is in this independent list (a new key needs a decision here).
+func TestServiceInstanceConfigIsAllowlisted(t *testing.T) {
+	m, b, _ := ociEnv(t)
+	a := imgDeploy()
+	a.Volumes = []ops.ImageVolume{{Name: "data", Path: "/data", SizeGB: 1}}
+	a.Egress = []string{"api.example.com:443"}
+	a.Env = ops.Env{Flat: map[string]string{"A": "1", "DB_URL": "x"}}
+	deployOK(t, b, a)
+	// a restart and a stop add runtime keys; look at the config after all of them
+	if _, err := b.WorkloadRestart(context.Background(), ops.RestartArgs{Cell: cellA, Service: svcImg}); err != nil {
+		t.Fatal(err)
+	}
+	name, cfg := onlyService(t, m)
+	allowed := map[string]bool{}
+	for _, k := range strings.Fields(`boot.autostart limits.cpu limits.memory limits.memory.enforce limits.memory.swap limits.processes limits.disk.priority
+		raw.lxc linux.sysctl.user.max_user_namespaces security.guestapi security.idmap.isolated security.nesting security.privileged
+		security.syscalls.deny security.syscalls.deny_compat security.syscalls.deny_default
+		user.opennexus.parent user.opennexus.service user.opennexus.kind user.opennexus.digest user.opennexus.ip user.opennexus.egress
+		user.opennexus.starts user.opennexus.prev environment.A environment.DB_URL`) {
+		allowed[k] = true
+	}
+	for k := range cfg {
+		if !allowed[k] {
+			t.Errorf("config key %q is not on the allowlist", k)
+		}
+		for _, bad := range []string{"raw.apparmor", "raw.idmap", "raw.seccomp", "linux.kernel_modules", "nvidia.", "security.syscalls.intercept", "security.devlxd", "boot.host_shutdown"} {
+			if strings.HasPrefix(k, bad) {
+				t.Errorf("forbidden key family %q present: %q", bad, k)
+			}
+		}
+	}
+	devs := m.instances[name]["expanded_devices"].(map[string]any)
+	types := map[string]bool{}
+	for dn, d := range devs {
+		dm := d.(map[string]string)
+		types[dm["type"]] = true
+		if dm["type"] != "disk" && dm["type"] != "nic" {
+			t.Errorf("device %s has the forbidden type %s", dn, dm["type"])
+		}
+		if dm["type"] == "disk" && dm["source"] != "" && !opaqueVolume.MatchString(dm["source"]) {
+			t.Errorf("disk %s has a host source %q", dn, dm["source"])
+		}
+		if dm["type"] == "nic" && (dm["nictype"] != "" || dm["parent"] != "" || dm["network"] != "nexusbr0") {
+			t.Errorf("nic %s: %v", dn, dm)
+		}
+	}
+	if !types["disk"] || !types["nic"] {
+		t.Errorf("types %v", types)
 	}
 }

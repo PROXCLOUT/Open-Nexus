@@ -101,6 +101,15 @@ func (c *Client) Load(ctx context.Context, config []byte) error {
 // Set replaces the route for a.Host; tls is reported as given (the caller
 // knows whether TLS terminates at a tunnel edge).
 func (c *Client) Set(ctx context.Context, a ops.RouteSetArgs, upstream, tls string) (ops.Route, error) {
+	return c.SetTransport(ctx, a, upstream, tls, Transport{})
+}
+
+// Transport is how the edge talks to the upstream: plain http (zero value), https, or https without certificate check
+// (tlsInsecureInternal of a container service; the connection never leaves the cell bridge).
+type Transport struct{ HTTPS, Insecure bool }
+
+// SetTransport is Set with an explicit upstream transport.
+func (c *Client) SetTransport(ctx context.Context, a ops.RouteSetArgs, upstream, tls string, t Transport) (ops.Route, error) {
 	id := routeID(a.Cell, a.Service, a.Host)
 	// A moved route (other cell/service for the same host) must replace the old one.
 	if old, err := c.List(ctx, "pending"); err == nil {
@@ -113,7 +122,7 @@ func (c *Client) Set(ctx context.Context, a ops.RouteSetArgs, upstream, tls stri
 	route := map[string]any{
 		"@id":    id,
 		"match":  []any{map[string]any{"host": []string{a.Host}}},
-		"handle": append(optionHandlers(a.Host, a.Options), proxyHandler(upstream, a.Options)),
+		"handle": append(optionHandlers(a.Host, a.Options), proxyHandler(upstream, a.Options, t)),
 	}
 	if a.Page != "" {
 		// the edge answers with the default page (finished HTML in the edge cell) instead of forwarding

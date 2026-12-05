@@ -17,6 +17,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/backend/caddy"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/defaultpages"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/hostexec"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/ops"
@@ -415,7 +416,18 @@ func (b *Backend) RouteSet(ctx context.Context, a ops.RouteSetArgs) (ops.Route, 
 			return ops.Route{}, err
 		}
 	}
-	route, err := b.caddy.Set(ctx, a, fmt.Sprintf("%s:%d", in.Config[keyIP], a.Port), b.tlsState())
+	upstream, tr := fmt.Sprintf("%s:%d", in.Config[keyIP], a.Port), caddy.Transport{}
+	if m, ok := b.meta(in, a.Service); ok && m.Image != nil && a.Page == "" && !a.IsPanel() {
+		// a container service: the address is the one of ITS instance, resolved here after the ownership check; the
+		// TLS mode comes from the declaration of the service, never from the caller
+		if err := notLocked(in); err != nil {
+			return ops.Route{}, err
+		}
+		if upstream, tr, err = b.imageUpstream(ctx, in, m, a); err != nil {
+			return ops.Route{}, err
+		}
+	}
+	route, err := b.caddy.SetTransport(ctx, a, upstream, b.tlsState(), tr)
 	if err != nil {
 		return route, err
 	}

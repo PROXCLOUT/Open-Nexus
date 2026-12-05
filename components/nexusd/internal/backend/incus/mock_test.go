@@ -59,6 +59,18 @@ type mockIncus struct {
 	exec func(argv []string) (int, string)
 	// ws serves the exec websockets (/1.0/operations/<id>/websocket); it runs without the mock lock
 	ws func(w http.ResponseWriter, r *http.Request)
+	// OCI and volumes (ADR-0028): extensions are the API extensions of GET /1.0, serverCfg its config; ociPulls records the bodies
+	// of OCI image pulls; ociDigest overrides the digest a pulled image reports; ociSize is its unpacked size
+	extensions []string
+	serverCfg  map[string]string
+	ociPulls   []map[string]any
+	ociDigest  string
+	ociSize    int64
+	imageMeta  map[string]map[string]any
+	volumes    map[string]map[string]any // custom volume name -> {name, config}
+	volSnaps   map[string][]string
+	console    map[string]string // instance -> console log
+	headType   map[string]string // cell + "\x00" + path -> X-Incus-Type of a HEAD (default "file")
 	// sock and caddySock let a test start a second Backend against the same mock (a restart of nexusd)
 	sock, caddySock string
 }
@@ -130,7 +142,9 @@ func (m *mockIncus) serve(w http.ResponseWriter, r *http.Request) {
 	p := r.URL.Path
 	switch {
 	case p == "/1.0":
-		sync_(w, map[string]any{})
+		sync_(w, map[string]any{"api_extensions": m.extensions, "config": m.serverCfg})
+	case strings.HasPrefix(p, "/1.0/storage-pools/") && strings.Contains(p, "/volumes/custom"):
+		m.volumePath(w, r, p)
 	case strings.HasPrefix(p, "/1.0/operations/") && strings.HasSuffix(p, "/wait"):
 		id := strings.TrimSuffix(strings.TrimPrefix(p, "/1.0/operations/"), "/wait")
 		meta := m.opm[id]
@@ -147,13 +161,39 @@ func (m *mockIncus) serve(w http.ResponseWriter, r *http.Request) {
 		if m.imageFP != "" {
 			fp = m.imageFP
 		}
+		var body map[string]any
+		json.NewDecoder(r.Body).Decode(&body)
+		if src, _ := body["source"].(map[string]any); src["protocol"] == "oci" {
+			m.ociPulls = append(m.ociPulls, body)
+			_, digest, _ := strings.Cut(fmt.Sprint(src["alias"]), "@")
+			fp = "fp-oci-" + strings.TrimPrefix(digest, "sha256:")[:16]
+			if m.ociDigest != "" {
+				digest = m.ociDigest
+			}
+			size := m.ociSize
+			if size == 0 {
+				size = 100 << 20
+			}
+			if m.imageMeta == nil {
+				m.imageMeta = map[string]map[string]any{}
+			}
+			m.imageMeta[fp] = map[string]any{"fingerprint": fp, "size": size, "properties": map[string]string{"oci.digest": digest}}
+		}
 		m.images[fp] = true
 		m.async(w, map[string]any{"fingerprint": fp})
 	case strings.HasPrefix(p, "/1.0/images/"):
-		if m.images[strings.TrimPrefix(p, "/1.0/images/")] {
-			sync_(w, map[string]any{})
-		} else {
+		fp := strings.TrimPrefix(p, "/1.0/images/")
+		switch {
+		case !m.images[fp]:
 			fail(w, 404, "not found")
+		case r.Method == "DELETE":
+			delete(m.images, fp)
+			delete(m.imageMeta, fp)
+			m.async(w, nil)
+		case m.imageMeta[fp] != nil:
+			sync_(w, m.imageMeta[fp])
+		default:
+			sync_(w, map[string]any{})
 		}
 	case p == "/1.0/instances" && r.Method == "POST" && r.Header.Get("Content-Type") == "application/octet-stream":
 		data, _ := io.ReadAll(r.Body)
@@ -358,11 +398,26 @@ func (m *mockIncus) instancePath(w http.ResponseWriter, r *http.Request, rest st
 			sync_(w, nil)
 			return
 		}
+		if r.Method == "HEAD" {
+			if _, ok := m.files[key]; !ok {
+				w.WriteHeader(404)
+				return
+			}
+			typ := m.headType[key]
+			if typ == "" {
+				typ = "file"
+			}
+			w.Header().Set("X-Incus-Type", typ)
+			w.WriteHeader(200)
+			return
+		}
 		if d, ok := m.files[key]; ok {
 			w.Write(d)
 			return
 		}
 		fail(w, 404, "not found")
+	case sub == "console" && r.Method == "GET":
+		io.WriteString(w, m.console[name])
 	case sub == "backups" && r.Method == "POST":
 		var body map[string]any
 		json.NewDecoder(r.Body).Decode(&body)
@@ -385,6 +440,12 @@ func (m *mockIncus) instancePath(w http.ResponseWriter, r *http.Request, rest st
 	case sub == "snapshots" && r.Method == "POST":
 		var body map[string]any
 		json.NewDecoder(r.Body).Decode(&body)
+		for _, s := range m.snaps[name] {
+			if s == body["name"].(string) {
+				fail(w, 409, "Snapshot already exists")
+				return
+			}
+		}
 		m.snaps[name] = append(m.snaps[name], body["name"].(string))
 		m.async(w, nil)
 	case strings.HasPrefix(sub, "snapshots/") && r.Method == "DELETE":
@@ -447,4 +508,60 @@ func (m *mockIncus) backupTar(name string) []byte {
 	tw.Close()
 	gz.Close()
 	return buf.Bytes()
+}
+
+// volumePath serves the custom volumes of the storage pool: list, create, read, patch, delete, snapshots.
+func (m *mockIncus) volumePath(w http.ResponseWriter, r *http.Request, p string) {
+	rest := p[strings.Index(p, "/volumes/custom")+len("/volumes/custom"):]
+	rest = strings.TrimPrefix(rest, "/")
+	if m.volumes == nil {
+		m.volumes, m.volSnaps = map[string]map[string]any{}, map[string][]string{}
+	}
+	name, sub, _ := strings.Cut(rest, "/")
+	switch {
+	case name == "" && r.Method == "GET":
+		list := []any{}
+		for _, v := range m.volumes {
+			list = append(list, v)
+		}
+		sync_(w, list)
+	case name == "" && r.Method == "POST":
+		var body map[string]any
+		json.NewDecoder(r.Body).Decode(&body)
+		cfg := map[string]string{}
+		for k, v := range body["config"].(map[string]any) {
+			cfg[k] = fmt.Sprint(v)
+		}
+		m.volumes[body["name"].(string)] = map[string]any{"name": body["name"], "type": "custom", "config": cfg}
+		sync_(w, nil)
+	case m.volumes[name] == nil:
+		fail(w, 404, "Storage volume not found")
+	case sub == "" && r.Method == "GET":
+		sync_(w, m.volumes[name])
+	case sub == "" && r.Method == "PATCH":
+		var body map[string]map[string]any
+		json.NewDecoder(r.Body).Decode(&body)
+		cfg := m.volumes[name]["config"].(map[string]string)
+		for k, v := range body["config"] {
+			cfg[k] = fmt.Sprint(v)
+		}
+		sync_(w, nil)
+	case sub == "" && r.Method == "DELETE":
+		delete(m.volumes, name)
+		sync_(w, nil)
+	case sub == "snapshots" && r.Method == "POST":
+		var body map[string]any
+		json.NewDecoder(r.Body).Decode(&body)
+		sn := body["name"].(string)
+		for _, s := range m.volSnaps[name] {
+			if s == sn {
+				fail(w, 409, "already exists")
+				return
+			}
+		}
+		m.volSnaps[name] = append(m.volSnaps[name], sn)
+		sync_(w, nil)
+	default:
+		fail(w, 404, "no such mock volume route: "+r.Method+" "+p)
+	}
 }

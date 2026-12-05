@@ -103,6 +103,16 @@ type Backend struct {
 	// (refuse anything else); empty: the first pull is pinned (TOFU).
 	ImageFingerprint string
 
+	// Container services (ocipull.go): Images is the registry client (default: the allowlist of the contract, tests inject a fake),
+	// ImageRegistries can only narrow that allowlist, OCIMinFree/OCIPullTimeout override the defaults of a pull.
+	Images          ImageResolver
+	ImageRegistries []string
+	OCIMinFree      int64
+	OCIPullTimeout  time.Duration
+	imagesOnce      sync.Once
+	pullMu          sync.Mutex // one image pull per node at a time
+	dialProbe       func(ctx context.Context, addr string) error
+
 	Exec hostexec.Runner
 	// Restic runs the host's restic (restic.go); ResticTmp is the tmpfs for passphrase/key files of one call (default /run/nexusd),
 	// PoolDir the mount of the storage pool (default /var/lib/incus/storage-pools/<Pool>). Tests inject fakes and temp dirs.
@@ -283,6 +293,9 @@ func (i instance) cell() ops.Cell {
 func (b *Backend) instance(ctx context.Context, name string) (instance, error) {
 	var in instance
 	err := b.do(ctx, http.MethodGet, "/1.0/instances/"+url.PathEscape(name)+"?recursion=1", nil, &in)
+	if err == nil && isService(in) { // the instance of a container service is never a cell, whatever name a caller sends
+		return instance{}, ops.Errorf(ops.CodeCellNotFound, "cell '%s' not found", name)
+	}
 	return in, mapNotFound(err, ops.CodeCellNotFound, fmt.Sprintf("cell '%s' not found", name))
 }
 
@@ -601,6 +614,9 @@ func (b *Backend) action(ctx context.Context, name, action string) (ops.Cell, er
 		if err := b.setAutostart(ctx, name, false); err != nil {
 			return ops.Cell{}, err
 		}
+		if err := b.stopServices(ctx, name); err != nil { // the container services go down with their cell
+			return ops.Cell{}, err
+		}
 	}
 	err = b.do(ctx, http.MethodPut, "/1.0/instances/"+url.PathEscape(name)+"/state",
 		map[string]any{"action": action, "timeout": 60, "force": action == "stop"}, nil)
@@ -609,6 +625,9 @@ func (b *Backend) action(ctx context.Context, name, action string) (ops.Cell, er
 	}
 	if action == "start" {
 		if err := b.setAutostart(ctx, name, true); err != nil {
+			return ops.Cell{}, err
+		}
+		if err := b.startServices(ctx, name); err != nil {
 			return ops.Cell{}, err
 		}
 	}
@@ -781,7 +800,7 @@ func (b *Backend) SnapshotExpire(ctx context.Context, now time.Time) ([]ops.Snap
 		}
 	}
 	sort.Slice(gone, func(i, j int) bool { return gone[i].Cell+gone[i].ID < gone[j].Cell+gone[j].ID })
-	return gone, nil
+	return gone, b.sweepVolumes(ctx, now) // volumes of purged services whose grace has passed
 }
 
 // SnapshotRestore takes a pre-restore snapshot first, then restores.
@@ -890,6 +909,9 @@ func (b *Backend) CellPurge(ctx context.Context, a ops.CellRef) (ops.Empty, erro
 		return ops.Empty{}, ops.Errorf(ops.CodeGracePeriodActive, "purge allowed after %s", after)
 	}
 	if err := b.dropCellPorts(ctx, a.Name); err != nil { // published service ports first: the address may be reused
+		return ops.Empty{}, err
+	}
+	if err := b.purgeServices(ctx, a.Name); err != nil { // routes, instances and volumes of the container services, before the address is free
 		return ops.Empty{}, err
 	}
 	if err := b.do(ctx, http.MethodDelete, "/1.0/instances/"+url.PathEscape(a.Name), nil, nil); err != nil {

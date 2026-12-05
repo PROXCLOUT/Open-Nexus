@@ -180,8 +180,19 @@ func (b *Backend) commitPorts(ctx context.Context, st *portsState) error {
 // resolved (not strict) are left out.
 func (b *Backend) renderPorts(ctx context.Context, st portsState) ([]byte, error) {
 	all := append([]ops.PortForward{}, st.Forwards...)
+	inst, err := b.imageTargets(ctx, st.Services) // container services: the DNAT leads to the address of the service's own instance
+	if err != nil {
+		return nil, err
+	}
 	for _, sp := range st.Services {
-		all = append(all, ops.PortForward{Role: serviceRole, Proto: sp.Proto, HostPort: sp.PublicPort, CellPort: sp.TargetPort, From: sp.From, Cell: sp.Cell})
+		cell := sp.Cell
+		if name, isImage := inst[sp.Cell+"/"+sp.Service]; isImage {
+			if name == "" { // the ownership check failed: this port stays closed
+				continue
+			}
+			cell = name
+		}
+		all = append(all, ops.PortForward{Role: serviceRole, Proto: sp.Proto, HostPort: sp.PublicPort, CellPort: sp.TargetPort, From: sp.From, Cell: cell})
 	}
 	targets, err := b.dbForwardTargets(ctx, all, false)
 	if err != nil {

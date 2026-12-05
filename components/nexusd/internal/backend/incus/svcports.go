@@ -271,7 +271,14 @@ func (b *Backend) PortSet(ctx context.Context, a ops.PortSetArgs) (ops.PortSetRe
 	if _, perr := netip.ParseAddr(in.Config[keyIP]); perr != nil || in.Config[keyRole] != "" || in.Config[keyPurge] != "" {
 		return ops.PortSetResult{}, ops.Errorf(ops.CodePortsForbidden, "cell '%s' is not a usable project cell for a service port", p.Cell)
 	}
-	if err := checkTarget(in, p); err != nil {
+	if m, ok := b.meta(in, p.Service); ok && m.Image != nil {
+		if err := notLocked(in); err != nil {
+			return ops.PortSetResult{}, err
+		}
+		if err := b.checkImageTarget(ctx, in, m, p); err != nil {
+			return ops.PortSetResult{}, err
+		}
+	} else if err := checkTarget(in, p); err != nil {
 		return ops.PortSetResult{}, err
 	}
 	oldTarget := 0

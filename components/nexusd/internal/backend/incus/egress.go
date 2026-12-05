@@ -205,6 +205,10 @@ func (b *Backend) applyNft(ctx context.Context) error {
 		return err
 	}
 	var cells []nftCell
+	parents := map[string]instance{}
+	for _, in := range all {
+		parents[in.Name] = in
+	}
 	for _, in := range all {
 		ip, perr := netip.ParseAddr(in.Config[keyIP])
 		if perr != nil {
@@ -213,6 +217,11 @@ func (b *Backend) applyNft(ctx context.Context) error {
 		c := nftCell{IP: ip, Mode: "default", Mail: in.Config[keyRole] == "mail", Quarantined: in.Config[keyQuar] != ""}
 		eg := in.egress()
 		c.Mode = eg.Mode
+		if isService(in) { // a container service: always strict, and quarantined with its PARENT cell (a missing parent counts as quarantined)
+			c.Mode, c.Mail = "strict", false
+			p, ok := parents[in.Config[keyParent]]
+			c.Quarantined = !ok || p.Config[keyQuar] != "" || p.Config[keyPurge] != ""
+		}
 		allow := eg.Allow
 		if in.Config[keyRole] == "panel" { // the control plane's own destinations (SMTP relay, other nodes): nexusd --panel-egress
 			allow = append(append([]string{}, allow...), b.PanelEgress...)

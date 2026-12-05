@@ -1,0 +1,304 @@
+package incus
+
+import (
+	"crypto/rand"
+	"fmt"
+	"regexp"
+	"sort"
+	"strconv"
+	"strings"
+
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/ops"
+)
+
+// Container services (runtime: image, ADR-0028, contracts/nexusd-ops.md "Container-Dienste").
+//
+// MOCK-TESTED, UNTESTED ON A REAL HOST (auf echtem Host ungetestet): the host runs Incus 6.0.4 without OCI; everything here
+// follows the Incus documentation and is checked against the mock only. The values marked PROVISIONAL below are conservative
+// proposals for checkpoint B (Phase 0 fixes them with a real Crafty run).
+//
+// The instance of a service is built ONLY from the allowlists of this file (serviceConfig, serviceDevice). Nothing a caller
+// sends becomes a config key or a device: env becomes environment.<NAME> (name regex), volumes become disk devices whose source
+// is a custom volume made by nexusd, the rest are numbers. checkServiceInstance runs on the finished body before it is sent.
+
+const (
+	keyParent  = "user.opennexus.parent"   // cell the service belongs to (checked on EVERY operation)
+	keyService = "user.opennexus.service"  // service name inside that cell
+	keyKind    = "user.opennexus.kind"     // kindService | kindVolume
+	keyDigest  = "user.opennexus.digest"   // image digest the instance was created from
+	keyStarts  = "user.opennexus.starts"   // JSON list of recent start times (restart-loop cap)
+	keyEvid    = "user.opennexus.evidence" // JSON: snapshots of the quarantine
+	keyAutoSn  = "user.opennexus.autosnap" // JSON: the last snapshot taken when the cell stopped
+	keyPrev    = "user.opennexus.prev"     // running | stopped: state before the cell stopped or was quarantined
+	keyVName   = "user.opennexus.vname"    // logical volume name (volumes only)
+	keyVPurge  = "user.opennexus.purge_after"
+
+	kindService = "service"
+	kindVolume  = "volume"
+
+	// Incus API extensions that mean "OCI containers with a pinned digest". Detected by extension, never by version number.
+	// The digest extension's exact name is not known on the 6.0.4 host; like scripts/host-setup.sh the check accepts any
+	// extension whose name contains "digest" (PROVISIONAL, Phase 0).
+	extOCI = "instance_oci"
+)
+
+// Reduction of the container (ADR-0028 1.2). The caller cannot change any of it. PROVISIONAL (checkpoint B): conservative values
+// derived from the Docker default (images are built for that set), not yet run with Crafty.
+//
+// CONTRACT TENSION, reported: Incus has no key for a capability drop or for user.max_user_namespaces other than raw.lxc and
+// linux.sysctl.*, the two key families the contract forbids for callers. They are set here by nexusd with these fixed values
+// only (checkServiceInstance accepts exactly these values), never from input.
+var (
+	// every capability the Docker default set does not have, plus mknod and net_raw (no device nodes, no raw sockets)
+	ociDroppedCaps = []string{"audit_control", "audit_read", "block_suspend", "bpf", "checkpoint_restore", "dac_read_search", "ipc_lock",
+		"ipc_owner", "lease", "linux_immutable", "mac_admin", "mac_override", "mknod", "net_admin", "net_broadcast", "net_raw", "perfmon",
+		"sys_admin", "sys_boot", "sys_module", "sys_nice", "sys_pacct", "sys_ptrace", "sys_rawio", "sys_resource", "sys_time", "sys_tty_config",
+		"syslog", "wake_alarm"}
+	// seccomp deny list (names): kernel modules and image loading, mounts and namespaces, tracing and cross-process memory, clock,
+	// keyrings, BPF and perf, reboot
+	ociSyscallsDeny = []string{"add_key", "bpf", "clock_adjtime", "clock_settime", "create_module", "delete_module", "finit_module",
+		"fsconfig", "fsmount", "fsopen", "fspick", "get_kernel_syms", "init_module", "ioperm", "iopl", "kcmp", "kexec_file_load", "kexec_load",
+		"keyctl", "lookup_dcookie", "mount", "mount_setattr", "move_mount", "nfsservctl", "open_by_handle_at", "open_tree", "perf_event_open",
+		"pivot_root", "process_vm_readv", "process_vm_writev", "ptrace", "query_module", "reboot", "request_key", "setns", "settimeofday",
+		"swapoff", "swapon", "umount2", "unshare", "userfaultfd"}
+)
+
+const ociMaxUserNamespaces = "0"
+
+func ociRawLXC() string { return "lxc.cap.drop = " + strings.Join(ociDroppedCaps, " ") }
+
+// Restart-loop cap (ADR-0028 1.1): nexusd refuses a start when the service was started maxStarts times within startWindow
+// seconds. Incus itself never restarts a stopped service (no autorestart key is set), so a crash loop can only be driven by
+// callers, and this is the limit for them. PROVISIONAL.
+const (
+	maxStarts   = 5
+	startWindow = 600
+)
+
+// serviceConfigFixed lists the config keys with ONE permitted value.
+var serviceConfigFixed = map[string]func() string{
+	"security.idmap.isolated":               func() string { return "true" },
+	"security.privileged":                   func() string { return "false" },
+	"security.nesting":                      func() string { return "false" },
+	"security.guestapi":                     func() string { return "false" },
+	"security.syscalls.deny_default":        func() string { return "true" },
+	"security.syscalls.deny_compat":         func() string { return "true" },
+	"security.syscalls.deny":                func() string { return strings.Join(ociSyscallsDeny, "\n") },
+	"limits.memory.enforce":                 func() string { return "hard" },
+	"limits.memory.swap":                    func() string { return "false" },
+	"limits.disk.priority":                  func() string { return ioPriority },
+	"limits.processes":                      func() string { return strconv.Itoa(maxProcesses) },
+	"raw.lxc":                               ociRawLXC,
+	"linux.sysctl.user.max_user_namespaces": func() string { return ociMaxUserNamespaces },
+}
+
+const ulidChars = `[0-9a-hjkmnp-tv-z]{26}`
+
+// serviceConfigShape lists the keys whose value varies; the value must have the shape.
+var serviceConfigShape = map[string]*regexp.Regexp{
+	"limits.cpu":     regexp.MustCompile(`^[0-9]{1,2}$`),
+	"limits.memory":  regexp.MustCompile(`^[0-9]{2,6}MiB$`),
+	"boot.autostart": regexp.MustCompile(`^(true|false)$`),
+	keyParent:        regexp.MustCompile(`^c-` + ulidChars + `$`),
+	keyService:       regexp.MustCompile(`^s-` + ulidChars + `$`),
+	keyKind:          regexp.MustCompile(`^service$`),
+	keyIP:            regexp.MustCompile(`^[0-9]{1,3}(\.[0-9]{1,3}){3}$`),
+	keyDigest:        regexp.MustCompile(`^sha256:[0-9a-f]{64}$`),
+	keyStarts:        regexp.MustCompile(`^[\[\]0-9,]{0,512}$`),
+	keyPrev:          regexp.MustCompile(`^(running|stopped|)$`),
+}
+
+// serviceConfigText lists keys with free text (JSON written by nexusd) and their length limit.
+var serviceConfigText = map[string]int{keyEgress: 8192, keyEvid: 4096, keyAutoSn: 4096}
+
+var (
+	envConfigKey = regexp.MustCompile(`^environment\.[A-Z_][A-Z0-9_]{0,63}$`)
+	opaqueVolume = regexp.MustCompile(`^v-` + ulidChars + `$`)
+	opaqueInst   = regexp.MustCompile(`^s-` + ulidChars + `$`)
+	devName      = regexp.MustCompile(`^(root|eth0|vol[0-9]{1,2})$`)
+)
+
+// opaqueID returns prefix + "-" + 26 random Crockford-base32 characters (130 bits): no relation to any cell or service name.
+func opaqueID(prefix string) string {
+	const alphabet = "0123456789abcdefghjkmnpqrstvwxyz"
+	rnd := make([]byte, 26)
+	if _, err := rand.Read(rnd); err != nil {
+		panic(err) // the OS random source failing is unrecoverable
+	}
+	out := make([]byte, 26)
+	for i, v := range rnd {
+		out[i] = alphabet[int(v)&31]
+	}
+	return prefix + "-" + string(out)
+}
+
+// serviceViolation builds the policy.violation error with the rule ids (contracts/security-rules.md).
+func serviceViolation(rules map[string]bool, detail string) error {
+	list := make([]string, 0, len(rules))
+	for r := range rules {
+		list = append(list, r)
+	}
+	sort.Strings(list)
+	e := ops.Errorf(ops.CodePolicyViolation, "container instance violates the allowlist: %s", detail)
+	e.Params = map[string]any{"rules": list}
+	return e
+}
+
+// checkServiceInstance is the allowlist (ADR-0028 1.1) applied to the finished instance: every config key and every device must
+// be one nexusd itself sets, with its fixed value or shape. Anything else is policy.violation with the rule ids.
+func (b *Backend) checkServiceInstance(cfg map[string]string, devices map[string]map[string]string) error {
+	rules, detail := map[string]bool{}, ""
+	bad := func(rule, what string, more ...string) {
+		rules[rule] = true
+		for _, m := range more {
+			rules[m] = true
+		}
+		if detail == "" {
+			detail = what
+		}
+	}
+	for k, v := range cfg {
+		if fix, ok := serviceConfigFixed[k]; ok {
+			if v != fix() {
+				if k == "security.privileged" || k == "security.nesting" {
+					bad(ops.RuleNoNesting, k, "compose.no_privileged")
+				} else {
+					bad(ops.RuleConfigForbidden, k)
+				}
+			}
+			continue
+		}
+		if re, ok := serviceConfigShape[k]; ok {
+			if !re.MatchString(v) {
+				bad(ops.RuleConfigForbidden, k)
+			}
+			continue
+		}
+		if max, ok := serviceConfigText[k]; ok {
+			if len(v) > max || strings.ContainsRune(v, 0) {
+				bad(ops.RuleConfigForbidden, k)
+			}
+			continue
+		}
+		if envConfigKey.MatchString(k) && len(v) <= 4096 && !strings.ContainsAny(v, "\x00\r\n") {
+			continue
+		}
+		bad(ops.RuleConfigForbidden, k)
+	}
+	for name, d := range devices {
+		if !devName.MatchString(name) {
+			bad(ops.RuleNoDevices, "device "+name)
+			continue
+		}
+		switch d["type"] {
+		case "nic":
+			if !b.nicAllowed(d) {
+				bad(ops.RuleNoDevices, "nic "+name, "compose.no_host_network", ops.RuleNoNesting)
+			}
+		case "disk":
+			if !b.diskAllowed(name, d) {
+				bad(ops.RuleNoDevices, "disk "+name, "compose.no_host_mounts")
+			}
+		default: // proxy, unix-*, gpu, usb, infiniband, ...: never
+			bad(ops.RuleNoDevices, "device type "+d["type"])
+		}
+	}
+	if len(rules) > 0 {
+		return serviceViolation(rules, detail)
+	}
+	return nil
+}
+
+// nicAllowed: exactly the bridged cell NIC with the address filters, port isolation and a static address. No other network type.
+func (b *Backend) nicAllowed(d map[string]string) bool {
+	if d["network"] != b.Network || d["name"] != "eth0" || d["security.port_isolation"] != "true" || d["ipv4.address"] == "" {
+		return false
+	}
+	for k, v := range nicFilters {
+		if d[k] != v {
+			return false
+		}
+	}
+	for k := range d {
+		switch k {
+		case "type", "network", "name", "ipv4.address", "security.port_isolation", "security.mac_filtering", "security.ipv4_filtering", "security.ipv6_filtering":
+		default:
+			return false
+		}
+	}
+	return true
+}
+
+// diskAllowed: the root disk on the pool, or a custom volume made by nexusd. Never a host path, never "shift", never readonly=false games.
+func (b *Backend) diskAllowed(name string, d map[string]string) bool {
+	if d["pool"] != b.Pool {
+		return false
+	}
+	for k := range d {
+		switch k {
+		case "type", "pool", "path", "source", "size":
+		default:
+			return false
+		}
+	}
+	if name == "root" {
+		return d["path"] == "/" && d["source"] == "" && d["size"] != ""
+	}
+	return strings.HasPrefix(name, "vol") && opaqueVolume.MatchString(d["source"]) && ops.ValidateVolumes([]ops.ImageVolume{{Name: "x", Path: d["path"], SizeGB: 1}}) == nil && d["size"] == ""
+}
+
+// svcSpec is what the instance of one service is built from; every value was validated by ops or made by nexusd.
+type svcSpec struct {
+	Name, Cell, Service, Digest, IP string
+	Limits                          ops.Limits
+	Env                             map[string]string
+	Egress                          []string
+	Vols                            []volAttach
+}
+
+type volAttach struct{ Vol, Path string }
+
+// serviceBody builds the POST body of the instance and checks it against the allowlist. profiles is an EXPLICIT empty list
+// (Incus must not add the implicit "default" profile): everything the instance needs is set here.
+func (b *Backend) serviceBody(sp svcSpec, fingerprint string) (map[string]any, error) {
+	cfg := map[string]string{
+		"limits.cpu":     strconv.Itoa(sp.Limits.CPU),
+		"limits.memory":  fmt.Sprintf("%dMiB", sp.Limits.MemoryMB),
+		"boot.autostart": "false",
+		keyParent:        sp.Cell, keyService: sp.Service, keyKind: kindService, keyDigest: sp.Digest, keyIP: sp.IP,
+		keyEgress: mustJSON(ops.Egress{Mode: "strict", Allow: nonNil(sp.Egress)}),
+	}
+	for k, f := range serviceConfigFixed {
+		cfg[k] = f()
+	}
+	for k, v := range sp.Env {
+		cfg["environment."+k] = v
+	}
+	nic := map[string]string{"type": "nic", "network": b.Network, "name": "eth0", "ipv4.address": sp.IP, "security.port_isolation": "true"}
+	for k, v := range nicFilters {
+		nic[k] = v
+	}
+	devices := map[string]map[string]string{
+		"root": {"type": "disk", "path": "/", "pool": b.Pool, "size": fmt.Sprintf("%dGiB", sp.Limits.DiskGB)},
+		"eth0": nic,
+	}
+	for i, v := range sp.Vols {
+		devices[fmt.Sprintf("vol%d", i)] = map[string]string{"type": "disk", "pool": b.Pool, "source": v.Vol, "path": v.Path}
+	}
+	if err := b.checkServiceInstance(cfg, devices); err != nil {
+		return nil, err
+	}
+	return map[string]any{
+		"name": sp.Name, "type": "container", "start": false, "profiles": []string{},
+		"source":  map[string]any{"type": "image", "fingerprint": fingerprint},
+		"config":  cfg,
+		"devices": devices,
+	}, nil
+}
+
+func nonNil(s []string) []string {
+	if s == nil {
+		return []string{}
+	}
+	return s
+}

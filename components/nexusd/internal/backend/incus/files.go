@@ -62,6 +62,9 @@ func (b *Backend) filesRoot(ctx context.Context, base ops.FilesBase) (string, er
 		if !ok {
 			return "", ops.Errorf(ops.CodeServiceNotFound, "service '%s' not found in cell '%s'", *base.Service, base.Cell)
 		}
+		if m.Image != nil { // a container service has no files in the cell (ADR-0028: no filesRoot for services)
+			return "", ops.Errorf(ops.CodeOpInvalid, "service '%s' is a container service: it has no files in the cell", *base.Service)
+		}
 		if m.Kind == "website" {
 			root = projectRoot + "/www"
 		} else {
