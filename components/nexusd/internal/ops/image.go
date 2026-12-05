@@ -19,6 +19,7 @@ const (
 	CodeImageUnsupportedPlatform = "image.unsupported_platform"
 	CodeImageTooLarge            = "image.too_large"
 	CodeImageOperatorOnly        = "image.operator_only"
+	CodeImageNotApproved         = "image.not_approved" // BC-04: the image is not on the node's own approved-images list
 	CodeOCIUnsupported           = "incus.oci_unsupported"
 	CodeTerminalNoShell          = "terminal.no_shell"
 	CodeVolumeInvalid            = "container.volume_invalid"
@@ -33,6 +34,7 @@ func init() {
 		securityStatus[c] = 409
 	}
 	securityStatus[CodeImageOperatorOnly] = 403
+	securityStatus[CodeImageNotApproved] = 403
 }
 
 // Rule ids reported in policy.violation (params.rules) for image services (contracts/security-rules.md).
@@ -384,4 +386,18 @@ func (a DeployArgs) validateImage() error {
 // notForImage lists the fields only runtime image may carry.
 func (a DeployArgs) imageFieldsSet() bool {
 	return len(a.Ports) > 0 || len(a.Volumes) > 0 || a.Limits != nil || len(a.Egress) > 0 || a.Upstream != nil || a.TLSInsecureInternal || a.RunAsNonRoot
+}
+
+// ImageApprovalsResult is the result of image.approvals.list (BC-04): what the node's own list of approved images says.
+// The list is READ-ONLY for the control plane: it is written on the host by the operator (`nexusd images approve`), there is no op for it.
+type ImageApprovalsResult struct {
+	Path    string          `json:"path"`
+	State   string          `json:"state"` // ok | missing | insecure
+	Entries []ImageApproval `json:"entries"`
+}
+
+// ImageApproval is one approved image: "registry/repo@sha256:...".
+type ImageApproval struct {
+	Image   string `json:"image"`
+	Comment string `json:"comment,omitempty"`
 }

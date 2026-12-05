@@ -3,6 +3,7 @@ package incus
 import (
 	"context"
 	"encoding/json"
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/imageapproval"
 	"os"
 	"path/filepath"
 	"sort"
@@ -53,7 +54,30 @@ func ociSetup(m *mockIncus, b *Backend) *fakeImages {
 	b.dialProbe = func(context.Context, string) error { return nil }
 	b.KernelCapPath = filepath.Join(b.NodeDir, "cap_last_cap")
 	_ = os.WriteFile(b.KernelCapPath, []byte("40\n"), 0o600)
+	b.Approved = imageapproval.FromFile(filepath.Join(b.NodeDir, "approved-images"), imageapproval.Policy{UID: os.Geteuid()})
+	setApproved(nil, b, "nginx@"+imgDigest, "nginx@sha256:"+strings.Repeat("d", 64)) // most tests are about something else: the default image is approved (BC-04 has its own tests)
 	return fi
+}
+
+// setApproved writes the node's list of approved images (the test plays the operator on the host). Without t it ignores errors.
+func setApproved(t *testing.T, b *Backend, keys ...string) {
+	if t != nil {
+		t.Helper()
+	}
+	var lines []string
+	for _, k := range keys {
+		n, d, _ := strings.Cut(k, "@")
+		key, err := imageapproval.Key(n, d)
+		if err != nil && t != nil {
+			t.Fatal(err)
+		}
+		lines = append(lines, key+" # test")
+	}
+	p := filepath.Join(b.NodeDir, "approved-images")
+	if err := os.WriteFile(p, []byte(strings.Join(lines, "\n")+"\n"), 0o644); err != nil && t != nil {
+		t.Fatal(err)
+	}
+	_ = os.Chmod(p, 0o644)
 }
 
 func ociEnv(t *testing.T) (*mockIncus, *Backend, *fakeImages) {
@@ -244,7 +268,7 @@ func TestImageDeployCreatesAHardenedAllowlistedInstance(t *testing.T) {
 func TestServiceAllowlistRejects(t *testing.T) {
 	_, b, _ := ociEnv(t)
 	good := func() (map[string]string, map[string]map[string]string) {
-		sp := svcSpec{Name: opaqueID("s"), Cell: cellA, Service: svcImg, Digest: imgDigest, IP: "10.77.0.11", Limits: ops.Limits{CPU: 1, MemoryMB: 512, DiskGB: 5}}
+		sp := svcSpec{Name: opaqueID("s"), Cell: cellA, Service: svcImg, Image: "docker.io/library/nginx", Digest: imgDigest, IP: "10.77.0.11", Limits: ops.Limits{CPU: 1, MemoryMB: 512, DiskGB: 5}}
 		body, err := b.serviceBody(sp, "fp")
 		if err != nil {
 			t.Fatal(err)

@@ -123,6 +123,7 @@ var seedArgs = map[string][]string{
 	"ai.model.pull":            {`{"name":"llama3.2:1b"}`},
 	"ai.model.delete":          {`{"name":"library/llama3.2:1b"}`},
 	"ai.model.list":            {`{}`},
+	"image.approvals.list":     {`{}`},
 	"platform.cell.status":     {`{}`, `{"role":"mail"}`},
 	"ingress.tunnel.set":       {`{"enabled":true,"tunnelToken":"abcdefghijklmnopqrstuvwxyz0123456789==","originUrl":"http://127.0.0.1:18080"}`, `{"enabled":false,"originUrl":"http://127.0.0.1:18080"}`},
 	"ingress.tunnel.status":    {`{}`},

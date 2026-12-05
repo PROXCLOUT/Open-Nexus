@@ -165,6 +165,9 @@ func (b *Backend) knownImage(ctx context.Context, digest string) (string, bool) 
 // workload.deploy finds the finished image (or joins the running pull). A pull is never cut off by a call that ends.
 func (b *Backend) ensureImage(ctx context.Context, img registry.Image) (string, error) {
 	digest := img.Ref.Digest
+	if err := b.approvals().Check(img.Ref.Registry+"/"+img.Ref.Repo, digest); err != nil { // BC-04: no pull, no reuse of a pulled image, for an unapproved one
+		return "", err
+	}
 	if fp, ok := b.knownImage(ctx, digest); ok {
 		return fp, nil
 	}

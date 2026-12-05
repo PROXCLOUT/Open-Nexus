@@ -17,9 +17,10 @@ import (
 
 // ServiceReport says what ReconcileServices did (for the log and the tests).
 type ServiceReport struct {
-	Checked []string // service instances that were looked at
-	Orphans []string // no service record of the parent cell names them: stopped, autostart off
-	Drifted []string // the config or a device left the allowlist: stopped, autostart off
+	Checked    []string // service instances that were looked at
+	Orphans    []string // no service record of the parent cell names them: stopped, autostart off
+	Drifted    []string // the config or a device left the allowlist: stopped, autostart off
+	Unapproved []string // the image is not on the node's approved-images list (BC-04): stopped, autostart off
 }
 
 // ReconcileServices looks at every container-service instance once, at start-up (no deploy is running yet):
@@ -56,14 +57,19 @@ func (b *Backend) ReconcileServices(ctx context.Context) (ServiceReport, error) 
 			reason = "orphan"
 		} else if err := b.checkDrift(in); err != nil {
 			reason = "drift"
+		} else if err := b.checkApproved(in); err != nil {
+			reason = "unapproved"
 		}
 		if reason == "" {
 			continue
 		}
 		slog.Warn("container service instance is stopped by the start-up check", "instance", in.Name, "reason", reason, "cell", in.Config[keyParent])
-		if reason == "orphan" {
+		switch reason {
+		case "orphan":
 			rep.Orphans = append(rep.Orphans, in.Name)
-		} else {
+		case "unapproved":
+			rep.Unapproved = append(rep.Unapproved, in.Name)
+		default:
 			rep.Drifted = append(rep.Drifted, in.Name)
 		}
 		if err := b.haltInstance(ctx, in); err != nil && first == nil {

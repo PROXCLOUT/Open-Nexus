@@ -218,6 +218,7 @@ func New(b backend.Backend, keys []ed25519.PublicKey, log *slog.Logger, opt Opti
 		"workload.deploy":          bind(b.WorkloadDeploy),
 		"workload.logs":            bind(b.WorkloadLogs),
 		"image.resolve":            bind(b.ImageResolve),
+		"image.approvals.list":     bind(b.ImageApprovals),
 		"workload.start":           bind(b.WorkloadStart),
 		"workload.stop":            bind(b.WorkloadStop),
 		"workload.restart":         bind(b.WorkloadRestart),

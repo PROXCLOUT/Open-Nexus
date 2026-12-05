@@ -796,6 +796,15 @@ elif [ -f "$KEYS" ] && ! cmp -s "$TRUST_KEY" "$KEYS"; then
 elif [ ! -f "$KEYS" ]; then
   run install -m 0644 -o root -g root "$TRUST_KEY" "$KEYS"
 fi
+# Freigabeliste fuer Container-Images (BC-04, ADR-0028): der eigene Vertrauensanker DIESES Nodes. root:root 0644 in $CONF_DIR, das nexusd
+# nur lesen kann (ProtectSystem=strict); die Control Plane kann sie nicht aendern. Befuellt wird sie nur vom Betreiber auf dem Host:
+# sudo opennexus images approve <registry/name@sha256:...>. Eine vorhandene Liste wird nie ueberschrieben; ohne Eintraege startet kein Image-Dienst.
+if [ ! -e "$CONF_DIR/approved-images" ]; then
+  write_file "$CONF_DIR/approved-images" 0644 root:root <<'EOF_IMAGES'
+# OpenNexus: freigegebene Container-Images DIESES Servers (eine Zeile je Image: registry/name@sha256:<digest>).
+# Nur root aendert diese Datei: sudo opennexus images approve|revoke|list. nexusd liest sie, ohne Eintrag startet kein Image-Dienst.
+EOF_IMAGES
+fi
 [ -f "$CONF_DIR/approvers.json" ] || { [ "$DRY_RUN" = 1 ] || { echo '[]' >"$CONF_DIR/approvers.json"; chmod 0644 "$CONF_DIR/approvers.json"; }; }
 
 # Installationsvermerk fuer system.update.apply im Installer-Modus (nexusd liest ihn; scripts/lib/install-record.sh): nur auf einem
@@ -954,7 +963,7 @@ StartLimitIntervalSec=0
 Type=simple
 ExecStart=$LIBEXEC_DIR/nexusd --backend incus \\
   --listen $NEXUSD_LISTEN --socket-group opennexus \\
-  --state-dir $STATE_DIR/nexusd --trusted-keys $STATE_DIR/nexusd/trusted-keys.pem --approvers $CONF_DIR/approvers.json \\
+  --state-dir $STATE_DIR/nexusd --trusted-keys $STATE_DIR/nexusd/trusted-keys.pem --approvers $CONF_DIR/approvers.json --approved-images $CONF_DIR/approved-images \\
   --login-origin $LOGIN_ORIGIN \\
   --pool $POOL_NAME --network $BRIDGE --subnet $BRIDGE_NET --cloudflared-dir $CF_DIR$NEXUSD_EXTRA
 RuntimeDirectory=nexusd

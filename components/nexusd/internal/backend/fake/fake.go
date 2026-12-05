@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/fsutil"
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/imageapproval"
 	"os"
 	"path/filepath"
 	"sort"
@@ -75,6 +76,8 @@ type Backend struct {
 	Mode string
 	// PurgeGrace is the time between cell.delete and the earliest cell.purge.
 	PurgeGrace time.Duration
+	// Approved is the node's list of approved container images (BC-04). nil: the simulation does not check (tests of other topics).
+	Approved imageapproval.Source
 	// failSvc ("<cell>/<service>") is unhealthy; set from NEXUSD_FAKE_FAIL_SERVICE (dev only).
 	failSvc string
 	exports map[string]*export

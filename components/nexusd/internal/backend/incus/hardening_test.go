@@ -146,7 +146,7 @@ func TestServiceInstanceConfigIsAllowlisted(t *testing.T) {
 	for _, k := range strings.Fields(`boot.autostart limits.cpu limits.memory limits.memory.enforce limits.memory.swap limits.processes limits.disk.priority
 		raw.lxc linux.sysctl.user.max_user_namespaces security.guestapi security.idmap.isolated security.nesting security.privileged
 		security.syscalls.deny security.syscalls.deny_compat security.syscalls.deny_default
-		user.opennexus.parent user.opennexus.service user.opennexus.kind user.opennexus.digest user.opennexus.ip user.opennexus.egress
+		user.opennexus.parent user.opennexus.service user.opennexus.kind user.opennexus.image user.opennexus.digest user.opennexus.ip user.opennexus.egress
 		user.opennexus.starts user.opennexus.prev environment.A environment.DB_URL`) {
 		allowed[k] = true
 	}

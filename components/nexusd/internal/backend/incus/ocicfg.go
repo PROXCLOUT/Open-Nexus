@@ -26,6 +26,7 @@ const (
 	keyService = "user.opennexus.service"  // service name inside that cell
 	keyKind    = "user.opennexus.kind"     // kindService | kindVolume
 	keyDigest  = "user.opennexus.digest"   // image digest the instance was created from
+	keyImage   = "user.opennexus.image"    // registry/repo the instance was created from (BC-04: with keyDigest the key of the approved-images list)
 	keyStarts  = "user.opennexus.starts"   // JSON list of recent start times (restart-loop cap)
 	keyEvid    = "user.opennexus.evidence" // JSON: snapshots of the quarantine
 	keyAutoSn  = "user.opennexus.autosnap" // JSON: the last snapshot taken when the cell stopped
@@ -142,6 +143,7 @@ var serviceConfigShape = map[string]*regexp.Regexp{
 	keyKind:          regexp.MustCompile(`^service$`),
 	keyIP:            regexp.MustCompile(`^[0-9]{1,3}(\.[0-9]{1,3}){3}$`),
 	keyDigest:        regexp.MustCompile(`^sha256:[0-9a-f]{64}$`),
+	keyImage:         regexp.MustCompile(`^[a-z0-9][a-z0-9._/-]{0,250}$`),
 	keyStarts:        regexp.MustCompile(`^[\[\]0-9,]{0,512}$`),
 	keyPrev:          regexp.MustCompile(`^(running|stopped|)$`),
 	keyNonRoot:       regexp.MustCompile(`^true$`),
@@ -288,12 +290,12 @@ func (b *Backend) diskAllowed(name string, d map[string]string) bool {
 
 // svcSpec is what the instance of one service is built from; every value was validated by ops or made by nexusd.
 type svcSpec struct {
-	Name, Cell, Service, Digest, IP string
-	Limits                          ops.Limits
-	Env                             map[string]string
-	Egress                          []string
-	NonRoot                         bool
-	Vols                            []volAttach
+	Name, Cell, Service, Image, Digest, IP string
+	Limits                                 ops.Limits
+	Env                                    map[string]string
+	Egress                                 []string
+	NonRoot                                bool
+	Vols                                   []volAttach
 }
 
 type volAttach struct{ Vol, Path string }
@@ -305,7 +307,7 @@ func (b *Backend) serviceBody(sp svcSpec, fingerprint string) (map[string]any, e
 		"limits.cpu":     strconv.Itoa(sp.Limits.CPU),
 		"limits.memory":  fmt.Sprintf("%dMiB", sp.Limits.MemoryMB),
 		"boot.autostart": "false",
-		keyParent:        sp.Cell, keyService: sp.Service, keyKind: kindService, keyDigest: sp.Digest, keyIP: sp.IP,
+		keyParent:        sp.Cell, keyService: sp.Service, keyKind: kindService, keyImage: sp.Image, keyDigest: sp.Digest, keyIP: sp.IP,
 		keyEgress: mustJSON(ops.Egress{Mode: "strict", Allow: nonNil(sp.Egress)}),
 	}
 	for k, f := range serviceConfigFixed {

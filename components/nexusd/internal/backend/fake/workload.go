@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/imageapproval"
 	"net/http"
 	"sort"
 	"time"
@@ -55,10 +56,11 @@ type service struct {
 	RotatedAt    string `json:"rotatedAt,omitempty"`
 	External     bool   `json:"external,omitempty"` // database.access.set: listens beyond the loopback address (ADR-0024)
 
-	Ports   []ops.ImagePort   `json:"ports,omitempty"`   // runtime image: declared ports (port.set may publish only these)
-	Volumes []ops.ImageVolume `json:"volumes,omitempty"` // runtime image: declared volumes
-	Php     *phpState         `json:"php,omitempty"`     // settings of php.config.set
-	Catalog string            `json:"catalog,omitempty"` // catalog template the service was deployed from
+	Ports    []ops.ImagePort   `json:"ports,omitempty"`    // runtime image: declared ports (port.set may publish only these)
+	Volumes  []ops.ImageVolume `json:"volumes,omitempty"`  // runtime image: declared volumes
+	ImageKey string            `json:"imageKey,omitempty"` // runtime image: registry/repo@digest (BC-04: checked at every start)
+	Php      *phpState         `json:"php,omitempty"`      // settings of php.config.set
+	Catalog  string            `json:"catalog,omitempty"`  // catalog template the service was deployed from
 
 	Unhealthy bool `json:"unhealthy,omitempty"` // first deploy failed verification
 	Deploying bool `json:"-"`                   // set while a deploy runs; guards workload.busy
@@ -237,6 +239,7 @@ func (b *Backend) WorkloadDeploy(_ context.Context, a ops.DeployArgs) (ops.Deplo
 	}
 	if a.Runtime == "image" {
 		s.Ports, s.Volumes = a.Ports, a.Volumes
+		s.ImageKey, _ = imageapproval.Key(a.Image.Name, a.Image.Digest)
 		if old != nil && len(old.Volumes) > 0 {
 			s.logf(now, "stdout", "volumes of the previous revision adopted by name")
 		}
@@ -299,6 +302,11 @@ func (b *Backend) lifecycle(a ops.ServiceRef, action string, env *ops.Env) (ops.
 		}
 		if env.Nested != nil && !(s.Kind == "app" && s.Runtime == "compose") {
 			return ops.WorkloadStatus{}, ops.Errorf(ops.CodeArgsInvalid, "nested env is only for compose apps")
+		}
+	}
+	if s.Runtime == "image" && (action == "start" || action == "restart") {
+		if err := b.checkImageApproved(s.ImageKey); err != nil { // BC-04
+			return ops.WorkloadStatus{}, err
 		}
 	}
 	now := b.now().UTC()

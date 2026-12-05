@@ -183,6 +183,9 @@ func (b *Backend) startInstance(ctx context.Context, in instance) error {
 	if err := b.checkDrift(in); err != nil {
 		return err
 	}
+	if err := b.checkApproved(in); err != nil { // BC-04: only an image on the node's own list starts, whatever the control plane's record says
+		return err
+	}
 	if err := b.KernelCapsCheck(); err != nil { // the capability drop is a deny list: an unknown capability of the kernel would stay (BC-12)
 		return err
 	}
@@ -304,6 +307,9 @@ func (b *Backend) deployImage(ctx context.Context, parent instance, a ops.Deploy
 	if !ops.RegistryAllowed(ref.Registry, b.registries()) {
 		return ops.DeployResult{}, ops.Errorf(ops.CodeImageRegistryForbidden, "registry %q is not on the allowlist", ref.Registry)
 	}
+	if err := b.approvals().Check(ref.Registry+"/"+ref.Repo, ref.Digest); err != nil { // BC-04: before anything is resolved, pulled or created
+		return ops.DeployResult{}, err
+	}
 	hc := a.HealthCheck
 	if hc != nil && hc.TCP == nil && a.Port == nil {
 		return ops.DeployResult{}, ops.Errorf(ops.CodeArgsInvalid, "an http health check needs port")
@@ -379,7 +385,7 @@ func (b *Backend) deployImage(ctx context.Context, parent instance, a ops.Deploy
 		cleanup()
 		return ops.DeployResult{}, err
 	}
-	sp := svcSpec{Name: opaqueID("s"), Cell: a.Cell, Service: a.Service, Digest: ref.Digest, IP: ip, Limits: *a.Limits, Env: a.Env.Flat, Egress: a.Egress, Vols: attach, NonRoot: a.RunAsNonRoot}
+	sp := svcSpec{Name: opaqueID("s"), Cell: a.Cell, Service: a.Service, Image: ref.Registry + "/" + ref.Repo, Digest: ref.Digest, IP: ip, Limits: *a.Limits, Env: a.Env.Flat, Egress: a.Egress, Vols: attach, NonRoot: a.RunAsNonRoot}
 	body, err := b.serviceBody(sp, fp)
 	if err != nil {
 		cleanup()

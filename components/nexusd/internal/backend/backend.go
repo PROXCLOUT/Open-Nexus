@@ -54,6 +54,8 @@ type Backend interface {
 	WorkloadDeploy(context.Context, ops.DeployArgs) (ops.DeployResult, error)
 	// ImageResolve reads the metadata of a container image (ADR-0028); nothing is pulled or started.
 	ImageResolve(context.Context, ops.ImageResolveArgs) (ops.ImageResolveResult, error)
+	// ImageApprovals reads the node's own list of approved images (BC-04). READ-ONLY: there is no write method and no op to approve.
+	ImageApprovals(context.Context, ops.NoArgs) (ops.ImageApprovalsResult, error)
 	WorkloadLogs(context.Context, ops.LogsArgs) (ops.LogsResult, error)
 	WorkloadStart(context.Context, ops.ServiceRef) (ops.WorkloadStatus, error)
 	WorkloadStop(context.Context, ops.ServiceRef) (ops.WorkloadStatus, error)
@@ -191,6 +193,11 @@ type Unsupported struct{}
 
 func unsupported(what string) error {
 	return ops.Errorf(ops.CodeBackend, "%s is not implemented in this backend (scaffold)", what)
+}
+
+// ImageApprovals is not implemented.
+func (Unsupported) ImageApprovals(context.Context, ops.NoArgs) (ops.ImageApprovalsResult, error) {
+	return ops.ImageApprovalsResult{}, unsupported("image.approvals.list")
 }
 
 // ImageResolve is not implemented.

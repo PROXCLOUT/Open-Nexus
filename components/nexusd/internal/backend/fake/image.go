@@ -4,6 +4,8 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/imageapproval"
+	"strings"
 
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/ops"
 )
@@ -47,5 +49,24 @@ func (b *Backend) imageDeployChecks(a ops.DeployArgs) error {
 	if !ops.RegistryAllowed(ref.Registry, ops.DefaultRegistryAllowlist) {
 		return ops.Errorf(ops.CodeImageRegistryForbidden, "registry %q is not on the allowlist", ref.Registry)
 	}
-	return nil
+	return b.checkImageApproved(ref.Registry + "/" + ref.Repo + "@" + ref.Digest)
+}
+
+// ImageApprovals answers image.approvals.list from the same list file the incus backend reads (read-only; the operator writes it
+// with `nexusd images approve`). Without a configured list the simulation answers "missing".
+func (b *Backend) ImageApprovals(_ context.Context, _ ops.NoArgs) (ops.ImageApprovalsResult, error) {
+	if b.Approved == nil {
+		return (&imageapproval.List{State: imageapproval.StateMissing}).Result(), nil
+	}
+	return b.Approved().Result(), nil
+}
+
+// checkImageApproved is BC-04 in the simulation. Approved == nil switches the check OFF (tests of other topics, plain development);
+// nexusd's main always sets it, so the dev stack behaves like a real node.
+func (b *Backend) checkImageApproved(key string) error {
+	if b.Approved == nil {
+		return nil
+	}
+	name, digest, _ := strings.Cut(key, "@")
+	return b.Approved().Check(name, digest)
 }

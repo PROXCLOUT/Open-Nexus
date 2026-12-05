@@ -9,6 +9,7 @@
 #   opennexus update panel --release <tar.gz> --pubkey <pem> [--dry-run]
 #   opennexus diag                                  Diagnose-Buendel nach /root/opennexus-diag-<zeit>.tar.gz (ohne Geheimnisse)
 #   opennexus approver add|list|remove ...          Genehmiger (zweite Signatur) mit den richtigen Pfaden
+#   opennexus images approve|revoke|list ...        freigegebene Container-Images dieses Servers (BC-04, ADR-0028)
 #   opennexus cell exec <name> [-- befehl...]       Shell in einer Zelle
 #   opennexus backup now                            Sicherung sofort starten (Control Plane in p-panel)
 #   opennexus version
@@ -27,6 +28,7 @@ ENV_FILE="${OPENNEXUS_ENV:-/etc/opennexus/opennexus.env}"
 LIBEXEC="${OPENNEXUS_LIBEXEC:-/usr/local/libexec/opennexus}"
 STATE_DIR="${OPENNEXUS_STATE_DIR:-/var/lib/opennexus/nexusd}"
 APPROVERS="${OPENNEXUS_APPROVERS:-/etc/opennexus/approvers.json}"
+APPROVED_IMAGES="${OPENNEXUS_APPROVED_IMAGES:-/etc/opennexus/approved-images}"
 LOGIN_ORIGIN="${OPENNEXUS_LOGIN_ORIGIN:-}"
 NEXUSD_PORT="${OPENNEXUS_NEXUSD_PORT:-7710}"
 INSTALL_ROOT="${OPENNEXUS_INSTALL_ROOT:-/opt/opennexus-os}"
@@ -337,6 +339,15 @@ cmd_approver() {
   run "$LIBEXEC/nexusd" "${args[@]}" "$@"
 }
 
+# ---------------------------------------------------------------- images (BC-04)
+# Die Freigabeliste ist der eigene Vertrauensanker dieses Servers: nur root schreibt sie (nexusd und die Control Plane nur lesen).
+cmd_images() {
+  local sub="${1:-}"; [ $# -gt 0 ] && shift
+  case "$sub" in approve|revoke|list) ;; *) die "images: approve <registry/name@sha256:...> | revoke <registry/name@sha256:...> | list" ;; esac
+  [ "$sub" = list ] || need_root
+  run "$LIBEXEC/nexusd" images "$sub" --file "$APPROVED_IMAGES" --state-dir "$STATE_DIR" "$@"
+}
+
 # ---------------------------------------------------------------- cell
 cmd_cell() {
   local sub="${1:-}"; [ $# -gt 0 ] && shift
@@ -384,6 +395,7 @@ case "$SUB" in
   update) need_root; cmd_update "$@" ;;
   diag) cmd_diag ;;
   approver) cmd_approver "$@" ;;
+  images) cmd_images "$@" ;;
   cell) cmd_cell "$@" ;;
   backup) cmd_backup "$@" ;;
   *) usage >&2; exit 2 ;;

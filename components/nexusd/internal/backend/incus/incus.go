@@ -14,6 +14,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/imageapproval"
 	"net"
 	"net/http"
 	"net/netip"
@@ -105,7 +106,9 @@ type Backend struct {
 
 	// Container services (ocipull.go): Images is the registry client (default: the allowlist of the contract, tests inject a fake),
 	// ImageRegistries can only narrow that allowlist, OCIMinFree/OCIPullTimeout override the defaults of a pull.
-	Images          ImageResolver
+	Images ImageResolver
+	// Approved is the node's own list of approved images (BC-04, imageapproval): read on every check, never cached. nil: nothing is approved.
+	Approved        imageapproval.Source
 	ImageRegistries []string
 	OCIMinFree      int64
 	OCIPullTimeout  time.Duration

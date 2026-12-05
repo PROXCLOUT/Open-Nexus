@@ -32,6 +32,7 @@ import (
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/edgebuild"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/eventlog"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/hostshell"
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/imageapproval"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/node"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/ops"
 )
@@ -63,6 +64,8 @@ func main() {
 		err = hostshell.RunHelper()
 	case len(os.Args) > 1 && os.Args[1] == "update-run":
 		err = updateRun(os.Args[2:])
+	case len(os.Args) > 1 && os.Args[1] == "images":
+		err = imagesCmd(os.Args[2:])
 	case len(os.Args) > 1 && os.Args[1] == "firewall":
 		err = firewallCmd(os.Args[2:])
 	default:
@@ -112,6 +115,7 @@ func serve(args []string) error {
 	destructiveLimit := fs.Int("destructive-limit", 10, "unsigned destructive operations per hour and node (default 10, max 200; operations signed by an approver do not count)")
 	allowHostShell := fs.Bool("allow-host-shell", envBool("NEXUSD_ALLOW_HOST_SHELL"), "enable the break-glass system terminal (host.shell.open: root login shell on THIS host, second signature, recorded; ADR-0027). Off by default")
 	hostShellSocket := fs.String("host-shell-socket", env("NEXUSD_HOST_SHELL_SOCKET", hostshell.DefaultSocket), "socket of opennexus-hostshell.socket: the host shell runs in that unsandboxed unit, never inside nexusd (ADR-0027)")
+	approvedImages := fs.String("approved-images", env("NEXUSD_APPROVED_IMAGES", imageapproval.DefaultPath), "node-local list of approved container images (root-owned, 0644, written only by `nexusd images approve` on the host; BC-04). nexusd only reads it; without it no image service starts")
 	mode := fs.String("mode", env("NEXUSD_MODE", "standalone"), "standalone | worker (worker: ops are refused with node.not_joined until `nexusd join` ran)")
 	fs.Parse(args)
 	if *mode != "standalone" && *mode != "worker" {
@@ -164,12 +168,14 @@ func serve(args []string) error {
 			return err
 		}
 		fb.Mode = *mode
+		fb.Approved = imageapproval.FromFile(*approvedImages, imageapproval.Policy{UID: os.Geteuid()}) // development: the list belongs to the user who runs the simulation
 		if err := fb.SetPurgeGrace(*purgeGrace); err != nil {
 			return err
 		}
 		b = fb
 	case "incus":
 		ib := incus.New(*incusSock, *caddyAdmin)
+		ib.Approved = imageapproval.FromFile(*approvedImages, imageapproval.RootPolicy)
 		ib.NodeDir, ib.Mode = *stateDir, *mode
 		sp, perr := netip.ParsePrefix(*subnet)
 		if perr != nil || !sp.Addr().Is4() || sp.Bits() > 28 {
@@ -231,9 +237,18 @@ func serve(args []string) error {
 		}
 		if rep, err := ib.ReconcileServices(context.Background()); err != nil {
 			slog.Warn("checking the container services failed", "err", err)
-		} else if len(rep.Orphans)+len(rep.Drifted) > 0 {
-			slog.Warn("container service instances were stopped", "orphans", rep.Orphans, "drifted", rep.Drifted)
+		} else if len(rep.Orphans)+len(rep.Drifted)+len(rep.Unapproved) > 0 {
+			slog.Warn("container service instances were stopped", "orphans", rep.Orphans, "drifted", rep.Drifted, "unapproved", rep.Unapproved)
 		}
+		go func() { // a revoked image (or a list that was removed or made insecure) stops its running services within minutes (BC-04)
+			for range time.Tick(5 * time.Minute) {
+				if stopped, err := ib.ReconcileApprovals(context.Background()); err != nil {
+					slog.Warn("checking the approved images of running services failed", "err", err)
+				} else if len(stopped) > 0 {
+					slog.Warn("container service instances were stopped: image no longer approved", "instances", stopped)
+				}
+			}
+		}()
 		if *autostartGrace > 0 {
 			go func() { // once, after Incus' own start-up pass: start cells that should run but do not
 				time.Sleep(*autostartGrace)

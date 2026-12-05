@@ -31,6 +31,7 @@ expect_fail "logs -n nicht numerisch"  bash "$CLI" --dry-run logs nexusd -n abc
 expect_out "restart panel"      'systemctl restart php8.4-fpm opennexus-worker' bash "$CLI" --dry-run restart panel
 expect_fail "restart unbekannt" bash "$CLI" --dry-run restart foo
 expect_out "approver add Pfade" 'approver add --approvers /etc/x/approvers.json --state-dir /var/lib/x --login-origin https://panel.example.com --name N' bash "$CLI" --dry-run approver add --name N
+expect_out "images approve Pfade" 'images approve --file /etc/opennexus/approved-images --state-dir /var/lib/x ghcr.io/a/b@sha256:abc' bash "$CLI" --dry-run images approve ghcr.io/a/b@sha256:abc
 expect_out "approver list ohne login-origin" 'approver list --approvers' bash "$CLI" --dry-run approver list
 expect_out "cell exec"          'incus exec p-edge -- bash -l' bash "$CLI" --dry-run cell exec p-edge
 expect_out "cell exec Befehl"   'incus exec p-edge -- ls /' bash "$CLI" --dry-run cell exec p-edge -- ls /
