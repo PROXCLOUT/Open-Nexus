@@ -87,7 +87,9 @@ var (
 // are derived from the LXC documentation, not run on a real host (Phase 0 reads /proc/<pid>/status "Seccomp: 2" and probes
 // unshare(CLONE_NEWUSER), clone(CLONE_NEWNET), io_uring_setup and socket(AF_ALG)).
 func ociSeccompRules() []string {
-	var out []string
+	// "[all]" first (BC-21): with deny_compat Incus writes an "[x86_64]" section before the custom lines; without our own section
+	// header the list would sit in that section and LXC would apply it to native calls only, not to int 0x80 / x32 / compat calls.
+	out := []string{"[all]"}
 	for _, n := range ociSyscallsDeny {
 		out = append(out, n+" errno 1")
 	}

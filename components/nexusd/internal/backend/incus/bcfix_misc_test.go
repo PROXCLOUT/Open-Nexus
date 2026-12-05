@@ -58,7 +58,10 @@ func TestSyscallDenyListIsPinned(t *testing.T) {
 	}
 	rules := ociSeccompRules()
 	have := map[string]bool{}
-	for _, r := range rules {
+	if rules[0] != "[all]" { // BC-21: the list must apply to every ABI, not to the section Incus left open (deny_compat)
+		t.Errorf("the raw value must start with the [all] section, it starts with %q", rules[0])
+	}
+	for _, r := range rules[1:] {
 		have[r] = true
 		if !strings.Contains(r, " errno ") {
 			t.Errorf("rule without an explicit action: %q", r)
