@@ -257,7 +257,7 @@ func TestTerminalIsNarrow(t *testing.T) {
 		`cmd = []string{terminalShell, "-l"}`,
 		`cmd = []string{serviceShellFallback}`,
 		`"user": uid, "group": gid, "cwd": cwd,`,
-		`uid, gid, cwd := serviceIdentity(in, asRoot)`,
+		`uid, gid, cwd, err := serviceIdentity(in, asRoot)`, // an unreadable oci.uid is an error, never root (BC-08)
 	} {
 		if !strings.Contains(s, must) {
 			t.Errorf("terminal.go lost a pinned line: %s", must)
