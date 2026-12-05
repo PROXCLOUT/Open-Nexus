@@ -937,6 +937,9 @@ func (b *Backend) CellPurge(ctx context.Context, a ops.CellRef) (ops.Empty, erro
 	if err := b.purgeServices(ctx, a.Name); err != nil { // routes, instances and volumes of the container services, before the address is free
 		return ops.Empty{}, err
 	}
+	if err := b.releaseIP(in.Config[keyIP]); err != nil { // the address of a cell rests as well (BC-26e)
+		return ops.Empty{}, err
+	}
 	if err := b.do(ctx, http.MethodDelete, "/1.0/instances/"+url.PathEscape(a.Name), nil, nil); err != nil {
 		return ops.Empty{}, err
 	}

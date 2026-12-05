@@ -385,3 +385,21 @@ func (b *Backend) dropCellPorts(ctx context.Context, cell string) error {
 	}
 	return nil
 }
+
+// closeServiceFlows ends the tracked flows of every published port of one service (BC-25): after an update the table points at the
+// new instance, but a UDP flow that keeps sending stays mapped to the old address in conntrack. Through the hostexec allowlist
+// (argv of the conntrack tool, no shell); a netlink call without the tool is [Phase 0]. NOT TESTED ON A REAL HOST.
+func (b *Backend) closeServiceFlows(ctx context.Context, cell, service string) {
+	b.portsMu.Lock()
+	st, err := b.readPortsState()
+	b.portsMu.Unlock()
+	if err != nil {
+		slog.Warn("the ports of a service could not be read to end their flows", "err", err)
+		return
+	}
+	for _, sp := range st.Services {
+		if sp.Cell == cell && sp.Service == service {
+			b.closeFlows(ctx, sp.Proto, sp.PublicPort)
+		}
+	}
+}

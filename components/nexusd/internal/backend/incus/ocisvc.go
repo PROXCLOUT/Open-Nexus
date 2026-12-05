@@ -416,10 +416,15 @@ func (b *Backend) deployImage(ctx context.Context, parent instance, a ops.Deploy
 			return ops.DeployResult{}, err
 		}
 	}
-	repointed := false
+	repointed, saved := false, false
 	rollback := func() {
 		cctx, cancel := cleanupContext(ctx) // BC-03: an expired call context must not leave the new instance running
 		defer cancel()
+		if saved && hadOld { // the record names the old instance again before anything is rendered from it (BC-25)
+			if err := b.saveMeta(cctx, a.Cell, a.Service, old); err != nil {
+				slog.Error("the service record could not be set back to the old instance", "cell", a.Cell, "service", a.Service, "err", err)
+			}
+		}
 		if repointed { // the routes go back to the old instance before the new address is released
 			if err := b.repointServiceRoutes(cctx, a.Cell, a.Service, oldInst.Config[keyIP], old.Port, old.Image); err != nil {
 				slog.Error("routes could not be pointed back at the old service instance", "cell", a.Cell, "service", a.Service, "err", err)
@@ -438,6 +443,12 @@ func (b *Backend) deployImage(ctx context.Context, parent instance, a ops.Deploy
 			}
 		}
 		_ = b.applyNft(cctx)
+		if saved && hadOld { // the DNAT follows the old instance again, and the flows that were mapped to the new address end
+			if err := b.refreshPorts(cctx); err != nil {
+				slog.Error("the port table could not be pointed back at the old service instance", "cell", a.Cell, "service", a.Service, "err", err)
+			}
+			b.closeServiceFlows(cctx, a.Cell, a.Service)
+		}
 	}
 	if err := b.do(ctx, http.MethodPost, "/1.0/instances", body, nil); err != nil {
 		rollback()
@@ -501,9 +512,19 @@ func (b *Backend) deployImage(ctx context.Context, parent instance, a ops.Deploy
 		rollback()
 		return ops.DeployResult{}, err
 	}
+	saved = true
 	// the record names the new instance now: the DNAT follows it (the old address is still in the table, nothing points at it)
 	if err := b.applyNft(sctx); err != nil {
 		slog.Warn("firewall refresh after a service switch failed", "err", err)
+	}
+	if hadOld {
+		// like a route (BC-25): a DNAT that cannot follow the new instance keeps the old one; the old instance is deleted only
+		// when the published ports lead to the new one
+		if err := b.refreshPorts(sctx); err != nil {
+			rollback()
+			return ops.DeployResult{}, ops.Errorf(ops.CodeBackend, "the published ports of service '%s' could not be moved to its new instance: the old instance stays", a.Service)
+		}
+		b.closeServiceFlows(sctx, a.Cell, a.Service) // a flow of an open port stays mapped to the old address in conntrack
 	}
 	// 2. volumes that are no longer declared are retired, the old instance goes
 	declared := map[string]bool{}
@@ -547,11 +568,10 @@ func (b *Backend) removeInstance(ctx context.Context, name string) error {
 			return err
 		}
 	}
-	if err := b.do(ctx, http.MethodDelete, "/1.0/instances/"+url.PathEscape(name), nil, nil); err != nil {
+	if err := b.releaseIP(in.Config[keyIP]); err != nil { // allocIP does not hand the address out again for a while (BC-01); written first (BC-26)
 		return err
 	}
-	b.releaseIP(in.Config[keyIP]) // allocIP does not hand the address out again for a while (BC-01)
-	return nil
+	return b.do(ctx, http.MethodDelete, "/1.0/instances/"+url.PathEscape(name), nil, nil)
 }
 
 // ---- status, logs, lifecycle ----------------------------------------------
