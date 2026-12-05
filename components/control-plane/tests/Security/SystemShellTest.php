@@ -29,6 +29,13 @@ final class SystemShellTest extends ApiTestCase
         $this->owner = $this->user('owner@example.test');
         $this->admin = $this->user('admin@example.test', operator: true);
         $this->environment = $this->environment($this->customer('Demo', $this->owner), 'demo');
+        \App\Tests\Support\FakeNexusd::$actorProbe = static fn (): string => static::getContainer()->get(\App\Nexusd\Actor::class)->current();
+    }
+
+    protected function tearDown(): void
+    {
+        \App\Tests\Support\FakeNexusd::$actorProbe = null;
+        parent::tearDown();
     }
 
     private function path(): string
@@ -160,6 +167,9 @@ final class SystemShellTest extends ApiTestCase
         self::assertSame(201, $this->statusCode());
         $opens = $this->nexusd->callsOf('terminal.open');
         self::assertTrue(end($opens)['asRoot']);
+        // nexusd takes asRoot only from a support or system actor (BC-15): the operator acts as support, never as a plain user
+        self::assertCount(1, $this->nexusd->rootActors);
+        self::assertMatchesRegularExpression('/^support:/', $this->nexusd->rootActors[0]);
         $audit = array_values(array_filter($this->em->getRepository(AuditEvent::class)->findAll(), static fn (AuditEvent $e) => ($e->toArray()['action'] ?? '') === 'operator.terminal_root'));
         self::assertCount(1, $audit);
         $e = $audit[0]->toArray();

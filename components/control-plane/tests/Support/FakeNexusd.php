@@ -70,6 +70,8 @@ final class FakeNexusd implements NexusdClientInterface
     public static ?\Closure $actorProbe = null;
     /** @var list<string> the actor of every `image.resolve` / image `workload.deploy` */
     public array $imageActors = [];
+    /** @var list<string> the actor of every `terminal.open` with `asRoot` (the real nexusd takes it from `support` and `system` only, BC-15) */
+    public array $rootActors = [];
     /** The hosting stack (platform cells, DNS, edge, mail, files, …) */
     public readonly FakeHosting $hosting;
 
@@ -96,6 +98,11 @@ final class FakeNexusd implements NexusdClientInterface
             $actor = self::$actorProbe === null ? 'system:control-plane' : (self::$actorProbe)();
             $this->imageActors[] = $actor;
             preg_match('/^(system|automation):/', $actor) === 1 || throw new NexusdException('image.operator_only', 403);
+        }
+        if ($op === 'terminal.open' && ($args['asRoot'] ?? false) === true) {
+            $actor = self::$actorProbe === null ? 'system:control-plane' : (self::$actorProbe)();
+            $this->rootActors[] = $actor;
+            preg_match('/^(support|system):/', $actor) === 1 || throw new NexusdException('op.invalid', 400, 'asRoot needs a support or system actor');
         }
         if (($why = NexusdOps::violation($op, $args)) !== null) {
             throw new NexusdException('op.invalid', 400, $why);

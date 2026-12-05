@@ -19,6 +19,7 @@ use App\Hosting\AccessGate;
 use App\Hosting\Files\FileGateway;
 use App\Hosting\Files\SignedLinks;
 use App\Hosting\Stream\StreamRelay;
+use App\Nexusd\Actor;
 use App\Security\Access;
 use App\Security\OperatorRoles;
 use App\System\Settings;
@@ -47,6 +48,7 @@ final class TerminalController extends ApiController
         private readonly Settings $settings,
         private readonly StreamRelay $relay,
         private readonly Audit $audit,
+        private readonly Actor $actor,
     ) {
     }
 
@@ -76,7 +78,11 @@ final class TerminalController extends ApiController
         $open = array_filter($this->em->getRepository(TerminalSession::class)->findBy(['userId' => $user->getId()]), static fn (TerminalSession $s) => $s->isOpen());
         count($open) >= self::MAX_OPEN_PER_USER && throw ProblemException::conflict('terminal.limit');
 
-        $opened = $this->files->call($target, 'terminal.open', ['cols' => $cols, 'rows' => $rows, 'maxMinutes' => $maxMinutes, 'idleMinutes' => $idle, 'record' => false] + ($asRoot ? ['asRoot' => true] : []));
+        $openArgs = ['cols' => $cols, 'rows' => $rows, 'maxMinutes' => $maxMinutes, 'idleMinutes' => $idle, 'record' => false] + ($asRoot ? ['asRoot' => true] : []);
+        // nexusd takes `asRoot` only from a `support` or `system` actor (BC-15): the operator who passed content.access acts as `support:<operator>`, a normal shell stays the user's call
+        $opened = $asRoot
+            ? $this->actor->as(null, 'support:'.$user->getId(), fn () => $this->files->call($target, 'terminal.open', $openArgs))
+            : $this->files->call($target, 'terminal.open', $openArgs);
         // `service`: the shell runs in the instance of an image service (ADR-0028), not in the cell (user, directory and environment come from the instance, never from here)
         $inInstance = $target instanceof Service && $target->isImageService();
         $session = new TerminalSession($environment, $user->getId(), $target instanceof Service ? $target->getId() : null, $maxMinutes, $idle, false, new \DateTimeImmutable('+'.SignedLinks::TTL.' seconds'), $inInstance ? TerminalSession::SERVICE : TerminalSession::CELL);

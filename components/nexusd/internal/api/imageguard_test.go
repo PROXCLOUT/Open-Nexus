@@ -44,6 +44,28 @@ func TestImageIsOperatorOnly(t *testing.T) {
 	}
 }
 
+// BC-15: asRoot is taken from the actor types support and system only; every other actor gets op.invalid, without asRoot all pass.
+func TestAsRootNeedsASupportOrSystemActor(t *testing.T) {
+	e := newEnv(t)
+	e.must("cell.create", mkCell)
+	open := func(root string) string {
+		return `{"cell":"@cellA","service":null,"cols":120,"rows":30,"maxMinutes":5,"idleMinutes":2,"record":false` + root + `}`
+	}
+	for _, a := range []string{"user:u1", "agent:a1", "extension:x1", "automation:store-template"} {
+		if r := e.callAs(a, "terminal.open", open(`,"asRoot":true`)); r.Status != 400 || r.Error.Code != "op.invalid" {
+			t.Errorf("%s asRoot: %+v", a, r)
+		}
+		if r := e.callAs(a, "terminal.open", open("")); !r.OK {
+			t.Errorf("%s without asRoot: %+v", a, r)
+		}
+	}
+	for _, a := range []string{"support:op1", "support:op1;obo=u1", "system:control-plane"} {
+		if r := e.callAs(a, "terminal.open", open(`,"asRoot":true`)); !r.OK {
+			t.Errorf("%s asRoot: %+v", a, r)
+		}
+	}
+}
+
 // A digest-less image never reaches the backend, whoever asks (platform.image_unpinned, 400), and the refusal of a wrong
 // actor does not leak which of the two reasons applied: validation runs first.
 func TestImageDeployValidationBeforeActor(t *testing.T) {

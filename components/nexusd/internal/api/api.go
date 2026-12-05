@@ -510,6 +510,10 @@ func (h *Handler) execute(ctx context.Context, req request, act actor) (int, []b
 		call.denied = true
 		return h.finish(call, nil, ops.Errorf(ops.CodeImageOperatorOnly, "container images are limited to operator-curated templates"))
 	}
+	if rootShellOnly(req.Op, args) && !rootShellActor(act) {
+		call.denied = true
+		return h.finish(call, nil, ops.Errorf(ops.CodeOpInvalid, "asRoot is only accepted from a support or system actor"))
+	}
 	if req.Op == "host.shell.open" && !h.shell.Enabled() { // before the approval is consumed: a switched-off host shell must not eat a signature
 		call.denied = true
 		return h.finish(call, nil, ops.Errorf(ops.CodeHostShellDisabled, "the host shell is switched off on this host"))
