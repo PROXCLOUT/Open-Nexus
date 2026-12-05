@@ -57,6 +57,7 @@ async function copy() {
             <code data-test="approval-command">{{ data.command }}</code>
             <Button variant="ghost" :icon="Copy" data-test="approval-copy" @click="copy">{{ copied ? t('storeadmin.approval.copied') : t('storeadmin.approval.copy') }}</Button>
           </div>
+          <p class="muted small" data-test="approval-verify">{{ t('storeadmin.approval.verify_digest') }}</p>
           <p v-if="data.nodes.length === 0" class="muted">{{ t('storeadmin.approval.no_nodes') }}</p>
           <ul v-else class="plain nodes">
             <li v-for="n in data.nodes" :key="n.id" class="row between" :data-test="`approval-node-${n.state}`">

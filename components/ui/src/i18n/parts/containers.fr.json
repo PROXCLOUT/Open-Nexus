@@ -180,6 +180,7 @@
   "storeadmin.approval.command": "Commande sur le serveur",
   "storeadmin.approval.copy": "Copier la commande",
   "storeadmin.approval.copied": "Commande copiée.",
+  "storeadmin.approval.verify_digest": "Avant d’exécuter la commande : comparez le digest avec une seconde source, par ex. la page de l’image dans le registre ou « skopeo inspect ». Un panneau compromis pourrait afficher ici un digest erroné. La commande demande les 8 derniers caractères pour confirmer.",
   "storeadmin.approval.recheck": "Vérifier à nouveau",
   "storeadmin.approval.complete": "Approuvée sur tous les serveurs.",
   "storeadmin.approval.incomplete": "Pas encore approuvée partout : exécutez la commande sur les serveurs signalés.",

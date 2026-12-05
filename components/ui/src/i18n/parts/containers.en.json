@@ -180,6 +180,7 @@
   "storeadmin.approval.command": "Command on the server",
   "storeadmin.approval.copy": "Copy command",
   "storeadmin.approval.copied": "Command copied.",
+  "storeadmin.approval.verify_digest": "Before running the command: compare the digest with a second source, e.g. the image page in the registry or “skopeo inspect”. A compromised panel could show a wrong digest here. The command asks for the last 8 characters to confirm.",
   "storeadmin.approval.recheck": "Check again",
   "storeadmin.approval.complete": "Approved on all servers.",
   "storeadmin.approval.incomplete": "Not approved everywhere yet: run the command on the servers marked below.",

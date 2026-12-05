@@ -180,6 +180,7 @@
   "storeadmin.approval.command": "Comando en el servidor",
   "storeadmin.approval.copy": "Copiar comando",
   "storeadmin.approval.copied": "Comando copiado.",
+  "storeadmin.approval.verify_digest": "Antes de ejecutar el comando: compara el digest con una segunda fuente, p. ej. la página de la imagen en el registro o «skopeo inspect». Un panel comprometido podría mostrar aquí un digest incorrecto. El comando pide los últimos 8 caracteres para confirmar.",
   "storeadmin.approval.recheck": "Comprobar de nuevo",
   "storeadmin.approval.complete": "Aprobada en todos los servidores.",
   "storeadmin.approval.incomplete": "Aún no aprobada en todas partes: ejecute el comando en los servidores marcados.",

@@ -180,6 +180,7 @@
   "storeadmin.approval.command": "Befehl auf dem Server",
   "storeadmin.approval.copy": "Befehl kopieren",
   "storeadmin.approval.copied": "Befehl kopiert.",
+  "storeadmin.approval.verify_digest": "Bevor du den Befehl ausführst: Vergleiche die Prüfsumme (Digest) mit einer zweiten Quelle, z. B. der Seite des Images in der Registry oder „skopeo inspect“. Ein kompromittiertes Panel könnte hier eine falsche Prüfsumme anzeigen. Der Befehl fragt zur Bestätigung nach den letzten 8 Zeichen.",
   "storeadmin.approval.recheck": "Erneut prüfen",
   "storeadmin.approval.complete": "Auf allen Servern freigegeben.",
   "storeadmin.approval.incomplete": "Noch nicht überall freigegeben: Führen Sie den Befehl auf den markierten Servern aus.",
