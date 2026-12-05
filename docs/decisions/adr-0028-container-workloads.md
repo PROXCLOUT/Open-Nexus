@@ -6,7 +6,7 @@
 | Datum | 2026-12-04 (überarbeitet nach Prüfpunkt A; angenommen 2026-12-05) |
 | Konfidenz | `[Wahrscheinlich]` für die Richtung, `[Geraten]` für Firewall-Zuordnung, Backup-Pfad und das Verhalten von Incus 7.0 LTS (alles Phase 0) |
 | Baut auf | [ADR-0002](adr-0002-cell-per-project.md) (Zelle pro Projekt), [ADR-0003](adr-0003-agent-not-ssh.md) (kein Shell-Zugriff von nexusd), [ADR-0015](adr-0015-extension-library.md) (Lieferkette, Compose nur in Zellen), [ADR-0017](adr-0017-pruefpunkt-1-entscheidungen.md) (Snapshot vor Datenvernichtung), [ADR-0018](adr-0018-store-editor-install-scripts.md) (Store-Vorlagen), [ADR-0021](adr-0021-operator-roles-content-access.md) (`content.access`), [ADR-0027](adr-0027-break-glass-system-terminal.md) (Terminal-Ausnahmen) |
-| Verträge | Verbindlich: [contracts/nexusd-ops.md](../../contracts/nexusd-ops.md) (Abschnitt „Container-Dienste“), [contracts/openapi.yaml](../../contracts/openapi.yaml) (`ImageSettings`, `/images/resolve`, `StoreItemSourceImage`, `/system/store/sources/registries`, `TerminalSession.target`), [security-rules.md](../../contracts/security-rules.md) (`container.*`), [i18n.md](../../contracts/i18n.md); Verweisdatei [entwurf-container-workloads.md](../../contracts/entwurf-container-workloads.md) |
+| Verträge | Verbindlich: [contracts/nexusd-ops.md](../../contracts/nexusd-ops.md) (Abschnitt „Container-Dienste“), [contracts/openapi.yaml](../../contracts/openapi.yaml) (`ImageSettings`, `/images/resolve`, `StoreItemSourceImage`, `/system/store/sources/registries`, `TerminalSession.target`), [security-rules.md](../../contracts/security-rules.md) (`container.*`), [i18n.md](../../contracts/i18n.md); Verweisdatei [entwurf-container-workloads.md](../../contracts/entwurf-container-workloads.md); BC-04: `image.approvals.list`, `image.not_approved`, `GET /system/store/items/{id}/image-approval` |
 
 ## Kontext
 
@@ -177,6 +177,50 @@ Stand 2026-12-05: **1, 4, 7, 8, 9 bleiben offen.** **2, 3, 5, 6 sind „vorläuf
 ## Freigabe des Betreibers (2026-12-05)
 
 Der Betreiber hat die Umsetzung der **Phasen 1–3** angeordnet (Tests gegen Mock und Fake-Backend; der echte Host bleibt Incus 6.0.4 ohne OCI, Phase 0 auf einer Wegwerf-VM steht aus). Die Verträge sind verbindlich übernommen (siehe Verträge-Zeile). Bleibt Bedingung: Aussagen zum Incus-Backend sind „Mock-getestet, auf echtem Host ungetestet“; Prüfpunkt B (Härtungsprofil, Reduktion, Netzregeln) und C (Ausnahme „Shell“) stehen vor einer Produktivfreigabe aus; freie Mandanten-Images bleiben gesperrt (Entscheidung 9). Entscheidungen 2, 3, 5, 6 siehe oben (vorläufig nach Empfehlung).
+
+## Entscheidung BC-04 (Betreiber: Server-Liste; Umsetzungsvariante: (b) Liste auf dem Host, vom Betreiber per Konsolenbefehl geschrieben, mit Anzeige im Panel)
+
+**Befund** ([Prüfpunkt B/C](../security/reviews/2026-12-pruefpunkt-b-c-container.md), BC-04): Als „Herkunft Betreiber-Vorlage“ prüfte nexusd nur den Akteurtyp (`system`/`automation`) der von der Control Plane signierten Anfrage. Eine kompromittierte Control Plane setzt diesen Typ selbst und kann beliebige öffentliche Images der vier Registries starten. Dem Knoten fehlte ein eigener Anker.
+
+**Entscheidung des Betreibers (2026-12-05):** Jeder Server (nexusd) führt eine **eigene Liste freigegebener Images**, Schlüssel `registry/name@sha256:digest`. Wer eine Image-Vorlage veröffentlicht, gibt das Image zusätzlich auf dem Server frei. nexusd startet, lädt und aktualisiert nur Images dieser lokalen Liste. Eine kompromittierte Control Plane darf nicht still ein Image hinzufügen können.
+
+**Geprüfte Varianten**
+
+| | (a) Signierte Freigabe mit eigenem Freigabeschlüssel (öffentlicher Teil auf dem Node, privater im Panel, Entsperren per Reauth) | (b) Liste auf dem Host, nur per Konsole schreibbar (gewählt) |
+|---|---|---|
+| Anker | öffentlicher Schlüssel auf dem Node | root-eigene Datei `/etc/opennexus/approved-images`, `nexusd` liest nur (`ProtectSystem=strict`) |
+| Wer kann freigeben | wer den privaten Schlüssel entsperren kann | wer **root auf dem Server** ist |
+| Kompromittierte Control Plane | **hält nicht, wenn der Betreiber angemeldet ist**: das Panel hält den privaten Schlüssel und entsperrt ihn auf dessen Reauth; ein Angreifer im Panel kann den Moment abwarten oder die Anmeldung des Betreibers nutzen. Die Freigabe beweist nur „das Panel wollte es“, genau das Vertrauen, das BC-04 nicht will | **hält**: es gibt keine Operation, keinen Schlüssel und keinen Dateipfad, über den die Control Plane schreiben kann |
+| Kompromittiertes Betreiberkonto im Panel | wie oben | hält: das Konto hat keinen Host-Zugang |
+| Aufwand für den Betreiber | ein Klick mit Reauth | ein Befehl auf dem Server je Image und Server (`sudo opennexus images approve …`), das Panel zeigt den Befehl zum Kopieren |
+| Neuer Vertrauensanker im Repository | ja (Schlüsselerzeugung, -speicherung, -rotation, Verfahren bei Verlust) | nein: gleiche Klasse wie `approvers.json` (root-eigene Datei in `/etc/opennexus`, nur per Konsole geändert, ADR-0017) |
+| Mehrere Server | der Schlüssel gilt für alle | die Liste ist je Server, wie vom Betreiber verlangt |
+
+**Gewählt: (b).** Gründe: (1) Nur (b) hält gegen das beschriebene Bedrohungsbild (kompromittierte Control Plane, auch bei angemeldetem Betreiber). (2) Das Muster ist im Repository schon da und geprüft: `approvers.json` und `host.nft` liegen in `/etc/opennexus`, root-eigen, nexusd ist dort nur Leser, geschrieben wird per Konsolenbefehl (`nexusd approver`). Die Freigabe-Liste folgt demselben Muster, ohne neuen Schlüssel. (3) Der Aufwand ist ein Befehl; das Panel zeigt den fertigen Befehl, den Stand je Server und prüft erneut auf Knopfdruck.
+
+**Umsetzung**
+
+- **Datei:** `/etc/opennexus/approved-images` (Option `--approved-images`, `NEXUSD_APPROVED_IMAGES`), je Zeile `registry/name@sha256:<64 Hex>` mit optionalem `# Kommentar`. `scripts/host-setup.sh` (und `firstboot` des OS-Images) legen sie leer an (`root:root`, `0644`) und überschreiben eine vorhandene nie.
+- **Lesen, fail-closed:** nexusd liest die Liste **bei jeder Prüfung** (kein Zwischenspeicher: Freigabe und Entzug wirken sofort). Datei **und** Verzeichnis müssen dem Besitzer root gehören und dürfen für Gruppe und andere nicht schreibbar sein; eine Verknüpfung (Symlink), ein Nicht-Regulärer, ein NUL-Byte oder eine Datei über 1 MiB gelten als unbrauchbar. Eine unbrauchbare oder fehlende Liste ist eine **leere** Liste: nichts ist freigegeben. Eine ungültige Zeile wird übersprungen (sie kann nie mehr freigeben, nur weniger).
+- **Schlüssel = Name und Digest.** Gleicher Digest unter anderem Namen, gleicher Name mit anderem Digest („Tag verschoben“) sind nicht freigegeben. Tags spielen keine Rolle; Schreibweisen (`nginx`, `docker.io/library/nginx`) werden vereinheitlicht.
+- **Durchsetzung (`image.not_approved`, 403, `params.image`):** `workload.deploy` (Anlage und Update) **vor** Auflösung, Pull und Anlage; die alte Instanz eines Updates bleibt. Der Pull selbst und die Wiederverwendung eines gezogenen Images. `workload.start`, `workload.restart`, Wiederanlauf mit der Zelle und jeder interne Start (Instanz trägt `user.opennexus.image` und `…digest`; ohne diese Werte gilt sie als nicht freigegeben). **Abgleich** beim Start von nexusd (`ReconcileServices`) und alle fünf Minuten (`ReconcileApprovals`): laufende Instanzen ohne Freigabe werden angehalten, `boot.autostart=false`, **nie gelöscht**. `image.resolve` liest nur Metadaten und braucht keine Freigabe.
+- **Schreiben nur auf dem Host:** `nexusd images approve|revoke|list` (kleiner Konsolenbefehl von nexusd, **keine Operation**, keine Shell; läuft nur als root, `--owner-uid`), Kurzform `sudo opennexus images approve '<Schlüssel>'`. Er prüft dieselben Regeln wie nexusd (Registry in der Allowlist, Digest vollständig, vorhandene Liste nicht unbrauchbar), schreibt atomar (temporäre Datei, fsync, Umbenennen) und trägt das Ereignis `nexusd.image.approved|revoked` (Kategorie `security`, mit `SUDO_USER`) in das Ereignisprotokoll des Nodes ein.
+- **Control Plane:** `image.approvals.list` (nur lesend, Vertrag) und `GET /system/store/items/{id}/image-approval` zeigen je Server `approved`, `pending`, `insecure` (Liste da, aber verworfen), `unreachable` und den Befehl. Der Veröffentlichungsplan nennt den Schritt „Auf Server freigeben“; die Maske zeigt Hinweis, „Was ist das?“ und Beispiel. **Es gibt keine API-Route und keine nexusd-Operation, die freigibt** (Tests: `TestNoOperationWritesTheApprovedImages`, `TestPackageCannotWrite`, `testThePanelHasNoWayToApproveAnImage`). Ein Reauth gehört nur zu Aktionen, die die Control Plane ausführt (Veröffentlichen verlangt es bereits); die Freigabe selbst ist auf dem Server ein `sudo` und braucht deshalb keinen Reauth im Panel. Audit: `image.approval.checked` (Control Plane), `nexusd.image.approved|revoked` (Node).
+
+**Was dies abdeckt und was nicht**
+
+| Bedrohung | Wirkung |
+|---|---|
+| Kompromittierte Control Plane startet ein fremdes Image / ändert den Digest einer Vorlage | **abgedeckt**: nexusd lehnt ab, nichts startet |
+| Kompromittiertes Betreiberkonto im Panel (Vorlage veröffentlichen) | **abgedeckt**: die Vorlage ist installierbar, ihr Image läuft nirgends ohne Freigabe auf dem Server |
+| Angreifer mit Schreibzugriff auf `/etc/opennexus` (kein root) | abgedeckt: Besitzer- und Modusprüfung, die Liste gilt dann als leer |
+| Angreifer mit **root auf dem Host** | **nicht abgedeckt** (root-gleich, wie `approvers.json`); Gegenmaßnahme ist der Host-Schutz |
+| Kompromittiertes nexusd (Prozess läuft als root) | nicht abgedeckt (kann die Prüfung umgehen); `ProtectSystem=strict` schützt nur vor versehentlichem Schreiben |
+| Ein vom Betreiber **freigegebenes** Image ist selbst bösartig | nicht abgedeckt: die Freigabe ist keine Prüfung des Inhalts, sie hält nur die Menge fest, über die der Betreiber entschieden hat (Scan, Härtung, R-34 gelten weiter) |
+| Mehrfache Freigabe aus Gewohnheit („Klick-Müdigkeit“) | Restrisiko des Menschen; der Befehl nennt Name und Digest ausdrücklich |
+| Revoke eines laufenden Dienstes | wirkt nach höchstens fünf Minuten (Abgleich), spätestens beim nächsten Start; nicht sofort |
+
+**Folgen und Grenzen:** Der Betreiber muss je Image und Server einmal auf den Host (nicht „ein Klick“). Neue Image-Versionen brauchen eine neue Freigabe (neuer Digest). Der Akteurtyp-Test (`image.operator_only`) bleibt als zusätzliche Schicht. Mock-getestet, auf echtem Host ungetestet. Restrisiko in der Risikoliste (R-37).
 
 ## Prüfpunkt A — Befunde und Auflösung
 

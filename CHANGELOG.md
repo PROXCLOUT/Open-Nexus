@@ -7,6 +7,11 @@ Versionierung geplant nach [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+### Container-Images: eigene Freigabeliste je Server (BC-04, ADR-0028, 2026-12-05)
+
+- nexusd führt eine **eigene Liste freigegebener Images** (`/etc/opennexus/approved-images`, `registry/name@sha256:digest`, root-eigen `0644`, nur per `sudo opennexus images approve|revoke|list` auf dem Host geschrieben). Deploy, Update, Pull, Start und Neustart eines Image-Dienstes lehnen ein nicht freigegebenes Image ab (`image.not_approved`, 403); eine unbrauchbare Liste (Besitzer, Modus, Verzeichnis, Symlink) gilt als leer; beim Start und alle fünf Minuten werden laufende nicht freigegebene Instanzen angehalten (Autostart aus, nie gelöscht).
+- Vertrag: `image.approvals.list` (nur lesend; es gibt keine Operation, die freigibt), `GET /system/store/items/{id}/image-approval` (Stand je Server und Befehl), Veröffentlichungsplan mit Schritt „Auf Server freigeben“, Karte im Store-Editor (de/en/fr/es). Tests: Go (`approve_test.go`, `imageapproval_test.go`, `images_test.go`), PHPUnit `ImageServiceTest`, Vitest `imageapproval.test.ts`; `ContractTest` jetzt 719 Operationen. **Auf echtem Host ungetestet.**
+
 ### Container-Dienste aus Images: Control Plane und Panel (ADR-0028 Phase 3, 2026-12-05)
 
 - Store-Quelle `image` (nur Vorlagen, nur Betreiber): fester sha256-Digest Pflicht (`platform.image_unpinned`), Registry-Allowlist (`image.registry_forbidden`, Standard docker.io, ghcr.io, registry.gitlab.com, quay.io; **keine Vertrauenskontrolle**), getypte Ports, Datenträger mit Größe und Pfadregeln (`container.volume_invalid`), Umgebungsnamen, exakte Egress-Ziele. `GET/PUT /system/store/sources/registries` (Routen-Priorität gegen `{storeSourceId}`), `POST /images/resolve` (nur Betreiber, Metadaten bereinigt, Audit `image.resolved`). Kunden können `runtime: image` nicht selbst senden (`403 image.operator_only`).

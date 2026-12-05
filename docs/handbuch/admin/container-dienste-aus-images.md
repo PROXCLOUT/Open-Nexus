@@ -11,6 +11,7 @@ Manche Software gibt es nur als fertiges Container-Image, zum Beispiel Crafty Co
 Wichtig vorab:
 
 - **Nur Sie als Betreiber** legen Image-Vorlagen an und ändern sie. Kunden können kein Image eintippen (`403 image.operator_only`); sie installieren nur Ihre geprüfte Vorlage.
+- Ein Image läuft **nur auf Servern, auf denen Sie es freigegeben haben** (eigene Liste je Server, Abschnitt „Auf dem Server freigeben“).
 - Ein Image wird **nur über seinen festen Digest** geladen (`sha256:…`). Ein beweglicher Tag allein reicht nie.
 - **Die Allowlist der Registries ist keine Vertrauenskontrolle.** Auch eine erlaubte Registry hostet beliebige Images. Vertrauen entsteht durch Ihre Prüfung der Vorlage und den festen Digest.
 - Ausgaben, Logs und Beschreibungen eines Images stammen von Dritten. Das Panel zeigt sie nur als Text, nie als Seiteninhalt.
@@ -107,6 +108,47 @@ Die Installation rechnet **Zelle, andere Image-Dienste, diesen Dienst und alle D
 - Dateien im Container sind über den Dateimanager nicht erreichbar; das Terminal und die Datenträger sind der Weg.
 - Die Egress-Liste des Crafty-Beispiels ist eine Annahme (Mojang, Paper, Adoptium) und vor dem Veröffentlichen an einem echten Lauf zu bestätigen.
 
+## Auf dem Server freigeben (Pflicht)
+
+*Store verwalten → Vorlage → Tab „Versionen“ → Karte „Auf Server freigeben“.*
+
+**Was ist das?** Jeder Server hat eine **eigene Liste freigegebener Images**. Er startet, lädt und aktualisiert nur Images, die Sie dort ausdrücklich freigegeben haben, auch wenn das Panel sie verlangt. So kann ein gehacktes Panel keine fremden Images auf Ihre Server bringen. Die Freigabe geschieht deshalb **auf dem Server**, nicht im Panel: das Panel kann die Liste nur lesen.
+
+So gehen Sie vor, wenn Sie eine Vorlage veröffentlichen:
+
+1. Öffnen Sie die Karte „Auf Server freigeben“. Sie zeigt je Server, ob das Image freigegeben ist, und den fertigen Befehl.
+2. Führen Sie den Befehl **auf jedem Server** aus (als Administrator):
+
+   ```
+   sudo opennexus images approve 'registry.gitlab.com/crafty-controller/crafty-4@sha256:<digest>'
+   ```
+
+   Lesen Sie Name und Digest vor dem Bestätigen: Sie entscheiden damit, welche Bytes auf diesem Server laufen dürfen.
+3. Klicken Sie im Panel auf „Erneut prüfen“. Die Karte zeigt „Auf allen Servern freigegeben“.
+
+Weitere Befehle auf dem Server:
+
+| Befehl | Wirkung |
+|---|---|
+| `opennexus images list` | zeigt die Liste dieses Servers und ob sie brauchbar ist |
+| `sudo opennexus images revoke '<Schlüssel>'` | nimmt die Freigabe zurück; laufende Dienste dieses Images werden nach höchstens fünf Minuten angehalten (nicht gelöscht, Autostart aus) |
+
+Zustände je Server in der Karte:
+
+| Zustand | Bedeutung |
+|---|---|
+| Freigegeben | Das Image (Name **und** Digest) steht auf der Liste des Servers. |
+| Noch nicht freigegeben | Der Befehl wurde auf diesem Server noch nicht ausgeführt. Installationen scheitern mit „nicht freigegeben“ (`image.not_approved`). |
+| Liste unbrauchbar | Die Datei `/etc/opennexus/approved-images` oder ihr Ordner gehört nicht root oder ist für andere beschreibbar. nexusd ignoriert sie dann vollständig (es ist nichts freigegeben). Besitzer und Rechte reparieren: `sudo chown root:root /etc/opennexus/approved-images && sudo chmod 0644 /etc/opennexus/approved-images`. |
+| Nicht erreichbar | Der Server antwortet nicht; später erneut prüfen. |
+
+Gut zu wissen:
+
+- Eine Freigabe gilt für **genau dieses Image und diesen Digest**. Eine neue Version des Images (neuer Digest) braucht eine neue Freigabe, bevor Sie die neue Vorlagenversion veröffentlichen.
+- Die Freigabe ist **keine Prüfung des Inhalts**. Prüfen Sie Herkunft und Inhalt des Images selbst (siehe Vertrauensstufe).
+- Neue Server (`scripts/host-setup.sh`) bekommen eine leere Liste. Ohne Eintrag startet dort kein Image-Dienst.
+- Wer **root auf dem Server** ist, kann Images freigeben. Schützen Sie den Server-Zugang entsprechend.
+
 ## Wenn etwas nicht klappt
 
 | Meldung | Bedeutung und Lösung |
@@ -114,6 +156,7 @@ Die Installation rechnet **Zelle, andere Image-Dienste, diesen Dienst und alle D
 | `image.registry_forbidden` | Die Registry steht nicht (mehr) in der Allowlist. Eintragen oder wieder erlauben. |
 | `platform.image_unpinned` | Der Digest fehlt oder ist ungültig. „Digest auflösen“ nutzen. |
 | `image.operator_only` | Nur Betreiber dürfen Images auflösen oder Image-Vorlagen pflegen. |
+| `image.not_approved` | Das Image steht nicht auf der Freigabeliste dieses Servers. Befehl aus der Karte „Auf Server freigeben“ auf dem Server ausführen. |
 | `image.unsupported_platform`, `image.too_large` | Das Image passt nicht zur Plattform oder ist zu groß. Ein anderes Image oder Tag wählen. |
 | `image.pull_failed`, `image.digest_mismatch` | Laden fehlgeschlagen oder das Image passt nicht zum Digest. Der laufende Dienst bleibt unverändert; Digest neu auflösen und prüfen. |
 | `container.volume_invalid` | Pfad, Name oder Größe eines Datenträgers prüfen (das Feld steht in der Meldung). |
