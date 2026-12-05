@@ -161,6 +161,7 @@ func serve(args []string) error {
 	}
 
 	var b backend.Backend
+	var loops func(locked func(func())) // background passes of the incus backend, started once the handler exists
 	switch *be {
 	case "fake":
 		fb, err := fake.New(*stateDir)
@@ -240,15 +241,21 @@ func serve(args []string) error {
 		} else if len(rep.Orphans)+len(rep.Drifted)+len(rep.Unapproved) > 0 {
 			slog.Warn("container service instances were stopped", "orphans", rep.Orphans, "drifted", rep.Drifted, "unapproved", rep.Unapproved)
 		}
-		go func() { // a revoked image (or a list that was removed or made insecure) stops its running services within minutes (BC-04)
-			for range time.Tick(5 * time.Minute) {
-				if stopped, err := ib.ReconcileApprovals(context.Background()); err != nil {
-					slog.Warn("checking the approved images of running services failed", "err", err)
-				} else if len(stopped) > 0 {
-					slog.Warn("container service instances were stopped: image no longer approved", "instances", stopped)
+		loops = func(locked func(func())) { // after the handler exists: every pass runs under the lock of the operations (BC-24)
+			go runServiceLoops(context.Background(), ib, locked, serviceRetry, servicePeriod, serviceBootTries)
+			go func() { // the edge may have been re-created or started after nexusd: bring its own state (deny route, default pages, catch-all) back, retrying until it answers
+				for i := 0; i < 40; i++ {
+					var err error
+					locked(func() { err = ib.ReconcileEdge(context.Background()) })
+					if err == nil {
+						slog.Info("edge reconciled")
+						return
+					}
+					slog.Warn("reconciling the edge failed; trying again", "err", err)
+					time.Sleep(15 * time.Second)
 				}
-			}
-		}()
+			}()
+		}
 		if *autostartGrace > 0 {
 			go func() { // once, after Incus' own start-up pass: start cells that should run but do not
 				time.Sleep(*autostartGrace)
@@ -262,17 +269,6 @@ func serve(args []string) error {
 		if err := ib.RestorePorts(context.Background()); err != nil {
 			slog.Warn("restoring the forwarded ports failed; nothing is forwarded until node.ports.set is called again", "err", err)
 		}
-		go func() { // the edge may have been re-created or started after nexusd: bring its own state (deny route, default pages, catch-all) back, retrying until it answers
-			for i := 0; i < 40; i++ {
-				err := ib.ReconcileEdge(context.Background())
-				if err == nil {
-					slog.Info("edge reconciled")
-					return
-				}
-				slog.Warn("reconciling the edge failed; trying again", "err", err)
-				time.Sleep(15 * time.Second)
-			}
-		}()
 		incus.PurgeGrace = *purgeGrace
 		b = ib
 	default:
@@ -333,6 +329,9 @@ func serve(args []string) error {
 	})
 	if err != nil {
 		return err
+	}
+	if loops != nil {
+		loops(h.Locked)
 	}
 	if _, err := h.Events().Append(eventlog.Event{
 		Severity: "info", Category: "system", Action: "nexusd.start", Result: "success",

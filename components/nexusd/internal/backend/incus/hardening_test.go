@@ -147,7 +147,7 @@ func TestServiceInstanceConfigIsAllowlisted(t *testing.T) {
 		raw.lxc linux.sysctl.user.max_user_namespaces security.guestapi security.idmap.isolated security.nesting security.privileged
 		security.syscalls.deny security.syscalls.deny_compat security.syscalls.deny_default
 		user.opennexus.parent user.opennexus.service user.opennexus.kind user.opennexus.image user.opennexus.digest user.opennexus.ip user.opennexus.egress
-		user.opennexus.starts user.opennexus.prev environment.A environment.DB_URL`) {
+		user.opennexus.starts user.opennexus.prev user.opennexus.want environment.A environment.DB_URL`) {
 		allowed[k] = true
 	}
 	for k := range cfg {

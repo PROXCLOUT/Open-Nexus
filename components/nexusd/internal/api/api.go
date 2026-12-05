@@ -440,6 +440,14 @@ func (h *Handler) handleOps(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, status, out)
 }
 
+// Locked runs fn under the lock that serialises operations (BC-24): the reconcile passes of the daemon must not interleave with
+// a deploy or an update that is half done.
+func (h *Handler) Locked(fn func()) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	fn()
+}
+
 // SweepProtectedSnapshots deletes the protected snapshots whose grace period
 // has passed. It is the only deletion of snapshots without a second
 // signature: nobody asks, the snapshots are nexusd's own and their time is

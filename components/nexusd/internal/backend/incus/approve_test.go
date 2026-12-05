@@ -167,7 +167,7 @@ func TestReconcileStopsUnapprovedRunningInstance(t *testing.T) {
 	if _, err := b.WorkloadStart(ctx, ops.ServiceRef{Cell: cellA, Service: svcImg}); err != nil {
 		t.Fatal(err)
 	}
-	cfg["boot.autostart"] = "true"
+	cfg[keyWant] = "true"
 	setApproved(t, b)
 	rep, err := b.ReconcileServices(ctx)
 	if err != nil || len(rep.Unapproved) != 1 || rep.Unapproved[0] != name || len(rep.Orphans)+len(rep.Drifted) != 0 {

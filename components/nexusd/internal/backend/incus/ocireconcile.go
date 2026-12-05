@@ -82,7 +82,7 @@ func (b *Backend) ReconcileServices(ctx context.Context) (ServiceReport, error) 
 // haltInstance switches autostart off and stops the instance. patchService cannot be used: an orphan or a drifted instance does
 // not pass the allowlist, and this is a plain patch of one key.
 func (b *Backend) haltInstance(ctx context.Context, in instance) error {
-	if err := b.patchConfig(ctx, in.Name, map[string]string{"boot.autostart": "false"}); err != nil {
+	if err := b.patchConfig(ctx, in.Name, map[string]string{"boot.autostart": "false", keyWant: "false"}); err != nil {
 		return err
 	}
 	if in.Status == "Stopped" {
@@ -155,4 +155,55 @@ func (b *Backend) reconcileServiceRoutes(ctx context.Context) error {
 		}
 	}
 	return nil
+}
+
+// StartServices is the boot pass (BC-22): a container service never carries boot.autostart=true, so Incus does not start it after a
+// host reboot before nexusd has looked at it. nexusd starts the services that should run (want=true), that are stopped, that belong
+// to a cell that runs and that no cell stop or quarantine holds (prev empty), each one through startInstance with the same checks
+// (drift, approval, kernel capabilities) as any start. Services whose cell is not up yet are returned as pending; a transient
+// error (Incus does not answer) is returned as error; a refusal of a check is logged and final (an operator decides).
+func (b *Backend) StartServices(ctx context.Context) (started, pending []string, err error) {
+	all, ierr := b.instances(ctx)
+	if ierr != nil {
+		return nil, nil, ierr
+	}
+	byName := map[string]instance{}
+	for _, in := range all {
+		byName[in.Name] = in
+	}
+	sort.Slice(all, func(i, j int) bool { return all[i].Name < all[j].Name })
+	for _, in := range all {
+		if !isService(in) || in.Config[keyWant] != "true" || in.Status != "Stopped" || in.Config[keyPrev] != "" || !opaqueInst.MatchString(in.Name) {
+			continue
+		}
+		parent, ok := byName[in.Config[keyParent]]
+		if !ok {
+			continue // orphan: ReconcileServices halts it
+		}
+		if parent.Status != "Running" {
+			pending = append(pending, in.Name)
+			continue
+		}
+		if serr := b.startInstance(ctx, in); serr != nil {
+			if _, final := serr.(*ops.Error); final {
+				slog.Warn("container service is not started at boot: it fails a check", "instance", in.Name, "err", serr)
+				continue
+			}
+			if err == nil {
+				err = serr
+			}
+			continue
+		}
+		started = append(started, in.Name)
+	}
+	return started, pending, err
+}
+
+// ReconcileRoutes runs the route reconcile of the edge (BC-02, BC-24b) alone and repeatedly: an edge that came back later, a restored
+// Caddy configuration or a failed route re-point of a rollback are corrected within one period. No running edge, nothing to do.
+func (b *Backend) ReconcileRoutes(ctx context.Context) error {
+	if in, err := b.instance(ctx, edgeName); err != nil || in.Status != "Running" {
+		return nil
+	}
+	return b.reconcileServiceRoutes(ctx)
 }

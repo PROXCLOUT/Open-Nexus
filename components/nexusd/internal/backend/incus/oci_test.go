@@ -230,8 +230,8 @@ func TestImageDeployCreatesAHardenedAllowlistedInstance(t *testing.T) {
 	if e := m.instances[name]["config"].(map[string]string)[keyEgress]; !strings.Contains(e, `"strict"`) || !strings.Contains(e, "api.example.com:443") {
 		t.Errorf("egress is strict with the manifest entries only: %s", e)
 	}
-	if cfg["boot.autostart"] != "true" {
-		t.Error("a deployed service autostarts with the host")
+	if cfg["boot.autostart"] != "false" || cfg[keyWant] != "true" { // BC-22: Incus never starts it, nexusd does after its checks
+		t.Errorf("a service must never carry boot.autostart=true (have %q, want-marker %q)", cfg["boot.autostart"], cfg[keyWant])
 	}
 	// the NIC: same filters, static address, port isolation, the cell bridge
 	nic := m.instances[name]["expanded_devices"].(map[string]any)["eth0"].(map[string]string)
@@ -776,7 +776,7 @@ func TestQuarantineFreezesAndSnapshotsTheServices(t *testing.T) {
 	if _, err := b.CellRelease(ctx, ops.CellReleaseArgs{Name: cellA}); err != nil {
 		t.Fatal(err)
 	}
-	if m.instances[name]["status"] != "Running" || m.instances[name]["config"].(map[string]string)["boot.autostart"] != "true" {
+	if m.instances[name]["status"] != "Running" || m.instances[name]["config"].(map[string]string)["boot.autostart"] != "false" {
 		t.Errorf("after release: %v", m.instances[name]["status"])
 	}
 }

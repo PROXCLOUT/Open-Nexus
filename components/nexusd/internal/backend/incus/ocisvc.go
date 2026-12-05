@@ -178,15 +178,21 @@ func recentStarts(raw string, now time.Time) []int64 {
 	return keep
 }
 
-// startInstance starts a service instance: drift check, restart-loop cap, firewall rules first, then the start.
-func (b *Backend) startInstance(ctx context.Context, in instance) error {
+// preStartChecks are the three checks every way to a running service instance goes through (start, restart, start with the
+// cell, boot pass, release of a quarantine): drift, approval (BC-04), capabilities of the kernel (BC-12).
+func (b *Backend) preStartChecks(in instance) error {
 	if err := b.checkDrift(in); err != nil {
 		return err
 	}
 	if err := b.checkApproved(in); err != nil { // BC-04: only an image on the node's own list starts, whatever the control plane's record says
 		return err
 	}
-	if err := b.KernelCapsCheck(); err != nil { // the capability drop is a deny list: an unknown capability of the kernel would stay (BC-12)
+	return b.KernelCapsCheck() // the capability drop is a deny list: an unknown capability of the kernel would stay (BC-12)
+}
+
+// startInstance starts a service instance: drift check, restart-loop cap, firewall rules first, then the start.
+func (b *Backend) startInstance(ctx context.Context, in instance) error {
+	if err := b.preStartChecks(in); err != nil {
 		return err
 	}
 	now := time.Now()
@@ -202,12 +208,12 @@ func (b *Backend) startInstance(ctx context.Context, in instance) error {
 	}
 	starts = append(starts, now.Unix())
 	data, _ := json.Marshal(starts)
-	return b.patchService(ctx, in.Name, map[string]string{"boot.autostart": "true", keyStarts: string(data), keyPrev: ""})
+	return b.patchService(ctx, in.Name, map[string]string{keyWant: "true", keyStarts: string(data), keyPrev: ""})
 }
 
 // stopInstance stops (or thaws and stops) a service instance; boot.autostart goes to false first (B-07).
 func (b *Backend) stopInstance(ctx context.Context, in instance) error {
-	if err := b.patchService(ctx, in.Name, map[string]string{"boot.autostart": "false"}); err != nil {
+	if err := b.patchService(ctx, in.Name, map[string]string{keyWant: "false"}); err != nil {
 		return err
 	}
 	if in.Status == "Stopped" {
@@ -565,7 +571,7 @@ func (b *Backend) imageStatus(ctx context.Context, h *svcHandle) ops.WorkloadSta
 			}
 		}
 	case "Stopped":
-		if h.inst.Config["boot.autostart"] == "true" { // it should run but does not: it ended on its own
+		if h.inst.Config[keyWant] == "true" { // it should run but does not: it ended on its own
 			st.State, st.Health = "failed", "unhealthy"
 		}
 	}

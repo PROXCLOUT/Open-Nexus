@@ -31,6 +31,7 @@ const (
 	keyEvid    = "user.opennexus.evidence" // JSON: snapshots of the quarantine
 	keyAutoSn  = "user.opennexus.autosnap" // JSON: the last snapshot taken when the cell stopped
 	keyPrev    = "user.opennexus.prev"     // running | stopped: state before the cell stopped or was quarantined
+	keyWant    = "user.opennexus.want"     // "true": the service should run (BC-22: set by nexusd; boot.autostart of a service stays false, nexusd starts it after its checks)
 	keyNonRoot = "user.opennexus.nonroot"  // "true": runAsNonRoot was asked for, oci.uid must stay a number above 0
 	keyVName   = "user.opennexus.vname"    // logical volume name (volumes only)
 	keyVPurge  = "user.opennexus.purge_after"
@@ -118,6 +119,7 @@ const (
 
 // serviceConfigFixed lists the config keys with ONE permitted value.
 var serviceConfigFixed = map[string]func() string{
+	"boot.autostart":                        func() string { return "false" }, // BC-22: Incus never starts a service by itself, nexusd does after its checks
 	"security.idmap.isolated":               func() string { return "true" },
 	"security.privileged":                   func() string { return "false" },
 	"security.nesting":                      func() string { return "false" },
@@ -137,18 +139,18 @@ const ulidChars = `[0-9a-hjkmnp-tv-z]{26}`
 
 // serviceConfigShape lists the keys whose value varies; the value must have the shape.
 var serviceConfigShape = map[string]*regexp.Regexp{
-	"limits.cpu":     regexp.MustCompile(`^[0-9]{1,2}$`),
-	"limits.memory":  regexp.MustCompile(`^[0-9]{2,6}MiB$`),
-	"boot.autostart": regexp.MustCompile(`^(true|false)$`),
-	keyParent:        regexp.MustCompile(`^c-` + ulidChars + `$`),
-	keyService:       regexp.MustCompile(`^s-` + ulidChars + `$`),
-	keyKind:          regexp.MustCompile(`^service$`),
-	keyIP:            regexp.MustCompile(`^[0-9]{1,3}(\.[0-9]{1,3}){3}$`),
-	keyDigest:        regexp.MustCompile(`^sha256:[0-9a-f]{64}$`),
-	keyImage:         regexp.MustCompile(`^[a-z0-9][a-z0-9._/-]{0,250}$`),
-	keyStarts:        regexp.MustCompile(`^[\[\]0-9,]{0,512}$`),
-	keyPrev:          regexp.MustCompile(`^(running|stopped|)$`),
-	keyNonRoot:       regexp.MustCompile(`^true$`),
+	"limits.cpu":    regexp.MustCompile(`^[0-9]{1,2}$`),
+	"limits.memory": regexp.MustCompile(`^[0-9]{2,6}MiB$`),
+	keyParent:       regexp.MustCompile(`^c-` + ulidChars + `$`),
+	keyService:      regexp.MustCompile(`^s-` + ulidChars + `$`),
+	keyKind:         regexp.MustCompile(`^service$`),
+	keyIP:           regexp.MustCompile(`^[0-9]{1,3}(\.[0-9]{1,3}){3}$`),
+	keyDigest:       regexp.MustCompile(`^sha256:[0-9a-f]{64}$`),
+	keyImage:        regexp.MustCompile(`^[a-z0-9][a-z0-9._/-]{0,250}$`),
+	keyStarts:       regexp.MustCompile(`^[\[\]0-9,]{0,512}$`),
+	keyPrev:         regexp.MustCompile(`^(running|stopped|)$`),
+	keyWant:         regexp.MustCompile(`^(true|false|)$`),
+	keyNonRoot:      regexp.MustCompile(`^true$`),
 }
 
 // serviceConfigText lists keys with free text (JSON written by nexusd) and their length limit.
@@ -306,10 +308,9 @@ type volAttach struct{ Vol, Path string }
 // (Incus must not add the implicit "default" profile): everything the instance needs is set here.
 func (b *Backend) serviceBody(sp svcSpec, fingerprint string) (map[string]any, error) {
 	cfg := map[string]string{
-		"limits.cpu":     strconv.Itoa(sp.Limits.CPU),
-		"limits.memory":  fmt.Sprintf("%dMiB", sp.Limits.MemoryMB),
-		"boot.autostart": "false",
-		keyParent:        sp.Cell, keyService: sp.Service, keyKind: kindService, keyImage: sp.Image, keyDigest: sp.Digest, keyIP: sp.IP,
+		"limits.cpu":    strconv.Itoa(sp.Limits.CPU),
+		"limits.memory": fmt.Sprintf("%dMiB", sp.Limits.MemoryMB),
+		keyParent:       sp.Cell, keyService: sp.Service, keyKind: kindService, keyImage: sp.Image, keyDigest: sp.Digest, keyIP: sp.IP,
 		keyEgress: mustJSON(ops.Egress{Mode: "strict", Allow: nonNil(sp.Egress)}),
 	}
 	for k, f := range serviceConfigFixed {

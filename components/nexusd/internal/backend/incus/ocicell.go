@@ -2,6 +2,7 @@ package incus
 
 import (
 	"context"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"strings"
@@ -161,10 +162,21 @@ func (b *Backend) releaseServices(ctx context.Context, cell string) error {
 	for _, in := range list {
 		if in.Status == "Frozen" {
 			if in.Config[keyPrev] == "running" {
+				// BC-29: the same three checks as every start; an instance that fails one is stopped, not thawed
+				if err := b.preStartChecks(in); err != nil {
+					slog.Warn("quarantine lifted, but the service is not thawed: it fails the start checks", "instance", in.Name, "err", err)
+					if herr := b.haltInstance(ctx, in); herr != nil {
+						return herr
+					}
+					if err := b.patchService(ctx, in.Name, map[string]string{keyPrev: ""}); err != nil {
+						return err
+					}
+					continue
+				}
 				if err := b.stateAction(ctx, in.Name, "unfreeze"); err != nil {
 					return err
 				}
-				if err := b.patchService(ctx, in.Name, map[string]string{"boot.autostart": "true", keyPrev: ""}); err != nil {
+				if err := b.patchService(ctx, in.Name, map[string]string{keyWant: "true", keyPrev: ""}); err != nil {
 					return err
 				}
 				continue
