@@ -111,6 +111,11 @@ type Backend struct {
 	OCIPullTimeout  time.Duration
 	imagesOnce      sync.Once
 	pullMu          sync.Mutex // one image pull per node at a time
+	pullFlight      map[string]*pullCall
+	pullFlightMu    sync.Mutex
+	IPCooldown      time.Duration // how long the address of a removed service instance is not reused (default 30 minutes)
+	coolMu          sync.Mutex
+	cool            map[string]int64
 	dialProbe       func(ctx context.Context, addr string) error
 
 	Exec hostexec.Runner
@@ -532,7 +537,7 @@ func (b *Backend) allocIP(ctx context.Context) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	used := map[string]bool{}
+	used := b.coolingIPs() // addresses of removed service instances rest for a while (ipcool.go)
 	for _, in := range all {
 		used[in.Config[keyIP]] = true
 	}

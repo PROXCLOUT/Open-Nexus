@@ -169,11 +169,58 @@ func (b *Backend) checkImageTargetMeta(m svcMeta, p ops.ServicePort) error {
 	return ops.Errorf(ops.CodePortsForbidden, "not declared")
 }
 
-// dropServiceRoutes removes the edge routes that point at one service (before its address can be reused). An edge that is not
-// running has none. An error stops the caller: the service stays until the routes are gone.
+// requireRouteAccess says whether the routes of the edge can be read and changed. No edge cell at all: there are no routes
+// (nil). An edge that exists but does not run or does not answer is an ERROR: its autosaved routes come back with it
+// (Caddy --resume), so nothing that frees an address may go on while they cannot be seen (BC-02, fail closed).
+func (b *Backend) requireRouteAccess(ctx context.Context) error {
+	_, err := b.routeAccess(ctx)
+	return err
+}
+
+// routeAccess returns present=false when there is no edge cell (and so no route).
+func (b *Backend) routeAccess(ctx context.Context) (present bool, err error) {
+	in, err := b.instance(ctx, edgeName)
+	if err != nil {
+		if oe, ok := err.(*ops.Error); ok && oe.Code == ops.CodeCellNotFound {
+			return false, nil
+		}
+		return true, err
+	}
+	if in.Status != "Running" {
+		return true, ops.Errorf(ops.CodeBackend, "the edge cell is not running: its routes cannot be changed, start the edge first")
+	}
+	return true, nil
+}
+
+// repointServiceRoutes makes every edge route of (cell, service) point at the instance with address ip: the address, the port
+// and the transport (scheme, skip-verify) come from the record of the service. Without a declared port the routes are removed.
+// It runs BEFORE the old instance (and so its address) is removed (BC-01).
+func (b *Backend) repointServiceRoutes(ctx context.Context, cell, service, ip string, port int, im *imageMeta) error {
+	present, err := b.routeAccess(ctx)
+	if err != nil || !present {
+		return err
+	}
+	if port == 0 || im == nil {
+		return b.dropServiceRoutes(ctx, cell, service)
+	}
+	if _, err := netip.ParseAddr(ip); err != nil {
+		return ops.Errorf(ops.CodeBackend, "service '%s' has no address", service)
+	}
+	tr := caddy.Transport{HTTPS: im.Scheme == "https", Insecure: im.Scheme == "https" && im.Insecure}
+	if _, err := b.caddy.Repoint(ctx, cell, service, fmt.Sprintf("%s:%d", ip, port), tr); err != nil {
+		return ops.Errorf(ops.CodeBackend, "the routes of service '%s' could not be moved to its new instance", service)
+	}
+	return nil
+}
+
+// dropServiceRoutes removes the edge routes that point at one service (before its address can be reused). Without an edge cell
+// there are none; an edge that does not run or does not answer is an error (BC-02): the routes live in its autosaved
+// configuration and would come back with it, pointing at an address that may belong to somebody else by then. An error stops the
+// caller: the service stays until the routes are gone.
 func (b *Backend) dropServiceRoutes(ctx context.Context, cell, service string) error {
-	if in, err := b.instance(ctx, edgeName); err != nil || in.Status != "Running" {
-		return nil
+	present, err := b.routeAccess(ctx)
+	if err != nil || !present {
+		return err
 	}
 	list, err := b.RouteList(ctx, ops.NoArgs{})
 	if err != nil {

@@ -61,16 +61,21 @@ type mockIncus struct {
 	ws func(w http.ResponseWriter, r *http.Request)
 	// OCI and volumes (ADR-0028): extensions are the API extensions of GET /1.0, serverCfg its config; ociPulls records the bodies
 	// of OCI image pulls; ociDigest overrides the digest a pulled image reports; ociSize is its unpacked size
-	extensions []string
-	serverCfg  map[string]string
-	ociPulls   []map[string]any
-	ociDigest  string
-	ociSize    int64
-	imageMeta  map[string]map[string]any
-	volumes    map[string]map[string]any // custom volume name -> {name, config}
-	volSnaps   map[string][]string
-	console    map[string]string // instance -> console log
-	headType   map[string]string // cell + "\x00" + path -> X-Incus-Type of a HEAD (default "file")
+	extensions  []string
+	serverCfg   map[string]string
+	ociPulls    []map[string]any
+	ociDigest   string
+	ociSize     int64
+	ociNoDigest bool              // a pulled image carries no digest property (only the update source alias)
+	imagesVol   map[string]any    // the custom volume behind storage.images_volume ("images"): {name, config}
+	poolAfter   map[string]any    // pool resources after an OCI pull (the growth of the used space)
+	onDelete    func(name string) // called (under the mock lock) when an instance is deleted
+	pullGate    chan struct{}     // an OCI pull blocks until it is closed (runs outside the mock lock)
+	imageMeta   map[string]map[string]any
+	volumes     map[string]map[string]any // custom volume name -> {name, config}
+	volSnaps    map[string][]string
+	console     map[string]string // instance -> console log
+	headType    map[string]string // cell + "\x00" + path -> X-Incus-Type of a HEAD (default "file")
 	// sock and caddySock let a test start a second Backend against the same mock (a restart of nexusd)
 	sock, caddySock string
 }
@@ -137,6 +142,9 @@ func (m *mockIncus) serve(w http.ResponseWriter, r *http.Request) {
 		m.ws(w, r)
 		return
 	}
+	if g := m.pullGate; g != nil && r.URL.Path == "/1.0/images" && r.Method == "POST" {
+		<-g
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	p := r.URL.Path
@@ -165,6 +173,9 @@ func (m *mockIncus) serve(w http.ResponseWriter, r *http.Request) {
 		json.NewDecoder(r.Body).Decode(&body)
 		if src, _ := body["source"].(map[string]any); src["protocol"] == "oci" {
 			m.ociPulls = append(m.ociPulls, body)
+			if m.poolAfter != nil {
+				m.poolRes = m.poolAfter
+			}
 			_, digest, _ := strings.Cut(fmt.Sprint(src["alias"]), "@")
 			fp = "fp-oci-" + strings.TrimPrefix(digest, "sha256:")[:16]
 			if m.ociDigest != "" {
@@ -177,7 +188,11 @@ func (m *mockIncus) serve(w http.ResponseWriter, r *http.Request) {
 			if m.imageMeta == nil {
 				m.imageMeta = map[string]map[string]any{}
 			}
-			m.imageMeta[fp] = map[string]any{"fingerprint": fp, "size": size, "properties": map[string]string{"oci.digest": digest}}
+			props := map[string]string{"oci.digest": digest}
+			if m.ociNoDigest {
+				props = map[string]string{}
+			}
+			m.imageMeta[fp] = map[string]any{"fingerprint": fp, "size": size, "properties": props, "update_source": map[string]any{"alias": fmt.Sprint(src["alias"])}}
 		}
 		m.images[fp] = true
 		m.async(w, map[string]any{"fingerprint": fp})
@@ -308,6 +323,9 @@ func (m *mockIncus) instancePath(w http.ResponseWriter, r *http.Request, rest st
 		m.puts = append(m.puts, body)
 		m.async(w, nil)
 	case sub == "" && r.Method == "DELETE":
+		if m.onDelete != nil {
+			m.onDelete(name)
+		}
 		delete(m.instances, name)
 		m.async(w, nil)
 	case sub == "state" && r.Method == "GET":
@@ -534,6 +552,8 @@ func (m *mockIncus) volumePath(w http.ResponseWriter, r *http.Request, p string)
 		}
 		m.volumes[body["name"].(string)] = map[string]any{"name": body["name"], "type": "custom", "config": cfg}
 		sync_(w, nil)
+	case name == "images" && m.imagesVol != nil && r.Method == "GET":
+		sync_(w, m.imagesVol)
 	case m.volumes[name] == nil:
 		fail(w, 404, "Storage volume not found")
 	case sub == "" && r.Method == "GET":

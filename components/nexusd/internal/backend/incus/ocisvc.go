@@ -239,6 +239,13 @@ func (b *Backend) verifyService(ctx context.Context, name, ip string, im *imageM
 
 // ---- deploy ---------------------------------------------------------------
 
+// cleanupTimeout bounds rollback and the closing steps of a deploy; they run on their own deadline, detached from the call.
+const cleanupTimeout = 2 * time.Minute
+
+func cleanupContext(ctx context.Context) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(context.WithoutCancel(ctx), cleanupTimeout)
+}
+
 func (b *Backend) deployImage(ctx context.Context, parent instance, a ops.DeployArgs) (ops.DeployResult, error) {
 	started := time.Now().UTC()
 	if err := a.Validate(); err != nil { // the pipeline checked already; this layer holds on its own
@@ -273,6 +280,9 @@ func (b *Backend) deployImage(ctx context.Context, parent instance, a ops.Deploy
 		if oldInst, err = b.ownedInstance(ctx, a.Cell, a.Service, old.Image.Instance); err != nil {
 			return ops.DeployResult{}, err
 		}
+		if err := b.requireRouteAccess(ctx); err != nil { // an update must be able to move the routes (BC-01): refuse before anything changes
+			return ops.DeployResult{}, err
+		}
 	}
 	img, err := b.resolver().Resolve(ctx, ref)
 	if err != nil {
@@ -296,9 +306,11 @@ func (b *Backend) deployImage(ctx context.Context, parent instance, a ops.Deploy
 	}
 	var attach []volAttach
 	var created []string
-	cleanup := func() {
+	cleanup := func() { // works when the caller's context is gone (BC-03): own deadline, no cancellation
+		cctx, cancel := cleanupContext(ctx)
+		defer cancel()
 		for _, v := range created {
-			_ = b.deleteVolume(ctx, v)
+			_ = b.deleteVolume(cctx, v)
 		}
 	}
 	for _, v := range a.Volumes {
@@ -355,20 +367,28 @@ func (b *Backend) deployImage(ctx context.Context, parent instance, a ops.Deploy
 			return ops.DeployResult{}, err
 		}
 	}
+	repointed := false
 	rollback := func() {
-		_ = b.removeInstance(ctx, sp.Name)
+		cctx, cancel := cleanupContext(ctx) // BC-03: an expired call context must not leave the new instance running
+		defer cancel()
+		if repointed { // the routes go back to the old instance before the new address is released
+			if err := b.repointServiceRoutes(cctx, a.Cell, a.Service, oldInst.Config[keyIP], old.Port, old.Image); err != nil {
+				slog.Error("routes could not be pointed back at the old service instance", "cell", a.Cell, "service", a.Service, "err", err)
+			}
+		}
+		_ = b.removeInstance(cctx, sp.Name)
 		cleanup()
 		if hadOld {
-			_ = b.updateInstance(ctx, oldInst.Name, func(_ map[string]string, dev map[string]any) {
+			_ = b.updateInstance(cctx, oldInst.Name, func(_ map[string]string, dev map[string]any) {
 				for k, d := range oldDevices {
 					dev[k] = d
 				}
 			})
-			if cur, err := b.instanceAs(ctx, oldInst.Name, ops.CodeServiceNotFound, "gone"); err == nil {
-				_ = b.startInstance(ctx, cur)
+			if cur, err := b.instanceAs(cctx, oldInst.Name, ops.CodeServiceNotFound, "gone"); err == nil {
+				_ = b.startInstance(cctx, cur)
 			}
 		}
-		_ = b.applyNft(ctx)
+		_ = b.applyNft(cctx)
 	}
 	if err := b.do(ctx, http.MethodPost, "/1.0/instances", body, nil); err != nil {
 		rollback()
@@ -408,31 +428,49 @@ func (b *Backend) deployImage(ctx context.Context, parent instance, a ops.Deploy
 		return res, nil
 	}
 
-	// switched: the old instance goes, volumes that are no longer declared are retired, the record points at the new instance
+	// switched. From here the steps run with their own deadline (BC-03): a call context that ends now must not leave a half switch.
+	sctx, scancel := cleanupContext(ctx)
+	defer scancel()
+	// 1. routes and DNAT follow the new instance BEFORE the old one (and its address) goes (BC-01): a hostname never points at an
+	// address that can belong to another tenant. A failure keeps the old instance and its address.
+	if hadOld {
+		if err := b.repointServiceRoutes(sctx, a.Cell, a.Service, ip, port, im); err != nil {
+			repointed = true // a part of the routes may have moved already
+			rollback()
+			return ops.DeployResult{}, err
+		}
+		repointed = true
+	}
+	m := svcMeta{Kind: "app", Runtime: "image", Label: a.Label, Port: port, Revision: rev, StartedAt: time.Now().UTC().Format(time.RFC3339), Image: im}
+	if err := b.saveMeta(sctx, a.Cell, a.Service, m); err != nil {
+		rollback()
+		return ops.DeployResult{}, err
+	}
+	// the record names the new instance now: the DNAT follows it (the old address is still in the table, nothing points at it)
+	if err := b.applyNft(sctx); err != nil {
+		slog.Warn("firewall refresh after a service switch failed", "err", err)
+	}
+	// 2. volumes that are no longer declared are retired, the old instance goes
 	declared := map[string]bool{}
 	for _, v := range a.Volumes {
 		declared[v.Name] = true
 	}
 	for name, v := range have {
 		if !declared[name] {
-			_ = b.tombstone(ctx, v.Name)
+			_ = b.tombstone(sctx, v.Name)
 		}
 	}
-	m := svcMeta{Kind: "app", Runtime: "image", Label: a.Label, Port: port, Revision: rev, StartedAt: time.Now().UTC().Format(time.RFC3339), Image: im}
-	if err := b.saveMeta(ctx, a.Cell, a.Service, m); err != nil {
-		return ops.DeployResult{}, err
-	}
 	if hadOld {
-		if err := b.removeInstance(ctx, oldInst.Name); err != nil {
+		if err := b.removeInstance(sctx, oldInst.Name); err != nil {
 			slog.Warn("old service instance could not be removed", "cell", a.Cell, "service", a.Service, "err", err)
 		}
 		ops.AddMeta(ctx, "image_old_digest", old.Image.Digest)
 		ops.AddMeta(ctx, "image_new_digest", ref.Digest)
 	}
-	if err := b.applyNft(ctx); err != nil { // the old address leaves the firewall table, the DNAT follows the new address
+	if err := b.applyNft(sctx); err != nil { // the old address leaves the firewall table
 		slog.Warn("firewall refresh after a service switch failed", "err", err)
 	}
-	b.pruneServicePorts(ctx, a.Cell, a.Service, im)
+	b.pruneServicePorts(sctx, a.Cell, a.Service, im)
 	return ops.DeployResult{Revision: rev, StartedAt: started.Format(time.RFC3339), FinishedAt: time.Now().UTC().Format(time.RFC3339),
 		Outcome: "switched", Verified: true, ObservedFor: observed, Restarts: 0}, nil
 }
@@ -454,7 +492,11 @@ func (b *Backend) removeInstance(ctx context.Context, name string) error {
 			return err
 		}
 	}
-	return b.do(ctx, http.MethodDelete, "/1.0/instances/"+url.PathEscape(name), nil, nil)
+	if err := b.do(ctx, http.MethodDelete, "/1.0/instances/"+url.PathEscape(name), nil, nil); err != nil {
+		return err
+	}
+	b.releaseIP(in.Config[keyIP]) // allocIP does not hand the address out again for a while (BC-01)
+	return nil
 }
 
 // ---- status, logs, lifecycle ----------------------------------------------

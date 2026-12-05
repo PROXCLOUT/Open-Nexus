@@ -45,6 +45,7 @@ func (f *fakeImages) Resolve(_ context.Context, ref ops.ImageRef) (registry.Imag
 func ociSetup(m *mockIncus, b *Backend) *fakeImages {
 	m.extensions = []string{"instance_oci", "oci_image_digest"}
 	m.serverCfg = map[string]string{"storage.images_volume": "default/images"}
+	m.imagesVol = map[string]any{"name": "images", "config": map[string]string{"size": "50GiB"}}
 	m.poolRes = map[string]any{"space": map[string]any{"used": int64(1) << 30, "total": int64(100) << 30}}
 	fi := &fakeImages{img: registry.Image{OS: "linux", Arch: "amd64", User: "1000", Compressed: 50 << 20, Layers: 3}}
 	b.Images = fi
@@ -821,9 +822,9 @@ func TestDeleteAndPurgeData(t *testing.T) {
 			t.Errorf("without purgeData the volume stays untouched: %v", v)
 		}
 	}
-	// the address is free again only now (allocIP hands it out): the instance is gone from the list
-	if ip, err := b.allocIP(ctx); err != nil || ip != cfg[keyIP] {
-		t.Errorf("address reuse after the cleanup: %s %v (service had %s)", ip, err, cfg[keyIP])
+	// the address of the removed instance rests (BC-01): allocIP does not hand it out again at once
+	if ip, err := b.allocIP(ctx); err != nil || ip == cfg[keyIP] {
+		t.Errorf("a released service address must not be reused at once: %s %v (service had %s)", ip, err, cfg[keyIP])
 	}
 	// redeploy adopts the volume; delete with purgeData snapshots and retires it
 	deployOK(t, b, a)

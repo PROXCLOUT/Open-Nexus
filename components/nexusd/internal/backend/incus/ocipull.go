@@ -3,6 +3,7 @@ package incus
 import (
 	"context"
 	"encoding/json"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"os"
@@ -101,24 +102,16 @@ func (b *Backend) serverInfo(ctx context.Context) (serverInfo, error) {
 }
 
 type incusImage struct {
-	Fingerprint  string            `json:"fingerprint"`
-	Size         int64             `json:"size"`
-	Properties   map[string]string `json:"properties"`
-	UpdateSource struct {
-		Alias string `json:"alias"`
-	} `json:"update_source"`
+	Fingerprint string            `json:"fingerprint"`
+	Size        int64             `json:"size"`
+	Properties  map[string]string `json:"properties"`
 }
 
-// digestOf reads the digest Incus recorded for an image. PROVISIONAL: which field carries it is a Phase 0 finding; an image
-// whose digest cannot be read is treated as a mismatch (fail closed).
+// digestOf reads the digest Incus recorded for an image. PROVISIONAL: which field carries it is a Phase 0 finding (the property
+// name oci.digest is a placeholder); an image whose digest cannot be read is a mismatch (fail closed). There is NO fallback to
+// update_source.alias: that is the text nexusd sent itself, comparing it would always be true (BC-09). Phase 0 must confirm the field.
 func (i incusImage) digestOf() string {
-	if d := i.Properties["oci.digest"]; d != "" {
-		return d
-	}
-	if _, d, ok := strings.Cut(i.UpdateSource.Alias, "@"); ok {
-		return d
-	}
-	return ""
+	return i.Properties["oci.digest"]
 }
 
 // freeSpace is the free space of the storage pool (unreadable: error, the pull does not start).
@@ -132,42 +125,134 @@ func (b *Backend) freeSpace(ctx context.Context) (int64, error) {
 	return r.Space.Total - r.Space.Used, nil
 }
 
+// pullCall is one pull in flight (per digest). It runs detached from the call that started it (see ensureImage).
+type pullCall struct {
+	done chan struct{}
+	fp   string
+	res  pullDone
+	err  error
+}
+
+// pullDone is what a finished pull reports (for the event image.pulled).
+type pullDone struct {
+	digest, name string
+	bytes        int64
+}
+
+func (b *Backend) pullLimit() time.Duration {
+	if b.OCIPullTimeout > 0 {
+		return b.OCIPullTimeout
+	}
+	return defaultPullLimit
+}
+
+// knownImage: nexusd's map has a live entry for the digest.
+func (b *Backend) knownImage(ctx context.Context, digest string) (string, bool) {
+	if e, ok := b.readOCIMap()[digest]; ok {
+		if err := b.do(ctx, http.MethodGet, "/1.0/images/"+url.PathEscape(e.Fingerprint), nil, nil); err == nil {
+			return e.Fingerprint, true
+		}
+	}
+	return "", false
+}
+
 // ensureImage returns the fingerprint of the image of img (pulled once, then reused): the pull happens only if nexusd's map has
 // no live entry for the digest. One pull at a time per node.
+//
+// The pull runs DETACHED from the call (BC-03): a call lasts at most opTimeout (140 s) while a pull may take up to the pull
+// limit (20 minutes, contract). The pull keeps its own deadline and verifies and records the image on its own; the call waits
+// for it. If the call ends first, it fails with image.pull_failed (409) and says that the pull goes on; a repeated
+// workload.deploy finds the finished image (or joins the running pull). A pull is never cut off by a call that ends.
 func (b *Backend) ensureImage(ctx context.Context, img registry.Image) (string, error) {
+	digest := img.Ref.Digest
+	if fp, ok := b.knownImage(ctx, digest); ok {
+		return fp, nil
+	}
+	b.pullFlightMu.Lock()
+	if b.pullFlight == nil {
+		b.pullFlight = map[string]*pullCall{}
+	}
+	c := b.pullFlight[digest]
+	if c == nil {
+		c = &pullCall{done: make(chan struct{})}
+		b.pullFlight[digest] = c
+		pctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), b.pullLimit())
+		go func() {
+			defer cancel()
+			c.fp, c.res, c.err = b.pullImage(pctx, img)
+			if c.err != nil {
+				slog.Warn("image pull failed", "digest", digest, "err", c.err)
+			}
+			b.pullFlightMu.Lock()
+			delete(b.pullFlight, digest)
+			b.pullFlightMu.Unlock()
+			close(c.done)
+		}()
+	}
+	b.pullFlightMu.Unlock()
+	select {
+	case <-c.done:
+		if c.err != nil {
+			return "", c.err
+		}
+		ops.AddMeta(ctx, "image_pulled_digest", c.res.digest) // event image.pulled: name, digest, size (identifiers and numbers only)
+		ops.AddMeta(ctx, "image_pulled_name", c.res.name)
+		ops.AddMeta(ctx, "image_pulled_bytes", c.res.bytes)
+		return c.fp, nil
+	case <-ctx.Done():
+		return "", ops.Errorf(ops.CodeImagePullFailed, "the image pull did not finish within this operation; it goes on in the background (up to %s): repeat workload.deploy", b.pullLimit())
+	}
+}
+
+// imagesVolumeQuota checks that the volume behind storage.images_volume ("<pool>/<volume>") exists and has a size limit: the
+// unpacked layers of a pull are written as root, the quota is the only hard bound on a decompression bomb (BC-06).
+func (b *Backend) imagesVolumeQuota(ctx context.Context, setting string) error {
+	pool, vol, ok := strings.Cut(setting, "/")
+	if !ok || pool == "" || vol == "" || strings.Contains(vol, "/") {
+		return ops.Errorf(ops.CodeImagePullFailed, "storage.images_volume has an unexpected shape")
+	}
+	var v struct {
+		Config map[string]string `json:"config"`
+	}
+	p := "/1.0/storage-pools/" + url.PathEscape(pool) + "/volumes/custom/" + url.PathEscape(vol)
+	if err := b.do(ctx, http.MethodGet, p, nil, &v); err != nil {
+		return ops.Errorf(ops.CodeImagePullFailed, "the images volume cannot be read")
+	}
+	if q := strings.TrimSpace(v.Config["size"]); q == "" || q == "0" || strings.HasPrefix(q, "0B") {
+		return ops.Errorf(ops.CodeImagePullFailed, "the images volume has no quota: a decompression bomb could fill the pool")
+	}
+	return nil
+}
+
+// pullImage does the pull (under the node-wide pull lock), verifies and records the image.
+func (b *Backend) pullImage(pctx context.Context, img registry.Image) (string, pullDone, error) {
 	b.pullMu.Lock()
 	defer b.pullMu.Unlock()
 	digest := img.Ref.Digest
-	known := b.readOCIMap()
-	if e, ok := known[digest]; ok {
-		if err := b.do(ctx, http.MethodGet, "/1.0/images/"+url.PathEscape(e.Fingerprint), nil, nil); err == nil {
-			return e.Fingerprint, nil
-		}
+	if fp, ok := b.knownImage(pctx, digest); ok { // another call finished it while this one waited for the lock
+		return fp, pullDone{}, nil
 	}
-	srv, err := b.serverInfo(ctx)
+	srv, err := b.serverInfo(pctx)
 	if err != nil {
-		return "", err
+		return "", pullDone{}, err
 	}
 	if srv.Config["storage.images_volume"] == "" { // images (unpacked as root) must not fill the host's root file system
-		return "", ops.Errorf(ops.CodeImagePullFailed, "storage.images_volume is not configured: images would land on the host file system")
+		return "", pullDone{}, ops.Errorf(ops.CodeImagePullFailed, "storage.images_volume is not configured: images would land on the host file system")
 	}
-	free, err := b.freeSpace(ctx)
+	if err := b.imagesVolumeQuota(pctx, srv.Config["storage.images_volume"]); err != nil {
+		return "", pullDone{}, err
+	}
+	free, err := b.freeSpace(pctx)
 	if err != nil {
-		return "", err
+		return "", pullDone{}, err
 	}
 	min := b.OCIMinFree
 	if min == 0 {
 		min = defaultMinFree
 	}
 	if free < min+2*img.Compressed {
-		return "", ops.Errorf(ops.CodeImagePullFailed, "not enough free space for the image (%d bytes free)", free)
+		return "", pullDone{}, ops.Errorf(ops.CodeImagePullFailed, "not enough free space for the image (%d bytes free)", free)
 	}
-	limit := b.OCIPullTimeout
-	if limit == 0 {
-		limit = defaultPullLimit
-	}
-	pctx, cancel := context.WithTimeout(ctx, limit)
-	defer cancel()
 	var meta struct {
 		Fingerprint string `json:"fingerprint"`
 	}
@@ -177,30 +262,39 @@ func (b *Backend) ensureImage(ctx context.Context, img registry.Image) (string, 
 		"auto_update": false,
 	}
 	if err := b.do(pctx, http.MethodPost, "/1.0/images", body, &meta); err != nil || len(meta.Fingerprint) < 12 {
-		return "", ops.Errorf(ops.CodeImagePullFailed, "pulling %s failed", img.Ref.String())
+		return "", pullDone{}, ops.Errorf(ops.CodeImagePullFailed, "pulling %s failed", img.Ref.String())
 	}
+	// the clean-up of a refused image must work although the pull deadline may be gone
+	cctx, cancel := context.WithTimeout(context.WithoutCancel(pctx), time.Minute)
+	defer cancel()
 	var stored incusImage
-	if err := b.do(ctx, http.MethodGet, "/1.0/images/"+url.PathEscape(meta.Fingerprint), nil, &stored); err != nil {
-		b.dropImage(ctx, meta.Fingerprint)
-		return "", ops.Errorf(ops.CodeImagePullFailed, "the pulled image cannot be read back")
+	if err := b.do(cctx, http.MethodGet, "/1.0/images/"+url.PathEscape(meta.Fingerprint), nil, &stored); err != nil {
+		b.dropImage(cctx, meta.Fingerprint)
+		return "", pullDone{}, ops.Errorf(ops.CodeImagePullFailed, "the pulled image cannot be read back")
 	}
 	if got := stored.digestOf(); got != digest {
-		b.dropImage(ctx, meta.Fingerprint)
-		return "", ops.Errorf(ops.CodeImageDigestMismatch, "the pulled image does not carry the requested digest")
+		b.dropImage(cctx, meta.Fingerprint)
+		return "", pullDone{}, ops.Errorf(ops.CodeImageDigestMismatch, "the pulled image does not carry the requested digest")
 	}
-	if stored.Size > ops.MaxImageUnpackedBytes {
-		b.dropImage(ctx, meta.Fingerprint)
-		return "", ops.Errorf(ops.CodeImageTooLarge, "the unpacked image is larger than %d bytes", ops.MaxImageUnpackedBytes)
+	// Unpacked size, as far as it can be known (BC-06): the Incus "size" field (PROVISIONAL: Phase 0 finds out whether it is the
+	// archive or the unpacked tree) and the growth of the pool's used space during the pull. Both are checked AFTER the pull;
+	// the hard bound while it runs is the quota of the images volume (checked above). Remaining gap: a bomb fills the quota
+	// before it is noticed.
+	unpacked := stored.Size
+	if after, err := b.freeSpace(cctx); err == nil && free-after > unpacked {
+		unpacked = free - after
 	}
-	known[digest] = ociEntry{Fingerprint: meta.Fingerprint, Registry: img.Ref.Registry, Repo: img.Ref.Repo, Size: stored.Size, PulledAt: time.Now().UTC().Format(time.RFC3339)}
+	if unpacked > ops.MaxImageUnpackedBytes {
+		b.dropImage(cctx, meta.Fingerprint)
+		return "", pullDone{}, ops.Errorf(ops.CodeImageTooLarge, "the unpacked image is larger than %d bytes", ops.MaxImageUnpackedBytes)
+	}
+	known := b.readOCIMap()
+	known[digest] = ociEntry{Fingerprint: meta.Fingerprint, Registry: img.Ref.Registry, Repo: img.Ref.Repo, Size: unpacked, PulledAt: time.Now().UTC().Format(time.RFC3339)}
 	data, _ := json.MarshalIndent(known, "", "  ")
 	if err := fsutil.WriteAtomic(b.ociMapPath(), data, 0o600); err != nil {
-		return "", err
+		return "", pullDone{}, err
 	}
-	ops.AddMeta(ctx, "image_pulled_digest", digest) // event image.pulled: name, digest, size (identifiers and numbers only)
-	ops.AddMeta(ctx, "image_pulled_name", img.Ref.Registry+"/"+img.Ref.Repo)
-	ops.AddMeta(ctx, "image_pulled_bytes", stored.Size)
-	return meta.Fingerprint, nil
+	return meta.Fingerprint, pullDone{digest: digest, name: img.Ref.Registry + "/" + img.Ref.Repo, bytes: unpacked}, nil
 }
 
 func (b *Backend) dropImage(ctx context.Context, fp string) {
