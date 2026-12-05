@@ -30,6 +30,7 @@ const (
 	keyEvid    = "user.opennexus.evidence" // JSON: snapshots of the quarantine
 	keyAutoSn  = "user.opennexus.autosnap" // JSON: the last snapshot taken when the cell stopped
 	keyPrev    = "user.opennexus.prev"     // running | stopped: state before the cell stopped or was quarantined
+	keyNonRoot = "user.opennexus.nonroot"  // "true": runAsNonRoot was asked for, oci.uid must stay a number above 0
 	keyVName   = "user.opennexus.vname"    // logical volume name (volumes only)
 	keyVPurge  = "user.opennexus.purge_after"
 
@@ -54,14 +55,51 @@ var (
 		"ipc_owner", "lease", "linux_immutable", "mac_admin", "mac_override", "mknod", "net_admin", "net_broadcast", "net_raw", "perfmon",
 		"sys_admin", "sys_boot", "sys_module", "sys_nice", "sys_pacct", "sys_ptrace", "sys_rawio", "sys_resource", "sys_time", "sys_tty_config",
 		"syslog", "wake_alarm"}
-	// seccomp deny list (names): kernel modules and image loading, mounts and namespaces, tracing and cross-process memory, clock,
-	// keyrings, BPF and perf, reboot
-	ociSyscallsDeny = []string{"add_key", "bpf", "clock_adjtime", "clock_settime", "create_module", "delete_module", "finit_module",
-		"fsconfig", "fsmount", "fsopen", "fspick", "get_kernel_syms", "init_module", "ioperm", "iopl", "kcmp", "kexec_file_load", "kexec_load",
-		"keyctl", "lookup_dcookie", "mount", "mount_setattr", "move_mount", "nfsservctl", "open_by_handle_at", "open_tree", "perf_event_open",
-		"pivot_root", "process_vm_readv", "process_vm_writev", "ptrace", "query_module", "reboot", "request_key", "setns", "settimeofday",
-		"swapoff", "swapon", "umount2", "unshare", "userfaultfd"}
+	// the capabilities that stay (Docker default set without mknod and net_raw). Together with ociDroppedCaps this is all 41 Linux
+	// capabilities of a kernel up to CAP_CHECKPOINT_RESTORE (cap_last_cap 40); the lists are pinned literally in the tests and the
+	// start of a service is refused on a kernel that knows more (KernelCapsCheck, BC-12)
+	ociKeptCaps = []string{"audit_write", "chown", "dac_override", "fowner", "fsetid", "kill", "net_bind_service", "setfcap", "setgid",
+		"setpcap", "setuid", "sys_chroot"}
+	// seccomp deny list, syscall names (BC-05): kernel modules and image loading, mounts and namespaces, tracing and cross-process
+	// memory, clock, keyrings, BPF and perf, io_uring (the largest source of kernel LPE), handles and quota, accounting,
+	// personality, NUMA policy, obsolete calls, reboot. Every entry is written with an EXPLICIT action (errno 1, EPERM): an entry
+	// without an action means "kill the thread" in the syntax of LXC and kills programs that only probe (PROVISIONAL, Phase 0)
+	ociSyscallsDeny = []string{"_sysctl", "acct", "add_key", "bpf", "clock_adjtime", "clock_settime", "create_module", "delete_module",
+		"finit_module", "fsconfig", "fsmount", "fsopen", "fspick", "get_kernel_syms", "init_module", "io_uring_enter", "io_uring_register",
+		"io_uring_setup", "ioperm", "iopl", "kcmp", "kexec_file_load", "kexec_load", "keyctl", "lookup_dcookie", "mbind", "migrate_pages",
+		"mount", "mount_setattr", "move_mount", "move_pages", "name_to_handle_at", "nfsservctl", "open_by_handle_at", "open_tree",
+		"perf_event_open", "personality", "pidfd_getfd", "pivot_root", "process_madvise", "process_vm_readv", "process_vm_writev", "ptrace",
+		"query_module", "quotactl", "quotactl_fd", "reboot", "request_key", "set_mempolicy", "setns", "settimeofday", "swapoff", "swapon",
+		"sysfs", "syslog", "umount2", "unshare", "uselib", "userfaultfd", "ustat", "vhangup"}
+	// clone with a namespace flag in argument 0 (x86-64/arm64 order: flags first); one rule per flag, the rules are OR-ed. The
+	// flags: NEWNS, NEWCGROUP, NEWUTS, NEWIPC, NEWUSER, NEWPID, NEWNET
+	ociCloneNSFlags = []uint64{0x00020000, 0x02000000, 0x04000000, 0x08000000, 0x10000000, 0x20000000, 0x40000000}
+	// socket families nobody in a service container needs and that load kernel modules or open rarely used attack surface:
+	// AX25, IPX, APPLETALK, X25, DECnet, KEY, RDS, LLC, CAN, TIPC, BLUETOOTH, IUCV, RXRPC, ISDN, PHONET, IEEE802154, CAIF, ALG, NFC,
+	// VSOCK, KCM, QIPCRTR, SMC, XDP
+	ociDeniedSocketFamilies = []int{3, 4, 5, 9, 12, 15, 21, 26, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44}
 )
+
+// ociSeccompRules is the value of security.syscalls.deny: one rule per line in the syntax of the LXC seccomp profile (version 2,
+// list "blacklist"): "<syscall> <action> [<arg index>,<value>,<op>,<mask>]". clone3 cannot be filtered by flags (they are in a
+// struct): it answers ENOSYS, glibc then falls back to clone, which is filtered above. PROVISIONAL: the syntax and the action
+// are derived from the LXC documentation, not run on a real host (Phase 0 reads /proc/<pid>/status "Seccomp: 2" and probes
+// unshare(CLONE_NEWUSER), clone(CLONE_NEWNET), io_uring_setup and socket(AF_ALG)).
+func ociSeccompRules() []string {
+	var out []string
+	for _, n := range ociSyscallsDeny {
+		out = append(out, n+" errno 1")
+	}
+	out = append(out, "clone3 errno 38")
+	for _, f := range ociCloneNSFlags {
+		out = append(out, fmt.Sprintf("clone errno 1 [0,%d,SCMP_CMP_MASKED_EQ,%d]", f, f))
+	}
+	for _, fam := range ociDeniedSocketFamilies {
+		out = append(out, fmt.Sprintf("socket errno 97 [0,%d,SCMP_CMP_EQ]", fam))
+	}
+	sort.Strings(out)
+	return out
+}
 
 const ociMaxUserNamespaces = "0"
 
@@ -83,7 +121,7 @@ var serviceConfigFixed = map[string]func() string{
 	"security.guestapi":                     func() string { return "false" },
 	"security.syscalls.deny_default":        func() string { return "true" },
 	"security.syscalls.deny_compat":         func() string { return "true" },
-	"security.syscalls.deny":                func() string { return strings.Join(ociSyscallsDeny, "\n") },
+	"security.syscalls.deny":                func() string { return strings.Join(ociSeccompRules(), "\n") },
 	"limits.memory.enforce":                 func() string { return "hard" },
 	"limits.memory.swap":                    func() string { return "false" },
 	"limits.disk.priority":                  func() string { return ioPriority },
@@ -106,6 +144,7 @@ var serviceConfigShape = map[string]*regexp.Regexp{
 	keyDigest:        regexp.MustCompile(`^sha256:[0-9a-f]{64}$`),
 	keyStarts:        regexp.MustCompile(`^[\[\]0-9,]{0,512}$`),
 	keyPrev:          regexp.MustCompile(`^(running|stopped|)$`),
+	keyNonRoot:       regexp.MustCompile(`^true$`),
 }
 
 // serviceConfigText lists keys with free text (JSON written by nexusd) and their length limit.
@@ -253,6 +292,7 @@ type svcSpec struct {
 	Limits                          ops.Limits
 	Env                             map[string]string
 	Egress                          []string
+	NonRoot                         bool
 	Vols                            []volAttach
 }
 
@@ -270,6 +310,9 @@ func (b *Backend) serviceBody(sp svcSpec, fingerprint string) (map[string]any, e
 	}
 	for k, f := range serviceConfigFixed {
 		cfg[k] = f()
+	}
+	if sp.NonRoot {
+		cfg[keyNonRoot] = "true"
 	}
 	for k, v := range sp.Env {
 		cfg["environment."+k] = v

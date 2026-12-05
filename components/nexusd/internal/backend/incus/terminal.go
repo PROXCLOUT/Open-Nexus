@@ -203,7 +203,7 @@ func (b *Backend) serviceTerminal(ctx context.Context, a ops.TerminalOpenArgs) (
 	if _, err := b.serviceExec(ctx, h.inst, a.AsRoot, a.Cols, a.Rows); err != nil { // shell, user and directory are decided now so the error comes with terminal.open
 		return nil, false, err
 	}
-	uid, _, _ := serviceIdentity(h.inst, a.AsRoot)
+	uid, _, _, _ := serviceIdentity(h.inst, a.AsRoot)
 	// the audit event (operator.content_access) names the target, the effective user (0 = root inside the container), the instance and the digest
 	ops.AddMeta(ctx, "terminal_target", "service")
 	ops.AddMeta(ctx, "terminal_uid", uid)
@@ -231,17 +231,35 @@ func (b *Backend) serviceExecBody(ctx context.Context, t terminalTicket) ([]byte
 
 // serviceIdentity is the user, group and working directory the image declared (Incus keeps them in the instance config as
 // oci.uid, oci.gid and oci.cwd). Nothing here comes from the caller; asRoot (operator only, checked by the api layer) is uid 0.
-func serviceIdentity(in instance, asRoot bool) (uid, gid int, cwd string) {
-	uid, _ = strconv.Atoi(in.Config["oci.uid"])
-	gid, _ = strconv.Atoi(in.Config["oci.gid"])
+// A missing or unreadable oci.uid/oci.gid is an ERROR, never root (BC-08); an instance that was deployed with runAsNonRoot never
+// gets uid 0 without asRoot.
+func serviceIdentity(in instance, asRoot bool) (uid, gid int, cwd string, err error) {
 	cwd = in.Config["oci.cwd"]
-	if cwd == "" || cwd[0] != '/' {
+	if cwd == "" || cwd[0] != '/' || !cleanText(cwd) {
 		cwd = "/"
 	}
 	if asRoot {
-		uid, gid = 0, 0
+		return 0, 0, cwd, nil
 	}
-	return uid, gid, cwd
+	uid, uerr := strconv.Atoi(in.Config["oci.uid"])
+	gid, gerr := strconv.Atoi(in.Config["oci.gid"])
+	if uerr != nil || gerr != nil || uid < 0 || gid < 0 {
+		return 0, 0, "", ops.Errorf(ops.CodeBackend, "the user of the service instance is unknown: no shell without a numeric oci.uid and oci.gid")
+	}
+	if uid == 0 && in.Config[keyNonRoot] == "true" {
+		return 0, 0, "", ops.Errorf(ops.CodeBackend, "the service was deployed with runAsNonRoot but its instance reports uid 0: no shell")
+	}
+	return uid, gid, cwd, nil
+}
+
+// cleanText: no control characters (the value ends up in an exec request).
+func cleanText(s string) bool {
+	for _, r := range s {
+		if r < 0x20 || r == 0x7f {
+			return false
+		}
+	}
+	return true
 }
 
 // serviceExec finds the shell of the image and builds the exec body. The vector is one of two constants.
@@ -258,7 +276,10 @@ func (b *Backend) serviceExec(ctx context.Context, in instance, asRoot bool, col
 	default:
 		return nil, ops.Errorf(ops.CodeTerminalNoShell, "the image has no login shell to open")
 	}
-	uid, gid, cwd := serviceIdentity(in, asRoot)
+	uid, gid, cwd, err := serviceIdentity(in, asRoot)
+	if err != nil {
+		return nil, err
+	}
 	return json.Marshal(map[string]any{
 		"command": cmd, "environment": map[string]string{"TERM": "xterm-256color"},
 		"wait-for-websocket": true, "interactive": true, "user": uid, "group": gid, "cwd": cwd,

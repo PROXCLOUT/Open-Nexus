@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"os"
+	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -50,6 +51,8 @@ func ociSetup(m *mockIncus, b *Backend) *fakeImages {
 	fi := &fakeImages{img: registry.Image{OS: "linux", Arch: "amd64", User: "1000", Compressed: 50 << 20, Layers: 3}}
 	b.Images = fi
 	b.dialProbe = func(context.Context, string) error { return nil }
+	b.KernelCapPath = filepath.Join(b.NodeDir, "cap_last_cap")
+	_ = os.WriteFile(b.KernelCapPath, []byte("40\n"), 0o600)
 	return fi
 }
 
@@ -1110,7 +1113,8 @@ func TestTerminalOfAContainerService(t *testing.T) {
 func TestTerminalOfAContainerServiceFollowsTheParent(t *testing.T) {
 	m, b, _ := ociEnv(t)
 	deployOK(t, b, imgDeploy())
-	name, _ := onlyService(t, m)
+	name, cfg := onlyService(t, m)
+	cfg["oci.uid"], cfg["oci.gid"] = "1000", "1000"
 	m.files[name+"\x00/bin/sh"] = []byte("x")
 	ctx := context.Background()
 	svc := svcImg

@@ -66,6 +66,7 @@ type mockIncus struct {
 	ociPulls    []map[string]any
 	ociDigest   string
 	ociSize     int64
+	ociUID      string            // oci.uid of instances made from a pulled image (default 1000; "" -> 1000, "x" = not numeric)
 	ociNoDigest bool              // a pulled image carries no digest property (only the update source alias)
 	imagesVol   map[string]any    // the custom volume behind storage.images_volume ("images"): {name, config}
 	poolAfter   map[string]any    // pool resources after an OCI pull (the growth of the used space)
@@ -241,6 +242,13 @@ func (m *mockIncus) serve(w http.ResponseWriter, r *http.Request) {
 			for k, v := range orig["expanded_devices"].(map[string]any) {
 				expanded[k] = v
 			}
+		}
+		if src, ok := body["source"].(map[string]any); ok && strings.HasPrefix(fmt.Sprint(src["fingerprint"]), "fp-oci-") { // what Incus derives from the image
+			uid := "1000"
+			if m.ociUID != "" {
+				uid = m.ociUID
+			}
+			cfg["oci.uid"], cfg["oci.gid"], cfg["oci.cwd"] = uid, uid, "/"
 		}
 		for k, v := range body["config"].(map[string]any) {
 			cfg[k] = v.(string)

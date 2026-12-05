@@ -177,3 +177,42 @@ func TestDeleteOfAServiceFailsClosedWithAStoppedEdge(t *testing.T) {
 		t.Error("delete with an edge that does not answer must be refused")
 	}
 }
+
+// BC-02: after the edge (re)starts, ReconcileEdge points every route of a container service at the address of its instance, also a
+// route that the autosaved configuration of Caddy brought back with a stale address; a service without a verifiable instance
+// loses its routes.
+func TestReconcileEdgeMovesStaleServiceRoutes(t *testing.T) {
+	m, b, cm := edgeWithMock(t)
+	ctx := context.Background()
+	createCell(t, b, cellA)
+	deployOK(t, b, imgDeploy())
+	name, cfg := onlyService(t, m)
+	if _, err := b.RouteSet(ctx, ops.RouteSetArgs{Host: "a.example.com", Cell: cellA, Service: svcImg, Port: 8080}); err != nil {
+		t.Fatal(err)
+	}
+	// the route comes back from the autosave with the address of a stranger
+	cm.mu.Lock()
+	for i, r := range cm.routes {
+		if strings.Contains(string(r), "nexus-route.") {
+			cm.routes[i] = json.RawMessage(strings.ReplaceAll(string(r), cfg[keyIP]+":8080", "10.77.0.200:8080"))
+		}
+	}
+	cm.mu.Unlock()
+	if d := routeDials(cm); len(d) != 1 || d[0] != "10.77.0.200:8080" {
+		t.Fatalf("setup: %v", d)
+	}
+	if err := b.ReconcileEdge(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if d := routeDials(cm); len(d) != 1 || d[0] != cfg[keyIP]+":8080" {
+		t.Errorf("the route must follow the instance again: %v", d)
+	}
+	// the instance named by the record is gone: its routes go
+	delete(m.instances, name)
+	if err := b.ReconcileEdge(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if d := routeDials(cm); len(d) != 0 {
+		t.Errorf("routes of a service without an instance must be removed: %v", d)
+	}
+}

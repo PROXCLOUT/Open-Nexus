@@ -226,6 +226,14 @@ func serve(args []string) error {
 		} else {
 			slog.Info("boot.autostart reconciled", "tuned", rep.Tuned, "enabled", rep.Enabled, "disabled", rep.Disabled, "stopped_on_purpose", rep.Skipped)
 		}
+		if err := ib.KernelCapsCheck(); err != nil {
+			slog.Warn("container services are refused on this kernel", "err", err)
+		}
+		if rep, err := ib.ReconcileServices(context.Background()); err != nil {
+			slog.Warn("checking the container services failed", "err", err)
+		} else if len(rep.Orphans)+len(rep.Drifted) > 0 {
+			slog.Warn("container service instances were stopped", "orphans", rep.Orphans, "drifted", rep.Drifted)
+		}
 		if *autostartGrace > 0 {
 			go func() { // once, after Incus' own start-up pass: start cells that should run but do not
 				time.Sleep(*autostartGrace)

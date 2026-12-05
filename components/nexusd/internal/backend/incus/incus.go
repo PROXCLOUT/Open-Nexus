@@ -113,6 +113,7 @@ type Backend struct {
 	pullMu          sync.Mutex // one image pull per node at a time
 	pullFlight      map[string]*pullCall
 	pullFlightMu    sync.Mutex
+	KernelCapPath   string        // cap_last_cap of the kernel (default /proc/sys/kernel/cap_last_cap; tests inject a file)
 	IPCooldown      time.Duration // how long the address of a removed service instance is not reused (default 30 minutes)
 	coolMu          sync.Mutex
 	cool            map[string]int64
@@ -812,6 +813,20 @@ func (b *Backend) SnapshotExpire(ctx context.Context, now time.Time) ([]ops.Snap
 func (b *Backend) SnapshotRestore(ctx context.Context, a ops.SnapshotRef) (ops.RestoreResult, error) {
 	if err := b.checkSnapshot(ctx, a); err != nil {
 		return ops.RestoreResult{}, err
+	}
+	// a restore rolls back the instance configuration with the service records (user.opennexus.svc.*) while the service instances
+	// and volumes live on: records and instances would no longer match. Refused like export and clone (BC-07).
+	cell, err := b.instance(ctx, a.Cell)
+	if err != nil {
+		return ops.RestoreResult{}, err
+	}
+	if err := b.refuseWithServices(cell, "snapshot.restore"); err != nil {
+		return ops.RestoreResult{}, err
+	}
+	if owned, err := b.ownedServices(ctx, a.Cell); err != nil {
+		return ops.RestoreResult{}, err
+	} else if len(owned) > 0 {
+		return ops.RestoreResult{}, ops.Errorf(ops.CodeOpInvalid, "cell '%s' has container services: snapshot.restore does not include them or their volumes and is refused", a.Cell)
 	}
 	// nexusd's own protected snapshot of the current state: the restore destroys it
 	pre, err := b.SnapshotProtect(ctx, ops.ProtectArgs{Cell: a.Cell, Reason: "snapshot.restore"})

@@ -151,6 +151,9 @@ func TestServiceInstanceConfigIsAllowlisted(t *testing.T) {
 		allowed[k] = true
 	}
 	for k := range cfg {
+		if strings.HasPrefix(k, "oci.") { // derived by Incus from the image (the mock mimics it)
+			continue
+		}
 		if !allowed[k] {
 			t.Errorf("config key %q is not on the allowlist", k)
 		}

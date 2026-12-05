@@ -133,7 +133,10 @@ func (b *Backend) ReconcileEdge(ctx context.Context) error {
 	if err := b.caddy.EnsureDenyFrom(ctx, []string{b.Subnet.Masked().String()}); err != nil {
 		return err
 	}
-	return b.applyEdgePages(ctx)
+	if err := b.applyEdgePages(ctx); err != nil {
+		return err
+	}
+	return b.reconcileServiceRoutes(ctx) // routes of container services follow their instances (BC-02)
 }
 
 // putEmptySite writes the empty-site pages into a website cell (root-owned, 0644).

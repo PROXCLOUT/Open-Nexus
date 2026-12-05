@@ -31,6 +31,7 @@ type imageMeta struct {
 	Insecure bool              `json:"insecure,omitempty"`
 	Health   *ops.HealthCheck  `json:"health,omitempty"`
 	Limits   ops.Limits        `json:"limits"`
+	NonRoot  bool              `json:"nonRoot,omitempty"` // runAsNonRoot was asked for: the instance must carry oci.uid > 0 (checked at every start)
 }
 
 type svcHandle struct {
@@ -137,10 +138,31 @@ func (b *Backend) checkDrift(in instance) error {
 			}
 		}
 	}
+	if in.Config[keyNonRoot] == "true" {
+		if uid, ok := instanceUID(in); !ok || uid == 0 {
+			rules[ops.RuleConfigForbidden], detail = true, "oci.uid"
+		}
+	}
 	if len(rules) > 0 {
 		return serviceViolation(rules, detail)
 	}
-	return b.checkServiceInstance(map[string]string{}, in.ExpandedDevices)
+	return b.checkServiceInstance(allowlistedConfig(in.Config), in.ExpandedDevices)
+}
+
+// allowlistedConfig is the config of an instance without the keys Incus manages itself (volatile.*, image.*, oci.*) and without
+// environment variables that came from the image (names that are not ours): every other key must be on the allowlist (BC-13).
+func allowlistedConfig(cfg map[string]string) map[string]string {
+	out := map[string]string{}
+	for k, v := range cfg {
+		if strings.HasPrefix(k, "volatile.") || strings.HasPrefix(k, "image.") || strings.HasPrefix(k, "oci.") {
+			continue
+		}
+		if strings.HasPrefix(k, "environment.") && !envConfigKey.MatchString(k) {
+			continue
+		}
+		out[k] = v
+	}
+	return out
 }
 
 // recentStarts parses the list of start times (Unix seconds) and keeps those inside the window.
@@ -159,6 +181,9 @@ func recentStarts(raw string, now time.Time) []int64 {
 // startInstance starts a service instance: drift check, restart-loop cap, firewall rules first, then the start.
 func (b *Backend) startInstance(ctx context.Context, in instance) error {
 	if err := b.checkDrift(in); err != nil {
+		return err
+	}
+	if err := b.KernelCapsCheck(); err != nil { // the capability drop is a deny list: an unknown capability of the kernel would stay (BC-12)
 		return err
 	}
 	now := time.Now()
@@ -189,9 +214,18 @@ func (b *Backend) stopInstance(ctx context.Context, in instance) error {
 		map[string]any{"action": "stop", "timeout": 60, "force": true}, nil)
 }
 
-func rootUser(user string) bool {
+// numericNonRoot reads the user of an image (uid[:gid]) and accepts it as "not root" ONLY if the uid is a number above 0.
+// A name ("app") is not enough: /etc/passwd of the image may map it to uid 0 (BC-08).
+func numericNonRoot(user string) bool {
 	u, _, _ := strings.Cut(user, ":")
-	return u == "" || u == "0" || u == "root"
+	n, err := strconv.Atoi(u)
+	return err == nil && n > 0
+}
+
+// instanceUID reads oci.uid of an instance: a number, or ok=false (never a silent 0).
+func instanceUID(in instance) (int, bool) {
+	n, err := strconv.Atoi(in.Config["oci.uid"])
+	return n, err == nil && n >= 0
 }
 
 // tcpProbe is one TCP connect to the service.
@@ -257,6 +291,9 @@ func (b *Backend) deployImage(ctx context.Context, parent instance, a ops.Deploy
 	if err := b.requireOCI(ctx); err != nil {
 		return ops.DeployResult{}, err
 	}
+	if err := b.KernelCapsCheck(); err != nil {
+		return ops.DeployResult{}, err
+	}
 	ref, err := ops.ParseImage(a.Image.Name, a.Image.Tag, a.Image.Digest)
 	if err != nil {
 		return ops.DeployResult{}, err
@@ -291,8 +328,8 @@ func (b *Backend) deployImage(ctx context.Context, parent instance, a ops.Deploy
 	if img.Ref.Digest != ref.Digest {
 		return ops.DeployResult{}, ops.Errorf(ops.CodeImageDigestMismatch, "the registry answered with another digest")
 	}
-	if a.RunAsNonRoot && rootUser(img.User) {
-		return ops.DeployResult{}, ops.Errorf(ops.CodeArgsInvalid, "runAsNonRoot is set but the image runs as root")
+	if a.RunAsNonRoot && !numericNonRoot(img.User) {
+		return ops.DeployResult{}, ops.Errorf(ops.CodeArgsInvalid, "runAsNonRoot is set but the image does not declare a numeric user other than 0")
 	}
 	fp, err := b.ensureImage(ctx, img)
 	if err != nil {
@@ -342,7 +379,7 @@ func (b *Backend) deployImage(ctx context.Context, parent instance, a ops.Deploy
 		cleanup()
 		return ops.DeployResult{}, err
 	}
-	sp := svcSpec{Name: opaqueID("s"), Cell: a.Cell, Service: a.Service, Digest: ref.Digest, IP: ip, Limits: *a.Limits, Env: a.Env.Flat, Egress: a.Egress, Vols: attach}
+	sp := svcSpec{Name: opaqueID("s"), Cell: a.Cell, Service: a.Service, Digest: ref.Digest, IP: ip, Limits: *a.Limits, Env: a.Env.Flat, Egress: a.Egress, Vols: attach, NonRoot: a.RunAsNonRoot}
 	body, err := b.serviceBody(sp, fp)
 	if err != nil {
 		cleanup()
@@ -395,12 +432,18 @@ func (b *Backend) deployImage(ctx context.Context, parent instance, a ops.Deploy
 		return ops.DeployResult{}, err
 	}
 	fresh, err := b.instanceAs(ctx, sp.Name, ops.CodeServiceNotFound, "the new instance vanished")
+	if err == nil && a.RunAsNonRoot { // what Incus made of the image decides, not the text of the registry (BC-08)
+		if uid, ok := instanceUID(fresh); !ok || uid == 0 {
+			rollback()
+			return ops.DeployResult{}, ops.Errorf(ops.CodeArgsInvalid, "runAsNonRoot is set but the instance does not run as a numeric user other than 0")
+		}
+	}
 	if err == nil {
 		err = b.startInstance(ctx, fresh)
 	}
 	rev := newRevision()
 	im := &imageMeta{Instance: sp.Name, Name: ref.Registry + "/" + ref.Repo, Digest: ref.Digest, Ports: a.Ports, Volumes: a.Volumes, Scheme: "http",
-		Health: hc, Limits: *a.Limits}
+		Health: hc, Limits: *a.Limits, NonRoot: a.RunAsNonRoot}
 	if a.Upstream != nil {
 		im.Scheme = a.Upstream.Scheme
 	}
