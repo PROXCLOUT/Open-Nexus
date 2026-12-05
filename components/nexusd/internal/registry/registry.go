@@ -101,11 +101,36 @@ func refuseInternal(_, address string, _ syscall.RawConn) error {
 		return err
 	}
 	ip, err := netip.ParseAddr(host)
-	if err != nil || ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsMulticast() || ip.IsUnspecified() ||
-		netip.MustParsePrefix("100.64.0.0/10").Contains(ip) {
+	if err != nil || internalAddress(ip) {
 		return fmt.Errorf("connection to an internal address refused")
 	}
 	return nil
+}
+
+// internalPrefixes are the ranges a registry (or a CDN name it redirects to) must never resolve to, beyond what netip classifies:
+// "this network", shared address space (CGNAT), IETF protocol assignments, benchmarking, reserved class E and broadcast, the
+// documentation ranges, 6to4 relay, NAT64 and the discard prefix (BC-11). The cell network is private (10/8) and so covered.
+var internalPrefixes = func() []netip.Prefix {
+	var out []netip.Prefix
+	for _, p := range []string{"0.0.0.0/8", "100.64.0.0/10", "192.0.0.0/24", "192.0.2.0/24", "192.88.99.0/24", "198.18.0.0/15", "198.51.100.0/24",
+		"203.0.113.0/24", "240.0.0.0/4", "64:ff9b::/96", "64:ff9b:1::/48", "100::/64", "2001::/32", "2001:db8::/32", "2002::/16", "fc00::/7"} {
+		out = append(out, netip.MustParsePrefix(p))
+	}
+	return out
+}()
+
+// internalAddress: an IPv4-mapped IPv6 address is judged as the IPv4 address it carries.
+func internalAddress(ip netip.Addr) bool {
+	ip = ip.Unmap()
+	if ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsMulticast() || ip.IsUnspecified() || ip.IsInterfaceLocalMulticast() {
+		return true
+	}
+	for _, p := range internalPrefixes {
+		if p.Contains(ip) {
+			return true
+		}
+	}
+	return false
 }
 
 func pullErr(format string, a ...any) *ops.Error {
@@ -134,6 +159,8 @@ type imageConfig struct {
 	OS           string `json:"os"`
 	Config       struct {
 		User         string                    `json:"User"`
+		WorkingDir   string                    `json:"WorkingDir"`
+		StopSignal   string                    `json:"StopSignal"`
 		Entrypoint   []string                  `json:"Entrypoint"`
 		Cmd          []string                  `json:"Cmd"`
 		Env          []string                  `json:"Env"`
@@ -421,6 +448,7 @@ func (c *Client) Resolve(ctx context.Context, ref ops.ImageRef) (Image, error) {
 	// config with control characters is refused (it is shown in the panel and ends up in logs); VOLUME/EXPOSE are display only
 	check := append(append(append(append([]string{img.User}, img.Entrypoint...), img.Cmd...), img.ExposedPorts...), img.Volumes...)
 	check = append(check, cfg.Config.Env...)
+	check = append(check, cfg.Config.WorkingDir, cfg.Config.StopSignal) // WorkingDir ends up as oci.cwd and in the exec request (BC-11)
 	for k, v := range cfg.Config.Labels {
 		check = append(check, k, v)
 	}

@@ -177,6 +177,13 @@ func TestStripControl(t *testing.T) {
 		"\x1bPdcs\x1b\\after":      "after",
 		"bad\xffutf":               "bad�utf",
 		"\x1b[1;2":                 "",
+		// BC-17: bidirectional controls, marks, zero-width characters, byte order mark and line separators are dropped
+		"a\u202eb\u202ac\u202dd\u202ce\u202bf": "abcdef",
+		"x\u2066y\u2067z\u2068w\u2069":         "xyzw",
+		"l\u200er\u200fm\u061cn":               "lrmn",
+		"z\u200bw\u200cj\u200d\ufeffk":         "zwjk",
+		"line\u2028two\u2029three":             "linetwothree",
+		"ünï ☃ 日本":                             "ünï ☃ 日本",
 	} {
 		if got := StripControl(in); got != want {
 			t.Errorf("%q: %q, want %q", in, got, want)

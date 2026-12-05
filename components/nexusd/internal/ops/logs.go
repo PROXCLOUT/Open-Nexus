@@ -3,6 +3,7 @@ package ops
 import (
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -44,12 +45,16 @@ func StripControl(s string) string {
 			default: // ESC and one more character
 				i++
 			}
-		case r == '\t' || (r >= 0x20 && r != 0x7f && !(r >= 0x80 && r < 0xa0)):
+		case r == '\t' || (r >= 0x20 && r != 0x7f && !(r >= 0x80 && r < 0xa0) && !unicode.Is(unicode.Cf, r) && r != 0x2028 && r != 0x2029):
 			b.WriteRune(r)
 		}
 	}
 	return b.String()
 }
+
+// The Unicode format characters (category Cf: bidirectional overrides and isolates U+202A-202E and U+2066-2069, the marks U+200E/F
+// and U+061C, zero-width characters, the byte order mark) and the line and paragraph separators U+2028/2029 are dropped as well:
+// they let a line of the application look like another one in the panel (BC-17).
 
 // SanitizeLog turns raw console output into at most `lines` log lines: the newest ones, each cut to MaxLogLineRune, control
 // sequences removed, the whole input bounded to MaxLogBytes (the tail is kept). Truncated reports that anything was cut.

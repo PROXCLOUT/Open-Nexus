@@ -276,3 +276,31 @@ func TestNoProxyAndNoInternalAddresses(t *testing.T) {
 		t.Error("a public address is fine")
 	}
 }
+
+// BC-11: ranges netip does not call private, IPv4 inside IPv6, NAT64.
+func TestNoInternalAddressesBeyondThePrivateRanges(t *testing.T) {
+	for _, a := range []string{"0.1.2.3:443", "100.127.255.254:443", "[::ffff:100.64.0.1]:443", "[::ffff:10.0.0.1]:443", "[::ffff:127.0.0.1]:443",
+		"198.18.0.1:443", "198.19.255.255:443", "192.0.0.8:443", "240.0.0.1:443", "255.255.255.255:443", "[64:ff9b::a00:1]:443", "[64:ff9b::7f00:1]:443",
+		"[fd00::1]:443", "[fe80::1]:443", "[2002:a00:1::1]:443", "224.0.0.1:443", "[::]:443"} {
+		if refuseInternal("tcp", a, nil) == nil {
+			t.Errorf("%s must be refused at dial time", a)
+		}
+	}
+	for _, a := range []string{"93.184.216.34:443", "[2606:2800:220:1:248:1893:25c8:1946]:443", "[::ffff:93.184.216.34]:443", "1.1.1.1:443"} {
+		if err := refuseInternal("tcp", a, nil); err != nil {
+			t.Errorf("%s is a public address: %v", a, err)
+		}
+	}
+}
+
+// BC-11: WorkingDir and StopSignal of the image are checked for control characters like the rest of the configuration.
+func TestImageWorkingDirAndStopSignalAreChecked(t *testing.T) {
+	for _, cfg := range []string{`{"WorkingDir":"/app\u0000x"}`, `{"WorkingDir":"/a\nb"}`, `{"StopSignal":"SIGTERM\u001b[2J"}`} {
+		f := newFake(t)
+		f.configJSON = `{"architecture":"amd64","os":"linux","config":` + cfg + `}`
+		f.build()
+		if _, err := f.client(t).Resolve(context.Background(), ref("latest", "")); code(err) != ops.CodeArgsInvalid {
+			t.Errorf("%s: %v", cfg, err)
+		}
+	}
+}
