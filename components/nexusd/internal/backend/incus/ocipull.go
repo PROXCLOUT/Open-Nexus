@@ -179,10 +179,9 @@ func (b *Backend) ensureImage(ctx context.Context, img registry.Image) (string, 
 	if c == nil {
 		c = &pullCall{done: make(chan struct{})}
 		b.pullFlight[digest] = c
-		pctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), b.pullLimit())
+		pbase := context.WithoutCancel(ctx) // the deadline of the pull starts when the pull does (BC-28), not while it waits for the lock
 		go func() {
-			defer cancel()
-			c.fp, c.res, c.err = b.pullImage(pctx, img)
+			c.fp, c.res, c.err = b.pullImage(pbase, img)
 			if c.err != nil {
 				slog.Warn("image pull failed", "digest", digest, "err", c.err)
 			}
@@ -228,10 +227,16 @@ func (b *Backend) imagesVolumeQuota(ctx context.Context, setting string) error {
 }
 
 // pullImage does the pull (under the node-wide pull lock), verifies and records the image.
-func (b *Backend) pullImage(pctx context.Context, img registry.Image) (string, pullDone, error) {
+func (b *Backend) pullImage(base context.Context, img registry.Image) (string, pullDone, error) {
 	b.pullMu.Lock()
 	defer b.pullMu.Unlock()
+	pctx, cancelPull := context.WithTimeout(base, b.pullLimit()) // BC-28: counted from here, after the wait for the node-wide lock
+	defer cancelPull()
 	digest := img.Ref.Digest
+	// the wait may have been long: the list may have changed since ensureImage looked at it (BC-28)
+	if err := b.approvals().Check(img.Ref.Registry+"/"+img.Ref.Repo, digest); err != nil {
+		return "", pullDone{}, err
+	}
 	if fp, ok := b.knownImage(pctx, digest); ok { // another call finished it while this one waited for the lock
 		return fp, pullDone{}, nil
 	}
