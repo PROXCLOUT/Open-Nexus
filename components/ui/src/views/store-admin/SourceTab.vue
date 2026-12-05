@@ -2,6 +2,7 @@
 import { useI18n } from 'vue-i18n'
 import SelectField from '@/components/ui/SelectField.vue'
 import TextField from '@/components/ui/TextField.vue'
+import ImageSourceForm from './ImageSourceForm.vue'
 import { SOURCE_TYPES, type Draft } from '@/components/store/storeAdmin'
 
 /** Tab "Quelle": where the software comes from. Always pinned (exact versions, checksums, digests): the pin is part of the version. */
@@ -14,7 +15,7 @@ const { t } = useI18n()
     <p class="muted">{{ t('storeadmin.source.intro') }}</p>
     <SelectField
       v-model="draft.source.type" required :label="t('storeadmin.source.type')" :options="SOURCE_TYPES.map((s) => ({ value: s, label: t(`storeadmin.source.type.${s}`) }))"
-      :hint="t('storeadmin.source.type_hint')" :help="t('storeadmin.source.type_help')" :example="t('storeadmin.source.type.npm')"
+      :hint="t('storeadmin.source.type_hint')" :help="t('storeadmin.source.type_help')" :example="t('storeadmin.source.type.image')"
     />
 
     <template v-if="draft.source.type === 'script'">
@@ -28,6 +29,8 @@ const { t } = useI18n()
         <TextField v-model="draft.source.imageDigest" mono :label="t('storeadmin.source.image_digest')" :hint="t('storeadmin.source.digest_hint')" :help="t('storeadmin.source.digest_help')" example="sha256:3f1a…" />
       </div>
     </template>
+
+    <ImageSourceForm v-else-if="draft.source.type === 'image'" v-model="draft.source.image" />
 
     <template v-else-if="draft.source.type === 'compose'">
       <TextField v-model="draft.source.composeDigest" required mono :label="t('storeadmin.source.compose_digest')" :hint="t('storeadmin.source.digest_hint')" :help="t('storeadmin.source.digest_help')" example="sha256:9c2b…" />

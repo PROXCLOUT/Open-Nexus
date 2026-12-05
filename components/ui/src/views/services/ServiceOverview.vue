@@ -20,6 +20,8 @@ import DatabaseAdminPanel from '@/components/domain/DatabaseAdminPanel.vue'
 import DatabaseExternalAccess from '@/components/domain/DatabaseExternalAccess.vue'
 import ServicePortsPanel from '@/components/domain/ServicePortsPanel.vue'
 import type { Service } from '@/api/types'
+import ServiceImageCard from './ServiceImageCard.vue'
+import { isImageService } from './workload'
 
 const props = defineProps<{ service: Service }>()
 const emit = defineEmits<{ changed: [] }>()
@@ -115,6 +117,8 @@ function rotate() {
         </dl>
       </Card>
     </div>
+
+    <ServiceImageCard v-if="isImageService(service)" :service="service" />
 
     <Card v-if="service.database" :title="t('services.db.connection')">
       <dl class="kv conn">
