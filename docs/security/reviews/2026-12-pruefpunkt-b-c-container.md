@@ -377,3 +377,124 @@ modprobe -n -v af_alg                                                           
 M3 von Hand: `workload.deploy` durch nexusd, danach `incus config get <inst> raw.seccomp` gegen `raw_seccomp.golden`, Stopp und Start, `/proc/1/attr/current`. M8 bleibt Handarbeit.
 
 **Offene Punkte:** M1 bis M8 (Befund BC-31 hängt an M1); nicht gemessen: ob liblxc die neue Regel `[0,N,SCMP_CMP_MASKED_EQ,4294967295]` im Container unverändert annimmt (Syntax gegen libseccomp geladen, nicht über liblxc); `af_key` und `xfrm_user` bewusst ungesperrt (IPsec-Gateways), `AF_KEY` (15) bleibt aber in `raw.seccomp` zu; die vsock-Ausnahme bedeutet, dass auf einem Gast mit vsock-Gerät AF_VSOCK über i386 erreichbar bleibt.
+
+---
+
+## Prüfung der Messungen M1–M7 (2026-12-06, unabhängig)
+
+Gegenstand: das Messprotokoll [`docs/security/messungen/2026-12-06-reduktionsprobe-m1-m7.txt`](../messungen/2026-12-06-reduktionsprobe-m1-m7.txt) (echter Host, Debian 13, Kernel 6.12, Zabbly Incus 7.0.2), Arbeitsstand `main` `5d8dfc6`. **Zum Messzeitpunkt war `host-setup.sh` mit der Modulsperre (BC-30) noch nicht erneut gelaufen.** Ich hatte weder root noch Incus-Zugriff: geurteilt wird aus dem Protokoll, dem Code, den Zeichenketten der mitgelieferten `liblxc.so.1.9.0` und Kernel-Kenntnis (Zugriffsprüfung `__ptrace_may_access`, `cap_ptrace_access_check`, Capability-Berechnung bei `execve`). Was ich nicht am Protokoll oder am Code belegen kann, trägt **[unsicher]**. Die Ursache der i386-Lücke hat der Entwickler getrennt aus den Quellen hergeleitet (ADR-0028 „Gemessen am echten Host“); ich übernehme sie als plausibel und zu BC-30 passend, **der Beleg im LXC-Protokoll steht noch aus** (`--lxc-debug`).
+
+### Q1. Ergebnis
+
+**0 Kritisch · 0 Hoch · 2 Mittel · 3 Niedrig** neu (BC-39 bis BC-43). **BC-31 (Hoch [unsicher]) ist geschlossen.** BC-30 ist im Verhalten bestätigt und bleibt offen, bis die Sperre auf dem Host wirkt und nachgemessen ist.
+
+| Punkt | Urteil |
+|---|---|
+| **M1 / BC-31** | **bestanden, BC-31 geschlossen** (Rest als Hinweis mit Regressionsauflage, Q2) |
+| **M2 / BC-30** | **Lücke bestätigt.** Restrisiko heute (Sperre nicht aktiv) **hoch** für ein feindliches Image, mit wirksamer Sperre **niedrig**, auf vsock-Hosts **mittel** (Q3, BC-39, BC-40) |
+| **M4** | bestätigt |
+| **M5 / BC-32** | bestätigt: `id` ist kein Echo. BC-32 **weitgehend erledigt**, Rest niedrig (Q4) |
+| **M6** | Capability-Teil bestätigt; `id`/Zusatzgruppen, `Seccomp`, `NoNewPrivs` der Exec-Shell stehen nicht im Protokoll (BC-41) |
+| **M7** | bestätigt |
+| **V7-Profil = `raw.seccomp`** | bestätigt (Incus ersetzt sein Profil ganz, die Annahme aus P3 gilt); gemessen ist der Wert der Probe, nicht der von nexusd (M3) |
+
+### Q2. BC-31: Kann ein Image-Prozess die Erlaubt-Menge von PID 1 nutzen?
+
+**Nein. Befund geschlossen.** Die Sorge aus P2 war: ein vom Image bestimmter Prozess hält mehr als `0xa00405fb`. M1 widerlegt das für beide Startwege:
+
+- `lxc.init.cmd` (s6-overlay, `/init` ist PID 1): PID 1 und alle 21 Prozesse `CapPrm`/`CapEff` ⊆ `0xa00405fb`, `CapInh` = `CapAmb` = 0.
+- `lxc.execute.cmd` (Crafty, busybox): der erste Image-Prozess (PID 23) und alle weiteren ⊆ `0xa00405fb`. Mehr hat nur PID 1.
+
+Das passt zur Kernel-Regel und gilt deshalb nicht nur für die drei Images: bei jedem `execve` als root gilt Erlaubt' = Begrenzung, solange `CapInh` und `CapAmb` leer sind; die Begrenzungsmenge lässt sich nicht wieder anheben, Datei-Capabilities (`setfcap`) und setuid-Programme sind durch sie gedeckelt. Mehr als `0xa00405fb` behält nur ein Prozess, der **nach** dem Absenken nie `execve` ausführt. Das ist genau PID 1 im `execute`-Fall: Name `incusd`, Kommandozeile `init`; in der `liblxc` des Hosts stehen `Exec'ing "%s"` und `/sys/fs/cgroup/pids/%s/pids.max`, die Kennzeichen des eingebauten Inits von liblxc, der im gestarteten `incusd`-Prozess weiterläuft, statt ein Programm aus dem Image zu starten **[unsicher: Zuordnung aus Zeichenketten und Verhalten, nicht aus dem Quelltext dieser Version]**.
+
+Angriffswege eines Image-Prozesses (uid 0 im Namespace, zwölf Capabilities, Seccomp wie Golden-File) gegen diesen PID 1:
+
+| Weg | Urteil | Grund |
+|---|---|---|
+| `ptrace`, `/proc/1/mem`, `environ`, `maps`, `fd/`, `root`, `cwd`, `exe`, `ns/*`, `map_files`, `pidfd_getfd`, `process_vm_*`, `kcmp`, `get_robust_list` | **zu** | Alle laufen durch `__ptrace_may_access`. `cap_ptrace_access_check` verlangt im selben Namespace: Erlaubt-Menge des Ziels ⊆ Menge des Aufrufers, sonst `CAP_SYS_PTRACE`. Voll ⊄ `0xa00405fb`, und `sys_ptrace` liegt außerhalb der Begrenzungsmenge, ist also nie erreichbar. **Am Protokoll belegt:** `/proc/1/exe` ist in V0 (Aufrufer voll) lesbar, in V7 nicht („-“); dieselbe Prüfung schützt `fd`, `root`, `cwd`, `mem`. Zusätzlich sperrt Seccomp `ptrace`, `pidfd_getfd`, `process_vm_*`, `kcmp`, `setns`. Die höhere Menge von PID 1 ist hier **Schutz**, nicht Lücke. |
+| Host-Binärdatei über `/proc/1/exe` überschreiben (Muster CVE-2019-5736) | **zu** | Öffnen scheitert an derselben Prüfung; die Datei gehört dem Host-root, der im Namespace nicht abgebildet ist, `dac_override` gilt für solche Inodes nicht. Zwei unabhängige Schranken. |
+| Signale an PID 1 | nur Selbstschaden | Erlaubt (gleiche uid). Der Init merkt sich nur die Signalnummer: `SIGTERM`/`SIGPWR` beenden den eigenen Container, alles andere wird an den Startprozess weitergereicht. Kein Datenpfad vom Image in den Init **[unsicher: aus Kenntnis des liblxc-Inits]**. |
+| Späteres `execve` durch PID 1 | **keines** | Der Init führt `execvp` einmal im Kindprozess aus (dort greift die Deckelung: PID 23 gemessen) und danach nur `wait`/`kill`. Stop-Hooks laufen im Monitor auf dem Host. |
+| Geerbte Deskriptoren, Sockets | nicht erreichbar | PID 1 hält stderr auf `/dev/console`; alles andere ist für Image-Prozesse nur über `/proc/1/fd` oder `pidfd_getfd` zu holen (zu). Der Kommando-Socket von LXC liegt im Netz-Namespace des Hosts. **Nicht gemessen:** dass der erste Image-Prozess nur 0, 1, 2 erbt (M9). |
+| `setns` in Namespaces von PID 1 | gegenstandslos | Es sind dieselben Namespaces; `setns` ist gesperrt und bräuchte `sys_admin`. Volle Capabilities gäbe nur ein **neuer** Benutzer-Namespace: gesperrt durch Seccomp und `max_user_namespaces=0` (M4). |
+| `prlimit`, `oom_score_adj`, `coredump_filter`, Scheduler, cgroup-Verschieben oder Einfrieren von PID 1 | nur Selbstschaden | Über gleiche uid möglich, ohne Rechtegewinn. Ein eingefrorener PID 1 verzögert höchstens den sanften Stopp (der harte Stopp vom Host wirkt). |
+| Kurzlebige Prozesse von `incus exec` vor ihrem `execve` | zu | Gleiche Prüfung (volle Menge), danach gedeckelt (M6 gemessen). |
+
+**Rest (Hinweis, kein Befund):** Die Aussage hängt am Verhalten von Incus 7.0.2 und dieser liblxc (Reihenfolge Absenken → `execve`, eingebauter Init). **Regressionsauflage:** das M1-Urteil der Probe („nur `[1 incusd -]` außerhalb“, bei `lxc.init.cmd` niemand) ist Abnahmekriterium bei jedem Wechsel von Incus, liblxc oder Kernel-Hauptversion. Der dritte Fall aus M1 („statischer Einstieg als PID 1“) wurde nicht so gemessen (busybox lief über `lxc.execute.cmd` als PID 23); das ist unschädlich, weil der s6-Fall den direkten Start als PID 1 abdeckt.
+
+### Q3. M2: Socket-Familien auf i386
+
+**Gemessen:** in V7 liefern `socket(AF_ALG)` und `socket(AF_VSOCK)` auf x86-64 97, auf i386 **0**, über `socketcall` (102) und direkt (359). Alle anderen gemessenen i386-Regeln greifen (`clone` mit `CLONE_NEWUSER`, `unshare`, `mount`, `io_uring_setup`: 1; `clone3`: 38; `umount` 22: 1 durch die Capability). Damit ist die ursprüngliche Sorge aus BC-21 (32-Bit ungefiltert) widerlegt und **BC-30 wie vorhergesagt bestätigt**. Nach der Herleitung des Entwicklers gibt es keine Schreibweise in `raw.seccomp`, die das behebt; das deckt sich mit BC-36. Kernel-Konfiguration des Hosts (vom Koordinator geprüft, von mir nicht): `CONFIG_IA32_EMULATION=y`, `CONFIG_CRYPTO_USER_API*=m`, `CONFIG_VSOCKETS=m`. AF_ALG und vsock sind Module, die Sperre **kann** sie also treffen; vsock bleibt auf dieser VM wegen der Hypervisor-Ausnahme offen.
+
+**Was ein 32-Bit-Programm im Image damit erreicht:** jede Familie, deren Modul geladen ist oder sich nachladen lässt und die keine fehlende Capability verlangt. Zu bleiben `AF_PACKET`, `AF_XDP` (`net_raw`) und `AF_KEY` (`net_admin`), jeweils im Kernel geprüft. Offen sind vor allem AF_ALG (ohne Capability, mit Geschichte lokaler Rechteausweitung, zuletzt CVE-2026-31431 in `algif_aead` **[aus Kenntnis; Patch-Stand des Host-Kernels nicht geprüft]**) und vsock. Ein statisches 32-Bit-Programm genügt, das Image braucht keine 32-Bit-Bibliotheken.
+
+**Restrisiko:**
+
+| Zustand des Hosts | Risiko | Begründung |
+|---|---|---|
+| wie gemessen (Sperre nicht aktiv; AF_ALG und vsock erreichbar, V0 = 0) | **hoch** für ein feindliches Image, tragbar nur im bisherigen Rahmen (Betreiber-Vorlagen, Test-Host, keine Echtdaten) | Die Seccomp-Schranke fehlt, eine zweite gibt es nicht. |
+| Sperre geschrieben, **kein Neustart** | unverändert | `install … /bin/false` hält nur das Nachladen auf. Die Probe selbst lädt `af_alg` (V0 öffnet den Socket). Siehe BC-39. |
+| Sperre wirksam, nach Neustart nachgemessen, Host ohne vsock | **niedrig** | Es bleiben eingebaute Familien, die eine fehlende Capability verlangen, und was auf jeder ABI offen ist (BC-42). |
+| Sperre wirksam, **Host nutzt vsock** (der gemessene Host) | **mittel**, Entscheidung nötig | BC-40. |
+
+Grundsätzlich: die einzige Schranke für i386 ist ein **Zustand des Hosts**, kein Wert der Instanz. nexusd kann sie je Dienst weder setzen noch an der Instanz prüfen; sie altert mit jedem neuen Modul des Kernels (Sperrliste statt Erlaubnisliste). Für Betreiber-Vorlagen ist das vertretbar, für freie Mandanten-Images empfehle ich eine Schranke an der Instanz oder das 32-Bit-Verbot (BC-40, Wege b oder c).
+
+### Q4. Neue Befunde
+
+| Nr. | Schwere | Ort | Szenario | Behebung |
+|---|---|---|---|---|
+| **BC-39** | Mittel | `backend/incus/quarantine.go:207-232` (`checkModulesBlocked`), `:172` (`blockedModulesAlways`); `scripts/host-setup.sh:636-641` | **Die Basisprüfung meldet „gesperrt“, während die Module geladen sind.** `kernel.modules_blocked` liest nur die Datei (so auch kommentiert). Ein vor der Sperre geladenes Modul bleibt bis zum Neustart; auf dem gemessenen Host ist `af_alg` spätestens seit dem V0-Lauf der Probe geladen. Seit M2 ist die Modulsperre für 32-Bit-Programme die **einzige** Schranke, die Prüfung muss also die Wirkung sehen, nicht die Absicht. Zudem prüft sie 17 Module, die Datei sperrt rund 80 (es fehlen u. a. `algif_skcipher`, `algif_aead`, `algif_rng`, `qrtr`, `mctp`, `phonet`, `caif`, `nfc`, `ieee802154`, `pppoe`); eine von Hand gekürzte Datei fiele nicht auf. Ein Kernel mit fest eingebauter Familie (`=y`) wäre trotz Datei offen. | (1) Nach `host-setup.sh` **Neustart** (oder `rmmod`) als Pflichtschritt in Installation und Skript-Ausgabe, nicht als Hinweis. (2) `kernel.modules_blocked` schlägt fehl, wenn ein gesperrtes Modul in `/proc/modules` steht oder in `modules.builtin` des laufenden Kernels; Liste = die ganze Sperrliste des Skripts (eine Quelle, Test gegen `host-setup.sh`), vsock-Gruppe je nach Entscheidung BC-40. (3) Deploy eines Image-Dienstes verweigern, solange die Prüfung rot ist **[Entscheidung: verweigern oder warnen]**. |
+| **BC-40** | Mittel | `scripts/host-setup.sh:616-627` (vsock-Ausnahme); Messprotokoll V0/V7 (`i386-vsock=0`) | **Auf Hosts mit vsock bleibt `AF_VSOCK` für 32-Bit-Programme offen, auch nach der Sperre.** Das trifft den gemessenen Host. vsock kennt in Kernel 6.12 keine Netz-Namespaces **[aus Kenntnis]**: ein Container erreicht damit den Hypervisor (CID 2) und lauschende vsock-Dienste des Hosts **an nftables vorbei**; systemd ab 256 bindet in VMs `sshd` an vsock-Port 22 **[unsicher: auf dem Host prüfen, `ss --vsock -ln`, `systemctl list-sockets`]**. Dazu kommt die Fehlergeschichte von vsock im Kernel (Use-after-free 2024/2025). | Entscheidung Betreiber, je Host: **(a)** vsock doch sperren, wenn der Hypervisor-Kanal nicht gebraucht wird (Ausnahme abschaltbar machen; vorher prüfen, welcher Dienst vsock nutzt). **(b)** 32-Bit verbieten (Profil unter `[x86_64]`, BC-30 a), mindestens auf vsock-Hosts. **(c)** Schranke an der Instanz über AppArmor: fester vierter Wert `raw.apparmor` mit `deny network vsock,` (und `alg`, `rds`, `tipc`, … als zweite Schicht); die LSM-Prüfung gilt für jede ABI und für schon geladene Module **[unsicher: auf Incus 7.0.2 messen; braucht Erweiterung der Allowlist und der Abweichungsprüfung, danach erneute Prüfung]**. **(d)** annehmen, beschränkt auf Betreiber-Vorlagen. Empfehlung: (a) wo möglich, sonst (b) oder (c) vor Mandanten-Images. |
+| **BC-41** | Niedrig | Messprotokoll; `scripts/spike/oci-reduction-probe.sh` | **Beweiskraft der Probe.** (a) LXC-Protokoll: 0 Treffer, erwartet waren mindestens 13 Zeilen „not supported on compat arch“ (13 `socket`-Regeln); die Meldung ist DEBUG, die Zählung war bisher wertlos und deckt auch BC-35 (übersprungene Namen) nicht. (b) Von 70 Regeln ohne Familienbezug sind auf i386 sieben im Verhalten gemessen. (c) M6: `id`, Zusatzgruppen, `Seccomp`, `NoNewPrivs` der Exec-Shell fehlen in der Zusammenfassung. (d) „Fehler im Log: 1“ bei s6 und static ist ungeklärt. (e) Der Profilvergleich lief mit dem Wert der Probe (86 Zeilen gezählt, Golden-File 87, vermutlich das fehlende letzte Zeilenende). | Lauf mit `--lxc-debug`: für i386 genau die 13 `socket`-Zeilen und `kexec_file_load`, **keine** andere Regel, keine Zeile „undefined on host native arch“ oder „Failed to add rule“. Jede weitere übersprungene Regel ist ein neuer Befund. M6-Felder in die Zusammenfassung. (e) erledigt M3. |
+| **BC-42** | Niedrig (Hinweis) | `testdata/raw_seccomp.golden` (Familienregeln); Nachbesserung 4 zu BC-33 | „Protokolle innerhalb von `AF_INET`/`AF_INET6` deckt die Modulsperre“ gilt nicht für fest eingebaute: **MPTCP** (`socket(AF_INET, SOCK_STREAM, 262)`) ist im Debian-Kernel eingebaut **[unsicher: `CONFIG_MPTCP` prüfen]**, ohne Capability und auf jeder ABI erreichbar. Gleicher Stand wie bei Docker, aber unnötige Angriffsfläche. | `net.mptcp.enabled=0` im Netz-Namespace des Dienstes (fester Wert `linux.sysctl.net.mptcp.enabled`, wirkt für jede ABI) oder als Restrisiko führen. Kann warten. |
+| **BC-43** | Niedrig (Betrieb) **[unsicher]** | `scripts/host-setup.sh:603-615` | Die Sperre von `af_alg`/`algif_*` trifft auch Programme des Hosts, die die Krypto-Schnittstelle des Kernels nutzen (je nach Bauart `cryptsetup`/LUKS-Schlüsselplätze, strongSwan `af-alg`, `iwd`); `update-initramfs` übernimmt `modprobe.d` in die Initramfs. Auf einem Host mit verschlüsselter Platte kann der **Pflicht-Neustart** aus BC-39 daran scheitern. | Vor dem Neustart auf Hosts mit LUKS prüfen (Test-Öffnen bei gesperrtem Modul) und in `docs/betrieb/installation.md` nennen; Rückweg (Datei entfernen, Initramfs neu) dokumentieren. |
+
+**Frühere Befunde:**
+
+| Nr. | Stand | Begründung |
+|---|---|---|
+| **BC-21** | **geschlossen** | 32-Bit-Aufrufe sind gefiltert (gemessen); der offene Rest ist BC-30. |
+| **BC-30** | **bestätigt, offen bis zur Nachmessung** | Q3; Bedingungen F1–F5. |
+| **BC-31** | **geschlossen** | Q2. |
+| **BC-32** | **weitgehend erledigt, Rest niedrig** | `id` enthält nach einem Pull per Tag den Digest, ist also von Incus bestimmt und kein Echo; `verifyPulledDigest` prüft etwas Wirkliches. Der Fingerabdruck ist nicht der Digest (und für Tag- und Digest-Pull gleich), die Zusatzprüfung `fingerprint == digest` entfällt. Offen: ob Incus den Digest selbst über die Manifest-Bytes rechnet oder der Registry glaubt (Kopfzeile). Das gehört in die feindlichen Image-Tests: die Registry liefert unter einer Digest-Referenz ein anderes Manifest; erwartet wird ein gescheiterter Pull. |
+| **BC-33** | wirksam auf x86-64 (gemessen: ALG, VSOCK 97) | auf i386 wirkungslos (BC-30). |
+| **BC-36** | gemessen | `umount` (i386 22) scheitert an der Capability. Restrisiko ohne Handlungsbedarf. |
+| **BC-37** | (a) erledigt (V7 gemessen), (c) offen | M3. |
+| **BC-38** | offen (Hinweis) | BC-41 (c). |
+
+### Q5. M3, M8 und der Durchlauf über nexusd
+
+Alles Bisherige ist mit `incus init -c` gemessen. Ungemessen ist, dass **nexusd** dieselbe Instanz erzeugt und seine Prüfungen am echten Incus bestehen.
+
+**M3 / Durchlauf (ein Dienst aus einer Betreiber-Vorlage, über `workload.deploy`):**
+
+1. `incus config get <inst> raw.seccomp` bytegenau gegen `raw_seccomp.golden` (mit oder ohne ein letztes Zeilenende); `raw.lxc` exakt; `incus config show --expanded`: keine Profile, kein Schlüssel außerhalb der Allowlist.
+2. Profildatei unter `/var/lib/incus/security/seccomp/<inst>` gleich dem Wert; `/proc/1/attr/current` im Modus „enforce“.
+3. Stopp und Start: die Abweichungsprüfung besteht. Gegenprobe: von Hand ein Profil anhängen bzw. `security.nesting=true` setzen, der Start wird verweigert (BC-34 am echten Incus).
+4. M1-Urteil und M2 an **dieser** Instanz (gleiche Werte wie V7).
+5. M6 über das Dienst-Terminal von nexusd (Benutzer und `asRoot`): `id` (uid/gid wie `oci.uid`/`oci.gid`, keine Zusatzgruppen), `CapBnd` `a00405fb`, `Seccomp: 2`.
+6. M5 c/d: Pull durch nexusd von docker.io (`library/…`) und ghcr.io besteht `verifyPulledDigest`; ein zweites Repo mit gleichem Digest ergibt `image.digest_mismatch` und heilt beim nächsten Versuch.
+7. Freigabe: nicht freigegebenes Image `image.not_approved`; Entzug stoppt den Dienst binnen fünf Minuten, auch über einen Host-Neustart.
+8. **M9 (neu, klein):** aus der Exec-Shell als root in einer `execute`-Instanz scheitern `cat /proc/1/environ`, `ls /proc/1/fd`, `ls -l /proc/1/root /proc/1/cwd`, `head -c1 /proc/1/mem`; `ls -l /proc/<erster Image-Prozess>/fd` zeigt nur 0, 1, 2; `kill -HUP 1` und `kill -USR1 1` lassen den Dienst laufen.
+
+**M8 (Verträglichkeit):** s6-overlay läuft (V7-s6; Logtreffer klären). Offen: JVM mit `-XX:+UseNUMA`, Node-Dienst, MariaDB, ein 32-Bit-Programm (steamcmd), je Start, Betrieb, Stopp ohne Hänger. M8 entscheidet auch BC-40 (b): braucht keine Vorlage 32-Bit, ist das Verbot der einfachste und vollständige Verschluss.
+
+### Q6. Urteil und Freigabebedingungen
+
+**Prüfpunkt B: bestanden mit Auflagen**, Geltung unverändert: **Betreiber-Vorlagen auf dem Test-Host, keine Echtdaten.** Die Bedingung „nicht bestanden, wenn M1 einen Image-Prozess über `0xa00405fb` zeigt“ ist nicht eingetreten. M1 ist erfüllt, M2 ist gemessen, aber die Entscheidung zu BC-30 ist auf dem Host noch nicht wirksam. **Prüfpunkt C: bestanden mit Auflagen** (unverändert; Rest BC-41 c).
+
+**Vor einem Host mit Echtdaten (Betreiber-Vorlagen), alle zu erfüllen:**
+
+| Nr. | Bedingung | Nachweis |
+|---|---|---|
+| **F1** | `host-setup.sh` mit Modulsperre gelaufen, **danach Neustart** (BC-43 vorher prüfen) | `modprobe -n -v af_alg` zeigt `/bin/false`; kein gesperrtes Modul in `/proc/modules` |
+| **F2** | Probe nach dem Neustart wiederholt | V7: `i386-alg` und `i386-alg359` = **97** (V0 dann ebenfalls 97); `i386-vsock` gemäß F3 |
+| **F3** | Entscheidung des Betreibers zu vsock (BC-40 a–d), eingetragen in der Risikoliste (R-38) | Eintrag mit Datum; bei (a) oder (c) `i386-vsock359` = 97, bei (b) Abbruch jedes 32-Bit-Programms |
+| **F4** | Basisprüfung sieht geladene und eingebaute Module (BC-39 Nr. 2) | Test; auf dem Host grün nach F1, rot, sobald ein gesperrtes Modul geladen ist |
+| **F5** | Ursache der i386-Lücke im LXC-Protokoll belegt (BC-41) | `--lxc-debug`: nur `socket` (und `kexec_file_load`) übersprungen |
+| **F6** | M3 und Durchlauf über nexusd, Schritte 1–8 aus Q5 | Protokoll unter `docs/security/messungen/` |
+| **F7** | M1-Urteil als Abnahme bei jedem Wechsel von Incus, liblxc, Kernel-Hauptversion | Betriebshandbuch |
+
+**Zusätzlich vor freien Mandanten-Images:** feindliche Image-Tests einschließlich Digest-Fälschung durch die Registry (BC-32 Rest); M8 vollständig; Schranke für Socket-Familien an der Instanz oder 32-Bit-Verbot (BC-40 b oder c; ein vierter fester Wert wird erneut geprüft); BC-42; Conntrack und Entzug über Host-Neustart; die früheren Auflagen (R-34 bis R-37) gelten weiter.
+
+**Entscheidungen des Betreibers:** (1) vsock auf Hosts mit vsock (BC-40); (2) ob ein rotes `kernel.modules_blocked` den Deploy von Image-Diensten verweigert oder nur warnt (BC-39 Nr. 3; Empfehlung: verweigern); (3) ob 32-Bit-Programme nach M8 überhaupt gebraucht werden. Über die Annahme von Restrisiken entscheidet ein Mensch.
