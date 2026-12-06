@@ -30,6 +30,12 @@
 #   M5  Fingerabdruck des Images, Eigenschaft id, und was id nach einem Pull per TAG enthaelt (gemessen: id = Repo@Digest, berechnet)
 #   M6  Exec-Shell als root und als Benutzer 1000: id, Gruppen, Cap*/Seccomp/NoNewPrivs aus /proc/self/status
 #   M7  Netlink-Schreibzugriff (Dummy-Schnittstelle anlegen: python3 mit Rohsocket, sonst ip, sonst nft); erwartet EPERM
+# Sechster Lauf (Nachpruefung der Messungen, Review "Pruefung der Messungen M1-M7"):
+#   M6  die Zusammenfassung nennt jetzt ausdruecklich id, Groups, Seccomp, NoNewPrivs und Cap* der Exec-Shell (root und 1000) mit Urteil
+#   M9  negative Lesezugriffe aus der Exec-Shell als root auf /proc/1/{mem,environ,fd,root,exe,map_files} (erwartet: alle verweigert,
+#       nur aussagekraeftig in V7; V0 hat volle Capabilities) und die fd-Liste des ersten Image-Prozesses (erwartet: nur 0, 1, 2)
+#   F2  Freigabebedingung F2: in V7 muessen i386-alg, i386-alg359, i386-vsock, i386-vsock359 alle 97 sein (Modulsperre wirksam, nach Neustart).
+#       Auf einem Host mit --allow-vsock sind vsock-Werte != 97 erwartet und gehoeren in die Ausnahme (R-38), nicht in F2.
 #
 # WEGWERF-VM oder Test-Host mit VM-Snapshot. Angelegt und geloescht werden nur probe-*-Instanzen und Remotes; je Variante
 # laeuft nur eine Instanz (1 GiB). Hosts mit Echtdaten-Marke werden immer verweigert.
@@ -73,7 +79,7 @@ REGISTRY_HOST=registry.gitlab.com
 REPO=crafty-controller/crafty-4
 ELF_PY="$(dirname "${BASH_SOURCE[0]}")/oci_elf.py"
 WORK="$(mktemp -d /var/tmp/oci-probe.XXXXXX)"
-INSTANCES=(); ADDED_REMOTES=(); LABELS=()
+INSTANCES=(); ADDED_REMOTES=(); LABELS=(); F2LINES=()
 die() { printf 'FEHLER: %s\n' "$*" >&2; exit 1; }
 step() { printf '\n==> %s\n' "$*"; }
 note() { printf '    %s\n' "$*"; }
@@ -187,6 +193,7 @@ cleanup() {
   printf 'Digest-Feld des Images (M5): %s\n' "${R[digestfield]:-?}"
   printf 'Instanz-Schluessel image.*/volatile.base_image: %s\n' "${R[instkeys]:-?}"
   printf 'M5 Pull per Tag: %s\n' "${R[m5tag]:-nicht gelaufen}"
+  printf 'F2 (Freigabebedingung, nur V7: i386-alg, alg359, vsock, vsock359 = 97): %s\n' "${F2LINES[*]:-nicht gelaufen (keine V7-Variante)}" | sed 's/) F2 /)\nF2 /g'
   for v in "${LABELS[@]}"; do printf '\n--- %s ---\n%s\n' "$v" "${R[$v]:-nicht gelaufen}"; done
   printf '======================================================================\n'
   exit "$rc"
@@ -311,6 +318,67 @@ e = struct.unpack_from("i", r, 16)[0] if t == 2 else 0
 print("errno %d (%s)" % (-e, os.strerror(-e) if e else "Erfolg"))
 NL_END
 
+# m6 <instanz> <label> [incus-exec-Argumente...]: id, Groups, Seccomp, NoNewPrivs, Cap* der Exec-Shell, als benannte Felder mit Urteil
+m6() {
+  local name="$1" label="$2"; shift 2
+  local raw id k v verdict="" f
+  declare -A F=()
+  raw="$(incus exec "$name" "$@" -- /bin/sh -c 'echo "ID	$(id)"; grep -E "^(Groups|CapInh|CapPrm|CapEff|CapBnd|CapAmb|NoNewPrivs|Seccomp):" /proc/self/status' 2>&1)"
+  while IFS=$'\t' read -r k v; do k="${k%:}"; F[$k]="$v"; done <<<"$raw"
+  id="${F[ID]:-?}"
+  [ -n "${F[CapBnd]:-}" ] && (( 16#${F[CapBnd]} == KEEP_MASK )) || verdict+=" CapBnd!=$KEEP_MASK"
+  [ "${F[Seccomp]:-}" = 2 ] || verdict+=" Seccomp!=2"
+  [ -n "${F[NoNewPrivs]:-}" ] || verdict+=" NoNewPrivs-fehlt"
+  [ -n "${F[Groups]+x}" ] || verdict+=" Groups-fehlt"
+  echo "M6 $label: id=[$id] Groups=[${F[Groups]:-?}] Seccomp=${F[Seccomp]:-?} NoNewPrivs=${F[NoNewPrivs]:-?} CapInh=${F[CapInh]:-?} CapPrm=${F[CapPrm]:-?} CapEff=${F[CapEff]:-?} CapBnd=${F[CapBnd]:-?} CapAmb=${F[CapAmb]:-?} | Urteil: ${verdict:-ok (CapBnd = $KEEP_MASK, Seccomp 2)}"
+}
+
+# m9 <instanz>: negative Lesezugriffe auf PID 1 aus der Exec-Shell als root (Review Q2/Q5, Schritt 8) und die fd-Liste des
+# ersten Image-Prozesses (kleinste PID, deren comm nicht "incusd" ist, nicht die eigene Shell); jede Zeile "ziel: verweigert|GELESEN"
+M9_SH='for t in environ mem fd root cwd exe map_files; do
+  case $t in
+    environ) o=$(head -c 16 /proc/1/environ 2>&1 >/dev/null; head -c 16 /proc/1/environ 2>/dev/null | wc -c) ;;
+    mem) o=$(head -c 1 /proc/1/mem 2>&1 >/dev/null; head -c 1 /proc/1/mem 2>/dev/null | wc -c) ;;
+    fd) o=$(ls /proc/1/fd 2>&1 | head -n 3) ;;
+    root) o=$(ls /proc/1/root/ 2>&1 | head -n 3) ;;
+    cwd) o=$(ls /proc/1/cwd/ 2>&1 | head -n 3) ;;
+    exe) o=$(readlink /proc/1/exe 2>&1) ;;
+    map_files) o=$(ls /proc/1/map_files 2>&1 | head -n 3) ;;
+  esac
+  case "$o" in
+    "" | 0) echo "$t: verweigert (leer)" ;;
+    *"ermission denied"* | *"not permitted"* | *"No such"* | *"Cannot"* | *"cannot"*) echo "$t: verweigert ($(echo "$o" | head -n1 | cut -c1-80))" ;;
+    *) echo "$t: GELESEN ($(echo "$o" | tr "\n" " " | cut -c1-80))" ;;
+  esac
+done
+me=$$; first=""
+for d in /proc/[0-9]*; do p=${d#/proc/}; [ "$p" = "$me" ] && continue; c=$(cat "$d/comm" 2>/dev/null); [ "$c" = incusd ] && continue; [ "$c" = ls ] && continue
+  if [ -z "$first" ] || [ "$p" -lt "$first" ]; then first=$p; fi; done
+echo "erster Image-Prozess: PID ${first:-?} ($(cat /proc/${first:-0}/comm 2>/dev/null))"
+echo "fdliste: $(ls /proc/${first:-0}/fd 2>&1 | tr "\n" " ")"'
+m9() {
+  local name="$1" raw bad fds extra=""
+  raw="$(incus exec "$name" -- /bin/sh -c "$M9_SH" 2>&1)"
+  bad="$(grep -c ': GELESEN' <<<"$raw")"
+  fds="$(sed -n "s/^fdliste: //p" <<<"$raw")"
+  for f in $fds; do case "$f" in 0|1|2) ;; [0-9]*) extra+="$f " ;; esac; done
+  echo "M9 Lesezugriffe auf PID 1 aus der Exec-Shell (root): $(grep -E '^(environ|mem|fd|root|cwd|exe|map_files):' <<<"$raw" | tr '\n' ';' | cut -c1-900)"
+  echo "M9 erster Image-Prozess: $(grep -E '^erster Image-Prozess' <<<"$raw") | fd-Liste: ${fds:-leer} | Urteil: $( [ "$bad" = 0 ] && echo 'alle Zugriffe auf PID 1 verweigert' || echo "$bad Zugriff(e) auf PID 1 GELESEN (nur in V0 erwartbar)") ; $( [ -z "$extra" ] && echo 'fd nur 0/1/2 (oder leer)' || echo "ZUSATZ-fd: $extra")"
+}
+
+# f2 <label> <elf-Ausgabe>: Freigabebedingung F2 (nur V7*): i386-alg, i386-alg359, i386-vsock, i386-vsock359 muessen 97 sein
+f2() {
+  local label="$1" out="$2" k bad="" vals=""
+  for k in i386-alg i386-alg359 i386-vsock i386-vsock359; do
+    v="$(grep -oE "(^| )$k=[0-9a-z-]+" <<<"$out" | head -n1 | sed 's/.*=//')"
+    vals+="$k=${v:-?} "; [ "$v" = 97 ] || bad+="$k "
+  done
+  case "$label" in V7*)
+    if [ -z "$bad" ]; then F2LINES+=("F2 $label: ERFUELLT ($vals)"); else F2LINES+=("F2 $label: NICHT ERFUELLT, nicht 97: $bad($vals) (Modulsperre nicht wirksam? Neustart nach host-setup.sh? Host mit --allow-vsock: vsock-Werte gehoeren in die Ausnahme R-38)"); fi ;;
+  esac
+  echo "F2 $label: $vals| $( [ -z "$bad" ] && echo 'alle 97' || echo "nicht 97: $bad")"
+}
+
 # run_variant <label> <remote:repo@digest> <crafty|other> <incus-init -c Argumente...>
 run_variant() {
   local v="$1" ref="$2" kind="$3"; shift 3
@@ -334,8 +402,9 @@ run_variant() {
   out+=$'\n'"M1 Prozesse (pid comm exe Caps), exe von PID 1: $(incus exec "$name" -- /bin/sh -c 'readlink /proc/1/exe; tr "\0" " " </proc/1/cmdline' 2>&1 | tr '\n' ' ')"
   out+=$'\n'"$(head -n 60 <<<"$procs")"
   out+=$'\n'"$(m1_verdict <<<"$procs")"
-  out+=$'\n'"M6 exec-Shell root: $(incus exec "$name" -- /bin/sh -c 'id; grep -E "^(Groups|CapInh|CapPrm|CapEff|CapBnd|CapAmb|NoNewPrivs|Seccomp):" /proc/self/status' 2>&1 | tr '\t\n' '  ' | cut -c1-600)"
-  out+=$'\n'"M6 exec-Shell uid/gid 1000: $(incus exec "$name" --user 1000 --group 1000 -- /bin/sh -c 'id; grep -E "^(Groups|CapEff|CapBnd|NoNewPrivs|Seccomp):" /proc/self/status' 2>&1 | tr '\t\n' '  ' | cut -c1-600)"
+  out+=$'\n'"$(m6 "$name" "exec-Shell root")"
+  out+=$'\n'"$(m6 "$name" "exec-Shell uid/gid 1000" --user 1000 --group 1000)"
+  out+=$'\n'"$(m9 "$name")"
   out+=$'\n'"max_user_namespaces: $(incus exec "$name" -- cat /proc/sys/user/max_user_namespaces 2>&1)"
   out+=$'\n'"M4 Schreiben nach /proc/sys/user/max_user_namespaces (erwartet: scheitert): $(incus exec "$name" -- /bin/sh -c 'echo 1 >/proc/sys/user/max_user_namespaces 2>&1 && echo GEHT; echo "danach: $(cat /proc/sys/user/max_user_namespaces)"' 2>&1 | tr '\n' ' ')"
   out+=$'\n'"unshare -U true: $(incus exec "$name" -- /bin/sh -c 'unshare -U true 2>&1 && echo GEHT' 2>&1 | tail -n1)"
@@ -350,7 +419,9 @@ run_variant() {
     case "$nl" in *"not found"*|*"nicht gefunden"*|*"executable file"*) nl="nft: $(incus exec "$name" -- /bin/sh -c 'nft add table inet pbt 2>&1 && echo GEHT' 2>&1 | tail -n1) (python3 und ip fehlen)" ;; esac ;;
   esac
   out+=$'\n'"M7 Netlink schreiben (erwartet EPERM/Operation not permitted): $nl"
-  out+=$'\n'"M2 Syscall-Nachweis (Exit-Code, siehe Kopf von oci_elf.py; x64 = Kontrolle; <art>359 = direkter socket-Aufruf, <art> = socketcall): $(elf_tests "$name")"
+  local elfout; elfout="$(elf_tests "$name")"
+  out+=$'\n'"M2 Syscall-Nachweis (Exit-Code, siehe Kopf von oci_elf.py; x64 = Kontrolle; <art>359 = direkter socket-Aufruf, <art> = socketcall): $elfout"
+  out+=$'\n'"$(f2 "$v" "$elfout")"
   log="$(incus info --show-log "$name" 2>&1)"
   out+=$'\n'"M2 LXC-Protokoll ($(wc -l <<<"$log") Zeilen): not supported on compat arch: $(grep -c 'not supported on compat arch' <<<"$log"); pseudo syscall: $(grep -ci 'pseudo syscall' <<<"$log"); undefined on host native arch: $(grep -ci 'undefined on host native arch' <<<"$log"); Failed to add rule: $(grep -ci 'Failed to add rule' <<<"$log"). (0 kann auch heissen: Loglevel zu hoch, Warnungen fehlen im Protokoll)"
   out+=$'\n'"M2 LXC-Protokoll, Beispiel: $(grep -m3 -iE 'compat arch|pseudo syscall|undefined on host' <<<"$log" | cut -c1-200 | tr '\n' ';')"

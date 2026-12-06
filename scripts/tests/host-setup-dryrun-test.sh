@@ -317,6 +317,10 @@ grep -q '127\.0\.0\.1' "$HERE/../spike/oci_hostile.py" && ! grep -q '0\.0\.0\.0'
 bash "$HI" --selftest >/dev/null 2>&1 && ok "oci-hostile: --selftest (Images, Registry, TLS, ELF)" || fail "oci-hostile: --selftest"
 bash "$HERE/../spike/oci-reduction-probe.sh" --selftest-elf >/dev/null 2>&1 && ok "oci-reduction-probe: --selftest-elf" || fail "oci-reduction-probe: --selftest-elf"
 RP="$HERE/../spike/oci-reduction-probe.sh"
+# Nachpruefung der Messungen: M6-Felder, M9, F2, --lxc-debug bleiben erhalten
+for pat in '^m6\(\)' '^m9\(\)' '^f2\(\)' '--lxc-debug\) LXCDEBUG=1' 'proc/1/fd' 'map_files' 'F2 \(Freigabebedingung' 'NoNewPrivs=' 'Seccomp=' 'id=\['; do
+  grep -qE -- "$pat" "$RP" && ok "oci-reduction-probe: $pat" || fail "oci-reduction-probe: Muster fehlt: $pat"
+done
 # das Seccomp-Profil der Probe ist eine Kopie des Golden-Files von nexusd (gleiche Regeln, ohne Kopf und Incus-Standardzeile)
 GOLD="$HERE/../../components/nexusd/internal/backend/incus/testdata/raw_seccomp.golden"
 if [ -f "$GOLD" ]; then
