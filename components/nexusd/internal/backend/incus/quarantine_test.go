@@ -148,6 +148,12 @@ func baselineBackend(t *testing.T) (*mockIncus, *Backend, *hostexec.Fake) {
 	b.ProcNetDir = dir
 	os.WriteFile(filepath.Join(dir, "tcp"), []byte("  sl  local_address rem_address   st\n   0: 00000000:0016 00000000:0000 0A\n   1: 0100007F:1E0E 00000000:0000 0A\n"), 0o600)
 	b.DevSudoersPath = filepath.Join(dir, "absent")
+	var conf strings.Builder
+	for _, m := range blockedModulesAlways {
+		conf.WriteString("install " + m + " /bin/false\n")
+	}
+	b.ModprobeBlockPath = filepath.Join(dir, "blocklist.conf")
+	os.WriteFile(b.ModprobeBlockPath, []byte(conf.String()), 0o600)
 	b.ImageFingerprint = "fp-debian13-0123456789abcdef"
 	b.Listen = []string{"unix:/run/nexusd/nexusd.sock", "127.0.0.1:7710"}
 	return m, b, f
@@ -173,8 +179,8 @@ func TestNodeBaseline(t *testing.T) {
 			t.Errorf("%s should pass: %s", id, c.Detail)
 		}
 	}
-	if len(checks(t, b)) != 5 {
-		t.Errorf("expected five checks, got %v", checks(t, b))
+	if len(checks(t, b)) != 6 {
+		t.Errorf("expected six checks, got %v", checks(t, b))
 	}
 
 	// a cell without a default drop
@@ -218,5 +224,20 @@ func TestNodeBaseline(t *testing.T) {
 	os.WriteFile(b.DevSudoersPath, []byte("x"), 0o600)
 	if c := checks(t, b)[checkDev]; c.OK {
 		t.Errorf("dev redeploy must fail: %+v", c)
+	}
+
+	// BC-30: the module block must be in place; a missing file or a missing line fails and names the module
+	data, _ := os.ReadFile(b.ModprobeBlockPath)
+	os.WriteFile(b.ModprobeBlockPath, []byte(strings.Replace(string(data), "install af_alg /bin/false", "# install af_alg /bin/false", 1)), 0o600)
+	if c := checks(t, b)[checkModules]; c.OK || !strings.Contains(c.Detail, "af_alg") {
+		t.Errorf("a missing line must fail: %+v", c)
+	}
+	os.WriteFile(b.ModprobeBlockPath, []byte(strings.Replace(string(data), "install sctp /bin/false", "blacklist sctp", 1)), 0o600) // blacklist alone does not count
+	if c := checks(t, b)[checkModules]; c.OK || !strings.Contains(c.Detail, "sctp") {
+		t.Errorf("blacklist alone must fail: %+v", c)
+	}
+	os.Remove(b.ModprobeBlockPath)
+	if c := checks(t, b)[checkModules]; c.OK {
+		t.Errorf("no file must fail: %+v", c)
 	}
 }

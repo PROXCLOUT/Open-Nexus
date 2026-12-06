@@ -93,6 +93,18 @@ Der Wechsel ist eine **Aktualisierung an Ort und Stelle** (`/var/lib/incus` blei
 
 Ein zweiter Lauf ändert nichts, wenn Zabbly schon richtig eingerichtet ist (Schlüssel, Quelle, Pin, Version). Rückbau: `host-uninstall.sh --remove-packages` entfernt auch die Zabbly-Quelle, den Pin und den Schlüssel.
 
+## Kernelmodule: seltene Protokolle sind gesperrt
+
+`host-setup.sh` schreibt `/etc/modprobe.d/opennexus-blocklist.conf` (BC-30, Entscheidung des Betreibers 2026-12-06). Der Kernel lädt das Modul einer Socket-Familie oder eines Protokolls beim ersten `socket()`-Aufruf selbst nach, ohne Capability; die Seccomp-Sperre von nexusd deckt das für 32-Bit-Programme nicht ab (siehe [Prüfbericht](../security/reviews/2026-12-pruefpunkt-b-c-container.md), BC-30). Darum gilt hostseitig für jede ABI und jede Zelle: **was ein Hosting-Host nie braucht, lässt sich nicht mehr nachladen.**
+
+- **Form:** `install <modul> /bin/false` (nicht nur `blacklist`: das hielte nur Alias-Ladevorgänge auf, ein ausdrückliches `modprobe <modul>` ginge durch). Jedes Modul steht einzeln, auch abhängige.
+- **Gesperrt:** `af_alg`/`algif_*` (AF_ALG), vsock und seine Transporte, RDS, TIPC, SCTP, DCCP, L2TP, X.25, AX.25/NET/ROM/ROSE, AppleTalk, IPX, `llc2` (AF_LLC), PPPoE/PPTP/`pppox`, ATM, CAN, PHONET, IEEE 802.15.4, CAIF, NFC, KCM, SMC, RXRPC, QRTR, MCTP, Bluetooth. Die genaue Liste steht in `KMOD_BLOCK` in `scripts/host-setup.sh`.
+- **Nie gesperrt**, weil Incus, nftables, WireGuard, Bridge, overlay, btrfs/zfs, veth, tun, Mail und DNS sie brauchen: `bridge`, `llc` und `stp` (die Bridge hängt an `llc`; gesperrt ist nur `llc2`), `veth`, `tun`, `overlay`, `btrfs`, `zfs`, `nf_*`/`nft_*`/`xt_*`, `nfnetlink`, `br_netfilter`, `wireguard`, `vxlan`, `af_packet`, `af_key`/`xfrm_*` (IPsec-Gateways), `fuse`, `loop`.
+- **Ausnahme vsock:** nutzt der Host selbst vsock (ein Gast mit virtio-vsock-Gerät, geladenes Modul, VMware VMCI, Hyper-V), bleibt vsock erlaubt, weil sonst der Verwaltungskanal des Hypervisors nach dem Neustart fehlen könnte; das Skript meldet es. Incus-VMs (brauchen `vhost_vsock`) setzt OpenNexus nicht ein: Zellen sind Container.
+- **Idempotent, im `--dry-run` sichtbar** (`wuerde schreiben: /etc/modprobe.d/opennexus-blocklist.conf`), `host-uninstall.sh` entfernt die Datei. Schon geladene Module bleiben bis zum Neustart oder `rmmod` geladen (das Skript nennt sie).
+- **Prüfen:** `modprobe -n -v af_alg` zeigt `install /bin/false`. **Einzelnes Modul wieder erlauben:** die Zeile in der Datei **und** in `KMOD_BLOCK` entfernen, sonst schreibt der nächste Lauf sie zurück.
+- **Folgen:** Programme auf dem Host, die `AF_ALG` benutzen (z. B. einzelne `cryptsetup`-/`iwd`-Pfade), fallen auf andere Wege zurück oder scheitern; `dm-crypt` selbst (im Kernel) ist nicht betroffen. SCTP-Dienste in Zellen (Telefonie) laufen auf diesem Host nicht.
+
 ## Direktbetrieb (öffentliche IP)
 
 ```bash

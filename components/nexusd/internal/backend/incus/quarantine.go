@@ -161,7 +161,15 @@ const (
 	checkPorts      = "ports.expected"
 	checkImage      = "image.verified"
 	checkDev        = "dev.no_redeploy"
+	checkModules    = "kernel.modules_blocked"
 )
+
+// modprobeBlockFile is what host-setup.sh writes (BC-30): install <module> /bin/false for rare socket families and protocols.
+const modprobeBlockFile = "/etc/modprobe.d/opennexus-blocklist.conf"
+
+// blockedModulesAlways are the modules that host-setup.sh blocks on every host (the vsock group is left out: it stays allowed on
+// a host that uses vsock itself). The baseline needs every one of these lines.
+var blockedModulesAlways = []string{"af_alg", "algif_hash", "rds", "tipc", "sctp", "dccp", "l2tp_core", "x25", "ax25", "appletalk", "llc2", "can", "atm", "kcm", "smc", "rxrpc", "bluetooth"}
 
 // devRedeploySudoers is the sudoers file host-setup.sh --dev-redeploy writes.
 const devRedeploySudoers = "/etc/sudoers.d/opennexus-dev-redeploy"
@@ -192,7 +200,35 @@ func (b *Backend) NodeBaseline(ctx context.Context, _ ops.NoArgs) (ops.BaselineR
 	} else {
 		add(checkDev, nil, "no passwordless redeploy")
 	}
+	add(checkModules, b.checkModulesBlocked(), "rare socket families and protocols cannot be loaded (modprobe.d install /bin/false)")
 	return res, nil
+}
+
+// checkModulesBlocked reads the modprobe.d file of host-setup.sh (BC-30): every module of blockedModulesAlways must have its
+// "install <module> /bin/false" line. It does not look at what is loaded now (a module loaded before the file stays until reboot).
+func (b *Backend) checkModulesBlocked() error {
+	path := b.ModprobeBlockPath
+	if path == "" {
+		path = modprobeBlockFile
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return fmt.Errorf("%s cannot be read: rerun scripts/host-setup.sh (BC-30)", path)
+	}
+	have := map[string]bool{}
+	for _, l := range strings.Split(string(data), "\n") {
+		have[strings.Join(strings.Fields(l), " ")] = true
+	}
+	var missing []string
+	for _, m := range blockedModulesAlways {
+		if !have["install "+m+" /bin/false"] {
+			missing = append(missing, m)
+		}
+	}
+	if len(missing) > 0 {
+		return fmt.Errorf("modules not blocked in %s: %s", path, strings.Join(missing, ", "))
+	}
+	return nil
 }
 
 func (b *Backend) devSudoers() string {

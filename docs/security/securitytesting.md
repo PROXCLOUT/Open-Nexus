@@ -71,6 +71,7 @@ Stand: 2026-11-25. Zweck: strukturierte Tests (manuell und automatisiert), um Si
 - [ ] Datenbanken standardmäßig nur `127.0.0.1` (ADR-0024): von anderer Zelle und von außen 3306/5432 prüfen; nach Freigabe nur aus der IP-Liste, nur mit TLS; Abschalten des Abo-Schalters schließt den Port sofort.
 - [ ] Incus-Ausbruch: privilegierte Container? `security.nesting`, Geräte, `/dev`, Kernel-Module, cgroups – Konfiguration der Zellen auflisten und begründen.
 - [ ] Host-Härtung nach `scripts/host-setup.sh`: offene Ports (`ss -tlnp`), SSH-Konfiguration, automatische Updates, `br_netfilter`, nftables-Regeln nach Neustart.
+- [ ] Kernelmodule gesperrt (BC-30): `modprobe -n -v af_alg` zeigt `install /bin/false`; ein 32-Bit-/64-Bit-`socket(AF_ALG)` in einer Zelle scheitert; `bridge`, `veth`, `overlay`, `wireguard`, `nf_tables` laden weiter.
 
 ### 2.6 Edge, Sitzungs-Links, Webmail (Schicht 1/3)
 

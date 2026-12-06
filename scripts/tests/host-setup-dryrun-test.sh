@@ -235,6 +235,14 @@ for m in llc stp bridge br_netfilter veth tun tap overlay btrfs zfs wireguard vx
   macvlan ipvlan dummy bonding 8021q af_packet af_unix af_key xfrm_user fuse loop dm_mod ppp_generic ext4 xfs vfat nfs nfsd cifs 9p virtio_net vhost_net kvm udp_diag tcp_diag inet_diag unix_diag netlink_diag raw_diag packet_diag; do
   grep -qx "$m" <<<"$mods" && fail "darf nicht gesperrt sein: $m" || ok "bleibt erlaubt: $m"
 done
+# die Basisprüfung von nexusd (kernel.modules_blocked) verlangt nur Module, die host-setup.sh auf JEDEM Host sperrt
+QG="$HERE/../../components/nexusd/internal/backend/incus/quarantine.go"
+if [ -f "$QG" ]; then
+  for m in $(sed -n 's/^var blockedModulesAlways = \[\]string{\(.*\)}$/\1/p' "$QG" | tr -d '",'); do
+    k2m="$( (kload; PROC_MODULES="$T/procmods" SYS_BUS="$T/vs"; kmod_block_conf) )"
+    grep -qx "install $m /bin/false" <<<"$k2m" && ok "nexusd-Basispruefung verlangt $m: steht auch auf vsock-Hosts in der Datei" || fail "nexusd verlangt $m, host-setup.sh sperrt es nicht immer"
+  done
+fi
 # vsock: gesperrt auf einem Host ohne vsock, erlaubt auf einem Host, der es nutzt (Gast mit virtio-vsock-Geraet, Modul geladen)
 mkdir -p "$T/vs/virtio/devices/virtio0"; printf '0x0013\n' >"$T/vs/virtio/devices/virtio0/device"
 mkdir -p "$T/novs/virtio/devices/virtio0"; printf '0x0001\n' >"$T/novs/virtio/devices/virtio0/device"
