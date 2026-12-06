@@ -52,7 +52,7 @@ func TestSSHUserSetRequiresAuth(t *testing.T) {
 	a.PublicKeys = nil
 	a.PasswordHash = nil
 	if err := a.Validate(); err == nil {
-		t.Fatal("need key or password hash when enabled")
+		t.Fatal("need a key when enabled")
 	}
 	a.Enabled = false
 	if err := a.Validate(); err != nil {
@@ -130,7 +130,7 @@ func TestSSHGatewayUserMatchLoginLocal(t *testing.T) {
 	}
 	a.PublicKeys, a.PasswordHash = nil, nil
 	m = SSHGatewayUserMatch(a, "10.77.0.10", "/srv/project")
-	if !strings.Contains(m, "PasswordAuthentication no") || !strings.Contains(m, "PubkeyAuthentication no") {
+	if !strings.Contains(m, "PubkeyAuthentication no") {
 		t.Fatalf("no credentials, no way in: %q", m)
 	}
 }
@@ -144,13 +144,13 @@ func TestSSHAccountFiles(t *testing.T) {
 	if got := SSHAccountPasswd(accts); got != "a@x:x:20001:20000:opennexus login:/:/usr/bin/dash\nb@x:x:20002:20000:opennexus login:/:/usr/bin/dash\n" {
 		t.Fatalf("passwd %q", got)
 	}
-	if got := SSHAccountShadow(accts); !strings.HasPrefix(got, "a@x:"+h+":") || !strings.Contains(got, "\nb@x:*:") {
+	if got := SSHAccountShadow(accts); !strings.HasPrefix(got, "a@x:*:") || strings.Contains(got, h) || !strings.Contains(got, "\nb@x:*:") {
 		t.Fatalf("shadow %q", got)
 	}
 }
 
-func TestSSHPasswordHashCannotBreakOutOfTheShadowLine(t *testing.T) {
-	for _, bad := range []string{"$6$salt$abcdefghijklmnop:0:0", "$6$salt$abcdef\nroot:x", "$6$salt$abc def ghijklmn"} {
+func TestSSHPasswordHashIsRefused(t *testing.T) {
+	for _, bad := range []string{"$6$salt$abcdefghijklmnop", "$y$j9T$salt$abcdefghijklmnop", "$6$salt$abcdefghijklmnop:0:0", "$6$salt$abcdef\nroot:x"} {
 		a := validSSHUserSet()
 		a.PasswordHash = &bad
 		if a.Validate() == nil {
