@@ -1,6 +1,6 @@
 # Installation mit einem Befehl (Debian 13)
 
-`scripts/install.sh` richtet einen frischen Debian-13-Server (VPS oder eigene Hardware) komplett ein: Incus, Firewall, `nexusd`, `cloudflared`, die Plattformzellen und das **Panel in der Zelle `p-panel`** (Produktion nach [ADR-0022](../decisions/adr-0022-control-plane-production.md), **nicht** der Dev-Stack). Danach startet alles bei jedem Neustart **von selbst**.
+`scripts/install.sh` richtet einen frischen Debian-13-Server (VPS oder eigene Hardware) komplett ein: Incus, Firewall, `nexusd`, den signierten Edge-Caddy (`cloudflared` nur auf ausdrücklichen Wunsch mit `--ingress tunnel`), die Plattformzellen und das **Panel in der Zelle `p-panel`** (Produktion nach [ADR-0022](../decisions/adr-0022-control-plane-production.md), **nicht** der Dev-Stack). Danach startet alles bei jedem Neustart **von selbst**.
 
 > **Stand:** Der Installer, das Release-Bauen und die Signatur sind gebaut und per Trockenlauf/Prüfsummen-Selbsttest getestet. **Ein echter Lauf auf einem frischen Server steht aus** (wie `host-setup.sh`/`install-panel.sh`, siehe [Status](../status.md)). Erst auf einem Wegwerf-Server ausprobieren, keine Kundendaten vor den Abnahmetests.
 
@@ -34,10 +34,10 @@ curl -fsSL <url>/install.sh | sudo bash -s -- --domain example.com --email admin
 |---|---|
 | `--domain <domain>` | **Pflicht.** Basis-Domain. Das Panel läuft unter `panel.<domain>`. |
 | `--email <adresse>` | **Pflicht bei der Erstinstallation.** Erster Betreiber; das Einmalpasswort wird am Ende angezeigt. |
-| `--ingress tunnel\|direct` | `tunnel` (Standard): Cloudflare Tunnel, kein Port 80/443 offen. `direct`: öffentliche IP, **voll automatisch** (siehe [Direktbetrieb](#direktbetrieb-öffentliche-ip)). |
+| `--ingress direct\|tunnel` | `direct` (**Standard** seit 2026-12-06, HP-02): öffentliche IP, **voll automatisch**, TLS endet am eigenen Edge (siehe [Direktbetrieb](#direktbetrieb-öffentliche-ip)). `tunnel`: Cloudflare Tunnel, **nur auf ausdrücklichen Wunsch**; TLS endet dann bei Cloudflare (R-18). `cloudflared`, dessen apt-Quelle, Benutzer und nft-Regeln gibt es **nur** in diesem Modus. Bestehende Tunnel-Hosts: [Umstieg](#umstieg-bestehender-tunnel-host-hp-02). |
 | `--panel-port <port>` | Nur `direct`. Das Panel läuft **nur** auf `https://panel.<domain>:<port>` (Standard **4200**), nicht auf 443. 80/443 bleiben für Kundenseiten. |
 | `--acme-staging` | Nur `direct`. Let's-Encrypt-**Staging**-CA (zum Testen; der Browser vertraut dem Zertifikat nicht). Standard: Produktion. |
-| `--tunnel-token-file <datei>` | Datei mit dem Cloudflare-Tunnel-Token. **Nie als Argument** (Prozessliste, Shell-Verlauf); `--tunnel-token`/`--token` weist der Installer ab. Ohne Datei bleibt `cloudflared` inaktiv, bis das Token im Panel eingetragen ist. |
+| `--tunnel-token-file <datei>` | Nur `tunnel`. Datei mit dem Cloudflare-Tunnel-Token. **Nie als Argument** (Prozessliste, Shell-Verlauf); `--tunnel-token`/`--token` weist der Installer ab. Ohne Datei bleibt `cloudflared` inaktiv, bis das Token im Panel eingetragen ist. |
 | `--approval-listen <h:p>` `--approval-origin <https-url>` | Freigabeseite von nexusd (zweite Signatur, [ADR-0017](../decisions/adr-0017-pruefpunkt-1-entscheidungen.md)); beide zusammen. Siehe [hetzner.md](hetzner.md), Abschnitt 5 und 7. |
 | `--version <X.Y.Z>` | Bestimmte Version statt „latest“. |
 | `--yes`, `-y` | Keine Rückfragen (nötig bei `curl … \| bash`). |
@@ -63,7 +63,8 @@ Der Installer ruft damit `ingress.tunnel.set` (Ursprung `http://127.0.0.1:18080`
 2. **Installiert** Abhängigkeiten (`curl`, `openssh-client`, `jq`, `openssl`, …).
 3. **Lädt** `SHA256SUMS` und `SHA256SUMS.sig`, **prüft die Signatur** (`ssh-keygen -Y verify`, Namespace `opennexus-release`, eingebetteter Schlüssel) und erst dann **jede Datei gegen die Summen**. Fehlschlag = Abbruch, nichts wird verändert.
 4. **Legt** das Host-Bundle (Skripte, `nexusd`, `nexus-relay`, `nexus`) nach `/opt/opennexus-os/releases/<version>` und schaltet `/opt/opennexus-os/current` um (die letzten 3 Versionen bleiben).
-5. **Host** (`host-setup.sh`): Incus (Debian, auf Wunsch Zabbly, siehe unten), nftables, `cloudflared`, `nexusd` samt Autostart; vorher `install-panel.sh keygen`.
+5. **Host** (`host-setup.sh`): Incus (Debian, auf Wunsch Zabbly, siehe unten), nftables, `nexusd` samt Autostart (nur Unix-Socket, kein TCP-Port), **Härtung des Host-`sshd`** (siehe [SSH des Hosts](#ssh-des-hosts-hp-06)), nur mit `--ingress tunnel` zusätzlich `cloudflared`; vorher `install-panel.sh keygen`.
+   Dazu legt der Installer den **signierten Edge-Caddy** (Caddy 2.11.x mit Coraza-WAF und Cloudflare-DNS, `components/edge-caddy`) aus dem Release nach `/opt/opennexus-os/edge/` und übergibt ihn mit `--edge-caddy`. **Er ist Pflicht** (HP-01): fehlt er im Release oder ist die Signatur falsch, bricht die Installation ab; es gibt **keinen Rückfall auf Debians Caddy**. Es gibt ihn nur für amd64: auf arm64 bricht der Installer mit einer klaren Meldung ab.
 6. **Panel** (`install-panel.sh`): `p-panel` mit PostgreSQL, PHP-FPM, Caddy, Worker und Timern; bei einem **zweiten Lauf** mit schon installiertem Panel stattdessen `update-panel.sh` (mit Rückfall).
 7. **Wartet** auf `http://127.0.0.1:8081/api/v1/health` in `p-panel`, zeigt `opennexus-status`, die Panel-Adresse und die Erstanmeldung.
 
@@ -112,7 +113,7 @@ Ein zweiter Lauf ändert nichts, wenn Zabbly schon richtig eingerichtet ist (Sch
 ## Direktbetrieb (öffentliche IP)
 
 ```bash
-sudo bash install.sh --domain example.com --email admin@example.com --ingress direct --yes
+sudo bash install.sh --domain example.com --email admin@example.com --yes   # --ingress direct ist der Standard
 ```
 
 Danach ist **kein weiterer Schritt** nötig außer dem DNS-Eintrag:
@@ -121,7 +122,7 @@ Danach ist **kein weiterer Schritt** nötig außer dem DNS-Eintrag:
 2. **Anbieter-Firewall** (z. B. Hetzner): TCP **80**, **443** und **4200** (bzw. `--panel-port`) offen; für Kundendienste zusätzlich deren Ports. Die Host-Firewall braucht keine Regel: nexusd leitet die Ports per DNAT an `p-edge` (`node.ports.set`), diese Pakete erreichen den Eingang des Hosts nie.
 3. **Panel:** `https://panel.example.com:4200`. Das Zertifikat bestellt `p-edge` selbst bei Let's Encrypt (HTTP-01 auf Port 80, ACME-Konto mit `--email`), sobald der DNS-Eintrag stimmt; bis dahin wiederholt Caddy den Versuch. Zustand: `edge.cert.status {host:"panel.example.com"}`.
 
-Was der Installer dafür tut: `edge.acme.set` (E-Mail, Produktion oder Staging) vor `route.set panel.<domain>` (die Route bestellt bei vorhandenem Konto das Zertifikat, `edgetls.go` `autoCert`), `node.ports.set` für tcp 80, tcp+udp 443 und tcp `<panel-port>` → `p-edge` (die vorhandene Liste aus `ports.json` wird gelesen und nur die `edge`-Einträge ersetzt; Wiederholung ist unschädlich), und er speichert den Direktbetrieb samt Panel-Port in den Einstellungen der Control Plane, damit spätere Port-Änderungen (Mail, DNS, SSH) die Weiterleitungen nicht löschen.
+Was der Installer dafür tut: `edge.acme.set` (E-Mail, Produktion oder Staging) vor `route.set panel.<domain>` (die Route bestellt bei vorhandenem Konto das Zertifikat, `edgetls.go` `autoCert`), `node.ports.set` für tcp 80, tcp 443 und tcp `<panel-port>` → `p-edge` (HTTP/3 ist aus, kein udp 443) (die vorhandene Liste aus `ports.json` wird gelesen und nur die `edge`-Einträge ersetzt; Wiederholung ist unschädlich), und er speichert den Direktbetrieb samt Panel-Port in den Einstellungen der Control Plane, damit spätere Port-Änderungen (Mail, DNS, SSH) die Weiterleitungen nicht löschen.
 
 **Das Panel läuft nur auf dem eigenen Port:** auf 443 und im Klartext auf 80 weist die Edge `panel.<domain>` mit 404 ab (nur `/.well-known/acme-challenge/` bleibt offen). WebAuthn: Herkunft `https://panel.<domain>:<port>`, RP-ID bleibt `panel.<domain>`; `nexusd --login-origin` und `NEXUS_ORIGIN` tragen den Port. Wer den Port später ändert, muss `--login-origin` (host-setup.sh) und `NEXUS_ORIGIN`/`DEFAULT_URI` in `panel.env` anpassen (vorhandene Passkeys gelten für den Hostnamen weiter).
 
@@ -129,11 +130,43 @@ Was der Installer dafür tut: `edge.acme.set` (E-Mail, Produktion oder Staging) 
 
 **Nicht automatisch:** ein zweiter Lauf des Installers mit schon installiertem Panel führt nur das Update aus (die Weiterleitungen und das Konto bleiben gespeichert). Auf echter Hardware ist dieser Ablauf **noch ungetestet** (Mock-Tests der Edge-Konfiguration und der Skripte).
 
+### TLS am Edge (HP-01)
+
+Beide öffentlichen Listener (`:443`, Panel-Port) verlangen **TLS 1.3** (`protocol_min: tls1.3`) und bieten die Gruppen `x25519mlkem768` (hybrid, quantensicherer Schlüsselaustausch) und `x25519` (Rückfall für ältere Browser) an. TLS 1.2 gibt es nicht und **keine Ausnahme je Domain**. HTTP/3 ist aus (nur HTTP/1.1 und HTTP/2), der `Server`-Kopf wird entfernt. Am Panel-Listener sendet die Edge `Strict-Transport-Security: max-age=63072000; includeSubDomains`; die Freigabeseite von nexusd sendet ihr eigenes HSTS. Auf `:443` (Kundenseiten) gibt es **kein** HSTS (der Kunde entscheidet über seine Domain). Prüfung von außen: `openssl s_client -connect panel.<domain>:4200 -groups X25519MLKEM768` gelingt, `-tls1_2` scheitert (OpenSSL 3.5 oder neuer).
+
+Clients ohne TLS 1.3 (sehr alte Systeme, Java 8, alte Zahlungs-Webhooks) kommen **nicht** mehr durch. Das ist die Entscheidung des Betreibers vom 2026-12-06.
+
+### nexusd: nur Unix-Socket (HP-05)
+
+nexusd lauscht ab Werk nur auf `/run/nexusd/nexusd.sock` (Gruppe `opennexus`); der TCP-Port `127.0.0.1:7710` ist aus. `opennexus status`, `opennexus-status` und die Control Plane nutzen den Socket. Nur wer den **Dev-Stack** gegen einen echten nexusd laufen lässt (`NEXUSD_URL=http://127.0.0.1:7710` in `.env.local`), gibt `host-setup.sh --nexusd-tcp` an (Port mit `--nexusd-port`). Produktion: nie.
+
+### SSH des Hosts (HP-06)
+
+`host-setup.sh` schreibt `/etc/ssh/sshd_config.d/00-opennexus-hardening.conf` (der Name `00-` gewinnt gegen `50-cloud-init.conf`, denn sshd nimmt je Schlüsselwort den ersten Treffer):
+
+- `KexAlgorithms` nur PQ-Hybride: `mlkem768x25519-sha256`, `sntrup761x25519-sha512`, `sntrup761x25519-sha512@openssh.com` (nur, was `ssh -Q kex` des installierten OpenSSH kennt; Debian 13 = OpenSSH 10.0 kennt alle drei). Clients vor **OpenSSH 9.0** (ältere PuTTY-/Termius-Stände) verbinden sich danach **nicht mehr**.
+- `Ciphers chacha20-poly1305@openssh.com,aes256-gcm@openssh.com`, `MACs` nur Etm (`hmac-sha2-512-etm`, `hmac-sha2-256-etm`).
+- `PasswordAuthentication no` und `KbdInteractiveAuthentication no` **nur**, wenn für `root` oder den aufrufenden Benutzer ein gültiger Schlüssel in `~/.ssh/authorized_keys` steht. Sonst bleibt die Passwort-Anmeldung unverändert und das Skript warnt (kein Aussperren); Schlüssel eintragen (`ssh-copy-id`) und das Skript erneut starten.
+- `sshd -t` läuft vor dem Neuladen; schlägt es fehl, wird das Drop-in wieder entfernt. `systemctl reload ssh` trennt bestehende Sitzungen nicht.
+
+**Vor dem Lauf:** `ssh -Q kex` am Client prüfen, eine zweite Sitzung offen halten, Rückweg über die Konsole des Anbieters. Abschalten: `--no-ssh-hardening` (sshd bleibt unberührt) oder `--ssh-keep-password`. Das **SSH-Gateway für Kunden** (Port 2222) nimmt nur Schlüssel (Ed25519, ECDSA, RSA ab 3072 Bit) und kein Passwort mehr; hybrider Kex wird bevorzugt, `curve25519-sha256` bleibt als Rückfall für Kunden-Clients, Gateway → Zellen-`sshd` ist nur hybrid. **Folge:** bestehende Gateway-Zugänge mit Passwort funktionieren nach dem Update nicht mehr; die Kunden hinterlegen einen Schlüssel.
+
+### Umstieg: bestehender Tunnel-Host (HP-02)
+
+Ein Host, auf dem `cloudflared` läuft, wird **nie still umgebaut**:
+
+1. **Weiter mit Tunnel:** den Installer/`host-setup.sh` künftig mit `--ingress tunnel` aufrufen (`sudo bash install.sh --domain <d> --ingress tunnel --yes`). Alles bleibt wie bisher (Quelle, Benutzer, Firewall-Regeln, Dienst, Token).
+2. **Ohne `--ingress tunnel`** bricht `host-setup.sh` auf einem Host mit `/etc/cloudflared/token` oder aktivem `cloudflared.service` mit einer klaren Meldung ab (im `--dry-run` nur Warnung); es wird nichts entfernt.
+3. **Auf Direktbetrieb umstellen:** DNS auf die öffentliche IP, Anbieter-Firewall (80/443/Panel-Port) öffnen, Panel auf Direktbetrieb umschalten (Einstellungen > Ingress bzw. `install-panel.sh --ingress direct`), dann bewusst `systemctl disable --now cloudflared`, `rm /etc/cloudflared/token`, optional `apt purge cloudflared` und die Quelle `/etc/apt/sources.list.d/cloudflared.list` samt `/etc/apt/preferences.d/cloudflare` entfernen. `host-setup.sh` lässt die nft-Regeln des Benutzers `cloudflared` im Direktbetrieb weg.
+4. In diesem Modus gibt es `ingress.tunnel.*` praktisch nicht mehr: der Dienst fehlt, die Operation scheitert beim Schreiben des Tokens (`backend.error`).
+
+Reihenfolge beim Update eines bestehenden Hosts: neues Release einspielen, `nexusd` mit `--edge-caddy-binary` neu starten (der Installer tut das), die Edge-Zelle wird erst bei der nächsten Bereitstellung (`platform.cell.ensure {role: edge}`) auf den signierten Caddy umgestellt; eine laufende Edge-Zelle wird nicht angefasst.
+
 ## Autostart: was nach einem Neustart von selbst kommt
 
 | Ebene | Wie |
 |---|---|
-| Host | `incus.socket`, `incus.service`, `incus-startup.service`, `opennexus-host-firewall`, `opennexus-cell-firewall` (vor Incus), `cloudflared`, `nexus-relay` sind **enabled**. |
+| Host | `incus.socket`, `incus.service`, `incus-startup.service`, `opennexus-host-firewall`, `opennexus-cell-firewall` (vor Incus), `nexus-relay` (und nur im Tunnel-Modus `cloudflared`) sind **enabled**. |
 | `nexusd` | `nexusd.service` enabled, `After/Wants=incus.service`, **`Restart=always`**, `StartLimitIntervalSec=0` (gibt nie auf). |
 | Zellen | Alle Plattformzellen (`p-edge`, `p-panel`, `p-dns`, `p-ssh`, `p-mail`, `p-scan`, `p-ai`) und Projektzellen bekommen beim Anlegen `boot.autostart=true` mit **Priorität** (Edge 100, Panel 90, DNS 80, SSH 70, Mail 60, Scan 50, KI 40, Projekte 10) und **Verzögerung**; Plattform startet vor Projekten. nexusd gleicht das bei **jedem Start** nach (auch für ältere Zellen) und startet danach einmal (nach 2 Minuten) Zellen, die laufen sollten, aber gestoppt sind. |
 | Absichtlich gestoppt | `cell.stop`, `cell.delete`, Quarantäne setzen `boot.autostart=false`. Das ist die **gemerkte Absicht**; nexusd schaltet eine gestoppte Zelle nie von selbst auf „an“. Erst `cell.start` tut das. |
@@ -152,7 +185,7 @@ sudo bash /opt/opennexus-os/current/scripts/opennexus-status.sh --no-color
 
 1. Schlüssel erzeugen, in `scripts/install.sh` eintragen, GitHub-Secrets setzen: [release-signieren.md](release-signieren.md).
 2. `GH_ORG`/`GH_REPO` oben in `scripts/install.sh` setzen (TODO im Skript).
-3. Tag pushen (`git tag v1.2.0 && git push origin v1.2.0`): `.github/workflows/release.yml` baut mit `scripts/build-release.sh` und hängt `dist/` an das GitHub-Release.
+3. Tag pushen (`git tag v1.2.0 && git push origin v1.2.0`): `.github/workflows/release.yml` baut mit `scripts/build-release.sh` und hängt `dist/` an das GitHub-Release. Dazu gehört der **Edge-Caddy** (`opennexus-edge-caddy-<version>-linux-amd64` mit `.entry.json` und `.entry.json.sig`, gebaut mit der Go-Version aus `components/edge-caddy/pins.json`, mehrere GB RAM; der Eintrag wird beim Signieren neu erzeugt und mit dem Store-Schlüssel signiert). Ohne ihn ist das Release nicht installierbar; `--skip-edge` gibt es nur zum Testen.
 4. **Eigener Webserver:** den Inhalt von `dist/` unverändert in ein Verzeichnis legen (`https://dl.example.com/opennexus/`) und `OPENNEXUS_RELEASE_URL=https://dl.example.com/opennexus` bzw. die `<url>` im Befehl verwenden. Alle Dateien müssen zusammen liegen (die Signatur deckt sie über `SHA256SUMS` ab).
 
 ## Fehlersuche
@@ -163,6 +196,8 @@ sudo bash /opt/opennexus-os/current/scripts/opennexus-status.sh --no-color
 | „SIGNATUR UNGÜLTIG“ | `SHA256SUMS` stammt nicht vom Schlüssel in `install.sh` (falscher Schlüssel, falsches Release, manipuliert). |
 | „PRÜFSUMME STIMMT NICHT“ | Datei beschädigt oder ausgetauscht. |
 | „nur Debian 13“ / „Container“ | Der Installer läuft nur auf Debian 13 in einer VM oder auf Hardware. |
+| „Dieses Release enthält keinen signierten Edge-Caddy“ | Das Release stammt aus der Zeit vor der Aufnahme des Edge-Caddys (HP-01) oder wurde mit `--skip-edge` gebaut: ein neueres Release verwenden. Kein Rückfall auf Debians Caddy. |
+| „cloudflared ist eingerichtet (Tunnel)“ bei `host-setup.sh` | Der Host hat einen Tunnel: mit `--ingress tunnel` erneut ausführen (siehe Umstieg). |
 | Panel antwortet nicht | `incus exec p-panel -- journalctl -u php8.4-fpm -u caddy -u opennexus-worker -n 50`; `sudo opennexus-status`. |
 
 Siehe auch: [hetzner.md](hetzner.md) (Server, Volume, Firewall), [entwicklungs-host.md](entwicklungs-host.md), [umstieg-dev-auf-produktion.md](umstieg-dev-auf-produktion.md) (Test-VM mit Dev-Stack).

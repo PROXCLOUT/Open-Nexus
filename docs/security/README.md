@@ -22,6 +22,22 @@ Quelle: Gesamtkonzept Kapitel 12–14. Meldeweg: [SECURITY.md](../../SECURITY.md
 
 `scripts/host-setup.sh` sperrt das Nachladen seltener Socket-Familien und Protokolle (AF_ALG, vsock, RDS, TIPC, SCTP, DCCP, L2TP, X.25, AX.25, AppleTalk, CAN, ATM, PHONET, IEEE 802.15.4, CAIF, NFC, KCM, SMC, RXRPC, QRTR, MCTP, PPPoE, Bluetooth u. a.) in `/etc/modprobe.d/opennexus-blocklist.conf` mit `install <modul> /bin/false`. Das gilt für jede ABI und jede Zelle, auch für 32-Bit-Programme, deren `socket`-Aufrufe die Seccomp-Regeln von nexusd nicht erreichen (liblxc legt sie auf i386 nicht an), und für Protokolle innerhalb von `AF_INET`/`AF_INET6`. Liste, Ausnahmen und Rückbau: [installation.md](../betrieb/installation.md#kernelmodule-seltene-protokolle-sind-gesperrt). Die Seccomp-Socket-Regeln von nexusd sind eine Erlaubnisliste (nur `AF_UNIX`, `AF_INET`, `AF_INET6`, `AF_NETLINK`).
 
+## Transport und quantensicherer Schlüsselaustausch (Härtung HP-01, HP-02, HP-05, HP-06; 2026-12-06)
+
+Ziel: Mitschnitte von heute sollen auch gegen spätere Quantenrechner sicher bleiben (Harvest now, decrypt later). Genutzt wird **nur der hybride Schlüsselaustausch** (X25519MLKEM768 in TLS 1.3, `mlkem768x25519-sha256` bzw. `sntrup761x25519-sha512` in SSH); reines ML-KEM wird bewusst nicht verwendet. Signaturen bleiben klassisch (Ed25519): eigener Arbeitsstrang. Details und Belege: [Prüfbericht HP-01 bis HP-23](reviews/2026-12-haertung-pqc-minimierung.md), Abschnitt „Umsetzung Transport“.
+
+| Strecke | Stand |
+|---|---|
+| Öffentlicher Edge (`p-edge`, Panel-Listener) | signierter Edge-Caddy 2.11.x ist Pflicht, kein Debian-Caddy; TLS 1.3 Pflicht, Gruppen `x25519mlkem768`, `x25519`; kein HTTP/3; kein `Server`-Kopf; HSTS am Panel-Listener |
+| Eingang | Standard `direct` (TLS endet am eigenen Edge); Cloudflare Tunnel nur mit `--ingress tunnel` (R-18) |
+| nexusd, nexus-relay (Go) | jede `tls.Config` TLS 1.3 mit X25519MLKEM768 zuerst (`internal/tlspolicy`, Test verbietet Konfigurationen ohne `MinVersion`); `nexusd join` hybrid-only; Registry- und Freigabeseite-Clients mit Rückfall X25519 |
+| nexusd lokal | nur Unix-Socket; TCP `127.0.0.1:7710` nur mit `--nexusd-tcp` (Dev-Stack) |
+| Control Plane (PHP) | eigene https-Endpunkte TLS 1.3 Minimum; externe Ziele (Update-Feed, Cloudflare-API, Stripe, KI-Anbieter, Kunden-Webhooks, ACME) **TLS 1.2 Minimum**, damit nichts bricht |
+| Host-`sshd` | Drop-in: nur PQ-Hybrid-Kex, AEAD-Chiffren, Etm-MACs; Passwort aus, wenn ein Schlüssel für den Betreiber vorhanden ist |
+| SSH-Gateway (Kunden) | nur Schlüssel (kein Passwort, RSA ab 3072 Bit); Gateway → Zellen-`sshd` nur hybrid |
+
+Nicht Teil dieses Stands: Mehrknotenbetrieb/WireGuard, Modulschalter, zweite PQC-Signatur (ML-DSA).
+
 ## Verantwortungsgrenze
 
 Plattform sichert System und Isolation. Veraltete App in der Zelle bleibt unsicher — Schaden soll in der Zelle bleiben. Scan + verständliche Meldung sind Produktfeature.
