@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | **vorgeschlagen** (Entwurf zur Betreiberentscheidung; kein Code geändert) |
+| Status | **angenommen (2026-12-06)**. Alle Empfehlungen O-1 bis O-12 wurden vom Betreiber übernommen (Abschnitt „Entscheidungen des Betreibers“). Umsetzung phasenweise: Phase 0 und 1 beginnen mit diesem Stand; Phase 2 bis 4 folgen |
 | Datum | 2026-12-06 |
 | Konfidenz | `[Wahrscheinlich]` für Transport, Vertrauensmodell und Beitrittsablauf; `[Geraten]` für die PQC-Authentisierung (Phase 4), den Weg `p-panel` → Relay und den Umzug über das Relay (jeweils als Messung oder Prüfung im Plan) |
 | Baut auf | [ADR-0002](adr-0002-cell-per-project.md) (Zelle pro Projekt), [ADR-0003](adr-0003-agent-not-ssh.md) (typisierter Agent, kein SSH), [ADR-0014](adr-0014-hosting-stack-dev-host.md) (Plattformzellen, Zertifikate je Node), [ADR-0017](adr-0017-pruefpunkt-1-entscheidungen.md) (zweite Signatur, Genehmiger je Node), [ADR-0022](adr-0022-control-plane-production.md) (`p-panel`), [ADR-0028](adr-0028-container-workloads.md) (BC-04: Freigabeliste je Node) |
@@ -57,16 +57,16 @@ Nicht im Umfang: Schutz vor root auf dem jeweiligen Host; Hochverfügbarkeit der
 3. **Vertrauen durch hinterlegte Schlüssel, keine CA** (Abschnitt 4).
 4. **Kein Node ohne Menschen.** Aufnahme nur mit zweiter Signatur (ADR-0017) nach Fingerabdruck-Vergleich und grüner Basisprüfung.
 5. **Ein Beitrittsweg:** `install.sh --join <Beitrittsdatei>`.
-6. **Nichts Neues an Kryptografie von Hand.** Nur Go-Standardbibliothek; ein gemeinsamer Parser (HP-23), eine gemeinsame TLS-Funktion (P4).
+6. **Nichts Neues an Kryptografie von Hand.** Nur Go-Standardbibliothek; ein gemeinsamer Parser (HP-23), eine gemeinsame TLS-Stelle (`internal/tlspolicy`, HP-01/P4).
 
 ### 2. Transport: mTLS 1.3, nur hybrid
 
 **Strecke:** Relay (Hauptserver, Go) → nexusd (Worker, Go), TCP-Port **7701** auf der Adresse des Workers. Beide Enden sind unsere und beide sind Go; „nur hybrid“ bricht nichts (Prüfbericht 4.2).
 
-Festlegung für **beide** Seiten, in einer gemeinsamen Funktion (Vorschlag `internal/tlsconf`, zusammen mit der laufenden Härtung P4; keine zweite Stelle):
+Festlegung für **beide** Seiten, in der gemeinsamen Stelle `internal/tlspolicy` (eingeführt mit der Transporthärtung HP-01/HP-02, `Server(hybridOnly)`/`Client(hybridOnly)`; **kein** paralleles `tlsconf`). Das ADR ergänzt dort zwei Konstruktoren, `ServerMutual` und `ClientPinned`, die auf `Server(true)`/`Client(true)` aufbauen und zusätzlich Folgendes setzen; keine zweite Stelle:
 
 ```go
-MinVersion:       tls.VersionTLS13
+MinVersion:       tls.VersionTLS13   // schon in tlspolicy.Server/Client
 MaxVersion:       tls.VersionTLS13
 CurvePreferences: []tls.CurveID{tls.X25519MLKEM768}   // genau diese eine Gruppe
 ClientAuth:       tls.RequireAnyClientCert            // Server; Prüfung über den hinterlegten Schlüssel
@@ -247,7 +247,7 @@ Vertrag zuerst: Jede Phase beginnt mit den Verträgen; Code folgt.
 | Paket | Inhalt | Dateien |
 |---|---|---|
 | MN-10 | Gemeinsamer Parser `internal/pubkey` (HP-23) mit Tabellen- und Fuzz-Test; die vier bestehenden Stellen umstellen | neu `internal/pubkey/`; `api/keys.go`, `node/join.go`, `approval/approval.go`, `edgebuild/edgebuild.go` |
-| MN-11 | Gemeinsame TLS-Vorgaben `internal/tlsconf` (mit P4 abstimmen), `go 1.27`, Bauprüfung, Test „keine `tls.Config` ohne diese Funktion“ | neu `internal/tlsconf/`; `go.mod`, `Makefile`/Bauskripte |
+| MN-11 | Gemeinsame TLS-Vorgaben: `internal/tlspolicy` (besteht, HP-01/P4) um `ServerMutual`/`ClientPinned` erweitern (hybrid-only, mTLS, gepinnter SPKI, keine Wiederaufnahme); `go 1.27`, Bauprüfung, Test „keine `tls.Config` außerhalb von `tlspolicy`“ | `internal/tlspolicy/`; `go.mod`, `Makefile`/Bauskripte |
 | MN-12 | Identität als Schlüsselsatz, selbstsigniertes Zertifikat, Fingerabdruck; WireGuard-Teile löschen | `node/node.go`, `ops` (`NodeInfo`) |
 | MN-13 | Worker-Listener mTLS (hinterlegter Client-Schlüssel), Zustände `joined`/`active`, Erlaubnis vor Aktivierung, `node.activate`, Node-Bindung Pflicht, Rollen-Erlaubnisliste | `cmd/nexusd/main.go`, `api/api.go`, `ops/registry.go`, `ops/fortress.go` |
 | MN-14 | `nexusd join --file`: Beitrittsdatei prüfen und anwenden, Beitrittsnachweis (Exporter-HMAC), Ablauf; HTTP-Client aus `join.go` entfernen | `node/join.go`, `node/join_test.go` |
@@ -288,7 +288,7 @@ Vor MN-21/MN-22 zu klären (**[Geraten]**): auf welchem Weg `p-panel` heute das 
 
 | Nr. | Test | Art |
 |---|---|---|
-| T-MN-1 | `tlsconf`: Client mit nur `X25519`, nur `SecP256r1`, TLS 1.2 scheitert; nur `X25519MLKEM768` gelingt; ohne Clientzertifikat und mit fremdem Zertifikat scheitert | Go, ohne Netz |
+| T-MN-1 | `tlspolicy`: Client mit nur `X25519`, nur `SecP256r1`, TLS 1.2 scheitert; nur `X25519MLKEM768` gelingt; ohne Clientzertifikat und mit fremdem Zertifikat scheitert | Go, ohne Netz |
 | T-MN-2 | Parser-Tabelle und Fuzz (HP-23 Nr. 5) | Go |
 | T-MN-3 | Beitrittsdatei: abgelaufen, beschädigt, falsche Version, Adresse im Brückennetz, zweite Anwendung; es wird nichts geschrieben | Go |
 | T-MN-4 | Beitrittsnachweis: richtiger Nachweis; Nachweis aus einer anderen TLS-Sitzung (Mittelsmann); nach Ablauf; sechster Versuch | Go, zwei Prozesse |
@@ -322,7 +322,7 @@ Vor MN-21/MN-22 zu klären (**[Geraten]**): auf welchem Weg `p-panel` heute das 
 | A8 | Nach `node.revoke` scheitert jede Operation an B innerhalb einer Sekunde mit `node.not_admitted`; kein Verbindungsversuch |
 | A9 | Es gibt keinen öffentlichen Endpunkt mehr für Nodes: `POST /api/v1/nodes/register` → 404; `grep -ri wireguard components contracts scripts` trifft nur noch die Sperrliste und dieses ADR |
 | A10 | B hat keine Datei mit Zugangsdaten zur Control Plane; die Firewall von B hat keine Ausgangsregel zu A |
-| A11 | Go-Test: keine `tls.Config` außerhalb von `internal/tlsconf`; Bau mit Go < 1.27 bricht ab |
+| A11 | Go-Test: keine `tls.Config` außerhalb von `internal/tlspolicy`; Bau mit Go < 1.27 bricht ab |
 | A12 | Image-Dienst: auf A freigegeben, auf B nicht → Platzierung auf B abgelehnt (`image.not_approved`), Panel zeigt den Stand je Node |
 | A13 | Der unabhängige Prüfpunkt (MN-26) hat keine hohen offenen Befunde |
 
@@ -358,9 +358,11 @@ Vor MN-21/MN-22 zu klären (**[Geraten]**): auf welchem Weg `p-panel` heute das 
 - **R-51:** Umzugsdaten laufen durch den Hauptserver (Last; im Arbeitsspeicher des Relays kurz im Klartext).
 - **R-52:** Die Beitrittsdatei ist auf dem Weg des Betreibers ungeschützt; nur der Fingerabdruck-Vergleich deckt eine Vertauschung auf.
 
-## Offene Entscheidungen für den Betreiber
+## Entscheidungen des Betreibers (2026-12-06)
 
-| Nr. | Frage | Empfehlung |
+Der Betreiber hat am 2026-12-06 **alle Empfehlungen übernommen** und die vollständige Umsetzung beauftragt. Die Spalte „Entscheidung“ ist verbindlich; die Begründung steht in den Abschnitten oben. Randbedingung aus dem Prüfbericht ([HP-03, HP-08, HP-23](../security/reviews/2026-12-haertung-pqc-minimierung.md)): Der Parser aus HP-23 und die TLS-Stelle aus HP-01 sind die Grundlage; es entstehen keine Parallelstellen.
+
+| Nr. | Frage | Entscheidung |
 |---|---|---|
 | O-1 | WireGuard ganz streichen (auch Modul sperren)? | **Ja.** mTLS hybrid plus Firewall; kein zweites Schlüsselsystem |
 | O-2 | Hinterlegte Schlüssel oder interne CA? | **Hinterlegte Schlüssel**, keine CA |
