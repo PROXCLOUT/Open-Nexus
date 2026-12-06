@@ -11,6 +11,9 @@
 #   V4  nur linux.sysctl.user.max_user_namespaces=0
 #   V5  nur raw.seccomp (vollstaendiges nexusd-Profil mit [all], clone-Flags und socket-Familien)
 #   V6  Kombination cap.keep + V3 + V4 (laeuft Crafty damit?)
+#   V7  Zielbild nexusd: cap.keep + raw.seccomp (Incus-Standardregeln + nexusd-Regeln, Aktion errno) + max_user_namespaces=0
+# Dritter Lauf: V3/V6 stoppen (Incus' deny-Aktion beendet den Init beim Probieren), V5 laeuft. Standard jetzt: V0 und V7;
+# andere Varianten mit --variants "V1 V3 ..." waehlen.
 # Zweiter Lauf: der erste zeigte "Invalid syscall name [all]" fuer security.syscalls.deny.
 # Ausserdem: welches Feld des Incus-Images den OCI-Digest traegt (fuer die Digest-Nachpruefung in nexusd, BC-09).
 #
@@ -22,11 +25,12 @@
 # Werte V1/V2 kopiert aus components/nexusd/internal/backend/incus/ocicfg.go (Stand dieses Commits); bei Aenderungen dort neu erzeugen.
 set -uo pipefail
 
-CONFIRMED=0; ONHOST=0; DIGEST=""
+CONFIRMED=0; ONHOST=0; DIGEST=""; VARIANTS="V0 V7"
 while [ $# -gt 0 ]; do
   case "$1" in
     --throwaway-vm) CONFIRMED=1 ;;
     --on-this-host-with-vm-snapshot) CONFIRMED=1; ONHOST=1 ;;
+    --variants) VARIANTS="${2:?--variants braucht eine Liste}"; shift ;;
     --digest) DIGEST="${2:?--digest braucht einen Wert}"; shift ;;
     -h|--help) sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "Unbekannte Option: $1" >&2; exit 2 ;;
@@ -146,6 +150,8 @@ SECCOMP_END
 # reine Namen fuer security.syscalls.deny (Incus prueft jeden Eintrag als Syscall-Namen)
 DENY_NAMES="$(grep -E '^[a-z0-9_]+ errno 1$' <<<"$SECCOMP" | awk '{print $1}' | sort -u)"
 RAW_SECCOMP="$(printf '2\ndenylist\n%s\n' "$SECCOMP")"
+# Zielbild: die Standardregeln von Incus (reject_force_umount, Module, kexec, open_by_handle_at) bleiben erhalten
+RAW_SECCOMP_FULL="$(printf '2\ndenylist\n%s\nreject_force_umount  # Incus-Standard\n' "$SECCOMP")"
 
 cleanup() {
   local rc=$?
@@ -158,7 +164,7 @@ cleanup() {
   printf 'Incus: %s | Image: %s\n' "${R[version]:-?}" "${R[image]:-?}"
   printf 'Digest-Feld des Images: %s\n' "${R[digestfield]:-?}"
   printf 'Instanz-Schluessel image.*/volatile.base_image: %s\n' "${R[instkeys]:-?}"
-  for v in V0 V1 V2 V3 V4 V5 V6; do printf '\n--- %s ---\n%s\n' "$v" "${R[$v]:-nicht gelaufen}"; done
+  for v in $VARIANTS; do printf '\n--- %s ---\n%s\n' "$v" "${R[$v]:-nicht gelaufen}"; done
   printf '======================================================================\n'
   exit "$rc"
 }
@@ -223,6 +229,7 @@ run_variant() {
   sleep 10
   out="$(incus exec "$name" -- /bin/sh -c 'grep -E "^(Uid|CapEff|CapBnd|CapPrm|NoNewPrivs|Seccomp):" /proc/1/status' 2>&1 | tr '\t' ' ')"
   out+=$'\n'"exec-Shell: $(incus exec "$name" -- /bin/sh -c 'grep -E "^(CapEff|CapBnd):" /proc/self/status' 2>&1 | tr '\t\n' '  ')"
+  out+=$'\n'"Capabilities aller Prozesse (Anzahl CapEff Name): $(incus exec "$name" -- /bin/sh -c 'for d in /proc/[0-9]*; do [ "${d#/proc/}" = "$$" ] && continue; printf "%s %s\n" "$(sed -n "s/^CapEff:\t//p" $d/status 2>/dev/null)" "$(cat $d/comm 2>/dev/null)"; done | sort | uniq -c' 2>&1 | tr '\n' ';' | cut -c1-600)"
   out+=$'\n'"max_user_namespaces: $(incus exec "$name" -- cat /proc/sys/user/max_user_namespaces 2>&1)"
   out+=$'\n'"unshare -U true: $(incus exec "$name" -- /bin/sh -c 'unshare -U true 2>&1 && echo GEHT' 2>&1 | tail -n1)"
   out+=$'\n'"unshare -m true: $(incus exec "$name" -- /bin/sh -c 'unshare -m true 2>&1 && echo GEHT' 2>&1 | tail -n1)"
@@ -241,6 +248,7 @@ run_variant() {
     [ "$code" != 000 ] && break; sleep 5
   done
   out+=$'\n'"Crafty Port 8443 ($ip): HTTP $code"
+  [ "$(incus list "$name" -c s -f csv)" = RUNNING ] || out+=$'\n'"Log: $(incus info --show-log "$name" 2>&1 | tail -n 12 | tr '\n' ' ' | cut -c1-900)"
   out+=$'\n'"Zustand: $(incus list "$name" -c s -f csv) | Neustarts/Fehler im Log: $(incus info --show-log "$name" 2>&1 | grep -ciE 'error|denied|operation not permitted')"
   if [ "$v" = V0 ]; then
     R[instkeys]="$(incus config show "$name" | grep -E '^\s*(image\.|volatile\.base_image)' | sed 's/^ *//' | tr '\n' ';' | cut -c1-600)"
@@ -251,10 +259,16 @@ run_variant() {
   incus delete -f "$name" >/dev/null 2>&1
 }
 
-run_variant V0
-run_variant V1 -c raw.lxc="$RAW_DROP"
-run_variant V2 -c raw.lxc="$RAW_KEEP"
-run_variant V3 -c security.syscalls.deny_default=true -c security.syscalls.deny_compat=true -c security.syscalls.deny="$DENY_NAMES"
-run_variant V4 -c linux.sysctl.user.max_user_namespaces=$MAXUSERNS
-run_variant V5 -c raw.seccomp="$RAW_SECCOMP"
-run_variant V6 -c raw.lxc="$RAW_KEEP" -c security.syscalls.deny_default=true -c security.syscalls.deny_compat=true -c security.syscalls.deny="$DENY_NAMES" -c linux.sysctl.user.max_user_namespaces=$MAXUSERNS
+for v in $VARIANTS; do
+  case "$v" in
+    V0) run_variant V0 ;;
+    V1) run_variant V1 -c raw.lxc="$RAW_DROP" ;;
+    V2) run_variant V2 -c raw.lxc="$RAW_KEEP" ;;
+    V3) run_variant V3 -c security.syscalls.deny_default=true -c security.syscalls.deny_compat=true -c security.syscalls.deny="$DENY_NAMES" ;;
+    V4) run_variant V4 -c linux.sysctl.user.max_user_namespaces=$MAXUSERNS ;;
+    V5) run_variant V5 -c raw.seccomp="$RAW_SECCOMP" ;;
+    V6) run_variant V6 -c raw.lxc="$RAW_KEEP" -c security.syscalls.deny_default=true -c security.syscalls.deny_compat=true -c security.syscalls.deny="$DENY_NAMES" -c linux.sysctl.user.max_user_namespaces=$MAXUSERNS ;;
+    V7) run_variant V7 -c raw.lxc="$RAW_KEEP" -c raw.seccomp="$RAW_SECCOMP_FULL" -c linux.sysctl.user.max_user_namespaces=$MAXUSERNS ;;
+    *) note "unbekannte Variante: $v" ;;
+  esac
+done

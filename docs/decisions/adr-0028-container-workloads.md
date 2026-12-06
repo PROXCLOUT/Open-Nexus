@@ -276,3 +276,16 @@ Lauf auf der Entwicklungs-VM (VirtualBox ohne verschachtelte Virtualisierung, da
 - Konsolenlog begrenzt (128 MiB auf stdout → Datei 4 KiB, `--show-log` 128 KiB): Ringpuffer, kein Plattenrisiko.
 - `exec --user 65534` läuft mit Gruppe 0 (root), wenn keine Gruppe angegeben wird → nexusd setzt Benutzer **und** Gruppe immer ausdrücklich (so umgesetzt).
 - Feindliche-Image-Tests: übersprungen (kein `skopeo`/`umoci`/lokale Registry). Incus 7.0.2 zieht OCI-Images ohne diese Pakete (eingebauter Abruf); R-33-Hinweis auf mitgelieferte `skopeo`/`umoci` entfällt für Zabbly 7.0.2. Feindliche Images bleiben Bedingung vor freien Mandanten-Images.
+
+### Reduktionsprobe (2026-12-06, `oci-reduction-probe.sh`, Crafty 4.11.1, Incus 7.0.2)
+
+| Variante | Ergebnis |
+|---|---|
+| ohne Reduktion | alle 41 Capabilities, `max_user_namespaces` 2147483647, `unshare -U`/`-m` und `mount` gehen; Crafty läuft |
+| `raw.lxc lxc.cap.drop` (nexusd-Liste) | **greift**: `CapBnd` = `0xa00405fb` (genau die 12 Docker-Standard-Capabilities ohne `mknod`/`net_raw`), Exec-Shell ebenso; `unshare -m`/`mount` gesperrt; Crafty läuft. PID 1 (Incus-Init) behält seine vor dem Absenken erworbene Erlaubt-Menge, Kinder nach `execve` nicht (Messung je Prozess folgt) |
+| `raw.lxc lxc.cap.keep` (Allowlist) | **greift** identisch; gewählt (neue Kernel-Capabilities bleiben automatisch draußen) |
+| `security.syscalls.deny` | Incus nimmt **nur reine Namen**, lehnt `[all]` und Argumentregeln ab (`Invalid syscall name`). Mit den 61 Namen **startet Crafty nicht** (Incus' Aktion beendet den Init, der z. B. `mount` probiert). Ungeeignet |
+| `linux.sysctl.user.max_user_namespaces=0` | **greift**: `unshare -U` scheitert; Crafty läuft |
+| `raw.seccomp` (nexusd-Profil, `[all]`, Aktion `errno`, `clone`-/`socket`-Argumentregeln) | **greift**: `unshare -U`/`-m`, `mount` gesperrt; Crafty läuft |
+
+Folge für nexusd (Umbau): `raw.lxc = lxc.cap.keep …`, `raw.seccomp` = vollständiges Profil (Incus-Standardregeln plus nexusd-Regeln, Aktion `errno`, `[all]`), `linux.sysctl.user.max_user_namespaces=0`; **kein** `security.syscalls.deny*`. Alle drei sind feste, von nexusd gesetzte Werte (für Aufrufer bleiben `raw.*`/`linux.*` verboten). Digest-Nachprüfung über `image.id` der Instanz bzw. Image-Eigenschaft `id` (`<repo>@sha256:<digest>`). Die Kombination wird als Zielbild (V7) noch einmal gemessen.
