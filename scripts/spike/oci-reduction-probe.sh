@@ -27,7 +27,7 @@
 #   M2  i386: socket ueber 359 UND socketcall fuer AF_ALG/AF_VSOCK/AF_RDS, clone, clone3, unshare, io_uring_setup, mount,
 #       umount (22), umount2; danach das LXC-Protokoll auf "not supported on compat arch" & Co. durchsuchen (Anzahl)
 #   M4  Schreibversuch auf /proc/sys/user/max_user_namespaces in der Instanz (erwartet: scheitert, Wert bleibt 0)
-#   M5  Fingerabdruck des Images, Eigenschaft id, und was id nach einem Pull per TAG enthaelt (Echo der Anfrage?)
+#   M5  Fingerabdruck des Images, Eigenschaft id, und was id nach einem Pull per TAG enthaelt (gemessen: id = Repo@Digest, berechnet)
 #   M6  Exec-Shell als root und als Benutzer 1000: id, Gruppen, Cap*/Seccomp/NoNewPrivs aus /proc/self/status
 #   M7  Netlink-Schreibzugriff (Dummy-Schnittstelle anlegen: python3 mit Rohsocket, sonst ip, sonst nft); erwartet EPERM
 #
@@ -36,7 +36,12 @@
 #
 #   sudo bash scripts/spike/oci-reduction-probe.sh --throwaway-vm | --on-this-host-with-vm-snapshot  [--digest sha256:...]
 #        [--variants "V0 V7"] [--images "crafty s6 static"] [--s6-image ghcr.io/linuxserver/nginx:latest]
-#        [--static-image docker.io/library/busybox:latest]
+#        [--static-image docker.io/library/busybox:latest] [--lxc-debug]
+#
+# --lxc-debug (BC-33): haengt "lxc.log.level = debug" an raw.lxc der V7-Instanzen. Dann stehen die Seccomp-Zeilen von liblxc im Protokoll
+# ("Adding native/compat rule for syscall[41:socket]", "The syscall[41:socket] is not supported on compat arch[...]"); die Probe druckt
+# die Treffer zu socket/socketcall. Erwartet (Quellcode liblxc seccomp.c): fuer socket gibt es eine native Regel, aber KEINE compat-Regel
+# fuer i386, weil libseccomp "socket" auf x86 als Pseudo-Syscall (-101) aufloest und do_resolve_add_rule das uebergeht.
 #
 # --images: crafty (Standard) | s6 | static; s6 und static laufen nur als V7 (Name V7-s6, V7-static). Die Digests loest die Probe
 # zur Laufzeit ueber die Registry-API auf (erlaubte Registries: docker.io, ghcr.io, registry.gitlab.com, quay.io).
@@ -44,7 +49,7 @@
 # scripts/tests/host-setup-dryrun-test.sh stellt sicher, dass beide gleich sind. Werte V1/V2: kopiert aus ocicfg.go.
 set -uo pipefail
 
-CONFIRMED=0; ONHOST=0; DIGEST=""; VARIANTS="V0 V7"; IMAGES="crafty"
+CONFIRMED=0; ONHOST=0; DIGEST=""; VARIANTS="V0 V7"; IMAGES="crafty"; LXCDEBUG=0
 S6_IMAGE="ghcr.io/linuxserver/nginx:latest"; STATIC_IMAGE="docker.io/library/busybox:latest"
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -55,6 +60,7 @@ while [ $# -gt 0 ]; do
     --s6-image) S6_IMAGE="${2:?--s6-image braucht eine Referenz}"; shift ;;
     --static-image) STATIC_IMAGE="${2:?--static-image braucht eine Referenz}"; shift ;;
     --selftest-elf) exec python3 "$(dirname "${BASH_SOURCE[0]}")/oci_elf.py" selftest ;;
+    --lxc-debug) LXCDEBUG=1 ;;
     --digest) DIGEST="${2:?--digest braucht einen Wert}"; shift ;;
     -h|--help) sed -n '2,44p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "Unbekannte Option: $1" >&2; exit 2 ;;
@@ -348,6 +354,11 @@ run_variant() {
   log="$(incus info --show-log "$name" 2>&1)"
   out+=$'\n'"M2 LXC-Protokoll ($(wc -l <<<"$log") Zeilen): not supported on compat arch: $(grep -c 'not supported on compat arch' <<<"$log"); pseudo syscall: $(grep -ci 'pseudo syscall' <<<"$log"); undefined on host native arch: $(grep -ci 'undefined on host native arch' <<<"$log"); Failed to add rule: $(grep -ci 'Failed to add rule' <<<"$log"). (0 kann auch heissen: Loglevel zu hoch, Warnungen fehlen im Protokoll)"
   out+=$'\n'"M2 LXC-Protokoll, Beispiel: $(grep -m3 -iE 'compat arch|pseudo syscall|undefined on host' <<<"$log" | cut -c1-200 | tr '\n' ';')"
+  if [ "$LXCDEBUG" = 1 ]; then
+    out+=$'\n'"M2 --lxc-debug: Zeilen zu socket/socketcall im LXC-Protokoll (native UND compat erwartet fuer BC-33; fehlt compat, ist die i386-Luecke bestaetigt):"
+    out+=$'\n'"$(grep -iE 'syscall\[[0-9-]+:socket(call)?\]|syscall\[socket' <<<"$log" | cut -c1-220 | head -n 40)"
+    out+=$'\n'"M2 --lxc-debug: Zahl 'Adding compat rule' gesamt: $(grep -c 'Adding compat rule' <<<"$log"); 'Adding native rule' gesamt: $(grep -c 'Adding native rule' <<<"$log"); 'not supported on compat arch' gesamt: $(grep -c 'not supported on compat arch' <<<"$log")"
+  fi
   local conf prof
   conf="$(find /run/incus /var/log/incus /var/lib/incus/containers -maxdepth 3 -name lxc.conf -path "*$name*" 2>/dev/null | head -n1)"
   out+=$'\n'"M1 lxc.conf ($conf): $(grep -hE '^lxc\.(cap|seccomp|init|execute)' "$conf" 2>/dev/null | sort -u | tr '\n' ' ' | cut -c1-700)"
@@ -366,7 +377,8 @@ run_variant() {
     out+=$'\n'"Crafty Port 8443 ($ip): HTTP $code"
   fi
   [ "$(incus list "$name" -c s -f csv)" = RUNNING ] || out+=$'\n'"Log: $(incus info --show-log "$name" 2>&1 | tail -n 12 | tr '\n' ' ' | cut -c1-900)"
-  out+=$'\n'"Zustand: $(incus list "$name" -c s -f csv) | Neustarts/Fehler im Log: $(grep -ciE 'error|denied|operation not permitted' <<<"$log")"
+  out+=$'\n'"Zustand: $(incus list "$name" -c s -f csv) | Treffer 'error|denied|operation not permitted' im Log: $(grep -ciE 'error|denied|operation not permitted' <<<"$log")"
+  out+=$'\n'"Treffer-Zeilen (damit erkennbar ist, ob harmlos): $(grep -iE 'error|denied|operation not permitted' <<<"$log" | cut -c1-240 | head -n 8 | tr '\n' '|')"
   # M5: Fingerabdruck und Eigenschaft id des Images, aus dem die Instanz entstand
   local FP idv
   FP="$(incus config get "$name" volatile.base_image 2>/dev/null)"
@@ -398,7 +410,9 @@ m5_tag() {
 CRAFTY_TAGREF="${RMT[$REGISTRY_HOST]}:$REPO:latest"
 m5_tag
 
-RAWARGS_V7=(-c raw.lxc="$RAW_KEEP" -c raw.seccomp="$RAW_SECCOMP_FULL" -c linux.sysctl.user.max_user_namespaces=$MAXUSERNS)
+RAW_V7="$RAW_KEEP"
+[ "$LXCDEBUG" = 1 ] && RAW_V7+=$'\n'"lxc.log.level = debug"
+RAWARGS_V7=(-c raw.lxc="$RAW_V7" -c raw.seccomp="$RAW_SECCOMP_FULL" -c linux.sysctl.user.max_user_namespaces=$MAXUSERNS)
 
 for v in $VARIANTS; do
   case "$v" in
@@ -432,10 +446,8 @@ for i in $IMAGES; do
   case "$i" in
     s6) extra_image V7-s6 "$S6_IMAGE" other ;;
     static)
-      # PID 1 ist busybox sleep selbst (kein Init von LXC dazwischen, nie ein execve danach): zwei Schreibweisen von oci.entrypoint/oci.cmd
-      extra_image V7-static "$STATIC_IMAGE" other -c oci.entrypoint=/bin/sleep -c oci.cmd=3600
-      case "${R[V7-static]:-}" in *"init fehlgeschlagen"*)
-        extra_image V7-static-b "$STATIC_IMAGE" other -c oci.entrypoint="/bin/sleep 3600" ;;
-      esac ;;
+      # PID 1 ist busybox sleep selbst (kein Init von LXC dazwischen, nie ein execve danach). Incus 7.0.2 kennt oci.cmd nicht
+      # ("Unknown configuration key"), daher nur der Einzelstring oci.entrypoint (Messung 2026-12-06).
+      extra_image V7-static "$STATIC_IMAGE" other -c oci.entrypoint="/bin/sleep 3600" ;;
   esac
 done
