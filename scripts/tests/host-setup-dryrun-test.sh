@@ -64,6 +64,7 @@ has   "Download nur per https"                  "curl -fsSL --proto '=https' --t
 has   "eigener Schluesselbund"                 '^ZKEYRING=/usr/share/keyrings/zabbly-incus\.asc'
 has   "OCI-Erkennung ueber API-Erweiterungen"   "incus query /1\\.0"
 has   "API-Erweiterung instance_oci"            "instance_oci"
+hasnt "keine Digest-Erweiterung verlangt (Incus 7.0.2 hat keine)" "grep -q .digest. <<<"
 has   "Umstieg braucht --allow-incus-upgrade"  'ALLOW_INCUS_UPGRADE" != 1'
 has   "Umstieg: Daten bleiben, keine Neu-Init" 'NICHT neu initialisiert'
 has   "Umstieg: SQL-Auszug"                     'incus admin sql global \.dump'

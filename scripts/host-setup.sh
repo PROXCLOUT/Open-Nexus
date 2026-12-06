@@ -296,7 +296,7 @@ EOF
 incus_oci_ok() {
   local ext
   ext="$(incus query /1.0 2>/dev/null | grep -o '"[a-z0-9_]*"' | tr -d '"')"
-  grep -qx 'instance_oci' <<<"$ext" && grep -q 'digest' <<<"$ext"
+  grep -qx 'instance_oci' <<<"$ext"  # Incus 7.0.2 hat keine Digest-Erweiterung, der Start per repo@sha256 geht trotzdem (gemessen)
 }
 # incus_dropin_check <streng>: die OpenNexus-Drop-ins gelten fuer incus.service/incus-startup.service (Firewall VOR Incus, OOM-Schutz)
 incus_dropin_check() {
@@ -473,7 +473,7 @@ else
   run apt-get update -q
   run apt-get install -y -q --no-install-recommends "${ZABBLY_PINNED_PKGS[@]/%/=$ZABBLY_INCUS_VERSION}"
   if [ "$DRY_RUN" = 1 ]; then
-    note "(Trockenlauf: danach: Version == $ZABBLY_INCUS_VERSION, Einheiten incus.service/incus-startup.service und die OpenNexus-Drop-ins, API-Erweiterungen instance_oci + digest; sonst Abbruch)"
+    note "(Trockenlauf: danach: Version == $ZABBLY_INCUS_VERSION, Einheiten incus.service/incus-startup.service und die OpenNexus-Drop-ins, API-Erweiterung instance_oci; sonst Abbruch)"
   else
     apt-cache policy incus 2>/dev/null | sed 's/^/    | /'
     NEWVER="$(incus_pkg_version)"
@@ -482,7 +482,7 @@ else
     _msg="$(incus_dropin_check 0)" || die "Nach der Incus-Installation: $_msg. Abbruch (Firewall-Reihenfolge/OOM-Schutz duerfen nicht verloren gehen)."
     # Der Daemon muss nach dem Austausch wieder mit den vorhandenen Daten antworten (kein Neuaufbau)
     incus admin waitready --timeout 120 || die "Der Incus-Daemon antwortet nach der Aktualisierung nicht (journalctl -u incus). Daten liegen unveraendert in $INCUS_DATA_DIR."
-    incus_oci_ok || die "Incus meldet die API-Erweiterungen instance_oci und *digest* nicht: OCI-Container waeren nicht nutzbar. Abbruch (incus query /1.0)."
+    incus_oci_ok || die "Incus meldet die API-Erweiterung instance_oci nicht: OCI-Container waeren nicht nutzbar. Abbruch (incus query /1.0)."
     dpkg --compare-versions "$(incus --version | head -n1 | awk '{print $1}')" ge "$INCUS_MIN_VERSION" || die "incus --version ist kleiner als $INCUS_MIN_VERSION (gefunden: $(incus --version 2>&1 | head -n1)). Abbruch."
     note "Incus $(incus --version | head -n1) aus Zabbly, Daemon bereit, OCI-Erweiterungen vorhanden"
   fi
