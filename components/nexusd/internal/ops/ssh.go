@@ -88,13 +88,11 @@ func (a SSHUserSetArgs) Validate() error {
 			return err
 		}
 	}
-	if a.PasswordHash != nil {
-		if len(*a.PasswordHash) < MinSSHPasswordHashLn || len(*a.PasswordHash) > MaxSSHPasswordHashLn || !sshPasswordRe.MatchString(*a.PasswordHash) {
-			return invalid("passwordHash must be yescrypt or sha512-crypt ($6$ or $y$)")
-		}
+	if a.PasswordHash != nil { // HP-06: keys only; the field stays in the schema so that old callers get a clear answer
+		return invalid("password login is not offered on the SSH gateway: use publicKeys (ed25519, ecdsa or rsa >= 3072 bits)")
 	}
-	if a.Enabled && len(a.PublicKeys) == 0 && a.PasswordHash == nil {
-		return invalid("enabled login needs publicKeys and/or passwordHash")
+	if a.Enabled && len(a.PublicKeys) == 0 {
+		return invalid("enabled login needs publicKeys")
 	}
 	return nil
 }

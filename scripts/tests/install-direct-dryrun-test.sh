@@ -30,7 +30,7 @@ expect_out "Anmelde-Herkunft mit Panel-Port"   'host-setup.sh .*--login-origin h
 reject_out "keine Host-Eingangsregel noetig"   '--allow-tcp'                                                      "${D[@]}"
 expect_out "install-panel mit Panel-Port"      'install-panel.sh .*--ingress direct .*--panel-port 4200 --acme-email admin@example.com' "${D[@]}"
 expect_out "ACME vor der Route"                'edge\.acme\.set \{email:admin@example\.com, staging:false\} -> route\.set panel\.example\.com' "${D[@]}"
-expect_out "Weiterleitung 80/443/Panel-Port"   'node\.ports\.set tcp 80, tcp\+udp 443 -> p-edge und tcp 4200 -> p-edge:4200 .*bleiben' "${D[@]}"
+expect_out "Weiterleitung 80/443/Panel-Port"   'node\.ports\.set tcp 80, tcp 443 -> p-edge und tcp 4200 -> p-edge:4200 \(HTTP/3 aus; bestehende' "${D[@]}"
 expect_out "Panel nicht auf 443"               'auf 443 und im Klartext auf 80 abgewiesen'                       "${D[@]}"
 expect_out "eigener Port"                      'https://panel\.example\.com:8443'                                "${D[@]}" --panel-port 8443
 expect_out "Staging"                           'staging:true'                                                    "${D[@]}" --acme-staging
@@ -52,10 +52,25 @@ done
 a="$(grep -n 'ensure-env "${FEED_ARGS' "$INST" | cut -d: -f1)"; u="$(grep -n 'run bash "$SC/update-panel.sh"' "$INST" | cut -d: -f1)"
 if [ -n "$a" ] && [ -n "$u" ] && [ "$a" -lt "$u" ]; then ok "Feed-Zeilen vor update-panel.sh (dessen Neustart gilt)"; else fail "ensure-env muss vor update-panel.sh laufen"; fi
 
-echo "== Tunnel bleibt wie bisher"
-T=(bash "$INST" --domain example.com --email admin@example.com --yes --dry-run --lang de)
+echo "== HP-01/HP-02: Standard ist direct, Edge-Caddy Pflicht"
+DEF=(bash "$INST" --domain example.com --email admin@example.com --yes --dry-run --lang de)
+expect_out "ohne --ingress: direct (Panel-Port)"   'install-panel.sh .*--ingress direct .*--panel-port 4200'      "${DEF[@]}"
+expect_out "host-setup bekommt --ingress direct"   'host-setup.sh .*--ingress direct'                              "${DEF[@]}"
+reject_out "Standard: kein Tunnel-Schritt"         'ingress\.tunnel\.set|Cloudflare tunnel|Cloudflare Tunnel'      "${DEF[@]}"
+expect_out "host-setup bekommt den Edge-Caddy"     'host-setup.sh .*--edge-caddy [^ ]*/edge/caddy --edge-caddy-pubkey [^ ]*/edge/store-pubkey\.pem' "${DEF[@]}"
+expect_out "Plan: Edge-Caddy wird geladen (Pflicht)" 'opennexus-edge-caddy-<version>-linux-amd64'                  "${DEF[@]}"
+reject_out "kein --no-nexusd-tcp mehr noetig"      '--no-nexusd-tcp'                                               "${DEF[@]}"
+for pat in 'Dieses Release enthaelt keinen signierten Edge-Caddy' 'kein Rueckfall auf Debians Caddy'; do
+  if grep -qF -- "$pat" "$INST"; then ok "Pflicht-Meldung vorhanden: $pat"; else fail "Meldung fehlt: $pat"; fi
+done
+if grep -qF 'fatal_or_warn "Fuer $ARCH gibt es keinen signierten Edge-Caddy' "$INST"; then ok "arm64: Abbruch (kein signierter Edge-Caddy)"; else fail "arm64-Pruefung fehlt"; fi
+
+echo "== Tunnel nur ausdruecklich"
+T=(bash "$INST" --domain example.com --email admin@example.com --ingress tunnel --yes --dry-run --lang de)
 reject_out "Tunnel: kein Panel-Port"           'panel-port|node\.ports\.set'                                     "${T[@]}"
-expect_out "Tunnel: Herkunft ohne Port"        '--login-origin https://panel\.example\.com --no-nexusd-tcp'      "${T[@]}"
+expect_out "Tunnel: Herkunft ohne Port"        '--login-origin https://panel\.example\.com --ingress tunnel'      "${T[@]}"
+expect_out "Tunnel: Token-Schritt"             'ingress\.tunnel\.set'                                           "${T[@]}" --tunnel-token-file /etc/hostname
+expect_fail "Token-Datei nur mit tunnel"       "${D[@]}" --tunnel-token-file /etc/hostname
 
 echo "== Eingaben"
 expect_fail "Panel-Port nur mit direct"        "${T[@]}" --panel-port 4200
@@ -76,8 +91,8 @@ if command -v jq >/dev/null; then
   cur='[{"role":"mail","proto":"tcp","hostPort":25,"cellPort":25},{"role":"edge","proto":"tcp","hostPort":80,"cellPort":80},{"role":"edge","proto":"tcp","hostPort":9000,"cellPort":4200}]'
   out="$(jq -cn --argjson cur "$cur" --argjson pp 4200 '{forwards: ([$cur[] | select((.role == "edge") | not)] + [
         {role: "edge", proto: "tcp", hostPort: 80, cellPort: 80}, {role: "edge", proto: "tcp", hostPort: 443, cellPort: 443},
-        {role: "edge", proto: "udp", hostPort: 443, cellPort: 443}, {role: "edge", proto: "tcp", hostPort: $pp, cellPort: 4200}])}')"
-  if [ "$(jq '.forwards | length' <<<"$out")" = 5 ] && [ "$(jq '[.forwards[] | select(.role == "mail")] | length' <<<"$out")" = 1 ]; then ok "Mail-Weiterleitung bleibt, Edge-Eintraege ersetzt (5)"; else fail "Zusammenfuehren: $out"; fi
+        {role: "edge", proto: "tcp", hostPort: $pp, cellPort: 4200}])}')"
+  if [ "$(jq '.forwards | length' <<<"$out")" = 4 ] && [ "$(jq '[.forwards[] | select(.role == "mail")] | length' <<<"$out")" = 1 ]; then ok "Mail-Weiterleitung bleibt, Edge-Eintraege ersetzt (4, kein udp 443)"; else fail "Zusammenfuehren: $out"; fi
 else ok "(jq fehlt: uebersprungen)"; fi
 
 echo

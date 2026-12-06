@@ -23,7 +23,7 @@ final class HttpNexusdClients implements NexusdClients
         return $this->clients[$url] ??= new NexusdClient(
             str_starts_with($url, 'unix://')
                 ? HttpClient::create(['base_uri' => 'http://localhost', 'timeout' => 120, 'bindto' => substr($url, 7)]) // a path in `bindto` is a unix socket; Symfony 8 refuses CURLOPT_UNIX_SOCKET_PATH in extra.curl (real VPS 2026-12-03: every call failed as nexusd.unavailable)
-                : HttpClient::create(['base_uri' => $url, 'timeout' => 120]),
+                : HttpClient::create(['base_uri' => $url, 'timeout' => 120] + TlsFloor::ownEndpoint($url)), // https to a worker nexusd: TLS 1.3 minimum (both ends are ours)
             $this->signer,
             $this->actor,
         );

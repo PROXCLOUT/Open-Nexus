@@ -82,6 +82,12 @@ TMPDIR="$TMPD" PATH="$STUB:$PATH" INCUS_LOG="$LOG" CELLFS="$CELLFS" OPENNEXUS_CP
 [ -z "$(ls -A "$TMPD")" ] && ok "Trap: keine Kopie uebrig (Normalpfad)" || fail "Trap: Kopie uebrig (Normalpfad)"
 
 # ---------------------------------------------------------------- build-release.sh: bauen ohne Schluessel, signieren ohne Vertrauen ins Artefakt (M3, R1, R2)
+echo "== Edge-Caddy im Release (HP-01, statisch)"
+BR="$ROOT/scripts/build-release.sh"
+for pat in 'opennexus-edge-caddy-\$VERSION-linux-amd64' 'components/edge-caddy/build.sh' 'EDGE_SH" sign' 'EDGE_SH" verify' '--skip-edge' 'Eintrag neu erzeugen'; do
+  grep -q -- "$pat" "$BR" && ok "build-release.sh: $pat" || fail "build-release.sh: Muster fehlt: $pat"
+done
+grep -q 'jq -er .toolchain.go components/edge-caddy/pins.json' "$ROOT/.github/workflows/release.yml" && ok "release.yml: Go-Version des Edge-Caddy aus pins.json" || fail "release.yml: Go-Version des Edge-Caddy"
 echo "== build-release.sh --unsigned / --sign-only"
 if command -v go >/dev/null && command -v ssh-keygen >/dev/null; then
   KEYS="$T/keys"; mkdir -p "$KEYS"
@@ -99,13 +105,13 @@ if command -v go >/dev/null && command -v ssh-keygen >/dev/null; then
   mkdir -p "$R/components/nexusd/cmd/nexusd" "$R/components/cli/cmd/nexus"; : >"$R/LICENSE.md"; mkdir -p "$R/docs/betrieb"
   (cd "$R" && git init -q . && git add -A && git -c user.email=t@t -c user.name=t commit -qm t) >/dev/null 2>&1
   COMMIT="$(git -C "$R" rev-parse HEAD)"
-  env -i PATH="$T/gostub:$PATH" HOME="$T" bash "$R/scripts/build-release.sh" --version 9.9.9 --skip-panel --arch amd64 --unsigned --out "$R/dist" >"$T/b.log" 2>&1 && ok "--unsigned ohne jeden Schluessel" || { fail "--unsigned ohne jeden Schluessel"; sed 's/^/      /' "$T/b.log" | tail -5; }
+  env -i PATH="$T/gostub:$PATH" HOME="$T" bash "$R/scripts/build-release.sh" --skip-edge --version 9.9.9 --skip-panel --arch amd64 --unsigned --out "$R/dist" >"$T/b.log" 2>&1 && ok "--unsigned ohne jeden Schluessel" || { fail "--unsigned ohne jeden Schluessel"; sed 's/^/      /' "$T/b.log" | tail -5; }
   [ ! -e "$R/dist/SHA256SUMS" ] && [ ! -e "$R/dist/SHA256SUMS.sig" ] && [ ! -e "$R/dist/update-feed-pubkey.pem" ] && ok "--unsigned: keine Signatur, kein Schluessel, keine Summen" || fail "--unsigned: Artefakte sauber"
   ls "$R/dist" | grep -q 'opennexus-host-9.9.9-linux-amd64.tar.gz' && ok "--unsigned: Host-Bundle da" || fail "--unsigned: Host-Bundle da"
   HOSTSUM="$(sha256sum "$R/dist/opennexus-host-9.9.9-linux-amd64.tar.gz" | cut -d' ' -f1)"
-  env -i PATH="$T/gostub:$PATH" HOME="$T" bash "$R/scripts/build-release.sh" --version 9.9.9 --skip-panel --arch amd64 --unsigned --out "$T/dist2" >/dev/null 2>&1
+  env -i PATH="$T/gostub:$PATH" HOME="$T" bash "$R/scripts/build-release.sh" --skip-edge --version 9.9.9 --skip-panel --arch amd64 --unsigned --out "$T/dist2" >/dev/null 2>&1
   [ "$HOSTSUM" = "$(sha256sum "$T/dist2/opennexus-host-9.9.9-linux-amd64.tar.gz" | cut -d' ' -f1)" ] && ok "Host-Bundle: zweimal bauen = gleiche Bytes" || fail "Host-Bundle deterministisch"
-  env -i PATH="$T/gostub:$PATH" HOME="$T" bash "$R/scripts/build-release.sh" --version 9.9.9 --skip-panel --unsigned --panel-only --out "$T/dist3" >/dev/null 2>&1
+  env -i PATH="$T/gostub:$PATH" HOME="$T" bash "$R/scripts/build-release.sh" --skip-edge --version 9.9.9 --skip-panel --unsigned --panel-only --out "$T/dist3" >/dev/null 2>&1
   ls "$T/dist3" | grep -q opennexus-host && fail "--panel-only: kein Host-Bundle" || ok "--panel-only: kein Host-Bundle"
 
   # Artefakt wie aus dem Build-Job: Panel-Tarball (Attrappe) + Eintrag; mkpanel <dir> <version> <commit>
@@ -119,7 +125,7 @@ if command -v go >/dev/null && command -v ssh-keygen >/dev/null; then
     local from="$1" out="$2"; shift 2
     env -i PATH="$T/gostub:$PATH" HOME="$T" OPENNEXUS_RELEASE_SIGNING_KEY="$KEYS/release-key" NEXUS_STORE_SIGNING_KEY="$KEYS/store.pem" \
       OPENNEXUS_UPDATE_FEED_PUBKEY_FILE="$KEYS/feed.pub" OPENNEXUS_EXPECT_COMMIT="${EXPECT:-$COMMIT}" \
-      bash "$R/scripts/build-release.sh" --sign-only --arch amd64 --from "$from" --out "$out" "$@"
+      bash "$R/scripts/build-release.sh" --skip-edge --sign-only --arch amd64 --from "$from" --out "$out" "$@"
   }
   newart; echo "geschaedigt" >"$T/art/opennexus-host-9.9.9-linux-amd64.tar.gz"; echo "# manipuliert" >>"$T/art/install.sh"
   jq '.installPath="/etc/boese"' <<<'{"installPath":"x"}' >"$T/art/opennexus-panel-9.9.9.entry.json"
@@ -169,7 +175,7 @@ if command -v go >/dev/null && command -v ssh-keygen >/dev/null; then
 
   # kein privater Schluessel als Feed-Pubkey
   env -i PATH="$T/gostub:$PATH" HOME="$T" OPENNEXUS_RELEASE_SIGNING_KEY="$KEYS/release-key" OPENNEXUS_UPDATE_FEED_PUBKEY_FILE="$KEYS/store.pem" NEXUS_STORE_SIGNING_KEY="$KEYS/store.pem" \
-    bash "$R/scripts/build-release.sh" --skip-panel --sign-only --arch amd64 --version 9.9.9 --from "$R/dist" --out "$T/o10" >/dev/null 2>&1 && fail "kein privater Schluessel als Feed-Pubkey" || ok "kein privater Schluessel als Feed-Pubkey"
+    bash "$R/scripts/build-release.sh" --skip-edge --skip-panel --sign-only --arch amd64 --version 9.9.9 --from "$R/dist" --out "$T/o10" >/dev/null 2>&1 && fail "kein privater Schluessel als Feed-Pubkey" || ok "kein privater Schluessel als Feed-Pubkey"
 else
   echo "  (go/ssh-keygen fehlen: uebersprungen)"
 fi

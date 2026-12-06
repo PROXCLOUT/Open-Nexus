@@ -8498,7 +8498,7 @@ export interface paths {
         put?: never;
         /**
          * SFTP-/SSH-Passwort neu setzen oder erzeugen
-         * @description Setzt `passwordAuth: true`. Ohne `password` im Body wird ein starkes Passwort erzeugt und **einmal** zurückgegeben. `403 ssh.password_auth_disabled`, wenn in den Einstellungen abgeschaltet.
+         * @description Seit 2026-12-06 (Härtung HP-06) wird am SSH-/SFTP-Gateway keine Passwort-Anmeldung mehr angeboten: immer `403 ssh.password_auth_disabled`. Anmelden geht nur mit Schlüssel (Ed25519, ECDSA oder RSA ab 3072 Bit). Die Operation bleibt aus Kompatibilitätsgründen im Vertrag.
          */
         post: operations["setSshUserPassword"];
         delete?: never;
@@ -20812,7 +20812,7 @@ export interface components {
             /** Format: date-time */
             readonly addedAt?: string;
         };
-        /** @description Mindestens eines: `publicKeys` (nicht leer) oder `passwordAuth: true` (wenn `ssh.allowPasswordAuth` in den Einstellungen an ist). Ohne `password` erzeugt der Server ein starkes Passwort und gibt es **einmal** in `SshUserCreated.generatedPassword` zurück. */
+        /** @description `publicKeys` (nicht leer) ist Pflicht. Passwort-Anmeldung wird seit 2026-12-06 nicht mehr angeboten (Härtung HP-06): `passwordAuth: true` oder `password` ergeben `403 ssh.password_auth_disabled`; `generatedPassword` ist immer `null`. */
         SshUserInput: {
             username: string;
             publicKeys?: components["schemas"]["SshPublicKey"][];
@@ -21027,7 +21027,7 @@ export interface components {
              * @example mein-projekt-produktion
              */
             loginSuffix?: string;
-            /** @description Wirksame Einstellung `ssh.allowPasswordAuth` (für Kunden lesbar) */
+            /** @description Immer `false`: das Gateway nimmt nur Schlüssel (seit 2026-12-06, HP-06) */
             allowPasswordAuth?: boolean;
             /** @description Wirksame Mindestlänge für eigene Passwörter */
             passwordMinLength?: number;
@@ -21309,8 +21309,8 @@ export interface components {
              */
             ftpLegacy: boolean;
             /**
-             * @description SFTP-/SSH-Anmeldung mit Passwort erlauben (Kundenwunsch: FTP-Programme). Fehlversuche sperrt die Einbruchsabwehr.
-             * @default true
+             * @description Wird nicht mehr ausgewertet: Passwort-Anmeldung am SSH-/SFTP-Gateway gibt es seit 2026-12-06 nicht mehr (HP-06, nur Schlüssel).
+             * @default false
              */
             allowPasswordAuth: boolean;
             /** @default 16 */

@@ -1081,7 +1081,7 @@
 "notification.operator.content_access.body": "Un opérateur ({operator}) a accédé à des contenus de type {content} dans {scope} (opération : {operation}). L'accès est consigné dans le journal."
 "notification.alert.test.subject": "Message de test : {rule}"
 "notification.alert.test.body": "Ceci est un message de test de la règle d'alerte {rule}. Aucune alerte n'a été déclenchée."
-"ssh.password_auth_disabled": "La connexion par mot de passe est désactivée dans les paramètres."
+"ssh.password_auth_disabled": "La connexion par mot de passe n'est pas proposée : l'accès SSH/SFTP fonctionne uniquement avec une clé (Ed25519, ECDSA ou RSA d'au moins 3072 bits)."
 "plan.domain_rename_verify": "La propriété du nouveau nom {hostname} doit être prouvée (enregistrement TXT) ; jusque-là, {oldHostname} reste inchangé."
 "plan.domain_rename_certificate": "Un certificat est demandé pour {hostname}."
 "plan.domain_rename_route_switch": "La route passe à {hostname} ; {oldHostname} reste accessible jusque-là."

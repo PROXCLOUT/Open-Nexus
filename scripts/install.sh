@@ -10,14 +10,17 @@
 #
 # Was es tut: prueft System (Debian 13, Architektur, RAM, Platte, Virtualisierung), installiert Abhaengigkeiten, laedt das
 # signierte Release (nexusd, CLI, Panel), prueft SHA-256 UND die Signatur (ssh-keygen -Y verify, Schluessel unten
-# eingebettet), richtet den Host ein (scripts/host-setup.sh: Incus, Firewall, nexusd, cloudflared), installiert das Panel in
+# eingebettet), richtet den Host ein (scripts/host-setup.sh: Incus, Firewall, nexusd, sshd-Haertung; cloudflared nur mit --ingress tunnel),
+# legt den SIGNIERTEN Edge-Caddy ab (Pflicht: kein Rueckfall auf Debians Caddy), installiert das Panel in
 # der Zelle p-panel (scripts/install-panel.sh, ADR-0022; NICHT der Dev-Stack) und wartet auf die Gesundheitspruefung.
 # Alles startet nach einem Neustart von selbst (systemd-Dienste aktiviert, Zellen mit boot.autostart; `opennexus-status`).
 #
 # Optionen / options:
 #   --domain <domain>         Basis-Domain, z. B. example.com (Panel: panel.<domain>)            [Pflicht / required]
 #   --email <adresse>         erster Betreiber (Erstanmeldung)                                   [Pflicht bei Erstinstallation]
-#   --ingress tunnel|direct   Zugang: Cloudflare Tunnel (Standard) oder oeffentliche IP (direct: voll automatisch, Let's Encrypt)
+#   --ingress direct|tunnel   Zugang: direct (Standard): oeffentliche IP, voll automatisch, Let's Encrypt, TLS endet am eigenen Edge.
+#                             tunnel: Cloudflare Tunnel (nur auf ausdruecklichen Wunsch; TLS endet bei Cloudflare, R-18). Bestehende
+#                             Tunnel-Hosts muessen bei jedem Lauf --ingress tunnel angeben (docs/betrieb/installation.md, Umstieg).
 #   --panel-port <port>       nur direct: Panel NUR auf https://panel.<domain>:<port> (Standard 4200; 80/443 gehoeren den Kundenseiten)
 #   --acme-staging            nur direct: Let's-Encrypt-Staging-CA (Test; das Zertifikat ist nicht vertraut)
 #   --tunnel-token-file <f>   Datei mit dem Cloudflare-Tunnel-Token (NIE als Argument; die Datei wird nicht veraendert)
@@ -59,7 +62,7 @@ MIN_RAM_MB=3000        # 4-GB-Server melden etwa 3,8 GB; darunter wuerde p-panel
 REC_RAM_MB=4096
 MIN_DISK_GB=20
 
-DOMAIN=""; EMAIL=""; INGRESS=tunnel; TOKEN_FILE=""; YES=0; DRY=0; UNINSTALL=0; PURGE=0; DOWNLOAD_ONLY=0
+DOMAIN=""; EMAIL=""; INGRESS=direct; TOKEN_FILE=""; YES=0; DRY=0; UNINSTALL=0; PURGE=0; DOWNLOAD_ONLY=0
 APPROVAL_LISTEN=""; APPROVAL_ORIGIN=""; ALLOW_HOST_SHELL=0; VERSION=""; LANG_OPT=""; PANEL_PORT=""; ACME_STAGING=0
 
 # --------------------------------------------------------------------------
@@ -78,7 +81,7 @@ have() { command -v "$1" >/dev/null 2>&1; }
 run() { printf '    + %s\n' "$*"; [ "$DRY" = 1 ] || "$@"; }
 plan() { printf '    + %s\n' "$*"; }
 
-usage() { if [ -f "$0" ]; then sed -n "2,29p" "$0" | sed "s/^# \{0,1\}//"; else echo "OpenNexus installer: --domain <d> --email <e> [--ingress tunnel|direct] [--tunnel-token-file f] [--yes] [--dry-run] [--uninstall]"; fi; }
+usage() { if [ -f "$0" ]; then sed -n "2,29p" "$0" | sed "s/^# \{0,1\}//"; else echo "OpenNexus installer: --domain <d> --email <e> [--ingress direct|tunnel] [--tunnel-token-file f] [--yes] [--dry-run] [--uninstall]"; fi; }
 
 L=de
 # --lang vorab auswerten, damit auch Optionsfehler in der gewaehlten Sprache erscheinen
@@ -162,6 +165,7 @@ case "$(uname -m)" in
   *) ARCH=amd64; fatal_or_warn "Architektur $(uname -m) wird nicht unterstuetzt (amd64, arm64)." "Architecture $(uname -m) is not supported (amd64, arm64)." ;;
 esac
 note "Architektur: $ARCH" "Architecture: $ARCH"
+[ "$ARCH" = amd64 ] || [ "$UNINSTALL" = 1 ] || fatal_or_warn "Fuer $ARCH gibt es keinen signierten Edge-Caddy (nur linux/amd64, components/edge-caddy/pins.json). Der Edge-Caddy ist Pflicht (kein Rueckfall auf Debians Caddy, HP-01): Installation abgebrochen." "There is no signed edge Caddy for $ARCH (linux/amd64 only, components/edge-caddy/pins.json). The edge Caddy is mandatory (no fallback to Debian's Caddy, HP-01): installation aborted."
 ram_mb="$(awk '/^MemTotal:/ {print int($2/1024)}' /proc/meminfo 2>/dev/null || echo 0)"
 if [ "$ram_mb" -lt "$MIN_RAM_MB" ]; then fatal_or_warn "Arbeitsspeicher ${ram_mb} MB: mindestens ${MIN_RAM_MB} MB (empfohlen ${REC_RAM_MB} MB)." "Memory ${ram_mb} MB: need at least ${MIN_RAM_MB} MB (recommended ${REC_RAM_MB} MB)."
 elif [ "$ram_mb" -lt "$REC_RAM_MB" ]; then warn "Arbeitsspeicher ${ram_mb} MB: unter der Empfehlung (${REC_RAM_MB} MB), kein Swap-Puffer fuer viele Zellen." "Memory ${ram_mb} MB: below the recommended ${REC_RAM_MB} MB; little headroom for many cells."
@@ -246,6 +250,7 @@ if [ "$DRY" = 1 ]; then
   plan "curl $BASE_URL/SHA256SUMS  +  SHA256SUMS.sig"
   plan "ssh-keygen -Y verify -n $RELEASE_NAMESPACE (Schluessel in install.sh eingebettet / key embedded in install.sh)  $([ -z "$RELEASE_PUBKEY" ] && t '(ACHTUNG: RELEASE_PUBKEY ist noch leer: echte Installation wird abgelehnt)' '(NOTE: RELEASE_PUBKEY is still empty: a real install is refused)')"
   plan "curl opennexus-host-<version>-linux-$ARCH.tar.gz, opennexus-panel-<version>.tar.gz(+.entry.json, .entry.json.sig), store-pubkey.pem, update-feed-pubkey.pem"
+  plan "$(t 'curl opennexus-edge-caddy-<version>-linux-amd64 (+.entry.json, .entry.json.sig): signierter Edge-Caddy, PFLICHT (fehlt er im Release, bricht die Installation ab)' 'curl opennexus-edge-caddy-<version>-linux-amd64 (+.entry.json, .entry.json.sig): signed edge Caddy, MANDATORY (installation aborts if the release lacks it)')"
   plan "sha256sum -c  (jede Datei gegen die signierte SHA256SUMS / every file against the signed SHA256SUMS)"
 else
   [ -n "$RELEASE_PUBKEY" ] || die "Dieser Installer hat keinen eingebetteten Release-Schluessel (RELEASE_PUBKEY leer): er kann nichts pruefen und installiert deshalb nichts. docs/betrieb/release-signieren.md" "This installer has no embedded release key (RELEASE_PUBKEY empty): it cannot verify anything and therefore installs nothing. docs/betrieb/release-signieren.md"
@@ -267,6 +272,13 @@ else
   PANEL_TGZ="opennexus-panel-$REL_VERSION.tar.gz"
   if awk '{print $2}' "$WORK/SHA256SUMS" | grep -qx "$PANEL_TGZ"; then files="$files $PANEL_TGZ ${PANEL_TGZ%.tar.gz}.entry.json ${PANEL_TGZ%.tar.gz}.entry.json.sig store-pubkey.pem"; HAVE_PANEL=1
   else HAVE_PANEL=0; warn "Release ohne Panel (nur Test)." "Release without panel (test only)."; fi
+  # Signierter Edge-Caddy (HP-01): Pflicht. Binary, signierter Eintrag und der Store-Schluessel kommen ueber die signierte SHA256SUMS;
+  # host-setup.sh prueft zusaetzlich die Ed25519-Signatur des Eintrags und den Hash des Binaries, nexusd bei jedem Start erneut.
+  EDGE_BIN="opennexus-edge-caddy-$REL_VERSION-linux-amd64"
+  awk -v f="$EDGE_BIN" '$2 == f {found=1} END {exit !found}' "$WORK/SHA256SUMS" \
+    || die "Dieses Release enthaelt keinen signierten Edge-Caddy ($EDGE_BIN). Er ist Pflicht (kein Rueckfall auf Debians Caddy: ohne ihn gaebe es weder hybriden TLS-Schluesselaustausch noch WAF). Ein Release ab der Aufnahme des Edge-Caddys verwenden." "This release contains no signed edge Caddy ($EDGE_BIN). It is mandatory (no fallback to Debian's Caddy: without it there would be neither hybrid TLS key exchange nor a WAF). Use a release that ships the edge Caddy."
+  files="$files $EDGE_BIN $EDGE_BIN.entry.json $EDGE_BIN.entry.json.sig"
+  case " $files " in *" store-pubkey.pem "*) ;; *) files="$files store-pubkey.pem" ;; esac
   # oeffentlicher Feed-Schluessel (Update-Feed, Schwachstellen-Feed): nur in Releases ab der Feed-Einfuehrung; dann ueber die Signatur geprueft
   HAVE_FEEDKEY=0
   if awk '$2 == "update-feed-pubkey.pem" {found=1} END {exit !found}' "$WORK/SHA256SUMS"; then files="$files update-feed-pubkey.pem"; HAVE_FEEDKEY=1
@@ -287,6 +299,7 @@ step "Release ablegen ($INSTALL_ROOT)" "Placing the release ($INSTALL_ROOT)"
 if [ "$DRY" = 1 ]; then
   plan "tar -xzf opennexus-host-<version>-linux-$ARCH.tar.gz  ->  $INSTALL_ROOT/releases/<version>"
   plan "ln -sfn $INSTALL_ROOT/releases/<version> $INSTALL_ROOT/current"
+  plan "install opennexus-edge-caddy-<version>-linux-amd64 (+Eintrag, Signatur, store-pubkey.pem) -> $INSTALL_ROOT/edge/"
   REL_VERSION="<version>"; HAVE_PANEL=1; HAVE_FEEDKEY=1
 else
   REL_DIR="$INSTALL_ROOT/releases/$REL_VERSION"
@@ -299,6 +312,11 @@ else
   fi
   run ln -sfn "$REL_DIR" "$INSTALL_ROOT/current.new"
   run mv -T "$INSTALL_ROOT/current.new" "$INSTALL_ROOT/current"
+  run install -d -m 0755 "$INSTALL_ROOT/edge"
+  run install -m 0755 "$WORK/$EDGE_BIN" "$INSTALL_ROOT/edge/caddy"
+  run install -m 0644 "$WORK/$EDGE_BIN.entry.json" "$INSTALL_ROOT/edge/caddy.entry.json"
+  run install -m 0644 "$WORK/$EDGE_BIN.entry.json.sig" "$INSTALL_ROOT/edge/caddy.entry.json.sig"
+  run install -m 0644 "$WORK/store-pubkey.pem" "$INSTALL_ROOT/edge/store-pubkey.pem"
   if [ "$HAVE_PANEL" = 1 ]; then
     run install -d -m 0755 "$INSTALL_ROOT/panel"
     for f in "$PANEL_TGZ" "${PANEL_TGZ%.tar.gz}.entry.json" "${PANEL_TGZ%.tar.gz}.entry.json.sig" store-pubkey.pem; do run install -m 0644 "$WORK/$f" "$INSTALL_ROOT/panel/$f"; done
@@ -316,7 +334,9 @@ PANEL_DIR="$INSTALL_ROOT/panel"
 # 6. Host einrichten (Incus, Firewall, nexusd, cloudflared, Autostart)
 # --------------------------------------------------------------------------
 step "Host einrichten (scripts/host-setup.sh)" "Setting up the host (scripts/host-setup.sh)"
-HS=(bash "$SC/host-setup.sh" --trust-key "$CP_DIR/nexusd-client.pub" --login-origin "$PANEL_ORIGIN" --no-nexusd-tcp)
+HS=(bash "$SC/host-setup.sh" --trust-key "$CP_DIR/nexusd-client.pub" --login-origin "$PANEL_ORIGIN" --ingress "$INGRESS")
+# Signierter Edge-Caddy (HP-01): Pflicht, nexusd prueft Signatur und Hash; ohne ihn gibt es kein p-edge (kein Rueckfall auf Debians Caddy)
+HS+=(--edge-caddy "$INSTALL_ROOT/edge/caddy" --edge-caddy-pubkey "$INSTALL_ROOT/edge/store-pubkey.pem")
 # direct: 80/443/Panel-Port brauchen KEINE Regel im Host-Eingang: nexusd leitet sie per DNAT (prerouting, Tabelle inet opennexus_ports) an p-edge,
 # die Pakete erreichen den Eingangshaken des Hosts nie (contracts/nexusd-ops.md, node.ports.set); auf dem Host lauscht dort nichts.
 [ -z "$APPROVAL_LISTEN" ] || HS+=(--approval-listen "$APPROVAL_LISTEN" --approval-origin "$APPROVAL_ORIGIN")
@@ -328,7 +348,8 @@ else
 fi
 run "${HS[@]}"
 if [ "$DRY" = 0 ]; then
-  for u in nexusd.service incus.socket cloudflared.service opennexus-cell-firewall.service opennexus-host-firewall.service; do
+  units="nexusd.service incus.socket opennexus-cell-firewall.service opennexus-host-firewall.service"; [ "$INGRESS" != tunnel ] || units="$units cloudflared.service"
+  for u in $units; do
     systemctl is-enabled "$u" >/dev/null 2>&1 || warn "$u ist nicht fuer den Start aktiviert" "$u is not enabled at boot"
   done
   sock_ok=0; for _ in $(seq 1 30); do [ -S /run/nexusd/nexusd.sock ] && { sock_ok=1; break; }; sleep 1; done
@@ -374,7 +395,7 @@ fi
     run "${IP[@]}"
     if [ "$INGRESS" = direct ]; then
       plan "$(t "direkt, in install-panel.sh: edge.acme.set {email:${EMAIL:-admin@$DOMAIN}, staging:$([ "$ACME_STAGING" = 1 ] && echo true || echo false)} -> route.set panel.$DOMAIN (Edge bestellt das Zertifikat selbst, HTTP-01)" "direct, in install-panel.sh: edge.acme.set {email:${EMAIL:-admin@$DOMAIN}, staging:$([ "$ACME_STAGING" = 1 ] && echo true || echo false)} -> route.set panel.$DOMAIN (the edge orders the certificate itself, HTTP-01)")"
-      plan "$(t "direkt: node.ports.set tcp 80, tcp+udp 443 -> p-edge und tcp $PANEL_PORT -> p-edge:4200 (bestehende Weiterleitungen bleiben)" "direct: node.ports.set tcp 80, tcp+udp 443 -> p-edge and tcp $PANEL_PORT -> p-edge:4200 (existing forwards are kept)")"
+      plan "$(t "direkt: node.ports.set tcp 80, tcp 443 -> p-edge und tcp $PANEL_PORT -> p-edge:4200 (HTTP/3 aus; bestehende Weiterleitungen bleiben)" "direct: node.ports.set tcp 80, tcp 443 -> p-edge and tcp $PANEL_PORT -> p-edge:4200 (existing forwards are kept)")"
       plan "$(t "direkt: Herkunft/WebAuthn des Panels $PANEL_ORIGIN (RP-ID panel.$DOMAIN); panel.$DOMAIN wird auf 443 und im Klartext auf 80 abgewiesen" "direct: panel origin/WebAuthn $PANEL_ORIGIN (RP ID panel.$DOMAIN); panel.$DOMAIN is refused on 443 and in clear text on 80")"
     fi
   else

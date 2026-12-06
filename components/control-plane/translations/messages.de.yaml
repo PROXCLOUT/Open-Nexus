@@ -1087,7 +1087,7 @@
 "notification.operator.content_access.body": "Ein Betreiber ({operator}) hat auf Inhalte vom Typ {content} im Bereich {scope} zugegriffen (Vorgang: {operation}). Der Zugriff ist im Protokoll vermerkt."
 "notification.alert.test.subject": "Testmeldung: {rule}"
 "notification.alert.test.body": "Dies ist eine Testmeldung der Alarmregel {rule}. Es wurde kein Alarm ausgelöst."
-"ssh.password_auth_disabled": "Die Anmeldung mit Passwort ist in den Einstellungen abgeschaltet."
+"ssh.password_auth_disabled": "Die Anmeldung mit Passwort wird nicht angeboten: der SSH-/SFTP-Zugang funktioniert nur mit Schlüssel (Ed25519, ECDSA oder RSA ab 3072 Bit)."
 "plan.domain_rename_verify": "Für den neuen Namen {hostname} muss der Eigentumsnachweis (TXT-Eintrag) erbracht werden; bis dahin bleibt {oldHostname} unverändert."
 "plan.domain_rename_certificate": "Für {hostname} wird ein Zertifikat angefordert."
 "plan.domain_rename_route_switch": "Die Route wird auf {hostname} umgeschaltet; {oldHostname} bleibt bis dahin erreichbar."

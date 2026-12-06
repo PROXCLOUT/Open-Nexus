@@ -1,6 +1,7 @@
 name: release
 
 # Baut und signiert ein Release, wenn ein Tag v* gepusht wird, und haengt dist/ an ein GitHub-Release.
+# Der Edge-Caddy (components/edge-caddy, signiertes Binary fuer p-edge) ist Pflicht-Bestandteil jedes Releases (HP-01).
 # Vier Jobs, damit kein Schluessel in der Naehe von Fremdcode (npm, composer, make) liegt:
 #   build    OHNE jedes Geheimnis: Tests, UI, Panel (npm, composer), scripts/build-release.sh --unsigned --panel-only; laedt das
 #            ungesignte dist/ als Artefakt hoch. Dem Ergebnis dieses Jobs wird NICHT vertraut, ausser dem Panel-Tarball (Rest unten).
@@ -61,6 +62,17 @@ jobs:
         run: |
           npm --prefix components/ui ci
           npm --prefix components/ui run build
+
+      # Der Edge-Caddy (HP-01, Pflicht im Release) wird mit genau der Go-Version gebaut, die components/edge-caddy/pins.json festlegt
+      # (build.sh bricht bei einer anderen ab); das Binary geht als Teil des Artefakts in den Sign-Job, der den Eintrag neu erzeugt und signiert.
+      - name: Go-Version des Edge-Caddy
+        id: edgego
+        run: echo "v=$(jq -er .toolchain.go components/edge-caddy/pins.json)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version: ${{ steps.edgego.outputs.v }}
+          cache: false
 
       - name: Release bauen (ungesignt, ohne Geheimnisse)
         run: |

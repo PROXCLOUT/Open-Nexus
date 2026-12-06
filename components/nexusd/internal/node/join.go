@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/fsutil"
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/tlspolicy"
 	"io"
 	"net/http"
 	"net/url"
@@ -119,7 +120,8 @@ func Join(ctx context.Context, o JoinOptions) (*RegistrationResult, error) {
 
 	client := o.Client
 	if client == nil {
-		client = &http.Client{Timeout: 30 * time.Second}
+		// both ends are ours (the control plane sits behind our edge): hybrid-only, TLS 1.3
+		client = &http.Client{Timeout: 30 * time.Second, Transport: &http.Transport{Proxy: http.ProxyFromEnvironment, TLSClientConfig: tlspolicy.Client(true), TLSHandshakeTimeout: 15 * time.Second}}
 	}
 	c := *client // never follow redirects: the token must go only where the operator pointed us
 	c.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }

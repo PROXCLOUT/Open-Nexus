@@ -27,9 +27,13 @@ final readonly class SshPassword
     {
     }
 
+    /**
+     * Password logins on the SSH/SFTP gateway are not offered any more (operator decision 2026-12-06, hardening HP-06: keys only).
+     * The setting `ssh.allowPasswordAuth` is no longer read; nexusd refuses a `passwordHash` as well (contracts/nexusd-ops.md).
+     */
     public function allowed(): bool
     {
-        return !in_array(strtolower($this->settings->get('ssh.allowPasswordAuth', '1') ?? '1'), ['0', 'false', 'off', 'no'], true);
+        return false;
     }
 
     /** @throws ProblemException 403 ssh.password_auth_disabled */
