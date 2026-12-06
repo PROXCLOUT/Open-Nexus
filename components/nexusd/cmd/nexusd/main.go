@@ -31,7 +31,6 @@ import (
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/backend/incus"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/edgebuild"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/eventlog"
-	"github.com/opennexus/opennexus-os/components/nexusd/internal/hostshell"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/imageapproval"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/node"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/ops"
@@ -60,8 +59,6 @@ func main() {
 		err = approverCmd(os.Args[2:])
 	case len(os.Args) > 1 && os.Args[1] == "events":
 		err = eventsCmd(os.Args[2:])
-	case len(os.Args) > 1 && os.Args[1] == "hostshell-helper":
-		err = hostshell.RunHelper()
 	case len(os.Args) > 1 && os.Args[1] == "update-run":
 		err = updateRun(os.Args[2:])
 	case len(os.Args) > 1 && os.Args[1] == "images":
@@ -113,8 +110,7 @@ func serve(args []string) error {
 	purgeGrace := fs.Duration("purge-grace", 7*24*time.Hour, "grace period of cell.delete before cell.purge (at least 24h)")
 	protectedGrace := fs.Duration("protected-snapshot-grace", 7*24*time.Hour, "how long the protected snapshots nexusd takes before destroying data live (at least 24h); expired ones are removed without approval")
 	destructiveLimit := fs.Int("destructive-limit", 10, "unsigned destructive operations per hour and node (default 10, max 200; operations signed by an approver do not count)")
-	allowHostShell := fs.Bool("allow-host-shell", envBool("NEXUSD_ALLOW_HOST_SHELL"), "enable the break-glass system terminal (host.shell.open: root login shell on THIS host, second signature, recorded; ADR-0027). Off by default")
-	hostShellSocket := fs.String("host-shell-socket", env("NEXUSD_HOST_SHELL_SOCKET", hostshell.DefaultSocket), "socket of opennexus-hostshell.socket: the host shell runs in that unsandboxed unit, never inside nexusd (ADR-0027)")
+	_ = fs.Bool("allow-host-shell", false, "no effect: the break-glass system terminal was removed (2026-12-06); the flag is only accepted so that older unit files and install records keep starting")
 	approvedImages := fs.String("approved-images", env("NEXUSD_APPROVED_IMAGES", imageapproval.DefaultPath), "node-local list of approved container images (root-owned, 0644, written only by `nexusd images approve` on the host; BC-04). nexusd only reads it; without it no image service starts")
 	mode := fs.String("mode", env("NEXUSD_MODE", "standalone"), "standalone | worker (worker: ops are refused with node.not_joined until `nexusd join` ran)")
 	fs.Parse(args)
@@ -318,8 +314,6 @@ func serve(args []string) error {
 	}
 	h, err := api.New(b, keys, log, api.Options{
 		RequireNodeBinding: *be == "incus",
-		AllowHostShell:     *allowHostShell,
-		HostShellSocket:    *hostShellSocket,
 		LoginOrigins:       loginOrigins,
 		StateDir:           *stateDir, ApproversPath: *approvers, TrustedKeysPath: *keysPath, DestructiveLimit: *destructiveLimit,
 		NodeID:       func() string { return node.ID(*stateDir) },

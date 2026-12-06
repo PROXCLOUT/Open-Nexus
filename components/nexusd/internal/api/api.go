@@ -24,7 +24,6 @@ import (
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/approval"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/backend"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/eventlog"
-	"github.com/opennexus/opennexus-os/components/nexusd/internal/hostshell"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/node"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/ops"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/ratelimit"
@@ -99,12 +98,6 @@ type Options struct {
 	// Decommission, if set, removes the node's other join state
 	// (WireGuard configuration) on node.decommission.
 	Decommission func() error
-	// AllowHostShell switches the break-glass system terminal on (host.shell.open, ADR-0027). Off by default.
-	AllowHostShell bool
-	// HostShellStart replaces the real host shell (tests only).
-	HostShellStart hostshell.StartFunc
-	// HostShellSocket is the socket of the unsandboxed helper unit (default hostshell.DefaultSocket).
-	HostShellSocket string
 }
 
 // Handler serves /v1/ops, /v1/events and /v1/health.
@@ -124,7 +117,6 @@ type Handler struct {
 
 	events *eventlog.Log
 	appr   *approval.Verifier
-	shell  *hostshell.Manager
 	rl     *ratelimit.Limiter
 
 	// started: requests signed before the second of this start are refused, so a
@@ -168,9 +160,7 @@ func New(b backend.Backend, keys []ed25519.PublicKey, log *slog.Logger, opt Opti
 	if h.rl, err = ratelimit.New(filepath.Join(opt.StateDir, RateLimitFile), opt.DestructiveLimit, func() time.Time { return h.now() }); err != nil {
 		return nil, err
 	}
-	h.shell = hostshell.New(hostshell.Config{Enabled: opt.AllowHostShell, Dir: opt.StateDir, Start: opt.HostShellStart, HelperSocket: opt.HostShellSocket, Now: func() time.Time { return h.now() }, OnClose: h.hostShellClosed})
 	h.run = map[string]runFn{
-		"host.shell.open":     bind(h.hostShellOpen),
 		"host.info":           bind(b.HostInfo),
 		"host.health":         bind(b.HostHealth),
 		"node.baseline":       bind(b.NodeBaseline),
@@ -523,14 +513,6 @@ func (h *Handler) execute(ctx context.Context, req request, act actor) (int, []b
 		call.denied = true
 		return h.finish(call, nil, ops.Errorf(ops.CodeOpInvalid, "asRoot is only accepted from a support or system actor"))
 	}
-	if req.Op == "host.shell.open" && !h.shell.Enabled() { // before the approval is consumed: a switched-off host shell must not eat a signature
-		call.denied = true
-		return h.finish(call, nil, ops.Errorf(ops.CodeHostShellDisabled, "the host shell is switched off on this host"))
-	}
-	if req.Op == "host.shell.open" && h.shell.Busy() { // likewise: "one session at a time" must not eat a signature
-		call.denied = true
-		return h.finish(call, nil, ops.Errorf(ops.CodeHostShellBusy, "a host shell session is already open"))
-	}
 	if tg := approvalTarget(spec, args); tg != "" {
 		ap, aerr := h.appr.Verify(req.Approval, req.Op, tg)
 		if aerr != nil {
@@ -541,7 +523,6 @@ func (h *Handler) execute(ctx context.Context, req request, act actor) (int, []b
 		}
 		call.meta["approver"] = ap.Name
 		call.meta["credential_id"] = ap.CredentialID
-		ctx = context.WithValue(ctx, approverKey{}, ap.Name)
 	}
 	// The limit protects against a control plane acting ALONE. An operation a human signed with an approver passkey
 	// (verified above) is already bounded by that signature – it does not count (operator wish: bulk/purge-now as owner
@@ -673,7 +654,7 @@ func severity(c *call, oe *ops.Error, result string) string {
 		return "warning"
 	}
 	switch c.req.Op {
-	case "host.shell.open", "cell.quarantine", "cell.release", "node.isolate", "cell.purge", "cell.purge_now", "mail.purge_now", "node.decommission", "host.keys.rotate":
+	case "cell.quarantine", "cell.release", "node.isolate", "cell.purge", "cell.purge_now", "mail.purge_now", "node.decommission", "host.keys.rotate":
 		return "warning"
 	}
 	return "info"
@@ -689,7 +670,7 @@ func category(op string) string {
 		return "deployment"
 	case op == "database.rotate_password":
 		return "secret"
-	case op == "cell.quarantine" || op == "cell.release" || op == "compose.check" || op == "host.keys.rotate" || op == "host.shell.open" ||
+	case op == "cell.quarantine" || op == "cell.release" || op == "compose.check" || op == "host.keys.rotate" ||
 		strings.HasPrefix(op, "node."):
 		return "security"
 	case strings.HasPrefix(op, "host.") || op == "system.update.apply":

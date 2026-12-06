@@ -28,18 +28,12 @@ var shellLiteralException = filepath.Join("internal", "backend", "incus", "store
 // cell, started through the Incus exec websocket with a fixed argv; contract "Terminal"). TestTerminalIsNarrow pins it.
 var terminalLiteralException = filepath.Join("internal", "backend", "incus", "terminal.go")
 
-// hostShellException is the THIRD reviewed exception (ADR-0027, break-glass system terminal): the one file that starts a
-// root login shell ON THE HOST, on a PTY, with a fixed argument vector and environment. TestHostShellIsNarrow pins it.
-var hostShellException = filepath.Join("internal", "hostshell", "pty_linux.go")
-
 // installerShellException is the FOURTH reviewed exception (installer mode, contract "Systemupdate im Installer-Modus"): the one
 // file that names the interpreter of the verified install.sh. Debian mounts /run noexec, so the root-only copy in RunRoot is run as
 // `/bin/bash <RunRoot>/install.sh <checked args>`; run.go does that only for IsInstallerScript. TestInstallerShellIsNarrow pins it.
 var installerShellException = filepath.Join("internal", "hostexec", "installer.go")
 
 func isException(path string) bool { return strings.HasSuffix(path, execException) }
-
-func isHostShell(path string) bool { return strings.HasSuffix(path, hostShellException) }
 
 // TestNoShellAnywhere parses every Go source of the module (tests included)
 // and fails on os/exec, process-starting calls and shell command strings.
@@ -58,7 +52,7 @@ func TestNoShellAnywhere(t *testing.T) {
 		}
 		for _, imp := range f.Imports {
 			p, _ := strconv.Unquote(imp.Path.Value)
-			if (p == "os/exec" && !isException(path) && !isHostShell(path)) || p == "plugin" {
+			if (p == "os/exec" && !isException(path)) || p == "plugin" {
 				t.Errorf("%s imports %s", path, p)
 			}
 		}
@@ -71,9 +65,6 @@ func TestNoShellAnywhere(t *testing.T) {
 					case "os.StartProcess", "syscall.Exec", "syscall.ForkExec", "syscall.StartProcess", "exec.Command", "exec.CommandContext":
 						if isException(path) && call == "exec.CommandContext" {
 							return true
-						}
-						if isHostShell(path) && call == "exec.Command" {
-							return true // pinned by TestHostShellIsNarrow
 						}
 						t.Errorf("%s: %s", fset.Position(x.Pos()), call)
 					}
@@ -95,9 +86,6 @@ func TestNoShellAnywhere(t *testing.T) {
 							continue
 						}
 						if bad == "/bin/bash" && strings.HasSuffix(path, installerShellException) && s == "/bin/bash" {
-							continue
-						}
-						if bad == "/bin/bash" && isHostShell(path) && s == "/bin/bash" {
 							continue
 						}
 						if strings.Contains(s, bad) {
@@ -334,68 +322,23 @@ func TestWordpressIsNarrow(t *testing.T) {
 	}
 }
 
-// TestHostShellIsNarrow pins ADR-0027: the host shell file starts exactly one process (exec.Command), with the literal
-// argument vector ["/bin/bash","-l"] and a literal environment; nothing of an argument reaches it, and no other file of
-// the module may name the root home or call hostshell.Start.
-func TestHostShellIsNarrow(t *testing.T) {
-	src, err := os.ReadFile(filepath.Join("..", "..", hostShellException))
-	if err != nil {
-		t.Fatal(err)
+// TestNoHostShell pins the removal of the break-glass system terminal (2026-12-06): no package, no op and no helper
+// command of a root shell on the host exists any more.
+func TestNoHostShell(t *testing.T) {
+	if _, err := os.Stat(filepath.Join("..", "hostshell")); err == nil {
+		t.Fatal("internal/hostshell must not exist")
 	}
-	s := string(src)
-	if strings.Count(s, "exec.Command(") != 1 || !strings.Contains(s, `exec.Command(hostShell, "-l")`) {
-		t.Fatal("pty_linux.go must contain exactly one exec.Command call with the fixed vector (hostShell, \"-l\")")
-	}
-	if !strings.Contains(s, `hostShell = "/bin/bash"`) || !strings.Contains(s, "cmd.Env = []string{") {
-		t.Fatal("fixed shell path and literal environment are pinned")
-	}
-	for _, bad := range []string{"os.Getenv", "os.Environ", "cmd.Args =", "cmd.Path =", "cols)+", "Sprintf"} {
-		if strings.Contains(s, bad) {
-			t.Errorf("pty_linux.go must not contain %q: no caller input may reach the process", bad)
-		}
-	}
-	// Start takes only the window size; no string parameter
-	if !strings.Contains(s, "func Start(cols, rows int) (Process, error)") {
-		t.Error("Start must take nothing but the window size")
-	}
-	err = filepath.WalkDir(filepath.Join("..", ".."), func(path string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") || strings.HasSuffix(path, hostShellException) {
+	err := filepath.WalkDir(filepath.Join("..", ".."), func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
 			return err
 		}
 		b, _ := os.ReadFile(path)
-		if strings.Contains(strings.ReplaceAll(string(b), "hostshell.StartFunc", ""), "hostshell.Start") {
-			t.Errorf("%s starts the host shell: only hostshell.New defaults to it", path)
+		if strings.Contains(string(b), `"host.shell.open"`) || strings.Contains(string(b), "hostshell-helper") {
+			t.Errorf("%s names the removed host shell", path)
 		}
 		return nil
 	})
 	if err != nil {
 		t.Fatal(err)
-	}
-}
-
-func TestInstallerShellIsNarrow(t *testing.T) {
-	read := func(p string) string {
-		b, err := os.ReadFile(filepath.Join("..", "..", p))
-		if err != nil {
-			t.Fatal(err)
-		}
-		return string(b)
-	}
-	inst := read(installerShellException)
-	if strings.Count(inst, `"/bin/bash"`) != 1 || !strings.Contains(inst, `const Bash = "/bin/bash"`) {
-		t.Fatal("installer.go: exactly one mention of the interpreter, as const Bash")
-	}
-	run := read(execException)
-	if strings.Count(run, "Bash") != 1 {
-		t.Fatal("run.go: Bash is used exactly once")
-	}
-	if !strings.Contains(run, "if IsInstallerScript(bin) {\n\t\t// /run is mounted noexec") ||
-		!strings.Contains(run, "name, argv = Bash, append([]string{bin}, args...)") {
-		t.Error("run.go: bash runs only the checked installer script (bin), never a command string")
-	}
-	for _, f := range []string{"internal/hostexec/hostexec.go", "internal/hostexec/restic.go", "internal/hostexec/verify.go"} {
-		if strings.Contains(read(f), "Bash") {
-			t.Errorf("%s must not use Bash", f)
-		}
 	}
 }

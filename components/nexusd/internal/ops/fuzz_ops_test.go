@@ -142,8 +142,6 @@ func FuzzArgs_host_info(f *testing.F) { fuzzOp(f, "host.info") }
 
 func FuzzArgs_host_keys_rotate(f *testing.F) { fuzzOp(f, "host.keys.rotate") }
 
-func FuzzArgs_host_shell_open(f *testing.F) { fuzzOp(f, "host.shell.open") }
-
 func FuzzArgs_image_approvals_list(f *testing.F) { fuzzOp(f, "image.approvals.list") }
 
 func FuzzArgs_image_resolve(f *testing.F) { fuzzOp(f, "image.resolve") }

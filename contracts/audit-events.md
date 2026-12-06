@@ -123,9 +123,9 @@ ADR-0016. `metadata` nur Kennungen, Namen, Zahlen, Modi; **nie**: SecLang-Text d
 
 **Mehrfachauswahl (`bulkDeleteItems`):** je Eintrag `environment.purged`/`project.purged`/`subscription.purged` (sofort, wie oben) bzw. `<art>.deleted` (`environment`, `project`, `subscription`, `service`, `customer`; Kategorie `resource`) mit `metadata`: `name`, `delete_reason`, `deleted_kind`, `immediate`, `bulk: true`; `delete_reason` und `deleted_kind` sind für den Kunden sichtbar. Dazu `bulk.started` (Sammelauftrag) und `operator.destructive.requested` (ein Eintrag mit dem Grund für die ganze Auswahl).
 
-## Break-glass System-Terminal und Root in der Zelle (ADR-0027)
+## Root in der Zelle (ADR-0027; das System-Terminal auf dem Host ist entfernt)
 
-- `system.shell.opened` / `system.shell.denied` (Kategorie `security`, Schweregrad `critical`, Ressource `node`; Control Plane; `metadata`: `reason`, `duration_minutes`, `session_id`, `ends_at`, `credential_id` bzw. `error`). Für **alle Betreiber** im Audit sichtbar, nie für Kunden (kein Kundenbezug).
-- `nexusd.host.shell.open` (Ereignis von nexusd: `success`, `denied` bei ausgeschalteter Host-Shell oder fehlender/ungültiger Signatur, `failure` bei `hostshell.busy`) und `nexusd.host.shell.closed` (`session_id`, `approver`, `reason`, `ended`, `duration_s`, `bytes_in`, `bytes_out`, `recording`); beide in der Hash-Kette von nexusd und in der Kette der Control Plane (Synchronisation).
+Ältere Audit-Einträge `system.shell.opened|denied` und `nexusd.host.shell.*` bleiben in Hash-Kette und Export lesbar, werden aber nicht mehr erzeugt.
+
+
 - `operator.terminal_root` (Kategorie `support`, Schweregrad `warning`; Betreiber mit `content.access` öffnet das Zellen-Terminal als root **in der Zelle**; `metadata`: `operation`, `content`, `access_reason`, `as_root`, `name`; mit Kunden-, Abonnement-, Projekt- und Umgebungsbezug, für den Kunden im Zugriffsprotokoll sichtbar; `access_reason` und `as_root` stehen auf der Liste der kundentauglichen Metadaten).
-- Aufzeichnungen der Host-Shell (Eingabe und Ausgabe) liegen nur auf dem Host unter `<state-dir>/host-shell/` (0700/0600, 90 Tage) und sind **nie** Teil von Audit oder Export.
