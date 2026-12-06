@@ -12,7 +12,7 @@ const (
 	CodeNodeRoleForbidden = "node.role_forbidden"
 )
 
-var mainOnlyPrefixes = []string{"mail.", "dns.", "ai.", "panel.", "ingress.", "node.admit", "node.revoke"}
+var mainOnlyPrefixes = []string{"mail.", "dns.", "ai.", "panel.", "ingress.", "node.admit", "node.revoke", "node.join."}
 
 // MainOnly reports whether the operation is refused on a worker with the role "web".
 func MainOnly(op string) bool {

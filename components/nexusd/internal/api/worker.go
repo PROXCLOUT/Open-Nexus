@@ -65,6 +65,7 @@ func (h *Handler) activate(ctx context.Context, _ ops.NoArgs) (ops.ActivateResul
 	if err != nil {
 		return ops.ActivateResult{}, err
 	}
+	h.sysEvent("info", "security", "nexusd.node.activated", "success", "node", j.NodeID, map[string]any{"node": j.NodeID})
 	return ops.ActivateResult{ActivatedAt: j.ActivatedAt, Baseline: base}, nil
 }
 
@@ -99,12 +100,36 @@ func (h *Handler) handleJoinProof(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		status := 500
 		if errors.Is(err, node.ErrProofRefused) {
-			status = 403
+			status = 409
 		}
 		h.logDenied("join_proof")
-		h.reply(w, status, ops.Errorf(ops.CodeNodeNotJoined, "join proof refused"))
+		h.sysEvent("warning", "security", "nexusd.join_proof.refused", "denied", "node", node.ID(h.opt.StateDir), map[string]any{"reason": proofReason(err)})
+		h.reply(w, status, ops.Errorf(ops.CodeNodeJoinProofFailed, "join proof refused"))
 		return
 	}
-	out, _ := json.Marshal(map[string]string{"proof": base64.StdEncoding.EncodeToString(proof)})
+	h.sysEvent("info", "security", "nexusd.join_proof.answered", "success", "node", node.ID(h.opt.StateDir), map[string]any{"answers": proofAnswers(h.opt.StateDir)})
+	keys := make([]string, len(id.Keys))
+	for i, k := range id.Keys {
+		keys[i] = string(k.PEM())
+	}
+	out, _ := json.Marshal(map[string]any{"keys": keys, "fingerprint": id.Fingerprint(), "proof": base64.StdEncoding.EncodeToString(proof)})
 	writeJSON(w, 200, out)
+}
+
+// proofReason is the coarse reason of a refused proof for the event (never the state itself).
+func proofReason(err error) string {
+	switch {
+	case errors.Is(err, node.ErrProofExpired):
+		return "expired"
+	case errors.Is(err, node.ErrProofExhausted):
+		return "exhausted"
+	case errors.Is(err, node.ErrProofRefused):
+		return "no_join"
+	}
+	return "error"
+}
+
+func proofAnswers(dir string) int {
+	n, _ := node.ProofAnswers(dir)
+	return n
 }

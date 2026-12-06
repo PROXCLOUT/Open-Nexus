@@ -70,6 +70,10 @@ var seedArgs = map[string][]string{
 	"node.isolate":        {`{"evidence":{"memory":true}}`},
 	"node.release":        {`{}`},
 	"node.decommission":   {`{}`},
+	"node.admit":          {`{"nodeId":"node_w1","address":"203.0.113.7:7701","fingerprint":"` + strings.Repeat("ab", 32) + `","keys":["` + pemKey + `"]}`},
+	"node.revoke":         {`{"nodeId":"node_w1"}`},
+	"node.admitted.list":  {`{}`},
+	"node.join.expect":    {`{"nodeId":"node_w1","address":"203.0.113.7:7701","ttlSeconds":900}`},
 	"host.keys.rotate":    {`{"add":["` + pemKey + `"],"remove":[]}`},
 	"system.update.apply": {`{"version":"1.2.3"}`},
 	"cell.create":         {`{"name":` + fc + `,"label":"Mein Shop","isolation":"standard","limits":` + limits + `}`},
@@ -254,7 +258,7 @@ const forbidden = ";&|$`<>\\\"'"
 
 // freeText are the fields that may carry arbitrary (but never executed)
 // text; everything else is identifier-like.
-var freeText = map[string]bool{"content": true, "label": true, "spec": true, "env": true, "inputs": true, "add": true, "remove": true, "script": true, "html": true, "logoSvg": true, "secLang": true, "headers": true, "body": true, "records": true, "accountKeyPem": true, "passwordHash": true, "password": true, "displayName": true, "subject": true}
+var freeText = map[string]bool{"content": true, "label": true, "spec": true, "env": true, "inputs": true, "add": true, "remove": true, "keys": true, "script": true, "html": true, "logoSvg": true, "secLang": true, "headers": true, "body": true, "records": true, "accountKeyPem": true, "passwordHash": true, "password": true, "displayName": true, "subject": true}
 
 func walk(t *testing.T, key string, v any) {
 	switch x := v.(type) {

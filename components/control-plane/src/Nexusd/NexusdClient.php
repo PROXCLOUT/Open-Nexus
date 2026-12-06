@@ -19,23 +19,39 @@ final class NexusdClient implements NexusdClientInterface
     /** @var \Closure(): int nanoseconds, monotonic (tests move it) */
     private readonly \Closure $clock;
 
-    /** @param (\Closure(string): void)|null $gate refuses an operation of a switched-off module (throws), see `Module\Modules::guardOp` */
-    public function __construct(private readonly HttpClientInterface $http, private readonly Signer $signer, private readonly Actor $actor, ?\Closure $clock = null, private readonly ?\Closure $gate = null)
-    {
+    /**
+     * @param string|null $boundNodeId set for a worker reached over the relay (ADR-0029): the id of the node row, bound into every signature (the worker
+     *                                 knows it from its join file); the answers are then validated as foreign input (`WorkerResponses`)
+     */
+    public function __construct(
+        private readonly HttpClientInterface $http,
+        private readonly Signer $signer,
+        private readonly Actor $actor,
+        ?\Closure $clock = null,
+        private readonly ?string $boundNodeId = null,
+        /** refuses an operation of a switched-off module (throws), see `Module\Modules::guardOp` */
+        private readonly ?\Closure $gate = null,
+    ) {
         $this->clock = $clock ?? static fn (): int => hrtime(true);
+        $this->nodeId = $boundNodeId;
+    }
+
+    private function opsPath(): string
+    {
+        return $this->boundNodeId === null ? '/v1/ops' : '/v1/nodes/'.$this->boundNodeId.'/ops';
     }
 
     public function call(string $op, array $args = [], ?string $requestId = null, ?array $approval = null): array
     {
         $this->gate === null || ($this->gate)($op);
         $requestId ??= (string) new Ulid();
-        if ($op === 'node.info') {
+        if ($op === 'node.info' && $this->boundNodeId === null) {
             return $this->send($op, $args, $requestId, $approval, null);
         }
         try {
             return $this->send($op, $args, $requestId, $approval, $this->nodeId());
         } catch (NexusdException $e) {
-            if ($e->errorCode !== 'auth.node_mismatch') {
+            if ($e->errorCode !== 'auth.node_mismatch' || $this->boundNodeId !== null) {
                 throw $e;
             }
             $this->nodeId = null; // the node has a new identity (re-installed): learn it again, once
@@ -46,21 +62,27 @@ final class NexusdClient implements NexusdClientInterface
 
     public function events(int $after, int $limit = 500): array
     {
-        $uri = '/v1/events?after='.max(0, $after).'&limit='.max(1, min(1000, $limit));
+        $limit = max(1, min(1000, $limit));
+        $uri = '/v1/events?after='.max(0, $after).'&limit='.$limit; // what the worker sees; signed as such
         $nodeId = $this->nodeId();
         $timestamp = (string) time();
         $actor = 'system:ingest';
         $headers = ['X-Nexus-Timestamp' => $timestamp, 'X-Nexus-Actor' => $actor, 'X-Nexus-Signature' => $this->signer->sign(self::material($timestamp, $actor, $nodeId).$uri)];
         $nodeId === null || $headers['X-Nexus-Node'] = $nodeId;
         try {
-            $response = $this->http->request('GET', $uri, ['headers' => $headers]);
+            $response = $this->http->request('GET', $this->boundNodeId === null ? $uri : '/v1/nodes/'.$this->boundNodeId.'/events?after='.max(0, $after).'&limit='.$limit, ['headers' => $headers]);
             $status = $response->getStatusCode(false);
-            $data = json_decode($response->getContent(false), true, flags: JSON_THROW_ON_ERROR);
+            $content = $response->getContent(false);
+            $data = $this->boundNodeId === null ? json_decode($content, true, flags: JSON_THROW_ON_ERROR) : WorkerResponses::decode($content);
         } catch (\Throwable) {
             throw new NexusdException('nexusd.unavailable');
         }
         if (($data['ok'] ?? false) !== true) {
             throw new NexusdException($data['error']['code'] ?? 'nexusd.unavailable', $status, $data['error']['message'] ?? '');
+        }
+
+        if ($this->boundNodeId !== null) { // a worker's batch is checked for shape before the audit ingest looks at the chain
+            return WorkerResponses::events($data, $limit);
         }
 
         return ['events' => $data['events'] ?? [], 'lastSeq' => (int) ($data['lastSeq'] ?? 0), 'headHash' => (string) ($data['headHash'] ?? '')];
@@ -111,9 +133,10 @@ final class NexusdClient implements NexusdClientInterface
         try {
             // nexusd answers when the work is done: ops with a run time of their own (store scripts) wait that long, the client default is 120 s (Host E2E 2026-11-25: Contao/Composer)
             $wait = max(self::LONG_OPS[$op] ?? 120, $op === 'store.script.start' ? 0 : (int) ($args['timeoutSeconds'] ?? 0) + 30); // start returns at once: the script runs detached
-            $response = $this->http->request('POST', '/v1/ops', ['body' => $body, 'headers' => $headers, 'timeout' => $wait]);
+            $response = $this->http->request('POST', $this->opsPath(), ['body' => $body, 'headers' => $headers, 'timeout' => $wait]);
             $status = $response->getStatusCode(false);
-            $data = json_decode($response->getContent(false), true, flags: JSON_THROW_ON_ERROR);
+            $content = $response->getContent(false);
+            $data = $this->boundNodeId === null ? json_decode($content, true, flags: JSON_THROW_ON_ERROR) : WorkerResponses::decode($content);
         } catch (\Throwable) {
             throw $this->tooLong($begun) ? new NexusdException(self::OP_TIMEOUT, 0, 'the operation ran into the time limit of nexusd') : new NexusdException('nexusd.unavailable');
         }

@@ -19,14 +19,14 @@ const TEXT = {
     register: 'Genehmiger registrieren. Das erzeugt einen neuen Passkey für diese Herkunft; eingetragen wird er erst durch den Befehl unten auf dem Server.',
     create: 'Passkey erzeugen', registered: 'Passkey erzeugt. Speichere den Schlüssel als key.pem und führe den Befehl auf dem Server aus:',
     ops: {
-      'cell.purge': 'Zelle endgültig löschen', 'cell.purge_now': 'Zelle SOFORT endgültig löschen (ohne Karenzzeit)', 'mail.purge_now': 'Postfachdaten SOFORT endgültig löschen (ohne Karenzzeit)', 'snapshot.delete': 'Schnappschuss endgültig löschen', 'node.decommission': 'Server außer Betrieb nehmen', 'host.shell.open': 'System-Terminal öffnen (Root-Shell auf dem Host, wird aufgezeichnet)',
+      'cell.purge': 'Zelle endgültig löschen', 'cell.purge_now': 'Zelle SOFORT endgültig löschen (ohne Karenzzeit)', 'mail.purge_now': 'Postfachdaten SOFORT endgültig löschen (ohne Karenzzeit)', 'snapshot.delete': 'Schnappschuss endgültig löschen', 'node.decommission': 'Server außer Betrieb nehmen', 'node.admit': 'Server in den Verbund aufnehmen (Fingerabdruck mit der Ausgabe des Installers vergleichen)',
       'host.keys.rotate': 'Vertrauensschlüssel der Verwaltung ändern', 'mail.purge': 'Postfachdaten endgültig löschen',
     },
     unknownOp: 'Unbekannte Aktion (wird nur angezeigt, nicht erklärt)',
     needPanel: 'Diese Seite ist nur über das Panel erreichbar (als Administrator angemeldet). Öffne sie dort über „Freigabe-Passkey einrichten“ bzw. über die Freigabe-Aufforderung.',
     ticketUsed: 'Der Zugangslink wurde schon verwendet oder ist abgelaufen. Öffne die Seite erneut aus dem Panel.', tooMany: 'Zu viele Fehlversuche. Warte eine Minute.',
     regCommand: 'Befehl für diesen Server (als root ausführen, nachdem der Schlüssel als approver-key.pem gespeichert ist). Pfad anpassen, falls die Datei woanders gespeichert ist: ersetzen Sie <benutzer> durch Ihren Benutzernamen bzw. den vollständigen Pfad der Datei (absoluter Pfad, nicht ./):', regKey: 'Öffentlicher Schlüssel (approver-key.pem):', saveKey: 'Als Datei speichern',
-    cells: 'Zellen', batchHint: 'Eine Unterschrift gilt für alle aufgeführten Zellen dieses Servers.', sent: 'Genehmigt und an die Verwaltungsoberfläche übergeben. Du kannst dieses Fenster schließen.',
+    fingerprint: 'Fingerabdruck des neuen Servers (vergleichen)', cells: 'Zellen', batchHint: 'Eine Unterschrift gilt für alle aufgeführten Zellen dieses Servers.', sent: 'Genehmigt und an die Verwaltungsoberfläche übergeben. Du kannst dieses Fenster schließen.',
   },
   en: {
     title: 'Approval', loading: 'Loading …', noRequest: 'Open this page with an approval request from the management interface. There is no request.',
@@ -39,14 +39,14 @@ const TEXT = {
     register: 'Register an approver. This creates a new passkey for this origin; it only counts once the command below has been run on the server.',
     create: 'Create passkey', registered: 'Passkey created. Save the key as key.pem and run the command on the server:',
     ops: {
-      'cell.purge': 'Permanently delete a cell', 'cell.purge_now': 'Permanently delete a cell NOW (no grace period)', 'mail.purge_now': 'Permanently delete mailbox data NOW (no grace period)', 'snapshot.delete': 'Permanently delete a snapshot', 'node.decommission': 'Decommission the server', 'host.shell.open': 'Open the system terminal (root shell on the host, recorded)',
+      'cell.purge': 'Permanently delete a cell', 'cell.purge_now': 'Permanently delete a cell NOW (no grace period)', 'mail.purge_now': 'Permanently delete mailbox data NOW (no grace period)', 'snapshot.delete': 'Permanently delete a snapshot', 'node.decommission': 'Decommission the server', 'node.admit': 'Admit the server to the cluster (compare the fingerprint with the installer output)',
       'host.keys.rotate': 'Change the trust keys of the management', 'mail.purge': 'Permanently delete mailbox data',
     },
     unknownOp: 'Unknown action (shown, not explained)',
     needPanel: 'This page can only be reached through the panel (signed in as administrator). Open it there via "Set up approval passkey" or the approval prompt.',
     ticketUsed: 'The access link has already been used or has expired. Open the page again from the panel.', tooMany: 'Too many failed attempts. Wait a minute.',
     regCommand: 'Command for this server (run as root once the key is saved as approver-key.pem). Adjust the path if you saved it elsewhere: replace <benutzer> with your user name or the full path of the file (absolute path, not ./):', regKey: 'Public key (approver-key.pem):', saveKey: 'Save as file',
-    cells: 'Cells', batchHint: 'One signature covers all listed cells of this server.', sent: 'Approved and handed to the management interface. You can close this window.',
+    fingerprint: 'Fingerprint of the new server (compare)', cells: 'Cells', batchHint: 'One signature covers all listed cells of this server.', sent: 'Approved and handed to the management interface. You can close this window.',
   },
 };
 
@@ -180,7 +180,7 @@ if (typeof document !== 'undefined') {
   document.title = 'OpenNexus ' + t.title;
   status(t.loading);
 
-  const labels = { 'l-op': t.op, 'l-target': t.target, 'l-node': t.node, 'l-cells': t.cells, 'l-expiry': t.expiry };
+  const labels = { 'l-op': t.op, 'l-target': t.target, 'l-node': t.node, 'l-cells': t.cells, 'l-fp': t.fingerprint, 'l-expiry': t.expiry };
   for (const id of Object.keys(labels)) $(id).textContent = labels[id];
 
   // the ticket leaves the address bar at once (it is single use anyway); the rest of the fragment stays readable
@@ -233,6 +233,11 @@ if (typeof document !== 'undefined') {
       $('batch-hint').textContent = t.batchHint;
     } else {
       $('v-target').textContent = req.target;
+    }
+    const adm = req.op === 'node.admit' ? /^node\/[A-Za-z0-9_-]+\/([0-9a-f]{64})\/(.+)$/.exec(req.target || '') : null;
+    if (adm) { // the human compares THIS with the installer output: first 128 bit in blocks of four
+      $('v-fp').textContent = adm[1].slice(0, 32).match(/.{4}/g).join(' ') + '  (' + adm[2] + ')';
+      $('l-fp').hidden = $('v-fp').hidden = false;
     }
     $('v-node').textContent = info.nodeId; // from nexusd itself, not from the link
     $('v-expiry').textContent = new Date(na).toLocaleString() + ' (' + req.notAfter + ')';

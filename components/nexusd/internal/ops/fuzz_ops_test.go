@@ -220,8 +220,13 @@ func FuzzArgs_malware_signatures_update(f *testing.F) { fuzzOp(f, "malware.signa
 
 func FuzzArgs_metrics_sample(f *testing.F) { fuzzOp(f, "metrics.sample") }
 
-func FuzzArgs_node_baseline(f *testing.F) { fuzzOp(f, "node.baseline") }
 func FuzzArgs_node_activate(f *testing.F) { fuzzOp(f, "node.activate") }
+
+func FuzzArgs_node_admit(f *testing.F) { fuzzOp(f, "node.admit") }
+
+func FuzzArgs_node_admitted_list(f *testing.F) { fuzzOp(f, "node.admitted.list") }
+
+func FuzzArgs_node_baseline(f *testing.F) { fuzzOp(f, "node.baseline") }
 
 func FuzzArgs_node_decommission(f *testing.F) { fuzzOp(f, "node.decommission") }
 
@@ -229,9 +234,13 @@ func FuzzArgs_node_info(f *testing.F) { fuzzOp(f, "node.info") }
 
 func FuzzArgs_node_isolate(f *testing.F) { fuzzOp(f, "node.isolate") }
 
+func FuzzArgs_node_join_expect(f *testing.F) { fuzzOp(f, "node.join.expect") }
+
 func FuzzArgs_node_ports_set(f *testing.F) { fuzzOp(f, "node.ports.set") }
 
 func FuzzArgs_node_release(f *testing.F) { fuzzOp(f, "node.release") }
+
+func FuzzArgs_node_revoke(f *testing.F) { fuzzOp(f, "node.revoke") }
 
 func FuzzArgs_php_config_set(f *testing.F) { fuzzOp(f, "php.config.set") }
 

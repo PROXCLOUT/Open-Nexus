@@ -1,0 +1,94 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Node;
+
+use App\Entity\Node;
+use App\Nexusd\Actor;
+use App\Nexusd\NexusdException;
+use App\Nexusd\Signer;
+use App\Nexusd\TlsFloor;
+use App\Nexusd\WorkerResponses;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Contracts\HttpClient\HttpClientInterface;
+
+/** Talks to the loopback listener of `nexus-relay` (RELAY_URL); signed like every call to a node. */
+final class HttpRelayGateway implements RelayGateway
+{
+    public function __construct(
+        private readonly HttpClientInterface $http,
+        private readonly Signer $signer,
+        private readonly Actor $actor,
+        #[Autowire('%env(RELAY_URL)%')]
+        private readonly string $url,
+    ) {
+    }
+
+    public function transportKeys(): array
+    {
+        $data = $this->request('GET', '/v1/transport-key', null, null);
+        $keys = $data['keys'] ?? null;
+        $fingerprint = $data['fingerprint'] ?? null;
+        if (!is_array($keys) || !array_is_list($keys) || $keys === [] || count($keys) > 8 || !is_string($fingerprint) || !self::validKeys($keys) || KeySets::fingerprint($keys) !== $fingerprint) {
+            throw new NexusdException('nexusd.unavailable', 0, 'invalid_response');
+        }
+
+        return ['keys' => $keys, 'fingerprint' => $fingerprint];
+    }
+
+    public function joinProof(Node $node, string $checkValue): array
+    {
+        $data = $this->request('POST', '/v1/nodes/'.$node->getId().'/join-proof', json_encode(['checkValue' => $checkValue], JSON_THROW_ON_ERROR), $node->getId());
+        $keys = $data['keys'] ?? null;
+        $fingerprint = $data['fingerprint'] ?? null;
+        $valid = $data['proofValid'] ?? null;
+        if (!is_bool($valid) || !is_array($keys) || !array_is_list($keys) || count($keys) > 8 || !is_string($fingerprint)) {
+            throw new NexusdException('nexusd.unavailable', 0, 'invalid_response');
+        }
+        if ($valid && (!self::validKeys($keys) || $keys === [] || KeySets::fingerprint($keys) !== $fingerprint)) {
+            throw new NexusdException('nexusd.unavailable', 0, 'invalid_response'); // the fingerprint is OUR computation over the keys, never the worker's word
+        }
+
+        return ['keys' => $valid ? $keys : [], 'fingerprint' => $valid ? $fingerprint : '', 'proofValid' => $valid];
+    }
+
+    /** @param list<mixed> $keys */
+    private static function validKeys(array $keys): bool
+    {
+        foreach ($keys as $key) {
+            if (!is_string($key) || !KeySets::isEd25519Pem($key)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /** @return array<string, mixed> */
+    private function request(string $method, string $path, ?string $body, ?string $nodeId): array
+    {
+        $this->url !== '' || throw new NexusdException('nexusd.unavailable', 0, 'relay_not_configured');
+        $headers = ['Content-Type' => 'application/json'];
+        if ($nodeId !== null) {
+            $timestamp = (string) time();
+            $actor = $this->actor->current();
+            $headers += ['X-Nexus-Timestamp' => $timestamp, 'X-Nexus-Actor' => $actor, 'X-Nexus-Node' => $nodeId, 'X-Nexus-Signature' => $this->signer->sign($timestamp."\n".$actor."\nnode:".$nodeId."\n".$body)];
+        }
+        try {
+            $response = $this->http->request($method, rtrim($this->url, '/').$path, ['headers' => $headers, 'body' => $body ?? '', 'timeout' => 20, 'max_redirects' => 0] + TlsFloor::ownEndpoint($this->url));
+            $status = $response->getStatusCode(false);
+            $content = $response->getContent(false);
+        } catch (\Throwable) {
+            throw new NexusdException('nexusd.unavailable');
+        }
+        if ($status === 200 && strlen($content) <= 65536) { // success: the fields themselves (`{keys, fingerprint, proofValid}`), optionally wrapped as `{ok:true,result:{…}}`
+            $plain = json_decode($content, true, 8);
+            if (is_array($plain) && !array_is_list($plain) && ($plain['ok'] ?? true) === true) {
+                return is_array($plain['result'] ?? null) ? $plain['result'] : $plain;
+            }
+        }
+        $data = WorkerResponses::decode($content); // errors: `{ok:false,error:{code}}`, validated strictly
+        throw new NexusdException($data['ok'] ? 'nexusd.unavailable' : $data['error']['code'], $status, $data['ok'] ? 'invalid_response' : $data['error']['message']);
+    }
+}

@@ -32,7 +32,8 @@ curl -fsSL <url>/install.sh | sudo bash -s -- --domain example.com --email admin
 
 | Option | Bedeutung |
 |---|---|
-| `--domain <domain>` | **Pflicht.** Basis-Domain. Das Panel läuft unter `panel.<domain>`. |
+| `--join <datei>` | **Worker (ADR-0029):** diesen Server an einen bestehenden Hauptserver anschließen (der **einzige** Beitrittsweg, siehe [Worker anschließen](#worker-anschließen---join)). Schließt `--domain`, `--email`, `--ingress`, `--panel-port`, `--acme-staging` und `--tunnel-token-file` aus. Ein Token auf der Befehlszeile gibt es nicht. |
+| `--domain <domain>` | **Pflicht** (außer mit `--join`). Basis-Domain. Das Panel läuft unter `panel.<domain>`. |
 | `--email <adresse>` | **Pflicht bei der Erstinstallation.** Erster Betreiber; das Einmalpasswort wird am Ende angezeigt. |
 | `--ingress direct\|tunnel` | `direct` (**Standard** seit 2026-12-06, HP-02): öffentliche IP, **voll automatisch**, TLS endet am eigenen Edge (siehe [Direktbetrieb](#direktbetrieb-öffentliche-ip)). `tunnel`: Cloudflare Tunnel, **nur auf ausdrücklichen Wunsch**; TLS endet dann bei Cloudflare (R-18). `cloudflared`, dessen apt-Quelle, Benutzer und nft-Regeln gibt es **nur** in diesem Modus. Bestehende Tunnel-Hosts: [Umstieg](#umstieg-bestehender-tunnel-host-hp-02). |
 | `--panel-port <port>` | Nur `direct`. Das Panel läuft **nur** auf `https://panel.<domain>:<port>` (Standard **4200**), nicht auf 443. 80/443 bleiben für Kundenseiten. |
@@ -180,6 +181,30 @@ sudo bash /opt/opennexus-os/current/scripts/opennexus-status.sh --no-color
 ```
 
 **Bestehender Host** (vor dieser Änderung eingerichtet): neues `nexusd` einspielen und `host-setup.sh` erneut ausführen (idempotent; schreibt die Einheit mit `Restart=always` neu und aktiviert die Incus-Einheiten), `scripts/update-panel.sh` mit einem neuen Release (setzt `Restart=on-failure` für PHP-FPM und Caddy in `p-panel`), dann `sudo opennexus-status`. Der Neustart von `nexusd` gleicht `boot.autostart` aller Zellen an.
+
+## Worker anschließen (`--join`)
+
+Ein zweiter Server wird als **Worker** eingerichtet: kein Panel, kein Relay, kein `cloudflared`, keine Domain. Er lauscht nur auf **7701/TCP** (TLS 1.3, nur `X25519MLKEM768`), und diese Firewall-Regel lässt **nur den Hauptserver** durch. Ablauf und Hintergründe: [Server verbinden](../handbuch/admin/server-verbinden.md), [ADR-0029](../decisions/adr-0029-multi-node-sicher.md).
+
+1. Im Panel unter **Server verbinden** die Beitrittsdatei erzeugen und auf den neuen Server bringen (`chmod 600`). Das Token steht nur in dieser Datei.
+2. Trockenlauf (zeigt den Plan, ändert nichts; prüft die Datei vorab):
+
+   ```bash
+   sudo bash install.sh --join /root/opennexus-join --dry-run
+   ```
+
+3. Echter Lauf:
+
+   ```bash
+   sudo bash install.sh --join /root/opennexus-join
+   ```
+
+   Der Installer bricht **vor jeder Änderung** ab, wenn die Datei kein reguläres Stück Datei ist (Link), größer als 16 KiB, nicht `nxjoin1.…`, nicht Version 1, abgelaufen oder ohne gültige Adresse (`IP:7701`) ist. Dann lädt und prüft er das Release wie sonst, richtet den Worker ein (`host-setup.sh --worker --worker-from <Adresse des Hauptservers>`), wendet die Datei an (`nexusd join --file`, ohne Netzverbindung) und startet nexusd erst dann.
+4. **Fingerabdruck notieren:** Am Ende steht der Fingerabdruck dieses Servers groß auf dem Schirm. Vergleichen Sie ihn im Panel, bevor Sie aufnehmen.
+5. Datei löschen (`shred -u /root/opennexus-join`); das Token wird beim Anwenden aus ihr entfernt, die Schlüssel bleiben.
+6. Port 7701 in der Firewall des Anbieters nur für den Hauptserver öffnen.
+
+Ein Worker hat keine Zugangsdaten zum Hauptserver und keine Ausgangsregel dorthin. Zerstörende Aktionen auf ihm braucht einen eigenen Genehmiger (`sudo opennexus approver add …`). Schlüsseltausch (`opennexus node rekey`) und Adressänderung des Hauptservers (`opennexus node panel-address`) folgen in Phase 3 von ADR-0029.
 
 ## Veröffentlichen
 

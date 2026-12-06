@@ -146,6 +146,7 @@ func TestEveryOpHasASpec(t *testing.T) {
 	want = append(want, "image.resolve", "image.approvals.list") // registry metadata and the read-only list of approved images (BC-04)
 	// for container services (ADR-0028)
 	want = append(want, "ssh.user.set", "ssh.user.delete", "ssh.gateway.set")
+	want = append(want, "node.admit", "node.revoke", "node.admitted.list", "node.join.expect")                      // ADR-0029 admission of workers
 	want = append(want, "node.ports.set", "inventory.collect", "wp.clone")                                          // Q21
 	want = append(want, "port.set", "port.delete", "port.list")                                                     // public ports of services
 	want = append(want, "database.access.set")                                                                      // ADR-0024
@@ -165,7 +166,7 @@ func TestEveryOpHasASpec(t *testing.T) {
 		t.Errorf("%d specs, %d ops in the contract", len(Specs), len(want))
 	}
 	// second signature and rate limit follow the contract list
-	approval := map[string]bool{"cell.purge": true, "snapshot.delete": true, "node.decommission": true, "host.keys.rotate": true, "backup.restic.forget": true, "mail.purge": true, "cell.purge_now": true, "mail.purge_now": true}
+	approval := map[string]bool{"cell.purge": true, "snapshot.delete": true, "node.decommission": true, "host.keys.rotate": true, "node.admit": true, "backup.restic.forget": true, "mail.purge": true, "cell.purge_now": true, "mail.purge_now": true}
 	for n, s := range Specs {
 		if (s.Target != nil) != approval[n] {
 			t.Errorf("%s: approval mismatch", n)

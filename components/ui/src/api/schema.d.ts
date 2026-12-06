@@ -1358,7 +1358,7 @@ export interface paths {
         put?: never;
         /**
          * Projekt auf anderen Node verschieben (Plan, dann bestätigen)
-         * @description Verschiebt alle Zellen des Projekts gemeinsam (Snapshot, Übertragung über WireGuard, Umschalten der Routen, Löschen der alten Zellen als Markierung). Kurze Unterbrechung beim Umschalten. Zielnode muss `online` sein und die Rolle `web` haben (`409 node.offline`, `422 node.role_missing`); gleicher Node: `409 project.same_node`.
+         * @description Verschiebt alle Zellen des Projekts gemeinsam (Snapshot, Übertragung über das Relay, ab Phase 3 von ADR-0029; bis dahin `409 node.move_unsupported` zwischen Nodes, Umschalten der Routen, Löschen der alten Zellen als Markierung). Kurze Unterbrechung beim Umschalten. Zielnode muss `online` sein und die Rolle `web` haben (`409 node.offline`, `422 node.role_missing`); gleicher Node: `409 project.same_node`.
          */
         post: operations["moveProject"];
         delete?: never;
@@ -2937,7 +2937,7 @@ export interface paths {
         put?: never;
         /**
          * Node isolieren (Plan, dann bestätigen)
-         * @description Setzt alle Zellen des Nodes in Quarantäne (Beweissicherung je Zelle), trennt Nutzdatenverkehr, widerruft den WireGuard-Peer für alles außer der Verwaltungsverbindung und markiert den Node `quarantined` (keine neuen Platzierungen). nexusd-Operation `node.isolate`.
+         * @description Setzt alle Zellen des Nodes in Quarantäne (Beweissicherung je Zelle), trennt Nutzdatenverkehr (die Verwaltungsverbindung zum Hauptserver bleibt) und markiert den Node `quarantined` (keine neuen Platzierungen). nexusd-Operation `node.isolate`.
          */
         post: operations["quarantineNode"];
         delete?: never;
@@ -3212,26 +3212,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/nodes/register": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Worker-Node registrieren (Einmal-Token)
-         * @description Wird von `nexusd join` auf dem neuen Server aufgerufen, nicht vom Panel. Ohne Bearer; das Einmal-Token aus `POST /system/nodes/join-tokens` ist die Berechtigung. Der Node sendet seine öffentlichen Schlüssel (Ed25519 für nexusd-Identität, WireGuard) und erhält die WireGuard-Konfiguration sowie den Ed25519-Schlüssel der Control Plane für `trusted_keys`. Das Token wird atomar verbraucht (Wiederverwendung: `401 jointoken.used`, abgelaufen: `401 jointoken.expired`, unbekannt: `401 jointoken.invalid`). Ablauf: contracts/nexusd-ops.md, Abschnitt „Node verbinden“.
-         */
-        post: operations["registerNode"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/system/nodes": {
         parameters: {
             query?: never;
@@ -3267,7 +3247,7 @@ export interface paths {
         put?: never;
         /**
          * Join-Token erzeugen
-         * @description Erzeugt ein Einmal-Token (Standard 60 Minuten gültig, höchstens 24 Stunden). Token und Installationsbefehl stehen nur in dieser Antwort; gespeichert wird nur der Hash.
+         * @description Legt den Node mit Status `joining` an und erzeugt die **Beitrittsdatei** (ADR-0029): Token (256 Bit, genau einmal, nur für diesen Node und diese `address`, Standard 15 Minuten, 5 bis 60), Schlüsselsätze der Control Plane und des Relays sowie die Adressen des Hauptservers. Die Datei steht nur in dieser Antwort; gespeichert wird nur der Prüfwert `SHA-256("nxjoin-v1" ‖ token)`. Auf dem neuen Server: `install.sh --join <datei>`. Die Control Plane wählt die eingetragene Adresse an; es gibt keinen Endpunkt, an dem sich ein Server von außen anmeldet. Adresse im Brückennetz, Loopback oder Link-Local: `422 node.address_invalid`. **Hinter dem Schalter `NEXUS_MULTI_NODE_ENABLED` (Standard aus bis zur Abnahme MN-26): ausgeschaltet `409 node.multi_disabled`.**
          */
         post: operations["createJoinToken"];
         delete?: never;
@@ -3310,7 +3290,7 @@ export interface paths {
         post?: never;
         /**
          * Node entfernen (Plan, dann bestätigen)
-         * @description Entfernt den Node aus der Control Plane, widerruft Schlüssel und WireGuard-Peer (unumkehrbar: zweite Signatur). Nur ohne Zellen (`409 node.not_empty`, vorher drain); der lokale Node ist nicht entfernbar (`409 node.local`).
+         * @description Entfernt den Node aus der Control Plane, löscht auf dem Worker Vertrauensschlüssel und Relay-Schlüssel (`node.decommission`) und sperrt ihn danach am Hauptserver (`node.revoke`; unumkehrbar: zweite Signatur auf dem Worker). Nur ohne Zellen (`409 node.not_empty`, vorher drain); der lokale Node ist nicht entfernbar (`409 node.local`).
          */
         delete: operations["removeNode"];
         options?: never;
@@ -3402,6 +3382,50 @@ export interface paths {
          * @description Setzt den Node auf `draining` (keine neuen Platzierungen) und verschiebt alle Projekte auf andere Nodes (je Projekt ein `project.move`). Gibt es keinen geeigneten Zielnode: `409 node.no_target`.
          */
         post: operations["drainNode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/nodes/{nodeId}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                nodeId: components["parameters"]["nodeId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Node aufnehmen (Plan, dann bestätigen; zweite Signatur)
+         * @description Nimmt einen Node im Status `pending_approval` auf (ADR-0029, Schritt 6). Die Freigabeseite zeigt Name, Adresse, Rolle und den **Fingerabdruck**, den der Betreiber mit der Ausgabe des Installers auf dem neuen Server vergleicht. Ausgeführt wird `node.admit` auf dem nexusd des Hauptservers (Freigabe-Ziel `node/<nodeId>/<Fingerabdruck>/<Adresse>`), danach `node.activate` am Worker. Basisprüfung nicht grün: `409 node.baseline_failed`; Status nicht `pending_approval`: `409 node.not_pending`. **Hinter dem Schalter `NEXUS_MULTI_NODE_ENABLED` (Standard aus bis zur Abnahme MN-26): ausgeschaltet `409 node.multi_disabled`.**
+         */
+        post: operations["approveNode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/nodes/{nodeId}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                nodeId: components["parameters"]["nodeId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Node sofort sperren (Plan, dann bestätigen)
+         * @description Für einen verlorenen oder verdächtigen Worker (ADR-0029, Betrieb): `node.revoke` am Hauptserver **ohne** zweite Signatur (Sperren muss schnell gehen, Aufnehmen ist schwer). Eintrag und Firewall-Ziel entfallen, Status `revoked`; jede weitere Operation an diesen Node scheitert mit `node.not_admitted`. Danach Routen und DNS umstellen und die Geheimnisse seiner Zellen tauschen (Checkliste im Handbuch). Der lokale Node ist nicht sperrbar (`409 node.local`). **Hinter dem Schalter `NEXUS_MULTI_NODE_ENABLED` (Standard aus bis zur Abnahme MN-26): ausgeschaltet `409 node.multi_disabled`.**
+         */
+        post: operations["revokeNode"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3778,7 +3802,7 @@ export interface paths {
         put?: never;
         /**
          * KI-Anbieter anlegen
-         * @description `baseUrl`: nur `https` oder eine Adresse im WireGuard-Netz; SSRF-Schutz wie bei Webhooks (`422 ai.provider_url_forbidden`). `anthropic` und `openai` sind immer `external` (`422 ai.location_invalid`); `ollama` ohne `baseUrl` meint die KI-Zelle (`local`). `apiKey` ist write-only und wird verschlüsselt gespeichert. Neue Anbieter starten `enabled: false` bis zum ersten erfolgreichen `check`, sofern nicht `enabled: true` gesetzt ist.
+         * @description `baseUrl`: nur `https` (oder ausdrücklich erlaubte `host:port`-Ziele); SSRF-Schutz wie bei Webhooks (`422 ai.provider_url_forbidden`). `anthropic` und `openai` sind immer `external` (`422 ai.location_invalid`); `ollama` ohne `baseUrl` meint die KI-Zelle (`local`). `apiKey` ist write-only und wird verschlüsselt gespeichert. Neue Anbieter starten `enabled: false` bis zum ersten erfolgreichen `check`, sofern nicht `enabled: true` gesetzt ist.
          */
         post: operations["createAiProvider"];
         delete?: never;
@@ -4890,7 +4914,7 @@ export interface paths {
         };
         /**
          * Modulschalter: welche Bereiche an sind
-         * @description **HP-10.** Die Modulschalter des Betreibers: `mail` (E-Mail, Webmail, Kalender und Kontakte), `containers` (Container-Dienste), `monitoring`, `ai`, `integrations` (Integrationen, Dienstkonten, Automatisierungen), `billing` (Abrechnung, Stripe-Webhook), `wordpress` (WordPress-Verwaltung), `dns` (eigener Namensserver, Zonen, Anbieter). **Standard bei Neuinstallation:** an sind `mail`, `containers`, `monitoring`, `ai`, `integrations`; aus sind `billing`, `wordpress`, `dns` bis der Betreiber sie einschaltet. **Bestehende Installationen:** ein Standard-aus-Modul, das bereits Daten enthält (Abrechnung mit Connector, Kunden oder Abonnements beim Anbieter; WordPress-Installationen; DNS-Zonen, -Anbieter oder -Tunnel), bleibt an (Migration `Version20261231000400`); ein Standard-aus-Modul ohne Daten bleibt aus. Es werden nie Daten gelöscht. `default` ist der Standard einer Neuinstallation, `enabled` der wirksame Zustand.
+         * @description **HP-10.** Die Modulschalter des Betreibers: `mail` (E-Mail, Webmail, Kalender und Kontakte), `containers` (Container-Dienste), `monitoring`, `ai`, `integrations` (Integrationen, Dienstkonten, Automatisierungen), `billing` (Abrechnung, Stripe-Webhook), `wordpress` (WordPress-Verwaltung), `dns` (eigener Namensserver, Zonen, Anbieter). **Standard bei Neuinstallation:** an sind `mail`, `containers`, `monitoring`, `ai`, `integrations`; aus sind `billing`, `wordpress`, `dns` bis der Betreiber sie einschaltet. **Bestehende Installationen:** ein Standard-aus-Modul, das bereits Daten enthält (Abrechnung mit Connector, Kunden oder Abonnements beim Anbieter; WordPress-Installationen; DNS-Zonen, -Anbieter oder -Tunnel), bleibt an (Migration `Version20270101000100`); ein Standard-aus-Modul ohne Daten bleibt aus. Es werden nie Daten gelöscht. `default` ist der Standard einer Neuinstallation, `enabled` der wirksame Zustand.
          */
         get: operations["listModules"];
         put?: never;
@@ -13044,13 +13068,21 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
         };
-        /** @enum {string} */
-        NodeStatus: "joining" | "online" | "offline" | "draining" | "quarantined";
+        /**
+         * @description `joining`: Beitrittsdatei erzeugt, Worker noch nicht bestätigt; `pending_approval`: Nachweis und Basisprüfung grün, wartet auf die zweite Signatur; `revoked`: gesperrt (ADR-0029)
+         * @enum {string}
+         */
+        NodeStatus: "joining" | "pending_approval" | "online" | "offline" | "draining" | "quarantined" | "revoked";
         /**
          * @description `scanner`: Node führt Schadsoftware-Scans aus (Plattformzelle `p-scan`, ClamAV ≈ 1 GB RAM, ADR-0016)
          * @enum {string}
          */
         NodeRole: "web" | "mail" | "db" | "backup" | "build" | "ai" | "scanner";
+        /**
+         * @description Rollen eines Workers in der ersten Ausbaustufe (ADR-0029, O-5): nur `web`; Mail, DNS und KI bleiben auf dem Hauptserver
+         * @enum {string}
+         */
+        WorkerRole: "web";
         Node: {
             id: string;
             name: string;
@@ -13058,8 +13090,22 @@ export interface components {
             roles: components["schemas"]["NodeRole"][];
             /** @description Der Node, auf dem die Control Plane läuft */
             local: boolean;
-            /** @description WireGuard-Adresse und Port von nexusd, z. B. 10.77.0.5:7701; null beim lokalen Node (Unix-Socket) */
+            /** @description Adresse des Workers `<IP>:7701` (IP-Literal, kein Name), wie vom Betreiber beim Anlegen eingetragen; null beim lokalen Node (Unix-Socket) */
             address?: string | null;
+            /** @description Fingerabdruck des Schlüsselsatzes des Nodes (64 Hex; angezeigt als 32 Zeichen in Viererblöcken); null, solange kein Kandidat bestätigt hat */
+            fingerprint?: string | null;
+            /** @description Fingerabdruck des Signierschlüsselsatzes dieser Control Plane (64 Hex), nur bei Workern mit Kandidat; der Betreiber vergleicht ihn mit der Ausgabe des Installers auf dem neuen Server (zweite Zeile) und `fingerprint` mit der ersten */
+            panelFingerprint?: string | null;
+            /** @description Stand des Operationssatzes (`node.info`); bei Abstand größer 1 zum Hauptserver nur noch `node.info`, `node.baseline`, `host.health`, `system.update.*` */
+            apiLevel?: number | null;
+            /** @description Letzte Basisprüfung; die Control Plane platziert nur auf Nodes mit `ok: true` */
+            baseline?: {
+                ok: boolean;
+                /** Format: date-time */
+                checkedAt: string;
+                /** @description Kennungen der roten Prüfungen */
+                failed: string[];
+            } | null;
             /**
              * Format: ipv4
              * @description Öffentliche IPv4-Adresse des Servers (für Mail und DNS; Web läuft über den Tunnel). Nie ein privater oder reservierter Bereich.
@@ -13109,55 +13155,20 @@ export interface components {
                 found: string[];
             }[];
         };
-        NodeRegistration: {
-            /** @description Einmal-Token (`nxjt_…`) */
-            token: string;
-            /** @description Vorschlag für den Namen, falls das Token keinen festlegt */
-            hostname?: string;
-            /** @description Ed25519, SPKI-PEM; der Node erzeugt das Paar lokal */
-            nexusdPublicKey: string;
-            /** @description Base64 */
-            wireguardPublicKey: string;
-            /** @description Öffentliche WireGuard-Adresse host:port, falls erreichbar */
-            endpoint?: string | null;
-            hostInfo?: {
-                version?: string;
-                cpuCount?: number;
-                memoryTotalMB?: number;
-            };
-        };
-        NodeRegistrationResult: {
-            nodeId: string;
-            name: string;
-            roles: components["schemas"]["NodeRole"][];
-            wireguard: {
-                /** @description Adresse des Nodes im WireGuard-Netz, CIDR */
-                address: string;
-                /** @description Schlüssel der Control Plane */
-                peerPublicKey: string;
-                /** @description host:port der Control Plane */
-                endpoint: string;
-                allowedIps: string[];
-                /** @default 25 */
-                keepaliveSeconds: number;
-            };
-            /** @description Ed25519, SPKI-PEM; kommt in `trusted_keys` des Nodes */
-            controlPlanePublicKey: string;
-            /** @description Adresse, auf der nexusd lauschen soll (WireGuard-IP:7701) */
-            nexusdListen: string;
-        };
         /** @enum {string} */
         JoinTokenStatus: "pending" | "used" | "expired" | "revoked";
         JoinTokenInput: {
             /** @description Name des künftigen Nodes */
             name: string;
+            /** @description Adresse des neuen Servers `<IP>:7701` (IP-Literal; kein Loopback, Link-Local oder Brückennetz `10.77.0.0/24`: `422 node.address_invalid`). Die Control Plane wählt genau diese Adresse an */
+            address: string;
             /**
              * @default [
              *       "web"
              *     ]
              */
-            roles: components["schemas"]["NodeRole"][];
-            /** @default 60 */
+            roles: components["schemas"]["WorkerRole"][];
+            /** @default 15 */
             expiresInMinutes: number;
         };
         JoinToken: {
@@ -13175,10 +13186,11 @@ export interface components {
             nodeId?: string | null;
         };
         JoinTokenCreated: components["schemas"]["JoinToken"] & {
-            /** @description Nur in dieser Antwort sichtbar */
-            token: string;
-            /** @description Auf dem neuen Server auszuführen, z. B. `nexusd join --panel https://panel.example --token nxjt_…`; nur in dieser Antwort */
-            installCommand: string;
+            /** @description Beitrittsdatei, eine Zeile `nxjoin1.<base64url>`; nur in dieser Antwort sichtbar. Auf dem neuen Server ablegen (`0600`) und mit `install.sh --join <datei>` anwenden */
+            joinFile: string;
+            nodeId: string;
+            /** @description Fingerabdruck des Schlüsselsatzes der Control Plane (Vergleich auf dem neuen Server) */
+            fingerprint: string;
         };
         CellStatus: {
             /** @description Zellkennung `c-<ulid>` */
@@ -13545,7 +13557,7 @@ export interface components {
         AiProviderInput: {
             type: components["schemas"]["AiProviderType"];
             name: string;
-            /** @description https-URL oder WireGuard-Adresse; null = Standard des Typs (anthropic, openai) bzw. KI-Zelle (ollama) */
+            /** @description https-URL; null = Standard des Typs (anthropic, openai) bzw. KI-Zelle (ollama) */
             baseUrl?: string | null;
             /** @description Write-only, verschlüsselt gespeichert */
             apiKey?: string;
@@ -14315,7 +14327,7 @@ export interface components {
         /** @description Entweder `target` (eine Signatur für ein Ziel) oder `targets` (Sammelfreigabe: **eine** Signatur für mehrere Zellen desselben Servers; `op` `cell.purge`/`cell.purge_now`, Ziele `environment`). Sammelfreigabe: `422 approval.batch_multi_node` (Zellen auf verschiedenen Servern) und `422 approval.batch_unsupported` (Operation ohne Sammelfreigabe) – die Oberfläche fällt dann auf eine Signatur je Zelle zurück. Mit Freigabeseite von nexusd (`approvalUrl`) ist die Sammelfreigabe möglich: der Link nennt `targets=a,b,c`, die Seite zeigt die Zellenliste und signiert einmal. */
         ApprovalChallengeInput: {
             /**
-             * @description nexusd-Operation mit zweiter Signatur (contracts/nexusd-ops.md): `cell.purge`, `cell.purge_now` (sofort, ohne Karenzzeit, `system.purge`), `snapshot.delete`, `node.decommission`, `mail.purge`, `mail.purge_now`
+             * @description nexusd-Operation mit zweiter Signatur (contracts/nexusd-ops.md): `cell.purge`, `cell.purge_now` (sofort, ohne Karenzzeit, `system.purge`), `snapshot.delete`, `node.decommission`, `node.admit` (Aufnahme eines Workers, Ziel `node` mit der Kennung des Workers; die Signatur gilt für Kennung, Fingerabdruck und Adresse und wird vom nexusd des Hauptservers geprüft), `mail.purge`, `mail.purge_now`
              * @example cell.purge
              */
             op: string;
@@ -29589,33 +29601,6 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
-    registerNode: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["NodeRegistration"];
-            };
-        };
-        responses: {
-            /** @description Registriert */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["NodeRegistrationResult"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            422: components["responses"]["Unprocessable"];
-            429: components["responses"]["TooManyRequests"];
-        };
-    };
     listNodes: {
         parameters: {
             query?: {
@@ -29702,6 +29687,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
         };
     };
@@ -29887,6 +29873,45 @@ export interface operations {
         };
     };
     drainNode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                nodeId: components["parameters"]["nodeId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: components["requestBodies"]["Confirm"];
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    approveNode: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path: {
+                nodeId: components["parameters"]["nodeId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: components["requestBodies"]["ConfirmApproval"];
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    revokeNode: {
         parameters: {
             query?: never;
             header?: never;

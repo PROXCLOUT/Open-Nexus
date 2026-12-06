@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Server, Plus, Pencil, Globe, ArrowRightFromLine, Trash2, Link2, KeyRound } from 'lucide-vue-next'
+import { Server, Plus, Pencil, Globe, ArrowRightFromLine, Trash2, Link2, KeyRound, ShieldCheck } from 'lucide-vue-next'
 import { api, errorMessage, unwrap, query } from '@/composables/useApi'
 import { useTable } from '@/composables/useTable'
 import { useDialogs } from '@/composables/useDialogs'
@@ -128,6 +128,7 @@ const revoke = (tk: S['JoinToken']) => async () => {
         <Button size="s" variant="ghost" :icon="Pencil" @click="edit(row)">{{ t('common.edit') }}</Button>
         <template v-if="!row.local">
           <Button size="s" variant="ghost" :icon="ArrowRightFromLine" :disabled="row.status === 'draining'" @click="drain(row)">{{ t('servers.drain') }}</Button>
+          <Button v-if="row.status === 'pending_approval'" size="s" variant="primary" :icon="ShieldCheck" :to="`/system/nodes/${row.id}`">{{ t('servers.admit.button') }}</Button>
           <Button size="s" variant="ghost" :icon="Trash2" @click="remove(row)">{{ t('common.remove') }}</Button>
         </template>
       </div>

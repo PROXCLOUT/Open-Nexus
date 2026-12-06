@@ -91,7 +91,7 @@ var readOnly = map[string]bool{
 	"workload.status": true, "platform.cell.status": true, "ingress.tunnel.status": true, "files.list": true,
 	"files.stat": true, "ai.runtime.status": true, "ai.model.list": true, "files.read": true, "metrics.sample": true,
 	"ips.decisions.list": true, "malware.scan.status": true, "malware.scan.report": true, "wp.inventory": true,
-	"image.resolve": true, "image.approvals.list": true, "backup.restic.check": true, "backup.restic.status": true, "backup.restic.snapshots": true, "backup.restic.ls": true,
+	"node.admitted.list": true, "image.resolve": true, "image.approvals.list": true, "backup.restic.check": true, "backup.restic.status": true, "backup.restic.snapshots": true, "backup.restic.ls": true,
 }
 
 // ReadOnly reports whether the op changes nothing on the node.

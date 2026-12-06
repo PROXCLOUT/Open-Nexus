@@ -21,6 +21,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/admitted"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/approval"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/backend"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/eventlog"
@@ -97,6 +98,10 @@ type Options struct {
 	// the call that tells the client the id): a signed request is then valid
 	// on exactly this node (B-05, B-16). Set for the incus backend.
 	RequireNodeBinding bool
+	// Admitted is the list of admitted worker nodes (main server only; nil = no admission on this node, e.g. a worker or a bare dev run).
+	Admitted *admitted.Store
+	// AdmittedChanged reloads the relay firewall after node.admit, node.revoke and node.join.expect (nil: nothing to reload).
+	AdmittedChanged func(ctx context.Context) error
 	// Decommission, if set, removes the node's other join state
 	// (join state, pinned relay key) on node.decommission.
 	Decommission func() error
@@ -172,6 +177,10 @@ func New(b backend.Backend, keys []ed25519.PublicKey, log *slog.Logger, opt Opti
 		"node.isolate":        bind(b.NodeIsolate),
 		"node.release":        bind(b.NodeRelease),
 		"node.decommission":   bind(h.decommission),
+		"node.admit":          bind(h.nodeAdmit),
+		"node.revoke":         bind(h.nodeRevoke),
+		"node.admitted.list":  bind(h.nodeAdmittedList),
+		"node.join.expect":    bind(h.nodeJoinExpect),
 		"host.keys.rotate":    bind(h.rotateKeys),
 		"system.update.apply": bind(b.SystemUpdateApply),
 		"node.ports.set":      bind(b.NodePortsSet),

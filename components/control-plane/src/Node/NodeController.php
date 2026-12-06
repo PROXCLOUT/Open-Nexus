@@ -41,6 +41,8 @@ final class NodeController extends ApiController
         private readonly Audit $audit,
         private readonly Lookup $lookup,
         private readonly MailHostDns $mailHost,
+        private readonly NodeJoin $join,
+        private readonly MultiNodeSwitch $multiNode,
     ) {
     }
 
@@ -78,13 +80,24 @@ final class NodeController extends ApiController
     }
 
     /**
-     * Stilllegung (ADR-0029, MN-00): the old join path (token + `POST /nodes/register` + WireGuard) is gone and the new one (join file, relay,
-     * second signature) arrives with phase 2. Until it is accepted (MN-26) no server can be connected: nothing is created, no token exists.
+     * Join file (ADR-0029): creates the node as `joining`, the one-time token (only its check value is stored) and the one-line file, shown once.
+     * Gated by `NEXUS_MULTI_NODE_ENABLED` until the checkpoint MN-26: off = `409 node.multi_disabled`, nothing is created.
      */
     #[Op('POST', '/system/nodes/join-tokens', 'createJoinToken', 'node.manage')]
-    public function createToken(): never
+    public function createToken(Request $request, #[CurrentUser] User $user): JsonResponse
     {
-        throw ProblemException::conflict('node.multi_disabled');
+        $this->multiNode->require();
+        $body = Body::from($request);
+        $created = $this->join->create(
+            $body->string('name', 2, 60),
+            $body->string('address', 1, 53),
+            $body->optionalList('roles', 1, 1) ?? Node::WORKER_ROLES,
+            $body->optionalInt('expiresInMinutes', 5, 60),
+            $user->getId(),
+        );
+        $this->jobs->enqueue('node.connect', $user, $created['node']->getName(), ['nodeId' => $created['node']->getId()], null, ['type' => 'node', 'id' => $created['node']->getId()]);
+
+        return $this->json($created['token']->toArray() + ['joinFile' => $created['joinFile'], 'nodeId' => $created['node']->getId(), 'fingerprint' => $created['fingerprint']], 201);
     }
 
     #[Op('DELETE', '/system/nodes/join-tokens/{joinTokenId}', 'revokeJoinToken', 'node.manage')]
@@ -169,11 +182,13 @@ final class NodeController extends ApiController
         $node = $this->access->load(Node::class, $nodeId);
         $node->isLocal() && throw ProblemException::conflict('node.local');
         $this->nodes->cellCount($node) > 0 && throw ProblemException::conflict('node.not_empty');
+        // a worker that never ran has no keys to forget: no second signature (the decommission would find nobody to ask)
+        $ran = !in_array($node->getStatus(), ['joining', 'pending_approval', 'revoked'], true);
 
         return $this->planOrJob(
             $request,
-            new Plan('node.remove', [['plan.remove_node', ['name' => $node->getName()]], 'plan.second_signature'], true),
-            fn () => $this->jobs->enqueue('node.remove', $user, $node->getName(), ['nodeId' => $node->getId(), 'approval' => $this->approvals->envelope(Body::from($request), $user, 'node.decommission', 'node')], null, ['type' => 'node', 'id' => $node->getId()]),
+            new Plan('node.remove', [['plan.remove_node', ['name' => $node->getName()]], ...($ran ? ['plan.second_signature'] : [])], true),
+            fn () => $this->jobs->enqueue('node.remove', $user, $node->getName(), ['nodeId' => $node->getId(), 'approval' => $ran ? $this->approvals->envelope(Body::from($request), $user, 'node.decommission', 'node') : null], null, ['type' => 'node', 'id' => $node->getId()]),
         );
     }
 
@@ -191,21 +206,39 @@ final class NodeController extends ApiController
         );
     }
 
-    /** Phase 2 (MN-22): admission with the second signature. Disabled until then (ADR-0029, MN-00). */
+    /**
+     * Admission (ADR-0029, step 6) with the second signature over `node.admit` (target `node/<nodeId>/<fingerprint>/<address>`, executed by the nexusd of
+     * the main server), then `node.activate` at the worker. Gated by `NEXUS_MULTI_NODE_ENABLED` (MN-26).
+     */
     #[Op('POST', '/system/nodes/{nodeId}/approve', 'approveNode', 'node.manage')]
-    public function approve(string $nodeId): never
+    public function approve(string $nodeId, Request $request, #[CurrentUser] User $user): JsonResponse
     {
-        $this->access->load(Node::class, $nodeId);
-        throw ProblemException::conflict('node.multi_disabled');
+        $node = $this->access->load(Node::class, $nodeId);
+        $this->multiNode->require();
+        $node->isLocal() && throw ProblemException::conflict('node.local');
+        $node->getStatus() === 'pending_approval' || throw ProblemException::conflict('node.not_pending');
+        $node->baselineGreen() || throw ProblemException::conflict('node.baseline_failed');
+
+        return $this->planOrJob(
+            $request,
+            new Plan('node.approve', [['plan.approve_node', ['name' => $node->getName(), 'address' => (string) $node->address(), 'fingerprint' => KeySets::display((string) $node->getFingerprint())]], 'plan.compare_fingerprint', 'plan.second_signature'], true),
+            fn () => $this->jobs->enqueue('node.approve', $user, $node->getName(), ['nodeId' => $node->getId(), 'approval' => $this->approvals->envelope(Body::from($request), $user, 'node.admit', 'node/'.$node->getId().'/'.$node->getFingerprint().'/'.$node->address())], null, ['type' => 'node', 'id' => $node->getId()]),
+        );
     }
 
-    /** Phase 2 (MN-22): immediate revocation. Disabled until then (ADR-0029, MN-00). */
+    /** Immediate revocation (ADR-0029, O-10): `node.revoke` at the main server without a second signature; the worker is unreachable for the relay at once. */
     #[Op('POST', '/system/nodes/{nodeId}/revoke', 'revokeNode', 'node.manage')]
-    public function revoke(string $nodeId): never
+    public function revoke(string $nodeId, Request $request, #[CurrentUser] User $user): JsonResponse
     {
         $node = $this->access->load(Node::class, $nodeId);
         $node->isLocal() && throw ProblemException::conflict('node.local');
-        throw ProblemException::conflict('node.multi_disabled');
+        $this->multiNode->require();
+
+        return $this->planOrJob(
+            $request,
+            new Plan('node.revoke', [['plan.revoke_node', ['name' => $node->getName()]], 'plan.revoke_secrets_hint'], true),
+            fn () => $this->jobs->enqueue('node.revoke', $user, $node->getName(), ['nodeId' => $node->getId()], null, ['type' => 'node', 'id' => $node->getId()]),
+        );
     }
 
     #[Op('GET', '/system/cells', 'listCells', 'system.read')]
@@ -224,6 +257,9 @@ final class NodeController extends ApiController
     /** @return array<string, mixed> */
     private function view(Node $node): array
     {
-        return $node->toArray($this->nodes->cellCount($node), $this->usage->for($node));
+        $view = $node->toArray($this->nodes->cellCount($node), $this->usage->for($node));
+        $local = $node->isLocal() || $node->getFingerprint() === null;
+
+        return $view + ['panelFingerprint' => $local ? null : $this->join->panelFingerprint()];
     }
 }

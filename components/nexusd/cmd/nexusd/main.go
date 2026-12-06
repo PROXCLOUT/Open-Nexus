@@ -19,12 +19,14 @@ import (
 	"os"
 	"os/signal"
 	"os/user"
+	osuser "os/user"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"syscall"
 	"time"
 
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/admitted"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/api"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/approval"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/approvepage"
@@ -33,6 +35,7 @@ import (
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/backend/incus"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/edgebuild"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/eventlog"
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/hostexec"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/imageapproval"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/node"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/ops"
@@ -117,6 +120,8 @@ func serve(args []string) error {
 	_ = fs.Bool("allow-host-shell", false, "no effect: the break-glass system terminal was removed (2026-12-06); the flag is only accepted so that older unit files and install records keep starting")
 	approvedImages := fs.String("approved-images", env("NEXUSD_APPROVED_IMAGES", imageapproval.DefaultPath), "node-local list of approved container images (root-owned, 0644, written only by `nexusd images approve` on the host; BC-04). nexusd only reads it; without it no image service starts")
 	peerTLS := fs.String("peer-tls", env("NEXUSD_PEER_TLS", ""), "worker: PEM file with the transport keys (SPKI pins) of the relay allowed to connect (default <state-dir>/peer-tls.pem)")
+	relayDir := fs.String("relay-dir", env("NEXUSD_RELAY_DIR", admitted.DefaultDir), "main server: directory of admitted-nodes.json and joining-nodes.json, read by nexus-relay (ADR-0029); written by node.admit, node.revoke, node.join.expect")
+	relayUser := fs.String("relay-user", env("NEXUSD_RELAY_USER", "nexus-relay"), "main server: Linux user of nexus-relay; its outgoing connections are confined by nftables to the admitted worker addresses (table opennexus_relay)")
 	mode := fs.String("mode", env("NEXUSD_MODE", "standalone"), "standalone | worker (worker: mTLS 1.3 listener on the address of the join file; needs `nexusd join` first)")
 	fs.Parse(args)
 	if *mode != "standalone" && *mode != "worker" {
@@ -160,7 +165,7 @@ func serve(args []string) error {
 	}
 	ops.ProtectedGrace = *protectedGrace
 	loginOrigins := splitList(*loginOrigin)
-	if *be == "incus" && len(loginOrigins) == 0 {
+	if *be == "incus" && *mode != "worker" && len(loginOrigins) == 0 {
 		return errors.New("--login-origin (or NEXUSD_LOGIN_ORIGIN) is required with --backend incus: approvers must not share the control plane login origin")
 	}
 
@@ -334,7 +339,27 @@ func serve(args []string) error {
 	} else if *be == "incus" {
 		log.Warn("no approval page configured (--approval-listen/--approval-origin): approvals cannot show the human what they sign (B-04)")
 	}
+	var admStore *admitted.Store
+	var admChanged func(context.Context) error
+	if *mode != "worker" { // ADR-0029: the main server keeps the list of admitted workers; a worker has none
+		bridge, perr := netip.ParsePrefix(*subnet)
+		if perr != nil {
+			return fmt.Errorf("--subnet: %w", perr)
+		}
+		admStore = &admitted.Store{Dir: *relayDir, Bridge: bridge}
+		fw := &admitted.Firewall{StateDir: *stateDir, RelayUID: relayUID(*relayUser)}
+		if *be == "incus" {
+			fw.Exec = hostexec.Exec{}
+		}
+		admChanged = func(ctx context.Context) error { return fw.Apply(ctx, admStore) }
+		if *be == "incus" { // after a reboot the table is gone: load it from the lists before anything asks for a worker
+			if err := admChanged(context.Background()); err != nil {
+				slog.Warn("loading the relay firewall table failed", "err", err)
+			}
+		}
+	}
 	h, err := api.New(b, keys, log, api.Options{
+		Admitted: admStore, AdmittedChanged: admChanged,
 		RequireNodeBinding: *be == "incus" || *mode == "worker",
 		Worker:             *mode == "worker",
 		LoginOrigins:       loginOrigins,
@@ -487,6 +512,7 @@ func join(args []string) error {
 		copy(fp[:], b)
 		return pubkey.Display(fp)
 	}
+	recordJoined(*stateDir, res)
 	fmt.Printf("joined as node %s (%s), address %s\n", res.NodeID, res.Name, res.Address)
 	fmt.Printf("fingerprint of THIS server:   %s\n", disp(res.NodeFingerprint))
 	fmt.Printf("fingerprint of the panel:     %s\n", disp(res.ControlPlaneFingerprint))
@@ -686,4 +712,34 @@ func envBool(name string) bool {
 		return true
 	}
 	return false
+}
+
+// relayUID resolves the numeric id of the relay user; -1 when the user does not exist (no chain is rendered then).
+func relayUID(name string) int {
+	u, err := osuser.Lookup(name)
+	if err != nil {
+		return -1
+	}
+	id, err := strconv.Atoi(u.Uid)
+	if err != nil {
+		return -1
+	}
+	return id
+}
+
+// recordJoined writes nexusd.node.joined into the event log (identifiers and fingerprints only: never the token or the check value). A failure
+// is reported but does not undo the join: the state on disk is what counts.
+func recordJoined(stateDir string, res *node.Result) {
+	l, err := eventlog.Open(filepath.Join(stateDir, api.EventLogFile), func() string { return node.ID(stateDir) })
+	if err == nil {
+		_, err = l.Append(eventlog.Event{
+			Severity: "info", Category: "security", Action: "nexusd.node.joined", Result: "success",
+			Actor:    eventlog.Actor{Type: "system", ID: "console"},
+			Resource: &eventlog.Resource{Type: "node", ID: res.NodeID},
+			Metadata: map[string]any{"node": res.NodeID, "fingerprint": res.NodeFingerprint, "control_plane_fingerprint": res.ControlPlaneFingerprint},
+		})
+	}
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "WARNING: the event nexusd.node.joined could not be written:", err)
+	}
 }

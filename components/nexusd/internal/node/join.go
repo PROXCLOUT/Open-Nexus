@@ -370,7 +370,28 @@ func readJoinFile(path string) ([]byte, error) {
 // ErrProofRefused: the worker does not answer the join proof (no join file applied, expired, or answered too often).
 var ErrProofRefused = errors.New("join proof refused")
 
+// ErrProofExpired and ErrProofExhausted refine ErrProofRefused (both match it with errors.Is).
+var (
+	ErrProofExpired   = fmt.Errorf("%w: the join file has expired", ErrProofRefused)
+	ErrProofExhausted = fmt.Errorf("%w: answered too often", ErrProofRefused)
+)
+
 var proofMu sync.Mutex
+
+// ProofAnswers returns how often the join proof has been answered for the current join (for the event; 0 if none is in progress).
+func ProofAnswers(dir string) (int, error) {
+	proofMu.Lock()
+	defer proofMu.Unlock()
+	data, err := os.ReadFile(filepath.Join(dir, JoinProofFile))
+	if err != nil {
+		return 0, err
+	}
+	var st proofState
+	if err := json.Unmarshal(data, &st); err != nil {
+		return 0, err
+	}
+	return st.Answers, nil
+}
 
 // AnswerJoinProof is the worker side of the first contact (ADR-0029 step 4): HMAC-SHA256(check value, exporter || fingerprint of the key set).
 // exporter comes from the TLS connection the question arrived on, so the answer is useless on any other connection. The answer is counted
@@ -389,10 +410,10 @@ func AnswerJoinProof(dir string, now time.Time, exporter []byte, setFP [32]byte)
 	}
 	exp, err := time.Parse(time.RFC3339, st.ExpiresAt)
 	if err != nil || !now.Before(exp) {
-		return nil, fmt.Errorf("%w: the join file has expired", ErrProofRefused)
+		return nil, ErrProofExpired
 	}
 	if st.Answers >= MaxProofAnswers {
-		return nil, fmt.Errorf("%w: answered %d times already", ErrProofRefused, st.Answers)
+		return nil, ErrProofExhausted
 	}
 	cv, err := hex.DecodeString(st.CheckValue)
 	if err != nil || len(cv) != sha256.Size {

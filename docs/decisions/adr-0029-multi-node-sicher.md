@@ -351,7 +351,7 @@ Vor MN-21/MN-22 zu klären (**[Geraten]**): auf welchem Weg `p-panel` heute das 
 - Bestehender Code für Registrierung und WireGuard wird gelöscht (gewollt); Verträge ändern sich inkompatibel. Es gibt keine produktiven Worker, daher keine Migration.
 - Aufwand: Phase 0 klein, Phase 1 mittel, Phase 2 groß, Phase 3 mittel, Phase 4 mittel.
 
-**Restrisiken (Vorschlag für die Risikoliste):**
+**Restrisiken (in die [Risikoliste](../security/risikoliste.md) übernommen, 2026-12-06):**
 
 - **R-49:** Authentisierung des Transports bis Phase 4 nur klassisch (Ed25519).
 - **R-50:** Der Hauptserver befiehlt allen Workern alles ohne zweite Signatur; sein Schutzbedarf steigt mit jedem Node.
@@ -379,4 +379,15 @@ Der Betreiber hat am 2026-12-06 **alle Empfehlungen übernommen** und die vollst
 
 ## Stand der Umsetzung (2026-12-06)
 
-Phase 0 (MN-00 bis MN-02) und die nexusd-Seite von Phase 1 (MN-10 bis MN-15) sind umgesetzt: eine strenge Schlüsselprüfung (`internal/pubkey`), `internal/tlspolicy` mit mTLS und gepinnten Schlüsseln, Go 1.27, Schlüsselsatz und Zertifikat des Nodes, mTLS-Listener des Workers mit Zustands- und Rollen-Gate und `node.activate`, `nexusd join --file` mit Beitrittsnachweis, Basisprüfung `transport.hybrid_only`, `keys.pinned` mit Relay-Schlüsseln, `wireguard` auf der Sperrliste. **Offen (Phase 2 ff.):** `node.admit|revoke|admitted.list`, `admitted-nodes.json`, das Relay als Node-Anschluss, Beitritts-Oberfläche im Panel (MN-24), `install.sh --join`, `kind: transport` bei `host.keys.rotate`. Die Endpunkte `/system/nodes/{id}/approve|revoke` und die Token-Erzeugung antworten bis dahin mit `node.multi_disabled` (409).
+Phase 0 (MN-00 bis MN-02) und die nexusd-Seite von Phase 1 (MN-10 bis MN-15) sind umgesetzt: eine strenge Schlüsselprüfung (`internal/pubkey`), `internal/tlspolicy` mit mTLS und gepinnten Schlüsseln, Go 1.27, Schlüsselsatz und Zertifikat des Nodes, mTLS-Listener des Workers mit Zustands- und Rollen-Gate und `node.activate`, `nexusd join --file` mit Beitrittsnachweis, Basisprüfung `transport.hybrid_only`, `keys.pinned` mit Relay-Schlüsseln, `wireguard` auf der Sperrliste. **Phase 2 ist umgesetzt, siehe unten.** Offen: `kind: transport` bei `host.keys.rotate` (Phase 3). Die Endpunkte `/system/nodes/{id}/approve|revoke` und die Token-Erzeugung antworten weiter mit `node.multi_disabled` (409), bis der Betreiber nach MN-26 den Schalter setzt.
+
+### Phase 2 (MN-20 bis MN-25): umgesetzt, gesperrt bis zur Abnahme
+
+- **MN-20:** `node.admit` (zweite Signatur, Ziel `node/<id>/<fingerprint>/<address>`), `node.revoke` (ohne zweite Signatur), `node.admitted.list`, `node.join.expect` (neu, nur Hauptserver) auf nexusd des Hauptservers; `admitted-nodes.json` und `joining-nodes.json` in `/etc/opennexus/relay`; nft-Tabelle `inet opennexus_relay` wird atomar ersetzt. Ereignisse `nexusd.node.joined|activated`, `nexusd.join_proof.answered|refused`.
+- **MN-21:** `nexus-relay` als einziger Node-Verbinder (`/v1/nodes/{nodeId}/ops|events|join-proof`, `/v1/transport-key`), gepinnt, nur Ziele aus der Liste, Erstkontakt mit Beitrittsnachweis, feste Pfade, strenge Grenzen.
+- **MN-22:** Control Plane (Beitrittsdatei, Erstkontakt, Aufnahme, Sperren) vollständig, aber hinter `NEXUS_MULTI_NODE_ENABLED` (Standard `0`, `409 node.multi_disabled`); Freischaltung siehe [Server verbinden](../handbuch/admin/server-verbinden.md#freischalten-erst-nach-der-abnahme).
+- **MN-23:** `install.sh --join <datei>`, `host-setup.sh --worker`, Relay-Ausgangsbeschränkung per nftables (`opennexus-relay-firewall.service`), Trockenlauftest `scripts/tests/install-join-dryrun-test.sh`.
+- **MN-24:** Oberfläche (Assistent, Serveransicht mit Fingerabdruck-Vergleich, Aufnehmen, Sperren, Status).
+- **MN-25:** Handbuch ([Server verbinden](../handbuch/admin/server-verbinden.md), [Server sperren](../handbuch/admin/server-sperren.md)), [Installation](../betrieb/installation.md), Risiken R-49 bis R-52.
+- **Abweichungen:** (1) neue Operation `node.join.expect`: der Vertrag verbietet Adressen aus dem Aufruf, und die Relay-Firewall erlaubt nur aufgenommene Ziele; die Control Plane kündigt die Adresse der Beitrittsdatei an, nexusd schreibt sie befristet (1 bis 60 Minuten) in `joining-nodes.json` und ein nft-Set mit Ablauf. (2) `host.keys.rotate kind: transport`, `opennexus node rekey` und `opennexus node panel-address` bleiben in Phase 3 (MN-31). (3) Der Worker kennt die Anmelde-Herkunft der Control Plane nicht (steht nicht in der Datei); seine Genehmiger prüft er nur gegen die eigene Freigabeseite.
+- **Offen:** Prüfpunkt MN-26 und der echte Zwei-VM-Lauf (`scripts/tests/multi-node-2vm.sh`); erst danach den Schalter setzen.

@@ -25,7 +25,7 @@ final class NexusdOps
 
         return [
             'host.info' => [], 'host.health' => [], 'node.baseline' => [], 'node.info' => [], 'cell.list' => [], 'route.list' => [], 'node.release' => [], 'node.decommission' => [], 'node.activate' => [], 'node.admitted.list' => [],
-            'node.admit' => ['nodeId' => 'str', 'address' => 'str', 'fingerprint' => 'str', 'keys' => 'list'], 'node.revoke' => ['nodeId' => 'str'],
+            'node.admit' => ['nodeId' => 'str', 'address' => 'str', 'fingerprint' => 'str', 'keys' => 'list'], 'node.revoke' => ['nodeId' => 'str'], 'node.join.expect' => ['nodeId' => 'str', 'address' => 'str', 'ttlSeconds' => 'int'],
             'cell.create' => $cell + ['label?' => 'label', 'isolation' => self::ISOLATION, 'limits' => self::LIMITS],
             'cell.clone' => $cell + ['label?' => 'label', 'from' => ['cell' => 'cell', 'snapshotId' => 'snap'], 'limits?' => self::LIMITS, 'copyData' => 'bool'],
             'cell.update_limits' => $cell + ['limits' => self::LIMITS],
@@ -190,7 +190,7 @@ final class NexusdOps
     }
 
     /** Operations that need the second signature (`approval`) */
-    public const APPROVAL = ['cell.purge', 'snapshot.delete', 'node.decommission', 'host.keys.rotate', 'mail.purge', 'cell.purge_now', 'mail.purge_now'];
+    public const APPROVAL = ['cell.purge', 'snapshot.delete', 'node.decommission', 'node.admit', 'host.keys.rotate', 'mail.purge', 'cell.purge_now', 'mail.purge_now'];
 
     /**
      * @param array<string, mixed> $args

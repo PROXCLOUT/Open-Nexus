@@ -4,20 +4,27 @@ package main
 
 import (
 	"context"
+	"crypto/x509"
+	"encoding/pem"
 	"errors"
 	"flag"
 	"fmt"
 	"log/slog"
 	"net"
 	"net/http"
+	"net/netip"
 	"os"
 	"os/signal"
 	"strings"
 	"syscall"
 	"time"
 
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/admitted"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/api"
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/node"
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/pubkey"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/relay"
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/tlspolicy"
 )
 
 func env(k, def string) string {
@@ -41,14 +48,54 @@ func main() {
 	}
 }
 
+const defaultTLSKey = "/var/lib/nexus-relay/relay-tls.key"
+
+// printKey is `nexus-relay tls-key [--key FILE]`: creates the transport key if there is none and prints its public part (SPKI PEM) and the
+// fingerprint (what an operator compares). host-setup.sh calls it once; the key stays owned by the relay user.
+func printKey(args []string) error {
+	fs := flag.NewFlagSet("tls-key", flag.ContinueOnError)
+	path := fs.String("key", env("NEXUS_RELAY_TLS_KEY", defaultTLSKey), "transport key file")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	cert, err := relay.EnsureTransportKey(*path, time.Now())
+	if err != nil {
+		return err
+	}
+	leaf, err := x509.ParseCertificate(cert.Certificate[0])
+	if err != nil {
+		return err
+	}
+	k, err := pubkey.ParseOne(pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: leaf.RawSubjectPublicKeyInfo}), pubkey.Ed25519)
+	if err != nil {
+		return err
+	}
+	fmt.Print(string(k.PEM()))
+	fmt.Println("fingerprint:", pubkey.Display(pubkey.SetFingerprint([]pubkey.Key{k})))
+	return nil
+}
+
 func run(args []string) error {
+	if len(args) > 0 && args[0] == "tls-key" {
+		return printKey(args[1:])
+	}
 	fs := flag.NewFlagSet("nexus-relay", flag.ContinueOnError)
 	listen := fs.String("listen", env("NEXUS_RELAY_LISTEN", "127.0.0.1:7720"), "address of the browser-facing listener (behind the panel's reverse proxy, which terminates TLS)")
 	keys := fs.String("trusted-keys", env("NEXUS_RELAY_TRUSTED_KEYS", "/etc/nexus-relay/trusted-keys.pem"), "PEM file with the Ed25519 public key(s) of the control plane")
 	origins := fs.String("allowed-origin", env("NEXUS_RELAY_ALLOWED_ORIGINS", ""), "comma separated origins of the panel (https://panel.example.com); same-origin requests need none")
-	public := fs.Bool("allow-public-nodes", os.Getenv("NEXUS_RELAY_ALLOW_PUBLIC_NODES") == "1", "accept node addresses outside private ranges (development only)")
+	admittedDir := fs.String("admitted-dir", env("NEXUS_RELAY_ADMITTED_DIR", admitted.DefaultDir), "directory of admitted-nodes.json and joining-nodes.json (written by nexusd node.admit; the only source of worker targets and pinned keys, ADR-0029)")
+	tlsKey := fs.String("tls-key", env("NEXUS_RELAY_TLS_KEY", defaultTLSKey), "transport key of the relay (Ed25519, created on first start, 0600): the TLS client key towards workers")
+	subnet := fs.String("subnet", env("NEXUS_RELAY_SUBNET", node.DefaultBridge.String()), "cell bridge of this host; a worker address inside it is refused")
+	devPlain := fs.Bool("dev-plain-loopback", os.Getenv("NEXUS_RELAY_DEV_PLAIN_LOOPBACK") == "1", "accept http://127.0.0.1:<port> stream targets (fake stack of the development host only; never in production)")
 	if err := fs.Parse(args); err != nil {
 		return err
+	}
+	if err := tlspolicy.CheckEnvironment(); err != nil {
+		return err
+	}
+	bridge, err := netip.ParsePrefix(*subnet)
+	if err != nil {
+		return fmt.Errorf("--subnet: %w", err)
 	}
 	raw, err := os.ReadFile(*keys)
 	if err != nil {
@@ -65,7 +112,13 @@ func run(args []string) error {
 		}
 	}
 	log := slog.New(slog.NewJSONHandler(os.Stderr, nil))
-	h := relay.New(relay.Config{Keys: pub, AllowedOrigins: allowed, AllowPublicNodes: *public, Log: log})
+	cfg := relay.Config{Keys: pub, AllowedOrigins: allowed, Bridge: bridge, DevPlainLoopback: *devPlain, Log: log}
+	if cert, kerr := relay.EnsureTransportKey(*tlsKey, time.Now()); kerr != nil {
+		log.Warn("no transport key: workers cannot be reached, the local node only", "err", kerr)
+	} else {
+		cfg.TLSCert, cfg.AdmittedDir = cert, *admittedDir
+	}
+	h := relay.New(cfg)
 	ln, err := net.Listen("tcp", *listen)
 	if err != nil {
 		return err

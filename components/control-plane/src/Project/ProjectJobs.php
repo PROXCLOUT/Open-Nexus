@@ -14,6 +14,7 @@ use App\Job\JobFailure;
 use App\Audit\Audit;
 use App\Nexusd\Cells;
 use App\Nexusd\Label;
+use App\Node\NodeJoin;
 use App\Node\Nodes;
 use App\Security\PurgeNow;
 use Doctrine\ORM\EntityManagerInterface;
@@ -29,6 +30,7 @@ final readonly class ProjectJobs implements JobAction
         private Removal $removal,
         private Events $events,
         private Nodes $nodes,
+        private NodeJoin $join,
         private Audit $audit,
     ) {
     }
@@ -147,7 +149,9 @@ final readonly class ProjectJobs implements JobAction
     private function removeNode(Node $node, ?array $approval, Job $job): void
     {
         $this->nodes->cellCount($node) === 0 || throw new JobFailure('node.not_empty');
-        $this->nodes->decommission($node, $approval, $job);
+        // a worker that never ran (not admitted, or already revoked) has nothing to decommission; an active one forgets its keys first, then the relay's list drops it (ADR-0029, Betrieb)
+        in_array($node->getStatus(), ['joining', 'pending_approval', 'revoked'], true) || $this->nodes->decommission($node, $approval, $job);
+        $node->isLocal() || $this->join->forget($node, $job->getId());
         $this->em->remove($node);
         $this->em->flush();
     }

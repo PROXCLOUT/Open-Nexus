@@ -21,6 +21,7 @@ final class SubscriptionFlowTest extends ApiTestCase
     private function worker(string $name = 'worker', string $status = 'online', array $roles = ['web']): Node
     {
         $node = new Node($name, $roles, 'http://10.77.0.2:7701', false, null, $status);
+        $node->recordBaseline(['ok' => true, 'checks' => []]); // an admitted worker has passed its baseline (placement needs it)
         $this->em->persist($node);
         $this->em->flush();
 

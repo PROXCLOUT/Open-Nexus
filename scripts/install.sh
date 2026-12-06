@@ -25,6 +25,9 @@
 #   --acme-staging            nur direct: Let's-Encrypt-Staging-CA (Test; das Zertifikat ist nicht vertraut)
 #   --tunnel-token-file <f>   Datei mit dem Cloudflare-Tunnel-Token (NIE als Argument; die Datei wird nicht veraendert)
 #   --approval-listen <h:p> --approval-origin <https-url>   Freigabeseite von nexusd (zweite Signatur, ADR-0017)
+#   --join <datei>            EINZIGER Beitrittsweg (ADR-0029): diesen Server als Worker an eine bestehende Control Plane anschliessen. Die
+#                             Beitrittsdatei (eine Zeile nxjoin1.…) erzeugt das Panel unter "Server verbinden"; Datei ablegen (chmod 600), dann
+#                             sudo bash install.sh --join /root/opennexus-join. Kein Token auf der Befehlszeile. Ohne --domain/--email/--ingress.
 #   --version <X.Y.Z>         bestimmte Version statt "latest"
 #   --yes, -y                 keine Rueckfragen
 #   --dry-run                 nur den Plan zeigen; aendert nichts, laedt nichts, braucht kein root
@@ -63,6 +66,7 @@ MIN_DISK_GB=20
 
 DOMAIN=""; EMAIL=""; INGRESS=direct; TOKEN_FILE=""; YES=0; DRY=0; UNINSTALL=0; PURGE=0; DOWNLOAD_ONLY=0
 APPROVAL_LISTEN=""; APPROVAL_ORIGIN=""; VERSION=""; LANG_OPT=""; PANEL_PORT=""; ACME_STAGING=0
+JOIN_FILE=""; JOIN=0; DOMAIN_GIVEN=0
 
 # --------------------------------------------------------------------------
 # Ausgabe (Deutsch, Englisch wenn LANG nicht de*)
@@ -80,7 +84,7 @@ have() { command -v "$1" >/dev/null 2>&1; }
 run() { printf '    + %s\n' "$*"; [ "$DRY" = 1 ] || "$@"; }
 plan() { printf '    + %s\n' "$*"; }
 
-usage() { if [ -f "$0" ]; then sed -n "2,29p" "$0" | sed "s/^# \{0,1\}//"; else echo "OpenNexus installer: --domain <d> --email <e> [--ingress direct|tunnel] [--tunnel-token-file f] [--yes] [--dry-run] [--uninstall]"; fi; }
+usage() { if [ -f "$0" ]; then sed -n "2,32p" "$0" | sed "s/^# \{0,1\}//"; else echo "OpenNexus installer: --domain <d> --email <e> [--ingress direct|tunnel] [--tunnel-token-file f] [--yes] [--dry-run] [--uninstall]"; fi; }
 
 L=de
 # --lang vorab auswerten, damit auch Optionsfehler in der gewaehlten Sprache erscheinen
@@ -88,7 +92,8 @@ for a in "$@"; do case "$a" in --lang=*) LANG_OPT="${a#--lang=}" ;; esac; done
 pick_lang
 while [ $# -gt 0 ]; do
   case "$1" in
-    --domain) DOMAIN="${2:?--domain braucht eine Domain / needs a domain}"; shift ;;
+    --domain) DOMAIN="${2:?--domain braucht eine Domain / needs a domain}"; DOMAIN_GIVEN=1; shift ;;
+    --join) JOIN_FILE="${2:?--join braucht die Beitrittsdatei / needs the join file}"; JOIN=1; shift ;;
     --email) EMAIL="${2:?--email braucht eine Adresse / needs an address}"; shift ;;
     --ingress) INGRESS="${2:?--ingress tunnel|direct}"; shift ;;
     --panel-port) PANEL_PORT="${2:?--panel-port braucht eine Portnummer / needs a port number}"; shift ;;
@@ -105,6 +110,7 @@ while [ $# -gt 0 ]; do
     --download-only) DOWNLOAD_ONLY=1 ;;
     --uninstall) UNINSTALL=1 ;;
     --purge-data) PURGE=1 ;;
+    --join-token|--join=*) die "Das Token steht in der Beitrittsdatei und gehoert nie auf die Befehlszeile: --join <datei>." "The token is in the join file and never belongs on the command line: --join <file>." ;;
     --tunnel-token|--token) die "Ein Token gehoert nie auf die Befehlszeile (Prozessliste, Shell-Verlauf): --tunnel-token-file <datei> verwenden." "A token never belongs on the command line (process list, shell history): use --tunnel-token-file <file>." ;;
     -h|--help) usage; exit 0 ;;
     *) usage >&2; die "Unbekannte Option: $1" "Unknown option: $1" ;;
@@ -115,6 +121,31 @@ done
 # --------------------------------------------------------------------------
 # Eingaben pruefen
 # --------------------------------------------------------------------------
+if [ "$JOIN" = 1 ]; then
+  [ "$UNINSTALL" = 0 ] || die "--join und --uninstall schliessen sich aus." "--join and --uninstall exclude each other."
+  { [ "$DOMAIN_GIVEN" = 0 ] && [ -z "$EMAIL" ] && [ -z "$TOKEN_FILE" ] && [ -z "$PANEL_PORT" ] && [ "$ACME_STAGING" = 0 ]; } \
+    || die "--join (Worker) kennt weder --domain, --email, --ingress/--panel-port/--acme-staging noch --tunnel-token-file: das gehoert zum Hauptserver." "--join (worker) has no --domain, --email, --ingress/--panel-port/--acme-staging or --tunnel-token-file: those belong to the main server."
+  [ "$INGRESS" = direct ] || die "--join kennt nur den Direktbetrieb (ein Worker hat keinen Tunnel)." "--join knows direct ingress only (a worker has no tunnel)."
+  [ -n "$JOIN_FILE" ] || die "--join braucht die Beitrittsdatei." "--join needs the join file."
+  [ -f "$JOIN_FILE" ] && [ ! -L "$JOIN_FILE" ] || die "Beitrittsdatei fehlt, ist kein regulaerer Datei oder ein Link: $JOIN_FILE" "Join file missing, not a regular file, or a link: $JOIN_FILE"
+  [ "$(wc -c <"$JOIN_FILE")" -le 16384 ] || die "Beitrittsdatei zu gross (hoechstens 16 KiB): $JOIN_FILE" "Join file too large (16 KiB at most): $JOIN_FILE"
+  [ -z "$(find "$JOIN_FILE" -perm /077 2>/dev/null)" ] || warn "Die Beitrittsdatei ist fuer andere lesbar: chmod 600 $JOIN_FILE" "The join file is readable by others: chmod 600 $JOIN_FILE"
+  # Vor JEDER Aenderung abbrechen (auch vor apt): Format, Version, Ablauf. Die verbindliche Pruefung (Schluessel, Adressen) macht danach `nexusd join --file`.
+  JOIN_RAW="$(tr -d ' \t\r\n' <"$JOIN_FILE")"
+  case "$JOIN_RAW" in nxjoin1.*) ;; *) die "Das ist keine Beitrittsdatei (erwartet: eine Zeile nxjoin1.…): neue Datei im Panel erzeugen." "This is not a join file (expected one line nxjoin1.…): create a new file in the panel." ;; esac
+  JOIN_JSON="$(printf '%s' "${JOIN_RAW#nxjoin1.}" | tr '_-' '/+' | { cat; printf '===='; } | base64 -d 2>/dev/null || true)"
+  [ -n "$JOIN_JSON" ] || die "Die Beitrittsdatei ist beschaedigt (kein gueltiges base64url): neue Datei im Panel erzeugen." "The join file is damaged (not valid base64url): create a new file in the panel."
+  case "$JOIN_JSON" in '{"v":1,'*|'{"v": 1,'*) ;; *) die "Falsche Version der Beitrittsdatei: dieses Release versteht nur v1." "Wrong join file version: this release understands v1 only." ;; esac
+  JOIN_EXP="$(printf '%s' "$JOIN_JSON" | grep -o '"expiresAt" *: *"[^"]*"' | head -1 | sed 's/.*: *"\(.*\)"/\1/')"
+  JOIN_EXP_T="$(date -d "$JOIN_EXP" +%s 2>/dev/null || true)"
+  [ -n "$JOIN_EXP_T" ] || die "Die Beitrittsdatei enthaelt keinen gueltigen Ablauf: beschaedigt." "The join file has no valid expiry: damaged."
+  [ "$JOIN_EXP_T" -gt "$(( $(date +%s) - 120 ))" ] || die "Die Beitrittsdatei ist abgelaufen ($JOIN_EXP). Es wurde nichts veraendert; neue Datei im Panel erzeugen." "The join file has expired ($JOIN_EXP). Nothing was changed; create a new file in the panel."
+  JOIN_ADDR="$(printf '%s' "$JOIN_JSON" | grep -o '"address" *: *"[^"]*"' | head -1 | sed 's/.*: *"\(.*\)"/\1/')"
+  JOIN_NAME="$(printf '%s' "$JOIN_JSON" | grep -o '"name" *: *"[^"]*"' | head -1 | sed 's/.*: *"\(.*\)"/\1/')"
+  JOIN_PANELS="$(printf '%s' "$JOIN_JSON" | grep -o '"panelAddresses" *: *\[[^]]*\]' | head -1 | sed 's/.*\[\(.*\)\]/\1/' | tr -d '" ')"
+  [[ "$JOIN_PANELS" =~ ^[0-9a-fA-F:.]+(,[0-9a-fA-F:.]+)*$ ]] || die "Die Beitrittsdatei nennt keine gueltige Adresse des Hauptservers: beschaedigt." "The join file names no valid address of the main server: damaged."
+  [[ "$JOIN_ADDR" =~ ^[0-9a-fA-F:.]+:7701$ || "$JOIN_ADDR" =~ ^\[[0-9a-fA-F:]+\]:7701$ ]] || die "Die Adresse dieses Servers in der Beitrittsdatei ist keine IP-Adresse mit Port 7701." "The address of this server in the join file is not an IP address with port 7701."
+fi
 case "$INGRESS" in tunnel|direct) ;; *) die "--ingress: tunnel oder direct" "--ingress: tunnel or direct" ;; esac
 if [ "$INGRESS" = direct ] && [ -z "$PANEL_PORT" ]; then PANEL_PORT=4200; fi
 [ -z "$PANEL_PORT" ] || [ "$INGRESS" = direct ] || die "--panel-port gehoert zu --ingress direct" "--panel-port goes with --ingress direct"
@@ -122,7 +153,7 @@ if [ "$INGRESS" = direct ] && [ -z "$PANEL_PORT" ]; then PANEL_PORT=4200; fi
 [ "$ACME_STAGING" = 0 ] || [ "$INGRESS" = direct ] || die "--acme-staging gehoert zu --ingress direct" "--acme-staging goes with --ingress direct"
 PANEL_ORIGIN="https://panel.$DOMAIN${PANEL_PORT:+:$PANEL_PORT}"
 [ "$PURGE" = 0 ] || [ "$UNINSTALL" = 1 ] || die "--purge-data gehoert nur zu --uninstall" "--purge-data only goes with --uninstall"
-if [ "$UNINSTALL" = 0 ]; then
+if [ "$UNINSTALL" = 0 ] && [ "$JOIN" = 0 ]; then
   [ -n "$DOMAIN" ] || die "--domain <domain> fehlt (z. B. --domain example.com)" "--domain <domain> is missing (e.g. --domain example.com)"
   [[ "$DOMAIN" =~ ^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$ ]] || die "--domain: Kleinbuchstaben, Ziffern, Bindestriche, Punkte erwartet" "--domain: lowercase letters, digits, hyphens and dots expected"
   [ -z "$EMAIL" ] || [[ "$EMAIL" =~ ^[^@[:space:]\"]+@[^@[:space:]\"]+$ ]] || die "--email: ungueltige Adresse" "--email: invalid address"
@@ -206,6 +237,16 @@ fi
 # 2. Plan, Rueckfrage
 # --------------------------------------------------------------------------
 step "Plan" "Plan"
+if [ "$JOIN" = 1 ]; then
+cat <<EOF
+    $(t 'Release-Quelle' 'Release source')   $BASE_URL
+    $(t 'Modus' 'Mode')             $(t 'Worker: diesen Server an eine Control Plane anschliessen (ADR-0029)' 'worker: join this server to a control plane (ADR-0029)')
+    $(t 'Server' 'Server')           ${JOIN_NAME:-?}  ($(t 'Adresse' 'address') $JOIN_ADDR)
+    $(t 'Hauptserver' 'Main server')      $JOIN_PANELS  ($(t 'darf Port 7701 erreichen' 'may reach port 7701'))
+    $(t 'Beitrittsdatei' 'Join file')    $JOIN_FILE  ($(t 'Ablauf' 'expires') $JOIN_EXP)
+    $(t 'Zielordner' 'Target dir')      $INSTALL_ROOT/releases/<version>  ->  $INSTALL_ROOT/current
+EOF
+else
 cat <<EOF
     $(t 'Release-Quelle' 'Release source')   $BASE_URL
     $(t 'Domain' 'Domain')           $DOMAIN  (Panel: $PANEL_ORIGIN)
@@ -213,6 +254,7 @@ cat <<EOF
     $(t 'Betreiber' 'Operator')        ${EMAIL:-$(t '(nicht angegeben; bei Erstinstallation Pflicht)' '(not given; required for a first install)')}
     $(t 'Zielordner' 'Target dir')      $INSTALL_ROOT/releases/<version>  ->  $INSTALL_ROOT/current
 EOF
+fi
 if [ "$YES" = 0 ] && [ "$DRY" = 0 ]; then
   if [ -r /dev/tty ]; then
     printf '%s ' "$(t 'Fortfahren? [j/N]' 'Continue? [y/N]')" >/dev/tty
@@ -268,7 +310,8 @@ else
   [ -z "$VERSION" ] || [ "$VERSION" = "$REL_VERSION" ] || die "Release hat die Version $REL_VERSION, verlangt war $VERSION." "Release is version $REL_VERSION, $VERSION was requested."
   files="$HOST_TGZ"
   PANEL_TGZ="opennexus-panel-$REL_VERSION.tar.gz"
-  if awk '{print $2}' "$WORK/SHA256SUMS" | grep -qx "$PANEL_TGZ"; then files="$files $PANEL_TGZ ${PANEL_TGZ%.tar.gz}.entry.json ${PANEL_TGZ%.tar.gz}.entry.json.sig store-pubkey.pem"; HAVE_PANEL=1
+  if [ "$JOIN" = 1 ]; then HAVE_PANEL=0   # ein Worker hat kein Panel (ADR-0029)
+  elif awk '{print $2}' "$WORK/SHA256SUMS" | grep -qx "$PANEL_TGZ"; then files="$files $PANEL_TGZ ${PANEL_TGZ%.tar.gz}.entry.json ${PANEL_TGZ%.tar.gz}.entry.json.sig store-pubkey.pem"; HAVE_PANEL=1
   else HAVE_PANEL=0; warn "Release ohne Panel (nur Test)." "Release without panel (test only)."; fi
   # Signierter Edge-Caddy (HP-01): Pflicht. Binary, signierter Eintrag und der Store-Schluessel kommen ueber die signierte SHA256SUMS;
   # host-setup.sh prueft zusaetzlich die Ed25519-Signatur des Eintrags und den Hash des Binaries, nexusd bei jedem Start erneut.
@@ -332,25 +375,72 @@ PANEL_DIR="$INSTALL_ROOT/panel"
 # 6. Host einrichten (Incus, Firewall, nexusd, cloudflared, Autostart)
 # --------------------------------------------------------------------------
 step "Host einrichten (scripts/host-setup.sh)" "Setting up the host (scripts/host-setup.sh)"
-HS=(bash "$SC/host-setup.sh" --trust-key "$CP_DIR/nexusd-client.pub" --login-origin "$PANEL_ORIGIN" --ingress "$INGRESS")
+if [ "$JOIN" = 1 ]; then
+  # Worker (ADR-0029): kein Schluessel der Control Plane von hier (er steht in der Beitrittsdatei), kein Relay, kein p-panel, kein Tunnel
+  HS=(bash "$SC/host-setup.sh" --worker --worker-from "$JOIN_PANELS" --ingress direct)
+else
+  HS=(bash "$SC/host-setup.sh" --trust-key "$CP_DIR/nexusd-client.pub" --login-origin "$PANEL_ORIGIN" --ingress "$INGRESS")
+fi
 # Signierter Edge-Caddy (HP-01): Pflicht, nexusd prueft Signatur und Hash; ohne ihn gibt es kein p-edge (kein Rueckfall auf Debians Caddy)
 HS+=(--edge-caddy "$INSTALL_ROOT/edge/caddy" --edge-caddy-pubkey "$INSTALL_ROOT/edge/store-pubkey.pem")
 # direct: 80/443/Panel-Port brauchen KEINE Regel im Host-Eingang: nexusd leitet sie per DNAT (prerouting, Tabelle inet opennexus_ports) an p-edge,
 # die Pakete erreichen den Eingangshaken des Hosts nie (contracts/nexusd-ops.md, node.ports.set); auf dem Host lauscht dort nichts.
 [ -z "$APPROVAL_LISTEN" ] || HS+=(--approval-listen "$APPROVAL_LISTEN" --approval-origin "$APPROVAL_ORIGIN")
-if [ "$DRY" = 1 ]; then
+if [ "$JOIN" = 1 ]; then :
+elif [ "$DRY" = 1 ]; then
   plan "bash $SC/install-panel.sh keygen   # $(t 'Schluessel der Control Plane (ueberschreibt nie vorhandene)' 'control plane keys (never overwrites existing ones)')"
 else
   run bash "$SC/install-panel.sh" keygen
 fi
 run "${HS[@]}"
-if [ "$DRY" = 0 ]; then
+if [ "$DRY" = 0 ] && [ "$JOIN" = 0 ]; then
   units="nexusd.service incus.socket opennexus-cell-firewall.service opennexus-host-firewall.service"; [ "$INGRESS" != tunnel ] || units="$units cloudflared.service"
   for u in $units; do
     systemctl is-enabled "$u" >/dev/null 2>&1 || warn "$u ist nicht fuer den Start aktiviert" "$u is not enabled at boot"
   done
   sock_ok=0; for _ in $(seq 1 30); do [ -S /run/nexusd/nexusd.sock ] && { sock_ok=1; break; }; sleep 1; done
   [ "$sock_ok" = 1 ] || die "nexusd-Socket erscheint nicht (journalctl -u nexusd)." "nexusd socket does not appear (journalctl -u nexusd)."
+fi
+
+# --------------------------------------------------------------------------
+# 6b. Worker: Beitrittsdatei anwenden (nexusd join --file), nexusd starten, Fingerabdruecke zeigen (ADR-0029)
+# --------------------------------------------------------------------------
+if [ "$JOIN" = 1 ]; then
+  step "Beitrittsdatei anwenden (nexusd join --file)" "Applying the join file (nexusd join --file)"
+  NXD="/usr/local/libexec/opennexus/nexusd"; NXD_STATE="$STATE_DIR/nexusd"
+  JOIN_CMD=("$NXD" join --file "$JOIN_FILE" --state-dir "$NXD_STATE" --trusted-keys "$NXD_STATE/trusted-keys.pem" --peer-tls "$NXD_STATE/peer-tls.pem")
+  if [ "$DRY" = 1 ]; then
+    plan "${JOIN_CMD[*]}   # $(t 'prueft Datei, erzeugt die Identitaet, schreibt trusted-keys.pem und peer-tls.pem, loescht das Token aus der Datei; keine Netzverbindung' 'checks the file, creates the identity, writes trusted-keys.pem and peer-tls.pem, removes the token from the file; no network connection')"
+    plan "systemctl restart nexusd.service   # nexusd --mode worker: mTLS 1.3, nur X25519MLKEM768, Port 7701 nur fuer $JOIN_PANELS"
+    printf '\n%s\n' "$(t 'TROCKENLAUF beendet: nichts wurde veraendert. Zum Anschliessen denselben Befehl ohne --dry-run ausfuehren.' 'DRY RUN finished: nothing was changed. To join, run the same command without --dry-run.')"
+    exit 0
+  fi
+  JOIN_OUT="$WORK/join.out"; : >"$JOIN_OUT"; chmod 600 "$JOIN_OUT"
+  "${JOIN_CMD[@]}" 2>&1 | tee "$JOIN_OUT"
+  [ "${PIPESTATUS[0]}" = 0 ] || die "nexusd join ist fehlgeschlagen (siehe oben). Es wurde nichts Unumkehrbares angeschlossen; neue Beitrittsdatei im Panel erzeugen." "nexusd join failed (see above). Nothing irreversible was joined; create a new join file in the panel."
+  run systemctl restart nexusd.service
+  lis=0; for _ in $(seq 1 30); do ss -H -ltn "sport = :7701" 2>/dev/null | grep -q . && { lis=1; break; }; sleep 1; done
+  [ "$lis" = 1 ] || warn "nexusd lauscht noch nicht auf Port 7701 (journalctl -u nexusd)." "nexusd does not listen on port 7701 yet (journalctl -u nexusd)."
+  FP_NODE="$(sed -n 's/^fingerprint of THIS server: *//p' "$JOIN_OUT" | head -1)"
+  FP_PANEL="$(sed -n 's/^fingerprint of the panel: *//p' "$JOIN_OUT" | head -1)"
+  cat <<EOF
+
+==========================================================================
+ OpenNexus OS ${REL_VERSION} - $(t 'Server beigetreten (noch NICHT aufgenommen)' 'server joined (NOT admitted yet)')
+==========================================================================
+ $(t 'Fingerabdruck DIESES Servers:' 'Fingerprint of THIS server:')
+
+     ${FP_NODE:-?}
+
+ $(t 'Fingerabdruck der Control Plane:' 'Fingerprint of the control plane:')  ${FP_PANEL:-?}
+
+ $(t 'Naechster Schritt im Panel: der Assistent "Server verbinden" erreicht den Server und zeigt den Fingerabdruck.' 'Next step in the panel: the "Connect server" wizard reaches this server and shows the fingerprint.')
+ $(t 'Vergleiche ihn mit der ersten Zeile oben, bevor du aufnimmst (Freigabe mit Passkey). Stimmt er nicht: NICHT aufnehmen, Server neu aufsetzen.' 'Compare it with the first line above before you admit (approval with a passkey). If it differs: do NOT admit, reinstall the server.')
+ $(t 'Port 7701 muss vom Hauptserver' 'Port 7701 must be reachable from the main server') ($JOIN_PANELS) $(t 'erreichbar sein (auch in der Firewall deines Anbieters).' '(also in your provider firewall).')
+ $(t 'Zerstoerende Aktionen auf diesem Server braucht einen Genehmiger HIER:' 'Destructive actions on this server need an approver HERE:')  nexusd approver add ...  ($(t 'docs/handbuch/admin/server-verbinden.md' 'docs/handbuch/admin/server-verbinden.md'))
+EOF
+  if grep -q 'TOKEN_REMOVED=false\|could not be removed' "$JOIN_OUT"; then warn "Das Token konnte nicht aus der Datei entfernt werden: Datei loeschen (shred -u $JOIN_FILE)." "The token could not be removed from the file: delete it (shred -u $JOIN_FILE)."; fi
+  exit 0
 fi
 
 # --------------------------------------------------------------------------

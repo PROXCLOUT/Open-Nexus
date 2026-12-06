@@ -161,7 +161,7 @@ final class ModulesTest extends ApiTestCase
         $dir = sys_get_temp_dir().'/nexus-modules-'.bin2hex(random_bytes(4));
         mkdir($dir);
         $http = new \Symfony\Component\HttpClient\MockHttpClient(static fn () => new \Symfony\Component\HttpClient\Response\MockResponse('{}'), 'http://localhost');
-        $client = new \App\Nexusd\NexusdClient($http, new \App\Nexusd\Signer($dir.'/key.pem', $dir), new \App\Nexusd\Actor($this->createStub(\Symfony\Bundle\SecurityBundle\Security::class), new \Symfony\Component\HttpFoundation\RequestStack()), null, fn (string $op) => $modules->guardOp($op));
+        $client = new \App\Nexusd\NexusdClient($http, new \App\Nexusd\Signer($dir.'/key.pem', $dir), new \App\Nexusd\Actor($this->createStub(\Symfony\Bundle\SecurityBundle\Security::class), new \Symfony\Component\HttpFoundation\RequestStack()), null, null, fn (string $op) => $modules->guardOp($op));
         try {
             $client->call('wp.scan', []);
             self::fail('refused before anything is sent');

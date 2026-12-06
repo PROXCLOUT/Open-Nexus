@@ -15,6 +15,8 @@ use Doctrine\ORM\Mapping as ORM;
 class Node
 {
     public const ROLES = ['web', 'mail', 'db', 'backup', 'build', 'ai'];
+    /** Roles of a worker in the first stage (ADR-0029, O-5): mail, DNS and AI stay on the main server */
+    public const WORKER_ROLES = ['web'];
     /** After this many failed polls in a row the node counts as offline */
     public const MAX_MISSED_POLLS = 3;
 
@@ -37,6 +39,14 @@ class Node
 
     #[ORM\Column(name: 'public_hostname', length: 253, nullable: true)]
     private ?string $publicHostname = null;
+
+    /** Fingerprint of the key set the worker proved at first contact (64 hex); the candidate until the operator admits it */
+    #[ORM\Column(length: 64, nullable: true)]
+    private ?string $fingerprint = null;
+
+    /** @var list<string>|null SPKI PEMs of the candidate key set (never trusted before `node.admit`) */
+    #[ORM\Column(type: 'json', nullable: true)]
+    private ?array $candidateKeys = null;
 
     #[ORM\Column]
     private int $missedPolls = 0;
@@ -123,10 +133,53 @@ class Node
         return $this->status === 'online';
     }
 
-    /** May receive new subscriptions */
+    /** May receive new subscriptions: online, `web`, and (workers) a green baseline (ADR-0029, Betrieb) */
     public function canPlace(): bool
     {
-        return $this->isOnline() && $this->hasRole('web');
+        return $this->isOnline() && $this->hasRole('web') && $this->baselineGreen();
+    }
+
+    /** The local node reports no stored baseline (its health is the monitor's business); a worker is green only with an `ok: true` result */
+    public function baselineGreen(): bool
+    {
+        return $this->local || ($this->info['baseline']['ok'] ?? false) === true;
+    }
+
+    /** @return array{ok: bool, checkedAt: string, failed: list<string>}|null */
+    public function baseline(): ?array
+    {
+        $b = $this->info['baseline'] ?? null;
+
+        return is_array($b) ? ['ok' => ($b['ok'] ?? false) === true, 'checkedAt' => (string) ($b['checkedAt'] ?? ''), 'failed' => array_values(array_filter((array) ($b['failed'] ?? []), 'is_string'))] : null;
+    }
+
+    /** @param array<string, mixed> $result `node.baseline` */
+    public function recordBaseline(array $result): void
+    {
+        $failed = [];
+        foreach (is_array($result['checks'] ?? null) ? $result['checks'] : [] as $c) {
+            is_array($c) && ($c['ok'] ?? false) !== true && is_string($c['id'] ?? null) && $failed[] = $c['id'];
+        }
+        $this->info['baseline'] = ['ok' => ($result['ok'] ?? false) === true && $failed === [], 'checkedAt' => gmdate('Y-m-d\TH:i:s\Z'), 'failed' => $failed];
+    }
+
+    public function getFingerprint(): ?string
+    {
+        return $this->fingerprint;
+    }
+
+    /** @return list<string> */
+    public function getCandidateKeys(): array
+    {
+        return $this->candidateKeys ?? [];
+    }
+
+    /** @param list<string> $keys */
+    public function setCandidate(array $keys, string $fingerprint): void
+    {
+        $this->candidateKeys = $keys;
+        $this->fingerprint = $fingerprint;
+        $this->publicKey = $keys[0] ?? null; // the pinned identity once admitted (NodeMonitor compares node.info against it)
     }
 
     public function setStatus(string $status): void
@@ -179,7 +232,9 @@ class Node
             return;
         }
         $this->missedPolls = 0;
+        $baseline = $this->info['baseline'] ?? null; // kept: the monitor refreshes it on its own schedule
         $this->info = $info;
+        $baseline === null || $this->info['baseline'] = $baseline;
         $this->lastSeenAt = new \DateTimeImmutable();
     }
 
@@ -207,6 +262,9 @@ class Node
             'roles' => $this->roles,
             'local' => $this->local,
             'address' => $this->address(),
+            'fingerprint' => $this->fingerprint,
+            'apiLevel' => isset($this->info['apiLevel']) ? (int) $this->info['apiLevel'] : null,
+            'baseline' => $this->baseline(),
             'publicIPv4' => $this->publicIPv4,
             'publicIPv6' => $this->publicIPv6,
             'publicHostname' => $this->publicHostname,

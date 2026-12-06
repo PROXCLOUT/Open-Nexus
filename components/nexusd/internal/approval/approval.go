@@ -197,7 +197,7 @@ func Challenge(op, nodeID, target, nonce, notAfter string) string {
 const MaxBatch = 64
 
 // BatchOps are the operations one signature may cover for several targets (contract: "Sammelfreigabe"). Every other operation with a second
-// signature (node.decommission, host.shell.open, host.keys.rotate, snapshot.delete, mail.purge…) is signed for exactly one target.
+// signature (node.decommission, host.keys.rotate, snapshot.delete, mail.purge…) is signed for exactly one target.
 var BatchOps = map[string]bool{"cell.purge": true, "cell.purge_now": true}
 
 // BatchTarget is the target part of the challenge of a batch approval:
