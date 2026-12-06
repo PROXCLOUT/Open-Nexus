@@ -618,7 +618,7 @@ func (b *Backend) MailDKIMRotate(ctx context.Context, a ops.MailDKIMRotateArgs) 
 	return k, b.mailSave(st)
 }
 
-// MailReplicationSet: replication (Dovecot dsync over WireGuard) is the next step.
+// MailReplicationSet: replication (Dovecot dsync; transport between nodes: ADR-0029 phase 3) is the next step.
 func (b *Backend) MailReplicationSet(_ context.Context, a ops.MailReplicationSetArgs) (ops.MailReplicationSetResult, error) {
 	if a.Role == "none" {
 		return ops.MailReplicationSetResult{Role: "none", Status: "off"}, nil

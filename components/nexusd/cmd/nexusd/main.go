@@ -132,11 +132,6 @@ func serve(args []string) error {
 	if err != nil {
 		return err
 	}
-	listenSet := false
-	fs.Visit(func(f *flag.Flag) { listenSet = listenSet || f.Name == "listen" })
-	if joined != nil && !listenSet && os.Getenv("NEXUSD_LISTEN") == "" {
-		*listen = joined.NexusdListen // the address the control plane assigned (WireGuard IP)
-	}
 
 	log := slog.New(slog.NewJSONHandler(os.Stderr, nil))
 	// The node id (derived from node.pub) is part of every approval
@@ -333,7 +328,7 @@ func serve(args []string) error {
 		LoginOrigins:       loginOrigins,
 		StateDir:           *stateDir, ApproversPath: *approvers, TrustedKeysPath: *keysPath, DestructiveLimit: *destructiveLimit,
 		NodeID:       func() string { return node.ID(*stateDir) },
-		Decommission: func() error { return node.Decommission(*stateDir) },
+		Decommission: func() error { return node.Decommission(*stateDir, "") },
 	})
 	if err != nil {
 		return err
@@ -455,38 +450,8 @@ func serve(args []string) error {
 	return nil
 }
 
-// join registers this (fresh worker) node at the control plane with a
-// one-time token. It is a local command, not a signed operation.
-func join(args []string) error {
-	fs := flag.NewFlagSet("join", flag.ExitOnError)
-	cp := fs.String("control-plane", "", "control plane base URL (https://...)")
-	panel := fs.String("panel", "", "alias of --control-plane")
-	token := fs.String("token", os.Getenv("NEXUSD_JOIN_TOKEN"), "one-time join token (or NEXUSD_JOIN_TOKEN)")
-	stateDir := fs.String("state-dir", env("NEXUSD_STATE_DIR", "/var/lib/nexusd"), "state directory")
-	keysPath := fs.String("trusted-keys", env("NEXUSD_TRUSTED_KEYS", "/etc/nexusd/trusted-keys.pem"), "PEM file that receives the control plane public key")
-	hostname := fs.String("hostname", "", "node name suggestion")
-	endpoint := fs.String("endpoint", "", "public WireGuard endpoint host:port, if reachable")
-	insecure := fs.Bool("insecure-dev", false, "allow http:// control plane URLs (development only)")
-	fs.Parse(args)
-	if *cp == "" {
-		*cp = *panel
-	}
-	if *cp == "" {
-		return errors.New("join: --control-plane is required")
-	}
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
-	res, err := node.Join(ctx, node.JoinOptions{
-		ControlPlane: *cp, Token: *token, StateDir: *stateDir, TrustedKeys: *keysPath,
-		Hostname: *hostname, Endpoint: *endpoint, InsecureDev: *insecure,
-	})
-	if err != nil {
-		return fmt.Errorf("join: %w", err)
-	}
-	fmt.Printf("joined as node %s (%s); control plane key written to %s\n", res.NodeID, res.Name, *keysPath)
-	fmt.Printf("start with: nexusd --mode worker --state-dir %s   (listens on %s)\n", *stateDir, res.NexusdListen)
-	return nil
-}
+// join is replaced by `join --file` with MN-14 (ADR-0029); the old network registration is gone.
+func join(args []string) error { return errors.New("join: use `nexusd join --file <join file>` (ADR-0029)") }
 
 // approverCmd manages registered approvers (N5): a local console command,
 // never an operation and never reachable through the control plane.

@@ -545,18 +545,24 @@ func NormalizeAddress(addr string) (string, error) {
 	return u.Scheme + "://" + u.Host, nil
 }
 
+// APILevel is the level of the operation set; the control plane only sends the basic operations to a node more than one level away.
+const APILevel = 1
+
 // NodeInfo is the result of node.info.
 type NodeInfo struct {
-	NodeID             string `json:"nodeId"` // the id approvals are bound to (ADR-0017)
-	Hostname           string `json:"hostname"`
-	Version            string `json:"version"`
-	Channel            string `json:"channel"`
-	Backend            string `json:"backend"`
-	PublicKey          string `json:"publicKey"`
-	WireguardPublicKey string `json:"wireguardPublicKey"`
-	Mode               string `json:"mode"` // standalone | worker
-	Joined             bool   `json:"joined"`
-	CPUCount           int    `json:"cpuCount"`
-	MemoryTotalMB      int    `json:"memoryTotalMB"`
-	UptimeSeconds      int64  `json:"uptimeSeconds"`
+	NodeID        string   `json:"nodeId"` // the id approvals are bound to (ADR-0017)
+	Hostname      string   `json:"hostname"`
+	Version       string   `json:"version"`
+	Channel       string   `json:"channel"`
+	Backend       string   `json:"backend"`
+	PublicKey     string   `json:"publicKey"`   // the first key of Keys (Ed25519, SPKI PEM)
+	Keys          []string `json:"keys"`        // the key set of the identity (ADR-0029)
+	Fingerprint   string   `json:"fingerprint"` // SHA-256 over the sorted single fingerprints, 64 hex
+	APILevel      int      `json:"apiLevel"`
+	Mode          string   `json:"mode"` // standalone | worker
+	Joined        bool     `json:"joined"`
+	Active        bool     `json:"active"`
+	CPUCount      int      `json:"cpuCount"`
+	MemoryTotalMB int      `json:"memoryTotalMB"`
+	UptimeSeconds int64    `json:"uptimeSeconds"`
 }

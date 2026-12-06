@@ -97,7 +97,7 @@ type Options struct {
 	// on exactly this node (B-05, B-16). Set for the incus backend.
 	RequireNodeBinding bool
 	// Decommission, if set, removes the node's other join state
-	// (WireGuard configuration) on node.decommission.
+	// (join state, pinned relay key) on node.decommission.
 	Decommission func() error
 	// AllowHostShell switches the break-glass system terminal on (host.shell.open, ADR-0027). Off by default.
 	AllowHostShell bool

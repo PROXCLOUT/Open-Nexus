@@ -107,7 +107,7 @@ func containsKey(list []ed25519.PublicKey, k ed25519.PublicKey) bool {
 }
 
 // decommission is node.decommission: the node forgets its trusted keys and
-// its WireGuard configuration. Data stays until the hand-over.
+// its join state and the pinned relay key. Data stays until the hand-over.
 func (h *Handler) decommission(_ context.Context, _ ops.NoArgs) (ops.Empty, error) {
 	h.keysMu.Lock()
 	defer h.keysMu.Unlock()
