@@ -55,7 +55,7 @@ func newRig(t *testing.T, mod func(*relay.Config)) *rig {
 	}
 	g := &rig{t: t, priv: priv, now: time.Now()}
 	g.nx = httptest.NewServer(h)
-	cfg := relay.Config{Keys: []ed25519.PublicKey{pub}, Log: slog.New(slog.NewTextHandler(io.Discard, nil)), Now: func() time.Time { return g.now }}
+	cfg := relay.Config{DevPlainLoopback: true, Keys: []ed25519.PublicKey{pub}, Log: slog.New(slog.NewTextHandler(io.Discard, nil)), Now: func() time.Time { return g.now }}
 	if mod != nil {
 		mod(&cfg)
 	}

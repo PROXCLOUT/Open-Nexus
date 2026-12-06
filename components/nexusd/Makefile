@@ -42,7 +42,7 @@ fuzz-gen:
 # Runs the fake backend on 127.0.0.1:7701; the client key for signing lands in ./.dev/.
 run-dev: build
 	@test -f .dev/nexusd-client.key || $(BIN) keygen --out .dev
-	$(BIN) --backend fake --state-dir .dev/state --trusted-keys .dev/nexusd-client.pub --approvers .dev/approvers.json
+	$(BIN) --backend fake --state-dir .dev/state --trusted-keys .dev/nexusd-client.pub --approvers .dev/approvers.json --relay-dir .dev/relay
 
 # Second fake node on 127.0.0.1:7702 (own state in ./.dev/node2) to simulate a
 # second server; trusts the same dev client key as run-dev.
@@ -54,4 +54,4 @@ run-dev-node2: build
 # The control plane needs RELAY_URL=http://127.0.0.1:7720 and the same dev client key (NEXUSD_KEY) as nexusd.
 run-dev-relay: build
 	@test -f .dev/nexusd-client.key || $(BIN) keygen --out .dev
-	bin/nexus-relay --trusted-keys .dev/nexusd-client.pub
+	bin/nexus-relay --trusted-keys .dev/nexusd-client.pub --admitted-dir .dev/relay --tls-key .dev/relay-tls.key --dev-plain-loopback

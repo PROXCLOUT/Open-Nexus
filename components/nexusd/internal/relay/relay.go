@@ -19,6 +19,7 @@ import (
 	"context"
 	"crypto/ed25519"
 	"crypto/sha256"
+	"crypto/tls"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
@@ -85,8 +86,16 @@ type Config struct {
 	// AllowedOrigins are the origins of the panel (https://panel.example.com). A browser request with another
 	// Origin is refused; requests without Origin (same-origin GET, curl) pass.
 	AllowedOrigins []string
-	// AllowPublicNodes lets registrations name nodes outside loopback/private/link-local ranges (development only).
-	AllowPublicNodes bool
+	// AdmittedDir holds admitted-nodes.json and joining-nodes.json (written by nexusd; the ONLY source of worker targets and pins).
+	// Empty: this relay serves the local node only.
+	AdmittedDir string
+	// TLSCert is the transport certificate (key relay-tls.key) presented to workers; required together with AdmittedDir.
+	TLSCert tls.Certificate
+	// Bridge is the cell bridge of this host; worker addresses inside it are refused (default 10.77.0.0/24).
+	Bridge netip.Prefix
+	// DevPlainLoopback accepts `http://127.0.0.1:<port>` stream targets (the fake stack of the development host and tests only; never set in
+	// production: workers are reached over mTLS, the local node over its unix socket).
+	DevPlainLoopback bool
 	Log              *slog.Logger
 	Now              func() time.Time
 	// Client reaches nexusd (tests replace it); nil = a client without proxy and redirects.
@@ -101,6 +110,7 @@ type Relay struct {
 	mu      sync.Mutex
 	reg     map[string]entry
 	clients map[string]*http.Client
+	ns      *nodeState
 }
 
 // New returns a relay.
@@ -111,10 +121,14 @@ func New(cfg Config) *Relay {
 	if cfg.Now == nil {
 		cfg.Now = time.Now
 	}
-	r := &Relay{cfg: cfg, reg: map[string]entry{}, clients: map[string]*http.Client{}}
+	r := &Relay{cfg: cfg, reg: map[string]entry{}, clients: map[string]*http.Client{}, ns: newNodeState()}
 	r.mux = http.NewServeMux()
 	r.mux.HandleFunc("GET /v1/health", func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, 200, `{"ok":true}`) })
 	r.mux.HandleFunc("POST /v1/streams", r.handleRegister)
+	r.mux.HandleFunc("POST /v1/nodes/{nodeId}/ops", r.handleNodeOps)
+	r.mux.HandleFunc("GET /v1/nodes/{nodeId}/events", r.handleNodeEvents)
+	r.mux.HandleFunc("POST /v1/nodes/{nodeId}/join-proof", r.handleJoinProof)
+	r.mux.HandleFunc("GET /v1/transport-key", r.handleTransportKey)
 	r.mux.HandleFunc("GET /ws/terminal/{token}", r.handleTerminal)
 	r.mux.HandleFunc("GET /stream/download/{token}", r.handleDownload)
 	r.mux.HandleFunc("POST /stream/upload/{token}", r.handleUpload)
@@ -143,7 +157,10 @@ func fail(w http.ResponseWriter, status int, code string) {
 
 // ---- registration (signed by the control plane) ---------------------------
 
-func (r *Relay) verify(req *http.Request, body []byte) bool {
+func (r *Relay) verify(req *http.Request, body []byte) bool { return r.verifyMaterial(req, "", body) }
+
+// verifyMaterial checks ts "\n" actor "\n" bound payload; bound is "" or "node:<id>\n" (the node binding of the signature scheme).
+func (r *Relay) verifyMaterial(req *http.Request, bound string, body []byte) bool {
 	sig, err := base64.StdEncoding.DecodeString(req.Header.Get("X-Nexus-Signature"))
 	ts := req.Header.Get("X-Nexus-Timestamp")
 	if err != nil || len(sig) != ed25519.SignatureSize || ts == "" {
@@ -153,7 +170,7 @@ func (r *Relay) verify(req *http.Request, body []byte) bool {
 	if !actorRe.MatchString(actor) {
 		return false
 	}
-	msg := []byte(ts + "\n" + actor + "\n" + string(body))
+	msg := []byte(ts + "\n" + actor + "\n" + bound + string(body))
 	ok := false
 	for _, k := range r.cfg.Keys {
 		if ed25519.Verify(k, msg, sig) {
@@ -173,44 +190,64 @@ func (r *Relay) verify(req *http.Request, body []byte) bool {
 	return err == nil && d < maxSkew && d > -maxSkew
 }
 
-// target is the stream endpoint of one nexusd: TCP on the management network or its unix socket (same host).
+// target is the stream endpoint of one nexusd: its unix socket (same host), a worker over mTLS (node:<id>, key pinned from the list of admitted
+// nodes) or, for the development stack only, loopback HTTP.
 type target struct {
-	u       *url.URL // http://<host:port> (for a socket: http://localhost)
+	u       *url.URL // https://<addr> for a worker; http://localhost for a socket
 	network string
 	addr    string
+	tls     *tls.Config // worker only (http/1.1 for the WebSocket)
+	ref     nodeRef
+	client  *http.Client // worker only
 }
 
 func (t *target) dial(ctx context.Context) (net.Conn, error) {
-	return (&net.Dialer{Timeout: 5 * time.Second}).DialContext(ctx, t.network, t.addr)
+	c, err := (&net.Dialer{Timeout: 5 * time.Second}).DialContext(ctx, t.network, t.addr)
+	if err != nil || t.tls == nil {
+		return c, err
+	}
+	tc := tls.Client(c, t.tls)
+	if err := tc.HandshakeContext(ctx); err != nil {
+		c.Close()
+		return nil, err
+	}
+	return tc, nil
 }
 
 var socketRe = regexp.MustCompile(`^/[A-Za-z0-9._/-]{1,200}$`)
 
-// nodeAllowed accepts `http://<ip literal>:<port>` in loopback, private or link-local ranges (the management
-// network) and `unix:/absolute/socket` (nexusd on the same host). Names are not trusted: a node is an address.
-func (r *Relay) nodeAllowed(node string) (*target, bool) {
-	if sock, ok := strings.CutPrefix(node, "unix:"); ok {
+// nodeAllowed resolves a registration's `node`: `unix:/absolute/socket` (nexusd on the same host), `node:<nodeId>` (an ADMITTED worker, reached
+// over mTLS with the key from admitted-nodes.json; never an address from the caller) and, only with DevPlainLoopback, `http://127.0.0.1:<port>`.
+// Names and public addresses are never accepted: a worker is an entry of the list.
+func (r *Relay) nodeAllowed(nodeSpec string) (*target, *relayErr) {
+	if sock, ok := strings.CutPrefix(nodeSpec, "unix:"); ok {
 		if !socketRe.MatchString(sock) || strings.Contains(sock, "..") {
-			return nil, false
+			return nil, &relayErr{400, "args.invalid"}
 		}
-		return &target{u: &url.URL{Scheme: "http", Host: "localhost"}, network: "unix", addr: sock}, true
+		return &target{u: &url.URL{Scheme: "http", Host: "localhost"}, network: "unix", addr: sock}, nil
 	}
-	u, err := url.Parse(node)
+	if id, ok := strings.CutPrefix(nodeSpec, "node:"); ok {
+		return r.workerTarget(id)
+	}
+	if !r.cfg.DevPlainLoopback {
+		return nil, &relayErr{400, "args.invalid"}
+	}
+	u, err := url.Parse(nodeSpec)
 	if err != nil || u.Scheme != "http" || u.Path != "" && u.Path != "/" || u.RawQuery != "" || u.User != nil || u.Port() == "" {
-		return nil, false
+		return nil, &relayErr{400, "args.invalid"}
 	}
 	ip, err := netip.ParseAddr(u.Hostname())
-	if err != nil {
-		return nil, false
+	if err != nil || !ip.IsLoopback() {
+		return nil, &relayErr{400, "args.invalid"}
 	}
-	if !r.cfg.AllowPublicNodes && !(ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast()) {
-		return nil, false
-	}
-	return &target{u: &url.URL{Scheme: "http", Host: u.Host}, network: "tcp", addr: u.Host}, true
+	return &target{u: &url.URL{Scheme: "http", Host: u.Host}, network: "tcp", addr: u.Host}, nil
 }
 
-// clientFor returns the HTTP client for a target (one per socket path; a configured Client wins, for tests).
+// clientFor returns the HTTP client for a target (one per socket path; a worker has its pinned client; a configured Client wins, for tests).
 func (r *Relay) clientFor(t *target) *http.Client {
+	if t.client != nil {
+		return t.client
+	}
 	if r.cfg.Client != nil {
 		return r.cfg.Client
 	}
@@ -253,7 +290,11 @@ func (r *Relay) handleRegister(w http.ResponseWriter, req *http.Request) {
 		fail(w, 400, "op.invalid")
 		return
 	}
-	if _, ok := r.nodeAllowed(g.Node); !ok || !hashRe.MatchString(g.TokenHash) || !ticketRe.MatchString(g.Ticket) {
+	if _, e := r.nodeAllowed(g.Node); e != nil || !hashRe.MatchString(g.TokenHash) || !ticketRe.MatchString(g.Ticket) {
+		if e != nil && e.status != 400 {
+			fail(w, e.status, e.code)
+			return
+		}
 		fail(w, 400, "args.invalid")
 		return
 	}
@@ -367,7 +408,11 @@ func (r *Relay) handleTerminal(w http.ResponseWriter, req *http.Request) {
 		fail(w, 401, "auth.invalid_token")
 		return
 	}
-	node, _ := r.nodeAllowed(g.Node)
+	node, e := r.nodeAllowed(g.Node)
+	if e != nil { // revoked (or the list changed) between registration and redemption
+		fail(w, e.status, e.code)
+		return
+	}
 	ctx, cancel := context.WithTimeout(req.Context(), 10*time.Second)
 	nc, err := node.dial(ctx)
 	if err != nil {
@@ -441,7 +486,11 @@ func (r *Relay) handleDownload(w http.ResponseWriter, req *http.Request) {
 		fail(w, 401, "auth.invalid_token")
 		return
 	}
-	node, _ := r.nodeAllowed(g.Node)
+	node, e := r.nodeAllowed(g.Node)
+	if e != nil {
+		fail(w, e.status, e.code)
+		return
+	}
 	up, err := http.NewRequestWithContext(req.Context(), http.MethodGet, node.u.String()+"/v1/files/"+g.Ticket, nil)
 	if err != nil {
 		fail(w, 500, "backend.error")
@@ -494,7 +543,11 @@ func (r *Relay) handleUpload(w http.ResponseWriter, req *http.Request) {
 	}
 	_ = http.NewResponseController(w).SetReadDeadline(time.Time{})
 	_ = http.NewResponseController(w).SetWriteDeadline(time.Time{})
-	node, _ := r.nodeAllowed(g.Node)
+	node, e := r.nodeAllowed(g.Node)
+	if e != nil {
+		fail(w, e.status, e.code)
+		return
+	}
 	// never more than the limit, whatever the client announces; nexusd checks it again against its ticket
 	body := http.MaxBytesReader(w, req.Body, g.MaxBytes)
 	up, err := http.NewRequestWithContext(req.Context(), http.MethodPut, node.u.String()+"/v1/files/"+g.Ticket, body)

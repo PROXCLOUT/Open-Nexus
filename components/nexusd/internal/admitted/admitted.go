@@ -93,11 +93,28 @@ func ParseKeys(pems []string) ([]pubkey.Key, [32]byte, error) {
 
 // Validate checks an entry as read from disk or built by node.admit: the id, the address (IP:7701, outside the bridge), the keys, and that the
 // fingerprint belongs to the keys.
-func (n Node) Validate(bridge netip.Prefix) error {
+func (n Node) Validate(bridge netip.Prefix) error { return n.validate(workerAddr(bridge)) }
+
+// addrCheck validates a worker address. workerAddr is the real rule; devAddr (loopback test workers of the development stack) only checks that
+// it is an IP:port.
+type addrCheck func(string) error
+
+func workerAddr(bridge netip.Prefix) addrCheck {
+	return func(a string) error { _, err := node.ParseWorkerAddress(a, bridge); return err }
+}
+
+func devAddr(a string) error {
+	if _, err := netip.ParseAddrPort(a); err != nil {
+		return errors.New("address must be <IP>:<port>")
+	}
+	return nil
+}
+
+func (n Node) validate(check addrCheck) error {
 	if !ValidNodeID(n.NodeID) {
 		return errors.New("nodeId is malformed")
 	}
-	if _, err := node.ParseWorkerAddress(n.Address, bridge); err != nil {
+	if err := check(n.Address); err != nil {
 		return err
 	}
 	_, fp, err := ParseKeys(n.Keys)
@@ -156,6 +173,14 @@ func (s *Store) loadAdmitted() ([]Node, error) {
 
 // DecodeAdmitted parses and validates the content of admitted-nodes.json (strict: unknown fields, trailing data, bad entries, double ids).
 func DecodeAdmitted(raw []byte, bridge netip.Prefix) ([]Node, error) {
+	return decodeAdmitted(raw, workerAddr(bridge))
+}
+
+// DecodeAdmittedDev is DecodeAdmitted for the development stack and tests, where workers are fake listeners on loopback ports: any IP:port is
+// accepted. Never used by a production relay (nexus-relay without --dev-plain-loopback).
+func DecodeAdmittedDev(raw []byte) ([]Node, error) { return decodeAdmitted(raw, devAddr) }
+
+func decodeAdmitted(raw []byte, check addrCheck) ([]Node, error) {
 	var d admittedDoc
 	if len(raw) > 1<<20 {
 		return nil, errors.New("file too large")
@@ -168,7 +193,7 @@ func DecodeAdmitted(raw []byte, bridge netip.Prefix) ([]Node, error) {
 	}
 	seen := map[string]bool{}
 	for _, n := range d.Nodes {
-		if err := n.Validate(bridge); err != nil {
+		if err := n.validate(check); err != nil {
 			return nil, fmt.Errorf("node %q: %w", n.NodeID, err)
 		}
 		if seen[n.NodeID] {
@@ -279,6 +304,13 @@ func (s *Store) loadJoining() ([]Joining, error) {
 
 // DecodeJoining parses joining-nodes.json strictly. Expired entries are returned as they are; the caller filters with the clock.
 func DecodeJoining(raw []byte, bridge netip.Prefix) ([]Joining, error) {
+	return decodeJoining(raw, workerAddr(bridge))
+}
+
+// DecodeJoiningDev is DecodeJoining with the relaxed address rule of DecodeAdmittedDev.
+func DecodeJoiningDev(raw []byte) ([]Joining, error) { return decodeJoining(raw, devAddr) }
+
+func decodeJoining(raw []byte, check addrCheck) ([]Joining, error) {
 	var d joiningDoc
 	if len(raw) > 1<<18 {
 		return nil, errors.New("file too large")
@@ -293,7 +325,7 @@ func DecodeJoining(raw []byte, bridge netip.Prefix) ([]Joining, error) {
 		if !ValidNodeID(j.NodeID) {
 			return nil, errors.New("nodeId is malformed")
 		}
-		if _, err := node.ParseWorkerAddress(j.Address, bridge); err != nil {
+		if err := check(j.Address); err != nil {
 			return nil, err
 		}
 		if _, err := time.Parse(time.RFC3339, j.ExpiresAt); err != nil {

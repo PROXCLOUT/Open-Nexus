@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"nodeId\":\"node_w1\",\"address\":\"203.0.113.7:7701\",\"fingerprint\":\"abababababababababababababababababababababababababababababababab\",\"keys\":[\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\\n-----END PUBLIC KEY-----\\n\"]}")
