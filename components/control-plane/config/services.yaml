@@ -6,6 +6,8 @@ parameters:
     env(NEXUSD_KEY): '../nexusd/.dev/nexusd-client.key'
     # Stream relay (nexus-relay: terminal WebSocket, binary file up-/download), e.g. http://127.0.0.1:7720; empty = not set up (signed links, text upload only)
     env(RELAY_URL): ''
+    # Multi-node operation (ADR-0029): code complete, gated until the security checkpoint and the two-VM test (MN-26). 0 = join file/approve/revoke answer 409 node.multi_disabled
+    env(NEXUS_MULTI_NODE_ENABLED): '0'
     # Dev: var/update-feed (signed copies of fixtures/update-feed by nexus:dev:sign-feed)
     env(NEXUS_UPDATE_FEED): 'var/update-feed'
     # No default key: dev/test set it in .env.dev/.env.test, production must provide its own (UpdateChecker refuses to run without)
@@ -52,6 +54,9 @@ services:
         exclude: ['../src/Entity/', '../src/Kernel.php']
 
     App\Nexusd\NexusdClients: '@App\Nexusd\HttpNexusdClients'
+
+    # first contact and transport key of the relay (workers are reached through the relay only)
+    App\Node\RelayGateway: '@App\Node\HttpRelayGateway'
 
     App\Hosting\Stream\StreamRelay: '@App\Hosting\Stream\HttpStreamRelay'
 
@@ -167,6 +172,11 @@ when@test:
         App\Capacity\Capacity: { public: true, autowire: true }
         App\Node\NodeMonitor: { public: true, autowire: true }
         App\Nexusd\NexusdClients: '@App\Tests\Support\FakeFleet'
+        # multi-node: the relay's first contact is a fake; tests flip the switch with MultiNodeSwitch::force()
+        App\Tests\Support\FakeRelayGateway: { public: true }
+        App\Node\RelayGateway: '@App\Tests\Support\FakeRelayGateway'
+        App\Node\MultiNodeSwitch: { public: true }
+        App\Node\NodeJoin: { public: true, autowire: true }
         # the stream relay is a recording fake (tests switch it on)
         App\Tests\Support\FakeStreamRelay: { public: true }
         App\Hosting\Stream\StreamRelay: '@App\Tests\Support\FakeStreamRelay'

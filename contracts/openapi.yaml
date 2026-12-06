@@ -3498,7 +3498,7 @@ paths:
         sowie die Adressen des Hauptservers. Die Datei steht nur in dieser Antwort; gespeichert wird nur der Prüfwert
         `SHA-256("nxjoin-v1" ‖ token)`. Auf dem neuen Server: `install.sh --join <datei>`. Die Control Plane wählt die
         eingetragene Adresse an; es gibt keinen Endpunkt, an dem sich ein Server von außen anmeldet. Adresse im Brückennetz,
-        Loopback oder Link-Local: `422 node.address_invalid`. **Bis zur Abnahme von Phase 2 (MN-26) stillgelegt:
+        Loopback oder Link-Local: `422 node.address_invalid`. **Hinter dem Schalter `NEXUS_MULTI_NODE_ENABLED` (Standard aus bis zur Abnahme MN-26): ausgeschaltet
         `409 node.multi_disabled`.**
       operationId: createJoinToken
       x-capability: node.manage
@@ -3635,7 +3635,7 @@ paths:
         und den **Fingerabdruck**, den der Betreiber mit der Ausgabe des Installers auf dem neuen Server vergleicht.
         Ausgeführt wird `node.admit` auf dem nexusd des Hauptservers (Freigabe-Ziel `node/<nodeId>/<Fingerabdruck>/<Adresse>`),
         danach `node.activate` am Worker. Basisprüfung nicht grün: `409 node.baseline_failed`; Status nicht `pending_approval`:
-        `409 node.not_pending`. **Bis zur Abnahme von Phase 2 (MN-26) stillgelegt: `409 node.multi_disabled`.**
+        `409 node.not_pending`. **Hinter dem Schalter `NEXUS_MULTI_NODE_ENABLED` (Standard aus bis zur Abnahme MN-26): ausgeschaltet `409 node.multi_disabled`.**
       operationId: approveNode
       x-capability: node.manage
       x-reauth: true
@@ -3659,7 +3659,7 @@ paths:
         (Sperren muss schnell gehen, Aufnehmen ist schwer). Eintrag und Firewall-Ziel entfallen, Status `revoked`; jede weitere
         Operation an diesen Node scheitert mit `node.not_admitted`. Danach Routen und DNS umstellen und die Geheimnisse seiner
         Zellen tauschen (Checkliste im Handbuch). Der lokale Node ist nicht sperrbar (`409 node.local`).
-        **Bis zur Abnahme von Phase 2 (MN-26) stillgelegt: `409 node.multi_disabled`.**
+        **Hinter dem Schalter `NEXUS_MULTI_NODE_ENABLED` (Standard aus bis zur Abnahme MN-26): ausgeschaltet `409 node.multi_disabled`.**
       operationId: revokeNode
       x-capability: node.manage
       requestBody: { $ref: '#/components/requestBodies/Confirm' }
@@ -13157,6 +13157,7 @@ components:
         local: { type: boolean, description: 'Der Node, auf dem die Control Plane läuft' }
         address: { type: [string, 'null'], description: 'Adresse des Workers `<IP>:7701` (IP-Literal, kein Name), wie vom Betreiber beim Anlegen eingetragen; null beim lokalen Node (Unix-Socket)' }
         fingerprint: { type: [string, 'null'], description: 'Fingerabdruck des Schlüsselsatzes des Nodes (64 Hex; angezeigt als 32 Zeichen in Viererblöcken); null, solange kein Kandidat bestätigt hat' }
+        panelFingerprint: { type: [string, 'null'], description: 'Fingerabdruck des Signierschlüsselsatzes dieser Control Plane (64 Hex), nur bei Workern mit Kandidat; der Betreiber vergleicht ihn mit der Ausgabe des Installers auf dem neuen Server (zweite Zeile) und `fingerprint` mit der ersten' }
         apiLevel: { type: [integer, 'null'], description: 'Stand des Operationssatzes (`node.info`); bei Abstand größer 1 zum Hauptserver nur noch `node.info`, `node.baseline`, `host.health`, `system.update.*`' }
         baseline: { type: [object, 'null'], description: 'Letzte Basisprüfung; die Control Plane platziert nur auf Nodes mit `ok: true`', required: [ok, checkedAt, failed], properties: { ok: { type: boolean }, checkedAt: { type: string, format: date-time }, failed: { type: array, items: { type: string }, description: 'Kennungen der roten Prüfungen' } } }
         publicIPv4: { type: [string, 'null'], format: ipv4, description: 'Öffentliche IPv4-Adresse des Servers (für Mail und DNS; Web läuft über den Tunnel). Nie ein privater oder reservierter Bereich.' }
@@ -14118,7 +14119,7 @@ components:
       description: 'Entweder `target` (eine Signatur für ein Ziel) oder `targets` (Sammelfreigabe: **eine** Signatur für mehrere Zellen desselben Servers; `op` `cell.purge`/`cell.purge_now`, Ziele `environment`). Sammelfreigabe: `422 approval.batch_multi_node` (Zellen auf verschiedenen Servern) und `422 approval.batch_unsupported` (Operation ohne Sammelfreigabe) – die Oberfläche fällt dann auf eine Signatur je Zelle zurück. Mit Freigabeseite von nexusd (`approvalUrl`) ist die Sammelfreigabe möglich: der Link nennt `targets=a,b,c`, die Seite zeigt die Zellenliste und signiert einmal.'
       required: [op]
       properties:
-        op: { type: string, example: cell.purge, description: 'nexusd-Operation mit zweiter Signatur (contracts/nexusd-ops.md): `cell.purge`, `cell.purge_now` (sofort, ohne Karenzzeit, `system.purge`), `snapshot.delete`, `node.decommission`, `mail.purge`, `mail.purge_now`, `host.shell.open` (Break-glass System-Terminal, Ziel `node`, `system.shell`)' }
+        op: { type: string, example: cell.purge, description: 'nexusd-Operation mit zweiter Signatur (contracts/nexusd-ops.md): `cell.purge`, `cell.purge_now` (sofort, ohne Karenzzeit, `system.purge`), `snapshot.delete`, `node.decommission`, `node.admit` (Aufnahme eines Workers, Ziel `node` mit der Kennung des Workers; die Signatur gilt für Kennung, Fingerabdruck und Adresse und wird vom nexusd des Hauptservers geprüft), `mail.purge`, `mail.purge_now`, `host.shell.open` (Break-glass System-Terminal, Ziel `node`, `system.shell`)' }
         target: { type: object, required: [type, id], properties: { type: { type: string, enum: [project, environment, backup, node, subscription, mailDomain, mailbox] }, id: { type: string, description: '`mailDomain`: ID der Maildomain (Freigabe-Ziel `<mailCell>/<domain>`); `mailbox`: ID des Postfachs (`<mailCell>/<domain>/<localPart>`), jeweils für `op: mail.purge`' } } }
         targets: { type: array, minItems: 2, maxItems: 64, description: 'Sammelfreigabe: dieselben Zielobjekte wie `target`; die Signatur gilt für genau diese Menge (nexusd-ops.md, „Sammelfreigabe“)', items: { type: object, required: [type, id], properties: { type: { type: string, enum: [environment] }, id: { type: string } } } }
     ApprovalChallenge:

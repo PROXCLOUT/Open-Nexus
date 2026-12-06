@@ -24,6 +24,14 @@ final class FakeNexusd implements NexusdClientInterface
     /** Ed25519 identity reported by node.info (pinned by the control plane) */
     public string $publicKey = '';
     public bool $joined = true;
+    /** Worker state (ADR-0029): `joined` answers only node.info, node.baseline and node.activate until it is activated */
+    public bool $active = true;
+    /** Fingerprint of the key set reported by node.info (64 hex) */
+    public string $fingerprint = '';
+    /** @var array<string, array<string, mixed>> nodeId => entry, what `node.admitted.list` of the MAIN server's nexusd reports */
+    public array $admitted = [];
+    /** @var array<string, string> nodeId => address announced by `node.join.expect` */
+    public array $expected = [];
     /** Number of `metrics.sample` calls: the cumulative counters (CPU seconds, network bytes) grow by 15 s and 3000 bytes per call */
     public int $samples = 0;
     /** @var array<string, array<string, mixed>> */
@@ -129,13 +137,16 @@ final class FakeNexusd implements NexusdClientInterface
         if (!$this->joined && $op !== 'node.info') {
             throw new NexusdException('node.not_active', 409);
         }
+        if (!$this->active && !in_array($op, ['node.info', 'node.baseline', 'node.activate'], true)) { // a worker in the state `joined` (ADR-0029)
+            throw new NexusdException('node.not_active', 409);
+        }
 
         if ($op === 'database.create' && $requestId !== null && isset($this->replays[$requestId])) {
             return $this->replays[$requestId]; // nexusd answers a retried requestId from its replay cache (10 min): the password is given out once
         }
         $result = match ($op) {
             'host.info' => ['hostname' => 'fake', 'version' => $this->version, 'channel' => 'stable', 'uptimeSeconds' => 1, 'cpuCount' => 16, 'memoryTotalMB' => 65536, 'memoryUsedMB' => 100, 'backend' => 'fake'] + ($this->installer ? ['update' => $this->update] : []),
-            'node.info' => ['nodeId' => 'node_'.substr(hash('sha256', $this->address), 0, 16), 'hostname' => 'fake', 'version' => $this->version, 'channel' => 'stable', 'backend' => 'fake', 'publicKey' => $this->publicKey, 'keys' => [$this->publicKey], 'fingerprint' => str_repeat('0', 64), 'apiLevel' => 1, 'mode' => 'standalone', 'joined' => $this->joined, 'active' => $this->joined, 'cpuCount' => 16, 'memoryTotalMB' => 65536, 'uptimeSeconds' => 1],
+            'node.info' => ['nodeId' => 'node_'.substr(hash('sha256', $this->address), 0, 16), 'hostname' => 'fake', 'version' => $this->version, 'channel' => 'stable', 'backend' => 'fake', 'publicKey' => $this->publicKey, 'keys' => [$this->publicKey], 'fingerprint' => $this->fingerprint !== '' ? $this->fingerprint : str_repeat('0', 64), 'apiLevel' => 1, 'mode' => 'standalone', 'joined' => $this->joined, 'active' => $this->joined && $this->active, 'cpuCount' => 16, 'memoryTotalMB' => 65536, 'uptimeSeconds' => 1],
             'host.health' => ['ok' => true, 'checks' => [['name' => 'fake', 'ok' => true, 'detail' => '']]],
             'cell.create' => $this->createCell($args),
             'cell.clone' => $this->cloneCell($args),
@@ -178,6 +189,11 @@ final class FakeNexusd implements NexusdClientInterface
             'node.isolate' => $this->isolateNode($args),
             'node.release' => $this->releaseNode(),
             'node.baseline' => $this->baseline(),
+            'node.activate' => $this->activate(),
+            'node.join.expect' => $this->expect($args),
+            'node.admit' => $this->admit($args),
+            'node.revoke' => $this->revoke($args),
+            'node.admitted.list' => ['nodes' => array_values($this->admitted)],
             'backup.target.test', 'backup.restic.init', 'backup.restic.backup', 'backup.restic.status', 'backup.restic.check', 'backup.restic.restore', 'backup.restic.snapshots', 'backup.restic.ls', 'backup.restic.verify', 'backup.restic.forget' => $this->restic($op, $args),
             default => $this->hosting->handle($op, $args), // the hosting stack (FakeHosting); operations nobody tests yet answer an empty result
         };
@@ -260,6 +276,41 @@ final class FakeNexusd implements NexusdClientInterface
         $this->isolated = false;
 
         return ['releasedAt' => gmdate('Y-m-d\TH:i:s\Z')];
+    }
+
+    /** @return array<string, mixed> */
+    private function activate(): array
+    {
+        $this->baselineOk || throw new NexusdException('node.baseline_failed', 409);
+        $this->active = true;
+
+        return ['activatedAt' => gmdate('Y-m-d\TH:i:s\Z'), 'baseline' => $this->baseline()];
+    }
+
+    /** @return array<string, mixed> */
+    private function expect(array $args): array
+    {
+        $this->expected[$args['nodeId']] = $args['address'];
+
+        return ['nodeId' => $args['nodeId'], 'expiresAt' => gmdate('Y-m-d\TH:i:s\Z', time() + $args['ttlSeconds'])];
+    }
+
+    /** @return array<string, mixed> */
+    private function admit(array $args): array
+    {
+        $this->admitted[$args['nodeId']] = ['nodeId' => $args['nodeId'], 'address' => $args['address'], 'fingerprint' => $args['fingerprint'], 'admittedAt' => gmdate('Y-m-d\TH:i:s\Z')];
+        unset($this->expected[$args['nodeId']]);
+
+        return ['nodeId' => $args['nodeId'], 'fingerprint' => $args['fingerprint'], 'admittedAt' => $this->admitted[$args['nodeId']]['admittedAt']];
+    }
+
+    /** @return array<string, mixed> */
+    private function revoke(array $args): array
+    {
+        isset($this->admitted[$args['nodeId']]) || isset($this->expected[$args['nodeId']]) || throw new NexusdException('node.not_admitted', 409);
+        unset($this->admitted[$args['nodeId']], $this->expected[$args['nodeId']]);
+
+        return ['nodeId' => $args['nodeId'], 'revokedAt' => gmdate('Y-m-d\TH:i:s\Z')];
     }
 
     private function baseline(): array

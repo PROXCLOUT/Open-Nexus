@@ -70,6 +70,7 @@ final class Nodes
     {
         $node->isOnline() || throw ProblemException::conflict('node.offline');
         $node->hasRole('web') || throw new ProblemException(422, 'node.role_missing', ['role' => 'web']);
+        $node->baselineGreen() || throw ProblemException::conflict('node.baseline_failed'); // ADR-0029: placement only on nodes with a green baseline
     }
 
     /**

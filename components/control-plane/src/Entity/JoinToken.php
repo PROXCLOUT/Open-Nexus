@@ -12,6 +12,8 @@ use Doctrine\ORM\Mapping as ORM;
 class JoinToken
 {
     public const PREFIX = 'nxjt_';
+    /** Max wrong proofs per join file (ADR-0029, Fehlerfälle) */
+    public const MAX_ATTEMPTS = 5;
 
     #[ORM\Id, ORM\Column(length: 26)]
     private string $id;
@@ -27,6 +29,13 @@ class JoinToken
 
     #[ORM\Column]
     private \DateTimeImmutable $createdAt;
+
+    #[ORM\Column]
+    private int $attempts = 0;
+
+    /** The address the join file is for (`<IP>:7701`); the control plane calls exactly this one */
+    #[ORM\Column(length: 60, nullable: true)]
+    private ?string $address = null;
 
     /** @param list<string> $roles */
     public function __construct(
@@ -45,9 +54,52 @@ class JoinToken
         $this->createdAt = new \DateTimeImmutable();
     }
 
+    /** The check value the database keeps instead of the token (ADR-0029): SHA-256("nxjoin-v1" || token), 64 hex; the worker derives the same value */
     public static function hash(string $token): string
     {
-        return hash('sha256', $token);
+        return hash('sha256', 'nxjoin-v1'.$token);
+    }
+
+    public function getTokenHash(): string
+    {
+        return $this->tokenHash;
+    }
+
+    public function getAddress(): ?string
+    {
+        return $this->address;
+    }
+
+    public function bind(Node $node, string $address): void
+    {
+        $this->nodeId = $node->getId();
+        $this->address = $address;
+    }
+
+    public function getNodeId(): ?string
+    {
+        return $this->nodeId;
+    }
+
+    public function getExpiresAt(): \DateTimeImmutable
+    {
+        return $this->expiresAt;
+    }
+
+    public function getAttempts(): int
+    {
+        return $this->attempts;
+    }
+
+    /** Counts a wrong proof; true while another attempt is allowed */
+    public function failedAttempt(): bool
+    {
+        return ++$this->attempts < self::MAX_ATTEMPTS;
+    }
+
+    public function usable(): bool
+    {
+        return !$this->isUsed() && !$this->isRevoked() && !$this->isExpired() && $this->attempts < self::MAX_ATTEMPTS;
     }
 
     public function getId(): string
@@ -96,10 +148,9 @@ class JoinToken
         $this->revokedAt = new \DateTimeImmutable();
     }
 
-    public function consumedBy(Node $node): void
+    public function consume(): void
     {
         $this->usedAt = new \DateTimeImmutable();
-        $this->nodeId = $node->getId();
     }
 
     public function toArray(): array

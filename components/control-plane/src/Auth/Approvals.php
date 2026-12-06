@@ -32,7 +32,7 @@ final class Approvals implements \Symfony\Contracts\Service\ResetInterface
 {
     public const LIFETIME_MINUTES = 9;
     /** op => capability the person needs on the target */
-    private const OPS = ['cell.purge' => 'project.delete', 'snapshot.delete' => 'backup.manage', 'node.decommission' => 'node.manage', 'mail.purge' => 'mail.manage', 'cell.purge_now' => 'system.purge', 'mail.purge_now' => 'system.purge', 'host.shell.open' => 'system.shell'];
+    private const OPS = ['cell.purge' => 'project.delete', 'snapshot.delete' => 'backup.manage', 'node.decommission' => 'node.manage', 'node.admit' => 'node.manage', 'mail.purge' => 'mail.manage', 'cell.purge_now' => 'system.purge', 'mail.purge_now' => 'system.purge', 'host.shell.open' => 'system.shell'];
     private const MIN_REMAINING_SECONDS = 30;
     /** ops that may be signed once for several cells of one server (ADR-0017 addendum 2026-11-28) */
     private const BATCH_OPS = ['cell.purge', 'cell.purge_now'];
@@ -381,6 +381,7 @@ final class Approvals implements \Symfony\Contracts\Service\ResetInterface
             'cell.purge_now' => ['environment', 'project'], // immediate: own challenge, so the signature of `cell.purge` never skips the grace period
             'snapshot.delete' => ['backup'],
             'node.decommission' => ['node'],
+            'node.admit' => ['node'], // the worker named here; the signature is checked by the nexusd of the MAIN server (target below)
             'host.shell.open' => ['node'], // the break-glass system terminal: target is the literal `node`, bound to the node id like every approval (ADR-0027)
             'mail.purge_now' => ['mailDomain', 'mailbox'],
             'mail.purge' => ['mailDomain', 'mailbox'], // `p-mail/<domain>` or `p-mail/<domain>/<localPart>`
@@ -391,7 +392,7 @@ final class Approvals implements \Symfony\Contracts\Service\ResetInterface
             'environment' => $this->cellOf($this->access->load(Environment::class, $id, $capability)),
             'project' => $this->singleCell($this->access->load(Project::class, $id, $capability)),
             'backup' => $this->backupTarget($this->access->load(Backup::class, $id, $capability)),
-            'node' => $this->nodeTarget($id, $capability),
+            'node' => $op === 'node.admit' ? $this->admitTarget($id, $capability) : $this->nodeTarget($id, $capability),
             'mailDomain' => $this->mailDomainTarget($this->access->load(\App\Entity\MailDomain::class, $id, $capability)),
             'mailbox' => $this->mailboxTarget($this->access->load(\App\Entity\Mailbox::class, $id, $capability)),
         };
@@ -427,6 +428,22 @@ final class Approvals implements \Symfony\Contracts\Service\ResetInterface
         $node = $nodeId !== null ? $this->em->getRepository(Node::class)->find($nodeId) : null;
 
         return $node ?? throw new ProblemException(422, 'approval.target_invalid', ['op' => 'mail.purge', 'type' => 'mailServer']);
+    }
+
+    /**
+     * `node.admit` (ADR-0029): the signature covers this worker, this key set and this address (`node/<nodeId>/<fingerprint>/<address>`) and is valid on the
+     * main server, whose nexusd executes the admission: the challenge names the LOCAL node.
+     *
+     * @return array{string, Node}
+     */
+    private function admitTarget(string $id, string $capability): array
+    {
+        $worker = $this->access->load(Node::class, $id, $capability);
+        $worker->isLocal() && throw new ProblemException(409, 'node.local');
+        $worker->getFingerprint() !== null && $worker->address() !== null || throw new ProblemException(409, 'node.not_pending');
+        $local = $this->em->getRepository(Node::class)->findOneBy(['local' => true]) ?? throw new ProblemException(409, 'approval.node_unknown');
+
+        return ['node/'.$worker->getId().'/'.$worker->getFingerprint().'/'.$worker->address(), $local];
     }
 
     /** @return array{string, Node} */

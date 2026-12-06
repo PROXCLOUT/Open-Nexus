@@ -78,45 +78,6 @@ final class NodeTest extends ApiTestCase
         $this->assertProblem(404, 'jointoken.not_found');
     }
 
-    public function testMonitorCompletesTheJoinWithKeyPinning(): void
-    {
-        $operator = $this->user('op@example.test', operator: true);
-        $key = $this->workerKey();
-        $node = new Node('worker', ['web'], 'http://10.77.0.2:7701', false, $key, 'joining');
-        $this->em->persist($node);
-        $this->em->flush();
-        $worker = $this->fleet->at('http://10.77.0.2:7701');
-        $monitor = static::getContainer()->get(NodeMonitor::class);
-
-        // not joined yet: the worker only answers node.info
-        $worker->publicKey = $key;
-        $worker->joined = false;
-        $monitor->poll();
-        self::assertSame('joining', $this->api('GET', '/system/nodes/'.$node->getId(), $operator)['status']);
-
-        $worker->joined = true;
-        $monitor->poll();
-        $view = $this->api('GET', '/system/nodes/'.$node->getId(), $operator);
-        self::assertSame(['online', true, 'fake'], [$view['status'], $view['healthy'], $view['backend']]);
-        self::assertContains('node.joined', array_column($this->items('/notifications', $operator), 'key'));
-        self::assertSame('10.77.0.2:7701', $view['address']);
-    }
-
-    public function testAWorkerWithAnotherIdentityNeverComesOnline(): void
-    {
-        $operator = $this->user('op@example.test', operator: true);
-        $node = new Node('worker', ['web'], 'http://10.77.0.2:7701', false, $this->workerKey(), 'joining');
-        $this->em->persist($node);
-        $this->em->flush();
-        $this->fleet->at('http://10.77.0.2:7701')->publicKey = $this->workerKey(); // someone else answers on that address
-
-        static::getContainer()->get(NodeMonitor::class)->poll();
-
-        self::assertSame('joining', $this->api('GET', '/system/nodes/'.$node->getId(), $operator)['status']);
-        $offline = array_values(array_filter($this->items('/notifications', $operator), static fn ($n) => $n['key'] === 'node.offline'));
-        self::assertSame('key_mismatch', $offline[0]['params']['reason']);
-    }
-
     public function testNodeGoesOfflineAfterThreeMissedPollsAndRecovers(): void
     {
         $operator = $this->user('op@example.test', operator: true);
