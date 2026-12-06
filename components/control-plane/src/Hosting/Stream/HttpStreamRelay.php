@@ -8,6 +8,7 @@ use App\Api\ProblemException;
 use App\Entity\Node;
 use App\Nexusd\Actor;
 use App\Nexusd\Signer;
+use App\Nexusd\TlsFloor;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
@@ -46,6 +47,8 @@ final class HttpStreamRelay implements StreamRelay
             $response = $this->http->request('POST', rtrim($this->url, '/').'/v1/streams', [
                 'body' => $body,
                 'timeout' => 10,
+                // https relay (behind our edge): TLS 1.3 minimum; the default relay URL is plain loopback http
+                ...TlsFloor::ownEndpoint($this->url),
                 'headers' => [
                     'Content-Type' => 'application/json',
                     'X-Nexus-Timestamp' => $timestamp,
