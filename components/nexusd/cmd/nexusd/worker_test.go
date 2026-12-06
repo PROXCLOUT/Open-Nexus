@@ -250,7 +250,7 @@ func TestWorkerStatesBindingAndRoles(t *testing.T) {
 		}
 	}
 	// activation refuses on a red baseline and leaves the node joined
-	w.b.BaselineFail = map[string]string{"transport.hybrid_only": "x", "ports.expected": "unexpected port"}
+	w.b.BaselineFail = map[string]string{"transport.hybrid_only": "listener is not hybrid only"}
 	if r := w.op("node.activate", `null`, true); r.Status != 409 || r.Error.Code != "node.baseline_failed" {
 		t.Fatalf("red baseline: %d %s", r.Status, r.Error.Code)
 	}

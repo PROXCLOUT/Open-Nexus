@@ -41,6 +41,7 @@ SSH_KEEP_PASSWORD=0       # 1: PasswordAuthentication im Drop-in NICHT abschalte
 SSH_DROPIN=/etc/ssh/sshd_config.d/00-opennexus-hardening.conf
 DNS_PUBLIC=0              # 1: Port 53 (tcp/udp) von aussen oeffnen (Nameserver-Adresse, p-dns; docs/platform/dns.md)
 ALLOW_HOST_SHELL=0        # 1: Break-glass System-Terminal (Root-Shell auf dem Host, ADR-0027) einschalten; Standard AUS
+WORKER_FROM=""            # Worker (ADR-0029): Adresse(n) des Hauptservers, die Port 7701 erreichen duerfen (leer: Port bleibt zu)
 APPROVAL_LISTEN=""        # Freigabeseite von nexusd (eigene Herkunft, B-04), z. B. 0.0.0.0:7720
 APPROVAL_ORIGIN=""        # https-Herkunft der Freigabeseite (eigener Hostname = eigene rpId), z. B. https://freigabe.example.com
 APPROVAL_CERT=""          # TLS-Zertifikat/-Schluessel der Freigabeseite (PEM); ohne: nur hinter einem Terminator, den DU betreibst
@@ -148,6 +149,8 @@ Optionen:
   --allow-incus-upgrade   erlaubt den Umstieg/Versionswechsel eines vorhandenen Incus MIT Instanzen (nur mit --incus-source zabbly).
                           Vorher Sicherung von /var/lib/incus und `incus admin sql global .dump`; das Skript legt den SQL-Auszug an.
                           Auf Hosts mit Echtdaten-Marke (/var/lib/opennexus/real-data, /etc/opennexus/production) IMMER verweigert
+  --worker-from ADDR[,ADDR]  Worker (ADR-0029): nur diese Adressen (die des Hauptservers) erreichen Port 7701 (mTLS 1.3). Ohne die
+                          Option bleibt 7701 zu. Es oeffnet nur die Firewall: nexusd lauscht erst nach `nexusd join --file`
   --allow-vsock           Betreiber-Ausnahme (BC-40): vsock NICHT sperren (nur fuer einen Host, der den Hypervisor-Kanal wirklich braucht;
                           vorher `ss --vsock -ln` und `systemctl list-sockets` ansehen). Eintrag in /etc/opennexus/kmod-exceptions, in der
                           Basispruefung (kernel.modules_blocked) sichtbar. Ohne die Option sperrt jeder Lauf vsock.
@@ -195,6 +198,7 @@ while [ $# -gt 0 ]; do
     --swap-gb) SWAP_GB="${2:?--swap-gb braucht eine Zahl}"; shift ;;
     --incus-source) INCUS_SOURCE="${2:?--incus-source braucht debian oder zabbly}"; shift ;;
     --allow-incus-upgrade) ALLOW_INCUS_UPGRADE=1 ;;
+    --worker-from) WORKER_FROM="${2:?--worker-from braucht eine oder mehrere IP-Adressen}"; shift ;;
     --allow-vsock) ALLOW_VSOCK=1 ;;
     --force-af-alg) FORCE_AF_ALG=1 ;;
     --dev-redeploy) DEV_REDEPLOY=1 ;;
@@ -629,8 +633,8 @@ run modprobe br_netfilter
 # `modprobe <modul>` ginge durch; mit `install` scheitern beide (der Aufruf liefert dem Programm EAFNOSUPPORT/ENOPROTOOPT).
 # Jedes Modul steht einzeln, auch Abhaengige (kmod wendet install nur auf den genannten Namen an).
 # NICHT gesperrt, weil Incus/Netz/Mail/DNS sie brauchen: bridge, llc und stp (die Bruecke haengt an llc; gesperrt wird nur llc2 =
-# AF_LLC), veth, tun, overlay, btrfs, zfs, nf_*/nft_*/xt_*, nfnetlink, br_netfilter, wireguard, vxlan, ppp_generic, af_packet,
-# af_unix, af_key/xfrm (IPsec-Gateways), fuse, loop. Bluetooth, vsock-Transporte u. a. sind nur auf Hosts ohne diese Hardware/Nutzung
+# AF_LLC), veth, tun, overlay, btrfs, zfs, nf_*/nft_*/xt_*, nfnetlink, br_netfilter, vxlan, ppp_generic, af_packet,
+# af_unix, af_key/xfrm (IPsec-Gateways), fuse, loop. wireguard ist gesperrt (ADR-0029: kein WireGuard, Transport ist mTLS 1.3). Bluetooth, vsock-Transporte u. a. sind nur auf Hosts ohne diese Hardware/Nutzung
 # gesperrt: OpenNexus-Zellen sind Container, Incus-VMs (vhost_vsock, Agent ueber vsock) werden nicht verwendet.
 # Bereits geladene Module bleiben geladen (Neustart oder rmmod); nur das Nachladen ist gesperrt. 32-Bit-Programme bleiben erlaubt.
 # DIE LISTE steht in EINER Datei (components/nexusd/internal/modblock/blocklist.txt, Gruppen core / af_alg / vsock): dieses Skript
@@ -726,6 +730,23 @@ case " $PORTS, " in *" 5173,"*) ;; *) note "Hinweis: Port 5173 (Dev-UI) ist NICH
 # Port 53 nur auf ausdruecklichen Wunsch (--public-dns); die Weiterleitung in p-dns setzt node.ports.set, nicht dieses Skript.
 DNS_RULES=""
 [ "$DNS_PUBLIC" = 0 ] || DNS_RULES="iifname != \"$BRIDGE\" meta l4proto { tcp, udp } th dport 53 accept   # Nameserver (p-dns)"
+# Worker (ADR-0029): Port 7701 nur fuer die Adressen des Hauptservers, nie aus der Zellenbruecke.
+WORKER_RULES=""
+if [ -n "$WORKER_FROM" ]; then
+  W4=""; W6=""
+  IFS=, read -r -a WF <<<"$WORKER_FROM"
+  for a in "${WF[@]}"; do
+    case "$a" in
+      *[!0-9a-fA-F:.]*|"") die "--worker-from: '$a' ist keine IP-Adresse" ;;
+      *:*) W6="${W6:+$W6, }$a" ;;
+      *.*) W4="${W4:+$W4, }$a" ;;
+      *) die "--worker-from: '$a' ist keine IP-Adresse" ;;
+    esac
+  done
+  [ -z "$W4" ] || WORKER_RULES="iifname != \"$BRIDGE\" ip saddr { $W4 } tcp dport 7701 accept   # Worker: mTLS 1.3 vom Hauptserver"
+  [ -z "$W6" ] || WORKER_RULES="${WORKER_RULES:+$WORKER_RULES
+		}iifname != \"$BRIDGE\" ip6 saddr { $W6 } tcp dport 7701 accept   # Worker: mTLS 1.3 vom Hauptserver"
+fi
 # Resolver des Hosts (aus /etc/resolv.conf): oft der Router im privaten Netz (192.168.x.1). cloudflared darf
 # DNS genau an diese Adressen fragen, sonst findet er Cloudflare nicht; alles andere ins private Netz bleibt zu (B-12).
 CF_RESOLVERS="$(awk '$1=="nameserver" && $2 ~ /^[0-9.]+$/ && $2 !~ /^127\./ {print $2}' /etc/resolv.conf 2>/dev/null | paste -sd, -)"
@@ -763,6 +784,7 @@ table inet opennexus_host {
 		# den Host nur fuer DHCP und DNS, nicht sshd, nicht die Dev-Oberflaeche.
 		iifname != "$BRIDGE" tcp dport { $PORTS } accept
 		$DNS_RULES
+		$WORKER_RULES
 		# Die Zellen duerfen vom Host nur DHCP und DNS (Incus-dnsmasq auf der Bruecke):
 		iifname "$BRIDGE" udp dport { 53, 67 } accept
 		iifname "$BRIDGE" tcp dport 53 accept

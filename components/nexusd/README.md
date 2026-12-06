@@ -18,7 +18,7 @@ Verbindlich ist [contracts/nexusd-ops.md](../../contracts/nexusd-ops.md); hier d
 
 | Gruppe | Operationen | Hinweise |
 |---|---|---|
-| Host | `host.info`, `host.health`, `node.info` | `node.info`: Identität (Ed25519-Schlüssel SPKI-PEM, WireGuard-Schlüssel, `mode`, `joined`) |
+| Host | `host.info`, `host.health`, `node.info` | `node.info`: Identität (Schlüsselsatz SPKI-PEM mit Fingerabdruck, `mode`, `joined`, `active`, `apiLevel`) |
 | Zellen | `cell.create`, `cell.delete`, `cell.start`, `cell.stop`, `cell.list` | |
 | Routen | `route.set`, `route.delete`, `route.list` | je **Service**: `{host, cell, service, port}`; unbekannter Service → `service.not_found` |
 | Snapshots | `snapshot.create`, `.list`, `.restore`, `.delete` | im fake-Backend enthält ein Snapshot den Service-Zustand der Zelle |
@@ -87,38 +87,20 @@ nexusd keygen --out <dir>    # nexusd-client.key + nexusd-client.pub; überschre
 
 Den öffentlichen Schlüssel in die `trusted-keys`-Datei legen (mehrere PEM-Blöcke erlaubt); den privaten Schlüssel erhält das Control Plane.
 
-## Node verbinden (`nexusd join`)
+## Node verbinden (`nexusd join --file`)
 
-Ein frischer Worker wird **ohne SSH** verbunden: ein lokales Kommando (keine signierte Operation) tauscht ein Einmal-Token gegen Vertrauen.
+Ein frischer Worker wird **ohne SSH und ohne Netzverbindung beim Beitritt** verbunden (ADR-0029): der Betreiber erzeugt im Panel eine **Beitrittsdatei** (`nxjoin1.…`, eine Zeile) und trägt sie auf den neuen Server. `nexusd join` ist ein lokales Kommando (keine signierte Operation) und öffnet keine Verbindung.
 
 ```sh
-nexusd join --control-plane https://panel.example.com --token nxjt_…
-nexusd --mode worker          # lauscht danach auf der zugewiesenen WireGuard-Adresse
+nexusd join --file join.txt   # Datei 0600; prüft streng, schreibt erst nach bestandener Prüfung, entfernt das Token aus der Datei
+nexusd --mode worker          # lauscht danach auf <IP>:7701 der Beitrittsdatei, nur mTLS 1.3 mit X25519MLKEM768
 ```
 
-Optionen: `--state-dir`, `--trusted-keys`, `--hostname`, `--endpoint`, `--insecure-dev` (erlaubt `http://`, **nur Entwicklung**; ohne Flag wird `http://` abgelehnt, bevor etwas gesendet oder erzeugt wird). `--panel` ist ein Alias für `--control-plane`; das Token kann auch über `NEXUSD_JOIN_TOKEN` kommen. Die URL ist die Basis ohne `/api/v1`.
+Optionen von `join`: `--file`, `--state-dir`, `--trusted-keys`, `--peer-tls`, `--subnet`. `nexusd join` zeigt zwei Fingerabdrücke (dieser Server, Panel): der Betreiber vergleicht den ersten mit der Freigabeseite im Panel.
 
-```text
- Betreiber (Panel)            Control Plane                 neuer Worker (nexusd)
- ─────────────────            ─────────────                 ─────────────────────
- Join-Token erzeugen ───────► Token (nur Hash gespeichert)
- Token + Befehl anzeigen ◄───
-                                                            nexusd join --control-plane … --token …
-                                                            1. Ed25519- und WireGuard-Schlüssel erzeugen (falls fehlend)
-                              POST /api/v1/nodes/register ◄─ 2. Token + öffentliche Schlüssel + Host-Infos (HTTPS)
-                              Token atomar verbrauchen,
-                              Node anlegen (joining),
-                              Node-Schlüssel vertrauen
-                              201 {nodeId, wireguard,        ─► 3. Control-Plane-Schlüssel → trusted-keys.pem,
-                                   controlPlanePublicKey,          nodeId → <state-dir>/node.json,
-                                   nexusdListen}                   WireGuard-Parameter → wireguard.json
-                                                            nexusd --mode worker (Listener auf nexusdListen)
-                              node.info über WireGuard ────► Schlüssel-Pinning, Node → online
-```
+Im State-Verzeichnis liegen `node.key`/`node.pub` (Ed25519), `node.crt` (selbstsigniert, erneuert mit demselben Schlüssel), `node.json` (Zustand `joined`, nach `node.activate` `active`), `join-proof.json` (nur bis zur Aktivierung: Prüfwert, Ablauf, Zähler; nie das Token) und `peer-tls.pem` (Transportschlüssel des Relays, gepinnt). Private Schlüssel verlassen den Node nie. Es gibt kein WireGuard mehr; das Modul steht auf der Sperrliste.
 
-Im State-Verzeichnis liegen `node.key`/`node.pub` (Ed25519), `wireguard.key` (privat, 0600), `wireguard.json` und `node.json` (existiert erst nach erfolgreichem Join). Private Schlüssel verlassen den Node nie; das Token wird nicht gespeichert und nicht geloggt. WireGuard selbst richtet das Host-Image anhand von `wireguard.json` ein (nexusd startet keine Hilfsprogramme).
-
-Im Modus `worker` beantwortet ein nicht verbundener Node nur `node.info`; alle anderen Operationen liefern `node.not_joined` (409).
+Zustände eines Workers: `joined` beantwortet nur `node.info`, `node.baseline`, `node.activate` und den Beitrittsnachweis (`POST /v1/join-proof`, an die TLS-Verbindung gebunden, höchstens 5 Antworten, nur bis zum Ablauf); alles andere liefert `node.not_active` (409). `node.activate` führt die Basisprüfung selbst aus und lehnt bei Rot ab (`node.baseline_failed`). Die Rolle `web` verbietet `mail.*`, `dns.*`, `ai.*`, `panel.*`, `ingress.*` und `node.admit|revoke` (`node.role_forbidden`, 403). `X-Nexus-Node` ist am Worker Pflicht. Ein nicht beigetretener Worker startet nicht.
 
 ## Mehrere Nodes in der Entwicklung
 

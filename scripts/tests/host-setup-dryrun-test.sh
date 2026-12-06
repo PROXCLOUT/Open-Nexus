@@ -283,11 +283,11 @@ bad="$(grep -vE '^(#.*|install [a-z0-9_]+ /bin/false)$' <<<"$KC" || true)"
 # die Datei und die Liste in der Sperrdatei stimmen ueberein (Standardlauf: ohne Ausnahme sind es ALLE Module der Liste)
 listed="$(grep -vE '^\s*(#|$|\[)' "$LIST" | sort)"
 [ "$listed" = "$(sort <<<"$mods")" ] && ok "Standardlauf: die Sperrdatei enthaelt genau alle Module der Liste ($(wc -l <<<"$listed"))" || fail "Sperrdatei weicht von blocklist.txt ab"
-for m in af_alg algif_hash algif_skcipher algif_aead algif_rng vsock vsock_diag vsock_loopback hv_sock vhost_vsock vmw_vsock_virtio_transport vmw_vsock_vmci_transport vmw_vsock_virtio_transport_common rds rds_tcp tipc sctp dccp x25 appletalk ax25 netrom rose ipx llc2 can can_raw atm phonet ieee802154 caif nfc kcm smc rxrpc qrtr mctp pppoe l2tp_core bluetooth; do
+for m in af_alg algif_hash algif_skcipher algif_aead algif_rng vsock vsock_diag vsock_loopback hv_sock vhost_vsock vmw_vsock_virtio_transport vmw_vsock_vmci_transport vmw_vsock_virtio_transport_common rds rds_tcp tipc sctp dccp x25 appletalk ax25 netrom rose ipx llc2 can can_raw atm phonet ieee802154 caif nfc kcm smc rxrpc qrtr mctp pppoe l2tp_core bluetooth wireguard; do
   grep -qx "$m" <<<"$mods" && ok "gesperrt: $m" || fail "nicht gesperrt: $m"
 done
-# was Incus, nftables, WireGuard, Bruecke, overlay, btrfs/zfs, veth, tun, Mail und DNS brauchen, darf NIE auf der Liste stehen
-for m in llc stp bridge br_netfilter veth tun tap overlay btrfs zfs wireguard vxlan ip_tables ip6_tables nf_tables nf_conntrack nf_nat nfnetlink nft_ct nft_nat nft_masq nft_counter xt_conntrack xt_MASQUERADE xt_tcpudp xt_nat \
+# was Incus, nftables, Bruecke, overlay, btrfs/zfs, veth, tun, Mail und DNS brauchen, darf NIE auf der Liste stehen
+for m in llc stp bridge br_netfilter veth tun tap overlay btrfs zfs vxlan ip_tables ip6_tables nf_tables nf_conntrack nf_nat nfnetlink nft_ct nft_nat nft_masq nft_counter xt_conntrack xt_MASQUERADE xt_tcpudp xt_nat \
   macvlan ipvlan dummy bonding 8021q af_packet af_unix af_key xfrm_user fuse loop dm_mod ppp_generic ext4 xfs vfat nfs nfsd cifs 9p virtio_net vhost_net kvm udp_diag tcp_diag inet_diag unix_diag netlink_diag raw_diag packet_diag; do
   grep -qx "$m" <<<"$mods" && fail "darf nicht gesperrt sein: $m" || ok "bleibt erlaubt: $m"
 done

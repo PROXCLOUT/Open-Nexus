@@ -138,6 +138,7 @@ func serve(args []string) error {
 		if workerCfg, err = workerTLS(*stateDir, *peerTLS, time.Now()); err != nil {
 			return fmt.Errorf("--mode worker: %w", err)
 		}
+		*listen = joined.Address // the baseline (management.isolated) sees the real listener
 	}
 
 	log := slog.New(slog.NewJSONHandler(os.Stderr, nil))
@@ -191,6 +192,7 @@ func serve(args []string) error {
 		}
 		ib.Pool, ib.Network, ib.Subnet, ib.CloudflaredDir, ib.ImageFingerprint = *pool, *network, sp, *cfDir, *imgFP
 		ib.Listen = splitList(*listen)
+		ib.TrustedKeysPath, ib.PeerTLSPath = *keysPath, *peerTLS
 		if pe := splitList(*panelEgress); len(pe) > 0 {
 			if err := ops.ValidateEgressAllow(pe); err != nil {
 				return fmt.Errorf("--panel-egress: %w", err)
@@ -290,7 +292,6 @@ func serve(args []string) error {
 			return fmt.Errorf("worker listener %s: %w", joined.Address, err)
 		}
 		lns = append(lns, ln)
-		*listen = joined.Address
 	}
 	for _, addr := range strings.Split(*listen, ",") {
 		if workerCfg != nil {

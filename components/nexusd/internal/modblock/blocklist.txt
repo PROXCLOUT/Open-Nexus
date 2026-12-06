@@ -7,7 +7,7 @@
 #   [vsock]   AF_VSOCK (BC-40). IMMER gesperrt, ausser der Betreiber setzt ausdruecklich --allow-vsock (Eintrag in
 #             /etc/opennexus/kmod-exceptions, in der Basispruefung sichtbar).
 # NICHT hierher gehoeren Module, die Incus/Netz/Mail/DNS brauchen: bridge, llc, stp, veth, tun, overlay, btrfs, zfs, nf_*/nft_*/xt_*,
-# nfnetlink, br_netfilter, wireguard, vxlan, ppp_generic, af_packet, af_unix, af_key/xfrm, fuse, loop (siehe Test in
+# nfnetlink, br_netfilter, vxlan, ppp_generic, af_packet, af_unix, af_key/xfrm, fuse, loop (siehe Test in
 # scripts/tests/host-setup-dryrun-test.sh). Namen nur mit [a-z0-9_].
 
 [core]
@@ -40,6 +40,9 @@ l2tp_ip6
 l2tp_ppp
 l2tp_eth
 l2tp_netlink
+# WireGuard (ADR-0029): OpenNexus baut keine WireGuard-Verbindungen; Server-zu-Server laeuft ueber mTLS 1.3 (X25519MLKEM768, gepinnte Schluessel),
+# und WireGuard waere kein Post-Quanten-Transport. Ein auf dem Host ladbares Modul waere nur Angriffsflaeche (Basispruefung kernel.modules_blocked).
+wireguard
 # Amateurfunk, X.25, AppleTalk, IPX, AF_LLC (llc2, nicht llc), PPPoE/PPTP, ATM
 ax25
 netrom

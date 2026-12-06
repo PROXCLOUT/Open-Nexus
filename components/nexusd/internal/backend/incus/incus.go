@@ -92,6 +92,8 @@ type Backend struct {
 	// non-loopback address besides SSH and DNS (ports.expected).
 	Listen        []string
 	ExpectedPorts []int
+	// TrustedKeysPath and PeerTLSPath are the key files of the node (baseline keys.pinned; PeerTLSPath only on a worker, default <NodeDir>/peer-tls.pem).
+	TrustedKeysPath, PeerTLSPath string
 	// ApprovalPort is the port of the approval page (--approval-listen, 0: none). Together with Listen, ExpectedPorts
 	// and the configured SSH gateway port it is reserved for service ports (svcports.go reservedHostPorts).
 	ApprovalPort int

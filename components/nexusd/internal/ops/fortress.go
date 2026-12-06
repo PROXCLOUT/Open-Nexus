@@ -452,6 +452,9 @@ type BaselineResult struct {
 }
 
 // BaselineIDs are the check ids of node.baseline.
+// BaselineWorkerIDs are the checks only a worker has (ADR-0029).
+var BaselineWorkerIDs = []string{"transport.hybrid_only"}
+
 var BaselineIDs = []string{"ports.expected", "image.verified", "ssh.absent", "egress.default_deny", "management.isolated", "time.synced", "keys.pinned"}
 
 // NodeIsolateArgs are the arguments of node.isolate.
