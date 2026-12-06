@@ -498,3 +498,14 @@ Alles Bisherige ist mit `incus init -c` gemessen. Ungemessen ist, dass **nexusd*
 **Zusätzlich vor freien Mandanten-Images:** feindliche Image-Tests einschließlich Digest-Fälschung durch die Registry (BC-32 Rest); M8 vollständig; Schranke für Socket-Familien an der Instanz oder 32-Bit-Verbot (BC-40 b oder c; ein vierter fester Wert wird erneut geprüft); BC-42; Conntrack und Entzug über Host-Neustart; die früheren Auflagen (R-34 bis R-37) gelten weiter.
 
 **Entscheidungen des Betreibers:** (1) vsock auf Hosts mit vsock (BC-40); (2) ob ein rotes `kernel.modules_blocked` den Deploy von Image-Diensten verweigert oder nur warnt (BC-39 Nr. 3; Empfehlung: verweigern); (3) ob 32-Bit-Programme nach M8 überhaupt gebraucht werden. Über die Annahme von Restrisiken entscheidet ein Mensch.
+
+## Nachbesserung 5 (2026-12-06)
+
+Umsetzung der Entscheidungen des Betreibers zur Prüfung der Messungen M1–M7. Je Befund:
+
+- **BC-39:** `kernel.modules_blocked` prüft die ganze Sperrliste (eine Datei `components/nexusd/internal/modblock/blocklist.txt`, von `host-setup.sh` und nexusd gemeinsam gelesen; Test gegen eine zweite Liste im Skript), und ist rot, wenn ein Modul der Liste in `/proc/modules` steht, in `modules.builtin` des laufenden Kernels steht oder eine Quelle nicht lesbar ist. Bei Rot verweigert nexusd `workload.deploy` mit `runtime: image` und jeden Start/Neustart/Wiederanlauf eines Image-Dienstes mit `host.modules_not_blocked` (409; Vertrag, Fehlerabbildung der Control Plane, Texte de/en/fr/es). Neustart ist Pflichtschritt in Skript-Ausgabe und `docs/betrieb/installation.md`.
+- **BC-40:** Entscheidung (a), vsock **immer** gesperrt; die automatische Ausnahme entfällt. Ausdrücklicher Opt-out `host-setup.sh --allow-vsock` (Eintrag in `/etc/opennexus/kmod-exceptions`, Basisprüfung bleibt grün und nennt die Ausnahme sichtbar, R-38 verlangt den Eintrag mit Datum). Dry-run-Test, Installationsanleitung, ADR-0028, Vertrag und R-38 angepasst.
+- **BC-41:** Probe: M6-Felder (`id`, `Groups`, `Seccomp`, `NoNewPrivs`, `Cap*`) als benannte Felder mit Urteil gegen `0xa00405fb`/`Seccomp 2` in der Zusammenfassung; neu M9 (negative Lesezugriffe auf `/proc/1/{mem,environ,fd,root,cwd,exe,map_files}` aus der Exec-Shell als root, fd-Liste des ersten Image-Prozesses) und die F2-Zeile (V7: `i386-alg`, `i386-alg359`, `i386-vsock`, `i386-vsock359` = 97); `--lxc-debug` unverändert. Nicht geändert: Punkte (b), (d), (e).
+- **BC-43:** `host-setup.sh` erkennt die Nutzung von AF_ALG durch den Host (crypttab, `lsblk` Typ `crypt`, `dmsetup`), warnt und sperrt `af_alg`/`algif_*` dann nicht (Ausnahme sichtbar in der Basisprüfung), außer mit `--force-af-alg`; `update-initramfs -u` nach geänderter Sperrdatei (nur im echten Lauf); Rückweg und Hinweise in `docs/betrieb/installation.md`.
+- **BC-42:** unverändert (kann warten). **F1–F7:** F4 (Test der Basisprüfung) und die Vorbereitung für F1, F2, F3 sind umgesetzt; die Nachmessung auf dem Host (F1, F2, F5, F6) steht aus.
+

@@ -7,6 +7,11 @@ Versionierung geplant nach [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+### Modulsperre: vsock immer, Basisprüfung sieht die Wirkung, Image-Dienste bei Rot verweigert (BC-39, BC-40, BC-43, 2026-12-06)
+
+- Entscheidungen des Betreibers: `vsock` wird **immer** gesperrt (Opt-out nur ausdrücklich: `host-setup.sh --allow-vsock`, Eintrag in `/etc/opennexus/kmod-exceptions`, in der Basisprüfung sichtbar); die Basisprüfung `kernel.modules_blocked` prüft die **ganze** Liste (eine Quelle: `components/nexusd/internal/modblock/blocklist.txt`), meldet **geladene** (`/proc/modules`) und **eingebaute** (`modules.builtin`) Module als rot; bei Rot **verweigert nexusd Dienste aus Images** (`host.modules_not_blocked`, 409; Texte de/en/fr/es).
+- `host-setup.sh`: Host mit LUKS/dm-crypt (crypttab, lsblk, dmsetup): Warnung, `af_alg` wird nicht gesperrt, außer `--force-af-alg`; `update-initramfs -u` nach geänderter Sperrdatei (nur im echten Lauf); Neustart als Pflichtschritt. Probe `oci-reduction-probe.sh`: M6-Felder (id, Groups, Seccomp, NoNewPrivs, Cap*) mit Urteil, M9 (Zugriffe auf PID 1, fd-Liste des ersten Image-Prozesses), F2-Zeile. Doku: `docs/betrieb/installation.md`, ADR-0028, R-38.
+
 ### Container-Images: eigene Freigabeliste je Server (BC-04, ADR-0028, 2026-12-05)
 
 - nexusd führt eine **eigene Liste freigegebener Images** (`/etc/opennexus/approved-images`, `registry/name@sha256:digest`, root-eigen `0644`, nur per `sudo opennexus images approve|revoke|list` auf dem Host geschrieben). Deploy, Update, Pull, Start und Neustart eines Image-Dienstes lehnen ein nicht freigegebenes Image ab (`image.not_approved`, 403); eine unbrauchbare Liste (Besitzer, Modus, Verzeichnis, Symlink) gilt als leer; beim Start und alle fünf Minuten werden laufende nicht freigegebene Instanzen angehalten (Autostart aus, nie gelöscht).
