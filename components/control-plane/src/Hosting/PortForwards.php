@@ -38,7 +38,7 @@ final readonly class PortForwards
         if (($ingressMode ?? ($stored['mode'] ?? null)) === 'direct' && ($ingressMode !== null || isset($stored['configured'])) && $node->getId() === $local->getId()) {
             $forwards[] = ['role' => 'edge', 'proto' => 'tcp', 'hostPort' => 80, 'cellPort' => 80];
             $forwards[] = ['role' => 'edge', 'proto' => 'tcp', 'hostPort' => 443, 'cellPort' => 443];
-            $forwards[] = ['role' => 'edge', 'proto' => 'udp', 'hostPort' => 443, 'cellPort' => 443];
+            // no udp 443: HTTP/3 (QUIC) is off at the edge by default (HP review E-8); forward it only if it is enabled on purpose
             // the panel has its own port (installer --panel-port, default 4200) and is not served on 443; p-edge listens on 4200 for it
             if (($panelPort = $stored['panelPort'] ?? null) !== null && is_int($panelPort) && $panelPort >= 1024 && $panelPort <= 65535) {
                 $forwards[] = ['role' => 'edge', 'proto' => 'tcp', 'hostPort' => $panelPort, 'cellPort' => 4200];
