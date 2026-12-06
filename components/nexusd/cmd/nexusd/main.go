@@ -35,6 +35,7 @@ import (
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/imageapproval"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/node"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/ops"
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/tlspolicy"
 )
 
 // shutdownGrace is how long SIGTERM waits for in-flight operations; it
@@ -421,7 +422,8 @@ func serve(args []string) error {
 		if err != nil {
 			return err
 		}
-		pageSrv := &http.Server{Handler: approvepage.Handler(*pageCfg), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 10 * time.Second}
+		pageSrv := &http.Server{Handler: approvepage.Handler(*pageCfg), TLSConfig: tlspolicy.Server(false), // TLS 1.3, hybrid first; browsers of the approver may still fall back to X25519
+			ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 10 * time.Second}
 		go func() {
 			<-ctx.Done()
 			pageSrv.Close()
