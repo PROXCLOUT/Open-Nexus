@@ -4,7 +4,7 @@ import { setLocale, isLocale } from '@/i18n'
 import { unwrap } from './useApi'
 import { useNotifications } from './useNotifications'
 import { usePrefs } from './usePrefs'
-import { groupedNav, hasAnyCapability, hasCapability } from '@/nav'
+import { groupedNav, hasAnyCapability, hasCapability, moduleOn } from '@/nav'
 import { effectiveCapabilities, simpleByDefault } from '@/utils/caps'
 import { forgetReauthToken } from '@/api/gate'
 import { impersonation } from '@/api/impersonation'
@@ -18,12 +18,19 @@ const { simpleMode, simpleDefault } = usePrefs()
 const capabilities = computed(() => effectiveCapabilities(me.value))
 /** Single-owner mode (Einzelbetrieb): no customers, subscriptions, plans or billing in the interface */
 const singleOwner = computed(() => me.value?.singleOwnerMode === true)
-const navGroups = computed(() => groupedNav(capabilities.value, { singleOwner: singleOwner.value }))
+/** Module switches of the installation (`Me.modules`); everything counts as on until the profile is loaded */
+const modules = computed(() => me.value?.modules)
+const navGroups = computed(() => groupedNav(capabilities.value, { singleOwner: singleOwner.value, modules: modules.value }))
 const isOperator = computed(() => capabilities.value.includes('system.read'))
 /** Technical users may see deployments, logs and environment; others get plain-language pages. */
 const isTechnical = computed(() => isOperator.value || capabilities.value.includes('service.env.read'))
 /** Customer mode: plain language, no technical tabs. Technical users can opt in via the user menu. */
 const simple = computed(() => !isTechnical.value || simpleMode.value)
+
+/** Is the module (`mail`, `ai`, `billing` ...) switched on? */
+function moduleEnabled(id: string): boolean {
+  return moduleOn(modules.value, id)
+}
 
 function can(...needed: string[]): boolean {
   return hasAnyCapability(capabilities.value, needed)
@@ -92,5 +99,5 @@ setUnauthorizedHandler(() => {
 export { hasCapability }
 
 export function useAuth() {
-  return { me, token, capabilities, navGroups, singleOwner, isOperator, isTechnical, simple, can, fetchMe, startSession, login, verifyMfa, loginWithPasskey, logout, clearSession, changeLocale }
+  return { me, token, capabilities, navGroups, singleOwner, modules, moduleEnabled, isOperator, isTechnical, simple, can, fetchMe, startSession, login, verifyMfa, loginWithPasskey, logout, clearSession, changeLocale }
 }

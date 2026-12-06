@@ -13,10 +13,10 @@ const props = defineProps<{ collapsed?: boolean }>()
 const emit = defineEmits<{ navigate: [] }>()
 const { t } = useI18n()
 const route = useRoute()
-const { capabilities, simple, singleOwner } = useAuth()
+const { capabilities, simple, singleOwner, modules } = useAuth()
 const { badges } = useNavCounts()
 
-const layout = computed(() => navLayout(capabilities.value, simple.value, { singleOwner: singleOwner.value }))
+const layout = computed(() => navLayout(capabilities.value, simple.value, { singleOwner: singleOwner.value, modules: modules.value }))
 const moreItems = computed(() => layout.value.more.flatMap((g) => g.items))
 
 function active(to: string) {

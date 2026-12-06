@@ -1,6 +1,6 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import { useAuth } from '@/composables/useAuth'
-import { hasAnyCapability } from '@/nav'
+import { hasAnyCapability, moduleOfPath, moduleOn } from '@/nav'
 import AppShell from '@/components/layout/AppShell.vue'
 import type { ContextType } from '@/navContext'
 
@@ -84,6 +84,7 @@ export const routes: RouteRecordRaw[] = [
       named('system-databases', page(() => import('@/views/system/DatabasesOverviewView.vue'), { title: 'dbops.title', parent: { label: 'nav.settings', to: '/system/settings' }, capabilities: ['service.read'] }, 'system/databases')),
       named('notifications', page(() => import('@/views/notifications/NotificationsView.vue'), { title: 'notifc.title' }, 'notifications')),
       named('system-shell', page(() => import('@/views/system/SystemShellView.vue'), { title: 'sysshell.title', parent: { label: 'nav.settings', to: '/system/settings' }, capabilities: ['terminal.use'] }, 'system/shell')),
+      named('system-modules', page(() => import('@/views/settings/ModulesView.vue'), { title: 'modules.title', parent: { label: 'nav.settings', to: '/system/settings' }, capabilities: ['settings.read'] }, 'system/modules')),
       named('system-team', page(() => import('@/views/settings/TeamRolesView.vue'), { title: 'team.title', parent: { label: 'nav.settings', to: '/system/settings' }, capabilities: ['operator.team.read'] }, 'system/team')),
       named('system-default-pages', page(() => import('@/views/settings/DefaultPagesView.vue'), { title: 'defaultpages.title', parent: { label: 'nav.settings', to: '/system/settings' }, capabilities: ['settings.read'] }, 'system/default-pages')),
       page(() => import('@/views/bulk/BulkView.vue'), detailOf({ label: 'nav.audit', to: '/system/audit?tab=bulk' }, []), 'bulk/:id', true),
@@ -144,6 +145,8 @@ router.beforeEach(async (to) => {
   if (!auth.me.value) {
     try { await auth.fetchMe() } catch { auth.clearSession(); return '/login' }
   }
+  // a page of a switched-off module is not there (the server answers 404 module.disabled): back to the start page
+  if (!moduleOn(auth.me.value?.modules, moduleOfPath(to.path))) return '/'
   const needed = to.matched.flatMap((r) => r.meta.capabilities ?? [])
   if (needed.length && !hasAnyCapability(auth.capabilities.value, needed)) return '/'
   return true

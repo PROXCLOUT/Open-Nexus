@@ -19,13 +19,15 @@ final class NexusdClient implements NexusdClientInterface
     /** @var \Closure(): int nanoseconds, monotonic (tests move it) */
     private readonly \Closure $clock;
 
-    public function __construct(private readonly HttpClientInterface $http, private readonly Signer $signer, private readonly Actor $actor, ?\Closure $clock = null)
+    /** @param (\Closure(string): void)|null $gate refuses an operation of a switched-off module (throws), see `Module\Modules::guardOp` */
+    public function __construct(private readonly HttpClientInterface $http, private readonly Signer $signer, private readonly Actor $actor, ?\Closure $clock = null, private readonly ?\Closure $gate = null)
     {
         $this->clock = $clock ?? static fn (): int => hrtime(true);
     }
 
     public function call(string $op, array $args = [], ?string $requestId = null, ?array $approval = null): array
     {
+        $this->gate === null || ($this->gate)($op);
         $requestId ??= (string) new Ulid();
         if ($op === 'node.info') {
             return $this->send($op, $args, $requestId, $approval, null);

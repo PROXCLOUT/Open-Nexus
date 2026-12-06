@@ -13,13 +13,16 @@ final readonly class DnsReconcileSchedule
 {
     public const EVERY_HOURS = 6;
 
-    public function __construct(private EntityManagerInterface $em, private ProviderSync $sync, private JobQueue $jobs)
+    public function __construct(private EntityManagerInterface $em, private ProviderSync $sync, private JobQueue $jobs, private \App\Module\Modules $modules)
     {
     }
 
     /** @return int number of jobs queued */
     public function run(\DateTimeImmutable $now = new \DateTimeImmutable()): int
     {
+        if (!$this->modules->enabled(\App\Module\Modules::DNS)) {
+            return 0; // the own name server is switched off: no reconcile jobs
+        }
         $due = $now->modify('-'.self::EVERY_HOURS.' hours');
         $queued = 0;
         foreach ($this->em->getRepository(DnsZone::class)->findBy(['status' => 'active']) as $zone) {

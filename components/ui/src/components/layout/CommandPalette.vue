@@ -18,7 +18,7 @@ interface Entry { id: string; label: string; hint: string; icon: Component; run:
 const emit = defineEmits<{ close: [] }>()
 const { t } = useI18n()
 const router = useRouter()
-const { capabilities, singleOwner, can, isOperator, isTechnical } = useAuth()
+const { capabilities, singleOwner, modules, can, isOperator, isTechnical } = useAuth()
 const { theme, assistantOpen } = usePrefs()
 
 const text = ref('')
@@ -32,7 +32,7 @@ function safe(link: string) { return link.startsWith('/') && !link.startsWith('/
 function go(to: string) { emit('close'); void router.push(to) }
 
 const actions = computed<Entry[]>(() => {
-  const list: Entry[] = visibleNav(capabilities.value, { singleOwner: singleOwner.value }).map((n) => ({
+  const list: Entry[] = visibleNav(capabilities.value, { singleOwner: singleOwner.value, modules: modules.value }).map((n) => ({
     id: `nav-${n.id}`, label: t(n.label), hint: t('palette.go'), icon: n.icon, group: 'actions' as const, run: () => go(n.to),
   }))
   if (!singleOwner.value && can('subscription.update')) list.push({ id: 'new-sub', label: t('palette.new_subscription'), hint: t('palette.create'), icon: Plus, group: 'actions', run: () => go('/subscriptions?new=1') })

@@ -4881,6 +4881,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/system/modules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Modulschalter: welche Bereiche an sind
+         * @description **HP-10.** Die Modulschalter des Betreibers: `mail` (E-Mail, Webmail, Kalender und Kontakte), `containers` (Container-Dienste), `monitoring`, `ai`, `integrations` (Integrationen, Dienstkonten, Automatisierungen), `billing` (Abrechnung, Stripe-Webhook), `wordpress` (WordPress-Verwaltung), `dns` (eigener Namensserver, Zonen, Anbieter). **Standard bei Neuinstallation:** an sind `mail`, `containers`, `monitoring`, `ai`, `integrations`; aus sind `billing`, `wordpress`, `dns` bis der Betreiber sie einschaltet. **Bestehende Installationen:** ein Standard-aus-Modul, das bereits Daten enthält (Abrechnung mit Connector, Kunden oder Abonnements beim Anbieter; WordPress-Installationen; DNS-Zonen, -Anbieter oder -Tunnel), bleibt an (Migration `Version20261231000400`); ein Standard-aus-Modul ohne Daten bleibt aus. Es werden nie Daten gelöscht. `default` ist der Standard einer Neuinstallation, `enabled` der wirksame Zustand.
+         */
+        get: operations["listModules"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/modules/{moduleId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                moduleId: components["parameters"]["moduleId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Modul ein- oder ausschalten
+         * @description Schaltet ein Modul serverseitig ein oder aus (nur Betreiber mit `settings.manage`, mit erneuter Anmeldung `x-reauth`). **Ausgeschaltet** antworten alle API-Routen des Moduls mit `404 module.disabled` (`params.module`; auch öffentliche wie `billing/webhooks/stripe` und das KI-Gateway), die Oberfläche blendet Einträge und Seiten aus (`Me.modules`), Hintergrundarbeit läuft nicht (Tick-Befehle tun nichts; bereits eingereihte Aufträge scheitern mit `module.disabled`) und nexusd-Operationen, die nur zu einem Modul gehören (`wp.*`, `ai.*`), lehnt die Control Plane ab. Neue Container-Dienste (Art `app` oder Vorlage mit Image) lehnt `containers` aus mit `404 module.disabled` ab; bestehende laufen weiter. Daten bleiben unberührt; Einschalten findet alles wieder. Jede Änderung wird auditiert (`module.enabled` / `module.disabled`, Kategorie `configuration`). Unbekanntes Modul: `404 module.not_found`.
+         */
+        put: operations["setModule"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/system/settings/mail/test": {
         parameters: {
             query?: never;
@@ -11862,6 +11904,10 @@ export interface components {
             impersonation?: null | components["schemas"]["MeImpersonation"];
             /** @description Einzelbetrieb ist an: die Oberfläche blendet Kunden, Abonnements, Servicepläne und Abrechnung aus und legt Projekte direkt an (`createOwnerProject`) */
             singleOwnerMode?: boolean;
+            /** @description Modulschalter (`GET /system/modules`): Modul-Kennung => an. Die Oberfläche blendet Einträge und Seiten ausgeschalteter Module aus; der Server erzwingt es (`404 module.disabled`). */
+            modules?: {
+                [key: string]: boolean;
+            };
             /** @description Der Abrechnungs-Connector ist aktiv (die Oberfläche fragt `/customers/{id}/billing` sonst nicht ab; ohne Connector antwortet es `409 billing.not_enabled`) */
             billingEnabled?: boolean;
             /** @description Rolle des Betreibers (ADR-0021), sonst null */
@@ -14497,6 +14543,17 @@ export interface components {
             cpu: number;
             memoryMB: number;
             diskGB: number;
+        };
+        Module: {
+            /** @enum {string} */
+            id: "mail" | "containers" | "monitoring" | "ai" | "integrations" | "billing" | "wordpress" | "dns";
+            /** @description Wirksamer Zustand */
+            enabled: boolean;
+            /** @description Standard einer Neuinstallation */
+            default: boolean;
+        };
+        ModuleList: {
+            items: components["schemas"]["Module"][];
         };
         SingleOwnerStatus: {
             enabled: boolean;
@@ -24179,6 +24236,7 @@ export interface components {
         domainId: string;
         backupId: string;
         nodeId: string;
+        moduleId: "mail" | "containers" | "monitoring" | "ai" | "integrations" | "billing" | "wordpress" | "dns";
         joinTokenId: string;
         serverDomainId: string;
         automationId: string;
@@ -32385,6 +32443,61 @@ export interface operations {
                 };
             };
             403: components["responses"]["Forbidden"];
+        };
+    };
+    listModules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Module */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModuleList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setModule: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path: {
+                moduleId: components["parameters"]["moduleId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Neuer Zustand */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Module"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     testSystemMail: {

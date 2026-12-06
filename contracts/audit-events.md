@@ -129,3 +129,7 @@ ADR-0016. `metadata` nur Kennungen, Namen, Zahlen, Modi; **nie**: SecLang-Text d
 
 
 - `operator.terminal_root` (Kategorie `support`, Schweregrad `warning`; Betreiber mit `content.access` öffnet das Zellen-Terminal als root **in der Zelle**; `metadata`: `operation`, `content`, `access_reason`, `as_root`, `name`; mit Kunden-, Abonnement-, Projekt- und Umgebungsbezug, für den Kunden im Zugriffsprotokoll sichtbar; `access_reason` und `as_root` stehen auf der Liste der kundentauglichen Metadaten).
+
+## Modulschalter (HP-10)
+
+- `module.enabled` / `module.disabled` (Kategorie `configuration`, Ressource `module`, `id` = Modulkennung; Control Plane; `metadata`: `module`, `default` (Standard der Neuinstallation)). Nur bei tatsächlicher Änderung; Daten werden dabei nie berührt.

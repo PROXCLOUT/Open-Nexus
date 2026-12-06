@@ -25,6 +25,7 @@ final readonly class BillingConfig
 
     public function __construct(
         private Settings $settings,
+        private \App\Module\Modules $modules,
         private Secrets $secrets,
         private ClockInterface $clock,
         #[Autowire('%env(DEFAULT_URI)%')]
@@ -62,7 +63,7 @@ final readonly class BillingConfig
 
     public function isEnabled(): bool
     {
-        return $this->get('enabled') === true && $this->secretKey() !== null;
+        return $this->modules->enabled(\App\Module\Modules::BILLING) && $this->get('enabled') === true && $this->secretKey() !== null;
     }
 
     public function secretKey(): ?string

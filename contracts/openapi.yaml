@@ -5031,6 +5031,44 @@ paths:
       responses:
         '200': { description: Zustand, content: { application/json: { schema: { $ref: '#/components/schemas/SingleOwnerStatus' } } } }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /system/modules:
+    get:
+      tags: [Settings]
+      summary: 'Modulschalter: welche Bereiche an sind'
+      description: >
+        **HP-10.** Die Modulschalter des Betreibers: `mail` (E-Mail, Webmail, Kalender und Kontakte), `containers` (Container-Dienste), `monitoring`, `ai`, `integrations`
+        (Integrationen, Dienstkonten, Automatisierungen), `billing` (Abrechnung, Stripe-Webhook), `wordpress` (WordPress-Verwaltung), `dns` (eigener Namensserver, Zonen, Anbieter).
+        **Standard bei Neuinstallation:** an sind `mail`, `containers`, `monitoring`, `ai`, `integrations`; aus sind `billing`, `wordpress`, `dns` bis der Betreiber sie einschaltet.
+        **Bestehende Installationen:** ein Standard-aus-Modul, das bereits Daten enthält (Abrechnung mit Connector, Kunden oder Abonnements beim Anbieter; WordPress-Installationen;
+        DNS-Zonen, -Anbieter oder -Tunnel), bleibt an (Migration `Version20261231000400`); ein Standard-aus-Modul ohne Daten bleibt aus. Es werden nie Daten gelöscht.
+        `default` ist der Standard einer Neuinstallation, `enabled` der wirksame Zustand.
+      operationId: listModules
+      x-capability: settings.read
+      responses:
+        '200': { description: Module, content: { application/json: { schema: { $ref: '#/components/schemas/ModuleList' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /system/modules/{moduleId}:
+    parameters: [ { $ref: '#/components/parameters/moduleId' } ]
+    put:
+      tags: [Settings]
+      summary: 'Modul ein- oder ausschalten'
+      description: >
+        Schaltet ein Modul serverseitig ein oder aus (nur Betreiber mit `settings.manage`, mit erneuter Anmeldung `x-reauth`). **Ausgeschaltet** antworten alle API-Routen des Moduls
+        mit `404 module.disabled` (`params.module`; auch öffentliche wie `billing/webhooks/stripe` und das KI-Gateway), die Oberfläche blendet Einträge und Seiten aus (`Me.modules`),
+        Hintergrundarbeit läuft nicht (Tick-Befehle tun nichts; bereits eingereihte Aufträge scheitern mit `module.disabled`) und nexusd-Operationen, die nur zu einem Modul gehören
+        (`wp.*`, `ai.*`), lehnt die Control Plane ab. Neue Container-Dienste (Art `app` oder Vorlage mit Image) lehnt `containers` aus mit `404 module.disabled` ab; bestehende laufen weiter.
+        Daten bleiben unberührt; Einschalten findet alles wieder. Jede Änderung wird auditiert (`module.enabled` / `module.disabled`, Kategorie `configuration`). Unbekanntes Modul: `404 module.not_found`.
+      operationId: setModule
+      x-capability: settings.manage
+      x-reauth: true
+      parameters:
+        - { $ref: '#/components/parameters/reauth' }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [enabled], properties: { enabled: { type: boolean } } } } } }
+      responses:
+        '200': { description: Neuer Zustand, content: { application/json: { schema: { $ref: '#/components/schemas/Module' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /system/settings/mail/test:
     post:
       tags: [Settings]
@@ -11877,6 +11915,7 @@ components:
     domainId: { name: domainId, in: path, required: true, schema: { type: string } }
     backupId: { name: backupId, in: path, required: true, schema: { type: string } }
     nodeId: { name: nodeId, in: path, required: true, schema: { type: string } }
+    moduleId: { name: moduleId, in: path, required: true, schema: { type: string, enum: [mail, containers, monitoring, ai, integrations, billing, wordpress, dns] } }
     joinTokenId: { name: joinTokenId, in: path, required: true, schema: { type: string } }
     serverDomainId: { name: serverDomainId, in: path, required: true, schema: { type: string } }
     automationId: { name: automationId, in: path, required: true, schema: { type: string } }
@@ -12170,6 +12209,7 @@ components:
         security: { type: object, properties: { mfaEnabled: { type: boolean }, mfaRequired: { type: boolean }, passkeys: { type: integer } } }
         impersonation: { oneOf: [ { type: 'null' }, { $ref: '#/components/schemas/MeImpersonation' } ], description: 'Nur gesetzt, wenn die Anfrage mit einem Impersonationstoken kommt; Fähigkeiten und Mitgliedschaften sind dann genau die des Zielbenutzers.' }
         singleOwnerMode: { type: boolean, description: 'Einzelbetrieb ist an: die Oberfläche blendet Kunden, Abonnements, Servicepläne und Abrechnung aus und legt Projekte direkt an (`createOwnerProject`)' }
+        modules: { type: object, additionalProperties: { type: boolean }, description: 'Modulschalter (`GET /system/modules`): Modul-Kennung => an. Die Oberfläche blendet Einträge und Seiten ausgeschalteter Module aus; der Server erzwingt es (`404 module.disabled`).' }
         billingEnabled: { type: boolean, description: 'Der Abrechnungs-Connector ist aktiv (die Oberfläche fragt `/customers/{id}/billing` sonst nicht ab; ohne Connector antwortet es `409 billing.not_enabled`)' }
         operatorRole: { type: [object, 'null'], description: 'Rolle des Betreibers (ADR-0021), sonst null', properties: { id: { type: string }, name: { type: string }, builtin: { type: boolean } } }
         capabilities: { type: array, items: { type: string }, description: 'Plattformweite Fähigkeiten (z. B. system.read, system.update, customer.create); bei Betreibern nach ihrer Rolle (ADR-0021). Fähigkeiten in Kunden-/Abonnement-Bereichen stehen in `memberships[].capabilities`, an einzelnen Ressourcen in deren `permissions`.' }
@@ -12659,6 +12699,7 @@ components:
         url: { type: string, description: 'nur https:// oder ssh://, kein führendes -' }
         branch: { type: string, default: main }
     ImageSource:
+      description: 'Nur lesend relevant: beim Anlegen (`POST /environments/{id}/services`) wird ein freies Image mit 422 `image.template_required` abgelehnt (Kunden nutzen Vorlagen des Betreibers); ein Dienst, der schon eines nutzt, bleibt änderbar.'
       type: object
       required: [type, image]
       properties:
@@ -14199,6 +14240,18 @@ components:
       type: object
       required: [cpu, memoryMB, diskGB]
       properties: { cpu: { type: number, minimum: 0.1 }, memoryMB: { type: integer, minimum: 128 }, diskGB: { type: integer, minimum: 1 } }
+    Module:
+      type: object
+      required: [id, enabled, default]
+      properties:
+        id: { type: string, enum: [mail, containers, monitoring, ai, integrations, billing, wordpress, dns] }
+        enabled: { type: boolean, description: 'Wirksamer Zustand' }
+        default: { type: boolean, description: 'Standard einer Neuinstallation' }
+    ModuleList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/Module' } }
     SingleOwnerStatus:
       type: object
       required: [enabled, blockers]

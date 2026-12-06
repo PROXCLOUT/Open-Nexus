@@ -26,6 +26,7 @@ final readonly class ServiceCreator
         private TemporaryAddresses $addresses,
         private JobQueue $jobs,
         private StoreCatalog $store,
+        private \App\Module\Modules $modules,
     ) {
     }
 
@@ -40,6 +41,8 @@ final readonly class ServiceCreator
         $this->em->getRepository(Service::class)->findOneBy(['environment' => $environment, 'name' => $name]) !== null && throw ProblemException::conflict('service.exists');
 
         $kind = $parsed['kind'];
+        // container services (an app, or a template that runs an image) are a module: switched off, no new ones; existing ones keep running (HP-10)
+        ($kind === 'app' || isset($parsed['spec']['image'])) && $this->modules->require(\App\Module\Modules::CONTAINERS);
         $databases = $kind === 'database' ? 1 : ($kind === 'catalog' ? (int) ($this->store->template($parsed['spec']['catalogId'])['databases'] ?? 0) : 0);
         $kind === 'database' || $this->usage->assertRoom($environment, 'maxServices');
         $databases > 0 && $this->usage->assertRoom($environment, 'maxDatabases', $databases);

@@ -32,11 +32,15 @@ final readonly class DeliverSubscriptionHandler
         private ActionRunner $runner,
         private Outbound $outbound,
         private Audit $audit,
+        private \App\Module\Modules $modules,
     ) {
     }
 
     public function __invoke(DeliverSubscription $message): void
     {
+        if (!$this->modules->enabled(\App\Module\Modules::INTEGRATIONS)) {
+            return; // HP-10: a switched-off module sends nothing
+        }
         $sub = $this->em->find(IntegrationSubscription::class, $message->subscriptionId);
         $event = $this->em->find(Event::class, $message->eventId);
         $integration = $sub === null ? null : $this->em->find(Integration::class, $sub->integrationId);

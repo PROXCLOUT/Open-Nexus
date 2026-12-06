@@ -16,12 +16,17 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 #[AsCommand('nexus:billing:run', 'Reconcile with the billing provider when due, then run the dunning clock')]
 final readonly class BillingRunCommand
 {
-    public function __construct(private BillingDunning $dunning)
+    public function __construct(private BillingDunning $dunning, private \App\Module\Modules $modules)
     {
     }
 
     public function __invoke(SymfonyStyle $io): int
     {
+        if (!$this->modules->enabled(\App\Module\Modules::BILLING)) {
+            $io->writeln('Module switched off, nothing to do.'); // HP-10: a disabled module runs no background work
+
+            return 0;
+        }
         try {
             if ($this->dunning->reconcileDue()) {
                 $io->writeln('reconcile '.json_encode($this->dunning->reconcile()));

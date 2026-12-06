@@ -3,7 +3,7 @@ import type { RouteLocationRaw, Router } from 'vue-router'
 import {
   Palette, Languages, ShieldAlert, ShieldBan, ScanSearch, KeyRound, UserCog, Code2, Globe2, TerminalSquare, Clock, Database, Network, Globe, BadgeCheck, Mail, Inbox, Filter, AppWindow,
   DatabaseBackup, Target, ListChecks, Gauge, BellRing, Bell, RefreshCw, Store, Plug, Sparkles, Server, Wrench, FolderOpen, Siren, PanelTop,
- Cable, UsersRound, Cloud, Trash2,
+ Cable, UsersRound, Cloud, Trash2, ToggleRight,
 } from 'lucide-vue-next'
 
 /**
@@ -40,6 +40,8 @@ export interface HubEntry {
   keywords?: string[]
   /** Hidden in single-owner mode (Einzelbetrieb): customers, subscriptions, plans, billing */
   singleOwnerHidden?: boolean
+  /** Module switch that carries the entry: hidden while the module is off (HP-10) */
+  module?: string
   /** Cheap status line from the loaded settings (null = nothing to say) */
   status?: (s: SettingsSnapshot, t: Translate) => string | null
 }
@@ -73,6 +75,7 @@ export const HUB: HubEntry[] = [
 
   // Sicherheit
   E('system-shell', 'security', 'system-shell', TerminalSquare, ['terminal.use'], { keywords: ['terminal', 'kundenterminal', 'customer terminal', 'shell', 'umgebung', 'zugriff'] }),
+  E('modules', 'general', 'system-modules', ToggleRight, ['settings.read'], { keywords: ['module', 'schalter', 'funktionen', 'abrechnung', 'billing', 'wordpress', 'dns', 'mail', 'ki', 'ai', 'monitoring', 'integrationen', 'container', 'ausschalten', 'einschalten'] }),
   E('team', 'security', 'system-team', UsersRound, ['operator.team.read'], { keywords: ['team', 'rollen', 'roles', 'administrator', 'berechtigung', 'permission', 'betreiber', 'operator', 'support', 'techniker', 'kundeninhalte', 'content access', 'freigabe'] }),
   E('waf', 'security', 'system-security-waf', ShieldAlert, ['waf.read', 'settings.read'], {
     keywords: ['modsecurity', 'coraza', 'crs', 'firewall', 'paranoia'],
@@ -110,30 +113,30 @@ export const HUB: HubEntry[] = [
     ...generic('hostingDefaults', 'defaultCacheProfile'), keywords: ['webserver', 'cache', 'bot', 'nginx', 'caddy', 'standard', 'crawler'],
     status: (s, t) => (s.hostingDefaults ? t('hub.status.webserver', { cache: String(get(s.hostingDefaults, 'defaultCacheProfile') ?? ''), bot: String(get(s.hostingDefaults, 'defaultBotProfile') ?? '') }) : null),
   }),
-  E('dnsmanage', 'hosting', 'system-dns', Cloud, ['dns.provider.read'], { keywords: ['dns', 'cloudflare', 'zone', 'vorlage', 'template', 'tunnel', 'konto', 'account', 'drift'] }),
+  E('dnsmanage', 'hosting', 'system-dns', Cloud, ['dns.provider.read'], { module: 'dns', keywords: ['dns', 'cloudflare', 'zone', 'vorlage', 'template', 'tunnel', 'konto', 'account', 'drift'] }),
   E('ingress', 'hosting', 'system-ingress', Cable, ['ingress.read'], { keywords: ['cloudflare', 'tunnel', 'cloudflared', 'token', 'ingress', 'zugang', 'internet'] }),
   E('ssh', 'hosting', 'system-ssh', TerminalSquare, ['ssh.system.read'], { keywords: ['ssh', 'sftp', 'ftp', 'schlüssel', 'shell'] }),
   E('files', 'hosting', 'system-files', FolderOpen, ['settings.read'], { keywords: ['dateien', 'datei-manager', 'upload', 'editor'] }),
   E('cron', 'hosting', 'system-cron', Clock, ['cron.system.read'], { keywords: ['cron', 'geplante aufgaben', 'zeitplan', 'jobs'] }),
   E('databases', 'hosting', 'system-databases', Database, ['service.read', 'settings.read'], { keywords: ['datenbank', 'mysql', 'mariadb', 'postgres', 'phpmyadmin', 'adminer'] }),
-  E('dns', 'hosting', 'system-settings-section', Network, ['settings.read'], {
+  E('dns', 'hosting', 'system-settings-section', Network, ['settings.read'], { module: 'dns',
     ...generic('dns', 'defaultTtl'), keywords: ['dns', 'zone', 'ttl', 'dnssec', 'nameserver', 'powerdns'],
     status: (s, t) => (s.dns ? t('hub.status.dns', { ttl: Number(get(s.dns, 'defaultTtl') ?? 3600) }) : null),
   }),
   E('serverdomains', 'hosting', 'system-nodes', Globe, ['node.manage'], { keywords: ['server-domain', 'platzhalter', 'wildcard', 'temporäre adresse', 'node'] }),
   E('certificates', 'hosting', 'system-certificates', BadgeCheck, ['certificate.read', 'settings.read'], { keywords: ['zertifikat', 'tls', 'ssl', 'let\'s encrypt', 'acme'] }),
-  E('ai-local', 'hosting', 'system-settings-section', Sparkles, ['settings.read', 'ai.manage'], {
+  E('ai-local', 'hosting', 'system-settings-section', Sparkles, ['settings.read', 'ai.manage'], { module: 'ai',
     ...generic('ai', 'enabled'), keywords: ['ki', 'ai', 'ollama', 'modell', 'llm', 'assistent', 'runtime'],
     status: (s, t) => (s.ai ? t(get(s.ai, 'enabled') ? 'hub.status.ai_on' : 'hub.status.ai_off') : null),
   }),
 
   // Mail
-  E('mail-server', 'mail', 'system-mail', Mail, ['settings.read', 'mail.read'], {
+  E('mail-server', 'mail', 'system-mail', Mail, ['settings.read', 'mail.read'], { module: 'mail',
     query: { tab: 'servers' }, keywords: ['mailserver', 'postfix', 'dovecot', 'smtp', 'postfach'],
   }),
-  E('mail-queue', 'mail', 'system-mail', Inbox, ['settings.read', 'mail.read'], { query: { tab: 'queue' }, keywords: ['queue', 'warteschlange', 'zustellung', 'bounce'] }),
-  E('mail-spam', 'mail', 'system-mail', Filter, ['settings.read', 'mail.read'], { query: { tab: 'spam' }, keywords: ['spam', 'rspamd', 'filter', 'greylist'] }),
-  E('mail-webmail', 'mail', 'system-mail', AppWindow, ['settings.read', 'mail.read'], { query: { tab: 'webmail' }, keywords: ['webmail', 'roundcube', 'snappymail'] }),
+  E('mail-queue', 'mail', 'system-mail', Inbox, ['settings.read', 'mail.read'], { module: 'mail', query: { tab: 'queue' }, keywords: ['queue', 'warteschlange', 'zustellung', 'bounce'] }),
+  E('mail-spam', 'mail', 'system-mail', Filter, ['settings.read', 'mail.read'], { module: 'mail', query: { tab: 'spam' }, keywords: ['spam', 'rspamd', 'filter', 'greylist'] }),
+  E('mail-webmail', 'mail', 'system-mail', AppWindow, ['settings.read', 'mail.read'], { module: 'mail', query: { tab: 'webmail' }, keywords: ['webmail', 'roundcube', 'snappymail'] }),
   E('mail-smtp', 'mail', 'system-settings-section', Mail, ['settings.read'], {
     ...generic('mail', 'smtp.host'), keywords: ['smtp-relay', 'testmail', 'absender', 'panel-mails'],
     status: (s, t) => (s.mail ? t(get(s.mail, 'smtp.enabled') ? 'hub.status.smtp_on' : 'hub.status.smtp_off', { host: String(get(s.mail, 'smtp.host') ?? '') }) : null),
@@ -151,8 +154,8 @@ export const HUB: HubEntry[] = [
     keywords: ['auslastung', 'cpu', 'ram', 'speicher', 'disk', 'netzwerk', 'graph', 'schwelle', 'überbuchung', 'overcommit', 'kapazität'],
     status: (s, t) => (s.capacity ? t('hub.status.utilization', { warn: Number(get(s.capacity, 'warnAtPct') ?? 80), cpu: Number(get(s.capacity, 'overcommit.cpu') ?? 4) }) : null),
   }),
-  E('alerts', 'monitoring', 'system-alerts', Siren, ['monitor.read', 'system.read'], { keywords: ['alarm', 'monitor', 'uptime', 'schwellen', 'incident'] }),
-  E('monitoring', 'monitoring', 'system-settings-section', Wrench, ['settings.read'], {
+  E('alerts', 'monitoring', 'system-alerts', Siren, ['monitor.read', 'system.read'], { module: 'monitoring', keywords: ['alarm', 'monitor', 'uptime', 'schwellen', 'incident'] }),
+  E('monitoring', 'monitoring', 'system-settings-section', Wrench, ['settings.read'], { module: 'monitoring',
     ...generic('monitoring', 'minIntervalSeconds'), keywords: ['überwachung', 'intervall', 'standorte', 'tls-warnung'],
     status: (s, t) => (s.monitoring ? t('hub.status.monitoring', { days: Number(get(s.monitoring, 'resultRetentionDays') ?? 30) }) : null),
   }),
@@ -175,16 +178,16 @@ export const HUB: HubEntry[] = [
     status: (s, t) => (s.store ? t(get(s.store, 'allowCommunity') ? 'hub.status.store_community' : 'hub.status.store_signed') : null),
   }),
   E('store-items', 'extensions', 'system-store-items', Server, ['store.manage'], { keywords: ['katalog', 'erweiterungen verwalten', 'einträge'] }),
-  E('integrations', 'extensions', 'system-integrations', Plug, ['integration.read', 'serviceaccount.read'], { keywords: ['integration', 'sso', 'webhook', 'schnittstelle', 'drittanbieter'] }),
-  E('ai', 'extensions', 'ai', Sparkles, ['ai.manage'], { keywords: ['ki', 'modell', 'ollama', 'assistent', 'anbieter'] }),
+  E('integrations', 'extensions', 'system-integrations', Plug, ['integration.read', 'serviceaccount.read'], { module: 'integrations', keywords: ['integration', 'sso', 'webhook', 'schnittstelle', 'drittanbieter'] }),
+  E('ai', 'extensions', 'ai', Sparkles, ['ai.manage'], { module: 'ai', keywords: ['ki', 'modell', 'ollama', 'assistent', 'anbieter'] }),
 ]
 
 export const entryTo = (e: HubEntry): RouteLocationRaw => ({ name: e.route, params: e.params, query: e.query })
 export const entryAvailable = (e: HubEntry, router: Pick<Router, 'hasRoute'>): boolean => router.hasRoute(e.route)
 
 /** Entries a user with `has` may see (at least one capability; `authenticated` is always held). */
-export const visibleEntries = (has: (c: string) => boolean, opts: { singleOwner?: boolean } = {}): HubEntry[] =>
-  HUB.filter((e) => e.capabilities.some((c) => c === 'authenticated' || has(c)) && !(opts.singleOwner && e.singleOwnerHidden))
+export const visibleEntries = (has: (c: string) => boolean, opts: { singleOwner?: boolean; modules?: Readonly<Record<string, boolean>> } = {}): HubEntry[] =>
+  HUB.filter((e) => e.capabilities.some((c) => c === 'authenticated' || has(c)) && !(opts.singleOwner && e.singleOwnerHidden) && (!e.module || opts.modules?.[e.module] !== false))
 
 export interface FieldHit { entry: HubEntry; path: string; labelKey: string }
 export interface SearchableField { section: string; path: string; labelKey: string; hintKey: string }

@@ -9,7 +9,28 @@ export type NavGroupId = 'hosting' | 'automation' | 'operations' | 'admin' | 'sy
 export const OPERATOR_GROUPS: readonly NavGroupId[] = ['operations', 'admin']
 /** Areas that disappear in single-owner mode (Einzelbetrieb): no customers, subscriptions, service plans or billing. */
 export const SINGLE_OWNER_HIDDEN: readonly string[] = ['customers', 'subscriptions', 'plans', 'billing']
-export interface NavOptions { singleOwner?: boolean }
+/** Module switches (`Me.modules`, HP-10): a module that is explicitly `false` hides its entries and pages; a missing map shows everything */
+export type ModuleMap = Readonly<Record<string, boolean>>
+export interface NavOptions { singleOwner?: boolean; modules?: ModuleMap }
+
+/** Pages of a module by path prefix: the router sends the user to the start page when the module is off (the server answers `404 module.disabled` anyway) */
+const MODULE_PATHS: ReadonlyArray<readonly [RegExp, string]> = [
+  [/^\/(mail|system\/mail)(\/|$)/, 'mail'],
+  [/^\/(ai|system\/ai)(\/|$)/, 'ai'],
+  [/^\/(automations|approvals|system\/integrations)(\/|$)/, 'integrations'],
+  [/^\/billing(\/|$)/, 'billing'],
+  [/^\/(monitoring|system\/alerts)(\/|$)/, 'monitoring'],
+  [/^\/environments\/[^/]+\/wordpress(\/|$)/, 'wordpress'],
+  [/^\/system\/dns(\/|$)/, 'dns'],
+]
+
+export function moduleOfPath(path: string): string | null {
+  return MODULE_PATHS.find(([re]) => re.test(path))?.[1] ?? null
+}
+
+export function moduleOn(modules: ModuleMap | undefined, id: string | undefined | null): boolean {
+  return !id || modules === undefined || modules[id] !== false
+}
 
 export interface NavItem {
   id: string
@@ -27,6 +48,8 @@ export interface NavItem {
    * `footer`: help and docs at the foot of the sidebar.
    */
   tier: NavTier
+  /** Module switch that carries the entry (hidden while the module is off) */
+  module?: string
 }
 
 export type NavTier = 'main' | 'more' | 'footer'
@@ -42,24 +65,24 @@ export const NAV: NavItem[] = [
   { id: 'services', to: '/services', icon: Boxes, label: 'nav.services', group: 'hosting', capabilities: ['service.read'], shortcut: 's', tier: 'main' },
   { id: 'domains', to: '/domains', icon: Globe, label: 'nav.domains', group: 'hosting', capabilities: ['domain.read'], shortcut: 'd', tier: 'main' },
   { id: 'backups', to: '/backups', icon: DatabaseBackup, label: 'nav.backups', group: 'hosting', capabilities: ['backup.read'], shortcut: 'b', tier: 'main' },
-  { id: 'mail', to: '/mail', icon: Mail, label: 'nav.mail', group: 'hosting', capabilities: ['mail.read'], shortcut: 'm', tier: 'more' },
+  { id: 'mail', to: '/mail', icon: Mail, label: 'nav.mail', group: 'hosting', capabilities: ['mail.read'], shortcut: 'm', tier: 'more', module: 'mail' },
   { id: 'files', to: '/files', icon: FolderTree, label: 'nav.files', group: 'hosting', capabilities: ['files.read'], shortcut: 'g', tier: 'more' },
   { id: 'store', to: '/store', icon: Store, label: 'nav.store', group: 'hosting', capabilities: ['extension.read', 'extension.manage'], shortcut: 't', tier: 'more' },
   { id: 'software', to: '/software', icon: PackageCheck, label: 'nav.software', group: 'hosting', capabilities: ['software.read'], shortcut: 'f', tier: 'more' },
-  { id: 'automations', to: '/automations', icon: Workflow, label: 'nav.automations', group: 'automation', capabilities: ['automation.read'], shortcut: 'w', tier: 'more' },
-  { id: 'ai', to: '/ai', icon: Sparkles, label: 'nav.ai', group: 'automation', capabilities: ['ai.use', 'ai.manage'], shortcut: 'k', tier: 'more' },
+  { id: 'automations', to: '/automations', icon: Workflow, label: 'nav.automations', group: 'automation', capabilities: ['automation.read'], shortcut: 'w', tier: 'more', module: 'integrations' },
+  { id: 'ai', to: '/ai', icon: Sparkles, label: 'nav.ai', group: 'automation', capabilities: ['ai.use', 'ai.manage'], shortcut: 'k', tier: 'more', module: 'ai' },
   // Betrieb (operators): what runs.
   { id: 'world', to: '/world', icon: Orbit, label: 'nav.world', group: 'operations', capabilities: ['system.read'], shortcut: 'e', tier: 'more' },
   { id: 'servers', to: '/system/nodes', icon: Server, label: 'nav.servers', group: 'operations', capabilities: ['node.manage'], shortcut: 'v', tier: 'more' },
   // Operators: utilisation of the whole server by customer, subscription, project, environment, service. Shortcut `g 1` (all letters are taken).
-  { id: 'monitoring', to: '/monitoring', icon: Activity, label: 'nav.monitoring', group: 'operations', capabilities: ['metrics.system.read'], shortcut: '1', tier: 'more' },
+  { id: 'monitoring', to: '/monitoring', icon: Activity, label: 'nav.monitoring', group: 'operations', capabilities: ['metrics.system.read'], shortcut: '1', tier: 'more', module: 'monitoring' },
   { id: 'php', to: '/system/php', icon: FileCode2, label: 'nav.php', group: 'operations', capabilities: ['php.system.read'], shortcut: 'q', tier: 'more' },
   { id: 'backuptargets', to: '/system/backup-targets', icon: DatabaseBackup, label: 'nav.backuptargets', group: 'operations', capabilities: ['backuptarget.read'], shortcut: 'z', tier: 'more' },
   { id: 'updates', to: '/system/updates', icon: RefreshCw, label: 'nav.updates', group: 'operations', capabilities: ['system.update'], shortcut: 'u', tier: 'more' },
   { id: 'audit', to: '/system/audit', icon: ScrollText, label: 'nav.audit', group: 'operations', capabilities: ['system.read'], shortcut: 'l', tier: 'more' },
   // Verwaltung (operators): what is configured. Security: operators get the security center, everyone else their own account security (see `groupOf`).
   { id: 'plans', to: '/plans', icon: Layers, label: 'nav.plans', group: 'admin', capabilities: ['serviceplan.manage'], shortcut: 'p', tier: 'more' },
-  { id: 'billing', to: '/billing', icon: Receipt, label: 'nav.billing', group: 'admin', capabilities: ['billing.read'], shortcut: 'r', tier: 'more' },
+  { id: 'billing', to: '/billing', icon: Receipt, label: 'nav.billing', group: 'admin', capabilities: ['billing.read'], shortcut: 'r', tier: 'more', module: 'billing' },
   { id: 'storeadmin', to: '/system/store-items', icon: PackagePlus, label: 'nav.storeadmin', group: 'admin', capabilities: ['store.manage'], shortcut: 'x', tier: 'more' },
   { id: 'settings', to: '/system/settings', icon: Settings2, label: 'nav.settings', group: 'admin', capabilities: ['settings.read'], shortcut: 'i', tier: 'more' },
   { id: 'security', to: '/security', icon: ShieldCheck, label: 'nav.security', group: 'admin', capabilities: ['authenticated'], shortcut: 'y', tier: 'more' },
@@ -93,7 +116,7 @@ export function hasAnyCapability(capabilities: readonly string[], needed: readon
 
 /** Items the user may see, in table order. */
 export function visibleNav(capabilities: readonly string[], opts: NavOptions = {}): NavItem[] {
-  return NAV.filter((item) => hasAnyCapability(capabilities, item.capabilities) && !(opts.singleOwner && SINGLE_OWNER_HIDDEN.includes(item.id)))
+  return NAV.filter((item) => hasAnyCapability(capabilities, item.capabilities) && !(opts.singleOwner && SINGLE_OWNER_HIDDEN.includes(item.id)) && moduleOn(opts.modules, item.module))
 }
 
 export interface NavGroup { id: NavGroupId; label: string; items: NavItem[]; /** operator-only group (Betrieb, Verwaltung) */ operator?: boolean }

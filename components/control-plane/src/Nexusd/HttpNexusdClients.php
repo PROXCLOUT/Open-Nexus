@@ -12,7 +12,7 @@ final class HttpNexusdClients implements NexusdClients
     /** @var array<string, NexusdClient> by endpoint */
     private array $clients = [];
 
-    public function __construct(private readonly Signer $signer, private readonly Actor $actor)
+    public function __construct(private readonly Signer $signer, private readonly Actor $actor, private readonly ?\App\Module\Modules $modules = null)
     {
     }
 
@@ -26,6 +26,8 @@ final class HttpNexusdClients implements NexusdClients
                 : HttpClient::create(['base_uri' => $url, 'timeout' => 120]),
             $this->signer,
             $this->actor,
+            null,
+            $this->modules === null ? null : fn (string $op) => $this->modules->guardOp($op),
         );
     }
 }

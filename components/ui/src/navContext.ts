@@ -2,7 +2,7 @@ import type { Component } from 'vue'
 import {
   LayoutDashboard, Network, Layers, Boxes, Globe, DatabaseBackup, Puzzle, ShieldHalf, Settings2, Rocket, ScrollText, KeyRound, Package, Users, Sparkles, StickyNote, RefreshCw, FolderKanban, FolderOpen, Cable, SquareTerminal, Clock, FileCode2, Newspaper, Database,
 } from 'lucide-vue-next'
-import { hasAnyCapability } from '@/nav'
+import { hasAnyCapability, moduleOn } from '@/nav'
 import { accessAllowed, type AccessKey, type AccessSwitches } from '@/utils/access'
 
 /**
@@ -27,6 +27,8 @@ export interface ContextSection {
   access?: AccessKey
   /** Only shown when the loaded object offers it (`ObjectState.offers`): e.g. PHP only for a website that runs PHP. Hidden while the object loads, so the entry never flaps. */
   optIn?: boolean
+  /** Module switch that carries the section (hidden while the module is off, HP-10) */
+  module?: string
 }
 
 export interface ContextConfig {
@@ -92,7 +94,7 @@ export const CONTEXTS: Record<ContextType, ContextConfig> = {
       { id: 'files', icon: FolderOpen, capabilities: ['files.read'], access: 'files' },
       { id: 'sftp', icon: Cable, capabilities: ['ssh.read'], access: 'ssh' },
       { id: 'cron', icon: Clock, capabilities: ['cron.read'], access: 'cron' },
-      { id: 'wordpress', icon: Newspaper, capabilities: ['wordpress.read'] },
+      { id: 'wordpress', icon: Newspaper, capabilities: ['wordpress.read'], module: 'wordpress' },
       { id: 'terminal', icon: SquareTerminal, capabilities: ['terminal.use'], advanced: true, access: 'terminal' },
       { id: 'variables', icon: KeyRound, capabilities: ['service.env.read'], advanced: true },
       { id: 'egress', icon: ShieldHalf, advanced: true },
@@ -118,7 +120,7 @@ export const CONTEXTS: Record<ContextType, ContextConfig> = {
     type: 'domain', base: (id) => `/domains/${id}`, kind: 'nav.ctx.kind.domain', labelPrefix: 'domains.tab', list: { to: '/domains', label: 'nav.domains' },
     sections: [
       { id: 'overview', icon: LayoutDashboard },
-      { id: 'dns', icon: Network, capabilities: ['dns.read'] },
+      { id: 'dns', icon: Network, capabilities: ['dns.read'], module: 'dns' },
     ],
   },
 }
@@ -155,10 +157,10 @@ export function activeSection(
   return typeof id === 'string' && allowed.includes(id) ? id : (allowed[0] ?? '')
 }
 
-export interface VisibleCtx { can: (...needed: string[]) => boolean; simple: boolean; access?: AccessSwitches | null; operator?: boolean; offers?: readonly string[] | null }
+export interface VisibleCtx { can: (...needed: string[]) => boolean; simple: boolean; access?: AccessSwitches | null; operator?: boolean; offers?: readonly string[] | null; modules?: Readonly<Record<string, boolean>> }
 
 export function visibleSections(type: ContextType, ctx: VisibleCtx): ContextSection[] {
-  return CONTEXTS[type].sections.filter((s) => (!s.optIn || !!ctx.offers?.includes(s.id)) && (!s.advanced || !ctx.simple) && (!s.capabilities || ctx.can(...s.capabilities)) && (!s.access || accessAllowed(ctx.access, s.access, ctx.operator)))
+  return CONTEXTS[type].sections.filter((s) => (!s.optIn || !!ctx.offers?.includes(s.id)) && moduleOn(ctx.modules, s.module) && (!s.advanced || !ctx.simple) && (!s.capabilities || ctx.can(...s.capabilities)) && (!s.access || accessAllowed(ctx.access, s.access, ctx.operator)))
 }
 
 export function sectionPath(type: ContextType, id: string, section: string): string {

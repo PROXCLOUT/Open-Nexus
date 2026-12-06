@@ -45,6 +45,8 @@ parameters:
     env(NEXUS_DOCS_DIR): ''
     env(NEXUS_AI_OLLAMA_URL): ''
     env(NEXUS_AI_ALLOWED_HOSTS): ''
+    # Module switches (src/Module): true = every module on unless the operator stored otherwise (tests, development); production: the defaults of `Modules::DEFAULTS`
+    nexus.modules.all_on: false
 
 services:
     _defaults:
@@ -111,6 +113,8 @@ when@prod:
                 $allowPrivate: false
 
 when@test:
+    parameters:
+        nexus.modules.all_on: true
     services:
         # KI: no DNS and no real provider in tests
         App\Tests\Support\FakeHostResolver: { public: true }
