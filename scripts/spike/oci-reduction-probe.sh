@@ -2,7 +2,7 @@
 # OpenNexus OS - Probe: greift die feste Reduktion von nexusd (ADR-0028 1.2) in einer Incus-OCI-Instanz?
 #
 # Anlass: Der OCI-Spike (2026-12-06, Incus 7.0.2 LTS) zeigte nach "raw.lxc = lxc.cap.drop ..." unveraendert alle
-# Capabilities (CapEff 000001ffffffffff). Diese Probe startet Crafty nacheinander in drei Varianten und misst jeweils
+# Capabilities (CapEff 000001ffffffffff). Diese Probe startet Crafty nacheinander in Varianten und misst jeweils
 # /proc/1/status, die erzeugte LXC-Konfiguration, Seccomp-Wirkung (unshare, mount), user.max_user_namespaces und Port 8443:
 #   V0  ohne Reduktion (Vergleich)
 #   V1  nur raw.lxc lxc.cap.drop (Sperrliste von nexusd)
@@ -12,7 +12,7 @@
 #   V5  nur raw.seccomp (vollstaendiges nexusd-Profil mit [all], clone-Flags und socket-Familien)
 #   V6  Kombination cap.keep + V3 + V4 (laeuft Crafty damit?)
 #   V7  Zielbild nexusd: cap.keep + raw.seccomp (Incus-Standardregeln + nexusd-Regeln, Aktion errno) + max_user_namespaces=0
-# Dritter Lauf: V3/V6 stoppen (Incus' deny-Aktion beendet den Init beim Probieren), V5 laeuft. Standard jetzt: V0 und V7;
+# Dritter Lauf: V3/V6 stoppen (Incus' deny-Aktion beendet den Init beim Probieren), V5 laeuft. Standard: V0 und V7;
 # andere Varianten mit --variants "V1 V3 ..." waehlen.
 # Zweiter Lauf: der erste zeigte "Invalid syscall name [all]" fuer security.syscalls.deny.
 # Vierter Lauf (BC-21): je Variante 32-Bit-Nachweis: statische ELF-Programme (scripts/spike/oci_elf.py, ohne Compiler) rufen per
@@ -20,39 +20,59 @@
 # 0 = Aufruf ging durch, N = errno N (1 EPERM = gesperrt, 14/2 = Kernel erreicht, 38 ENOSYS, 97 EAFNOSUPPORT; 126/127 = nicht startbar).
 # Kontrollen: getpid (muss 0 sein), enosys (muss 38 sein). Ohne root/Incus pruefen: bash oci-reduction-probe.sh --selftest-elf
 # Ausserdem: welches Feld des Incus-Images den OCI-Digest traegt (fuer die Digest-Nachpruefung in nexusd, BC-09).
+# Fuenfter Lauf (Pruefung nach Phase 0, docs/security/reviews/2026-12-pruefpunkt-b-c-container.md, M1-M7), je Variante:
+#   M1  CapInh/CapPrm/CapEff/CapBnd/CapAmb, Name und exe JEDES Prozesses; Urteil gegen 0xa00405fb (nur V7 aussagekraeftig);
+#       lxc.conf: lxc.init.cmd / lxc.execute.cmd / lxc.cap.drop. Mit --images zusaetzlich zwei Images in V7: s6-overlay (Einstieg
+#       /init) und ein statischer Einstieg, der nie ein execve macht (busybox sleep als PID 1).
+#   M2  i386: socket ueber 359 UND socketcall fuer AF_ALG/AF_VSOCK/AF_RDS, clone, clone3, unshare, io_uring_setup, mount,
+#       umount (22), umount2; danach das LXC-Protokoll auf "not supported on compat arch" & Co. durchsuchen (Anzahl)
+#   M4  Schreibversuch auf /proc/sys/user/max_user_namespaces in der Instanz (erwartet: scheitert, Wert bleibt 0)
+#   M5  Fingerabdruck des Images, Eigenschaft id, und was id nach einem Pull per TAG enthaelt (Echo der Anfrage?)
+#   M6  Exec-Shell als root und als Benutzer 1000: id, Gruppen, Cap*/Seccomp/NoNewPrivs aus /proc/self/status
+#   M7  Netlink-Schreibzugriff (Dummy-Schnittstelle anlegen: python3 mit Rohsocket, sonst ip, sonst nft); erwartet EPERM
 #
-# WEGWERF-VM oder Test-Host mit VM-Snapshot. Angelegt und geloescht werden nur probe-*-Instanzen und eine Remote; je Variante
+# WEGWERF-VM oder Test-Host mit VM-Snapshot. Angelegt und geloescht werden nur probe-*-Instanzen und Remotes; je Variante
 # laeuft nur eine Instanz (1 GiB). Hosts mit Echtdaten-Marke werden immer verweigert.
 #
 #   sudo bash scripts/spike/oci-reduction-probe.sh --throwaway-vm | --on-this-host-with-vm-snapshot  [--digest sha256:...]
+#        [--variants "V0 V7"] [--images "crafty s6 static"] [--s6-image ghcr.io/linuxserver/nginx:latest]
+#        [--static-image docker.io/library/busybox:latest]
 #
-# Werte V1/V2 kopiert aus components/nexusd/internal/backend/incus/ocicfg.go (Stand dieses Commits); bei Aenderungen dort neu erzeugen.
+# --images: crafty (Standard) | s6 | static; s6 und static laufen nur als V7 (Name V7-s6, V7-static). Die Digests loest die Probe
+# zur Laufzeit ueber die Registry-API auf (erlaubte Registries: docker.io, ghcr.io, registry.gitlab.com, quay.io).
+# Das Seccomp-Profil unten ist eine Kopie von components/nexusd/internal/backend/incus/testdata/raw_seccomp.golden; der Test
+# scripts/tests/host-setup-dryrun-test.sh stellt sicher, dass beide gleich sind. Werte V1/V2: kopiert aus ocicfg.go.
 set -uo pipefail
 
-CONFIRMED=0; ONHOST=0; DIGEST=""; VARIANTS="V0 V7"
+CONFIRMED=0; ONHOST=0; DIGEST=""; VARIANTS="V0 V7"; IMAGES="crafty"
+S6_IMAGE="ghcr.io/linuxserver/nginx:latest"; STATIC_IMAGE="docker.io/library/busybox:latest"
 while [ $# -gt 0 ]; do
   case "$1" in
     --throwaway-vm) CONFIRMED=1 ;;
     --on-this-host-with-vm-snapshot) CONFIRMED=1; ONHOST=1 ;;
     --variants) VARIANTS="${2:?--variants braucht eine Liste}"; shift ;;
+    --images) IMAGES="${2:?--images braucht eine Liste}"; shift ;;
+    --s6-image) S6_IMAGE="${2:?--s6-image braucht eine Referenz}"; shift ;;
+    --static-image) STATIC_IMAGE="${2:?--static-image braucht eine Referenz}"; shift ;;
     --selftest-elf) exec python3 "$(dirname "${BASH_SOURCE[0]}")/oci_elf.py" selftest ;;
     --digest) DIGEST="${2:?--digest braucht einen Wert}"; shift ;;
-    -h|--help) sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,44p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "Unbekannte Option: $1" >&2; exit 2 ;;
   esac
   shift
 done
+for i in $IMAGES; do case "$i" in crafty|s6|static) ;; *) echo "Unbekanntes Image in --images: $i (crafty | s6 | static)" >&2; exit 2 ;; esac; done
 
 REGISTRY_HOST=registry.gitlab.com
 REPO=crafty-controller/crafty-4
-REMOTE="probe-gl-$$"
 ELF_PY="$(dirname "${BASH_SOURCE[0]}")/oci_elf.py"
 WORK="$(mktemp -d /var/tmp/oci-probe.XXXXXX)"
-INSTANCES=(); ADDED_REMOTE=0
+INSTANCES=(); ADDED_REMOTES=(); LABELS=()
 die() { printf 'FEHLER: %s\n' "$*" >&2; exit 1; }
 step() { printf '\n==> %s\n' "$*"; }
 note() { printf '    %s\n' "$*"; }
-declare -A R
+declare -A R RMT
+KEEP_MASK=0xa00405fb   # CapBnd aus ociKeptCaps (ocicfg.go)
 
 RAW_DROP='lxc.cap.drop = audit_control audit_read block_suspend bpf checkpoint_restore dac_read_search ipc_lock ipc_owner lease linux_immutable mac_admin mac_override mknod net_admin net_broadcast net_raw perfmon sys_admin sys_boot sys_module sys_nice sys_pacct sys_ptrace sys_rawio sys_resource sys_time sys_tty_config syslog wake_alarm'
 RAW_KEEP='lxc.cap.keep = audit_write chown dac_override fowner fsetid kill net_bind_service setfcap setgid setpcap setuid sys_chroot'
@@ -116,32 +136,22 @@ quotactl_fd errno 1
 reboot errno 1
 request_key errno 1
 set_mempolicy errno 1
+set_mempolicy_home_node errno 1
 setns errno 1
 settimeofday errno 1
-socket errno 97 [0,12,SCMP_CMP_EQ]
-socket errno 97 [0,15,SCMP_CMP_EQ]
-socket errno 97 [0,21,SCMP_CMP_EQ]
-socket errno 97 [0,26,SCMP_CMP_EQ]
-socket errno 97 [0,29,SCMP_CMP_EQ]
-socket errno 97 [0,3,SCMP_CMP_EQ]
-socket errno 97 [0,30,SCMP_CMP_EQ]
-socket errno 97 [0,31,SCMP_CMP_EQ]
-socket errno 97 [0,32,SCMP_CMP_EQ]
-socket errno 97 [0,33,SCMP_CMP_EQ]
-socket errno 97 [0,34,SCMP_CMP_EQ]
-socket errno 97 [0,35,SCMP_CMP_EQ]
-socket errno 97 [0,36,SCMP_CMP_EQ]
-socket errno 97 [0,37,SCMP_CMP_EQ]
-socket errno 97 [0,38,SCMP_CMP_EQ]
-socket errno 97 [0,39,SCMP_CMP_EQ]
-socket errno 97 [0,4,SCMP_CMP_EQ]
-socket errno 97 [0,40,SCMP_CMP_EQ]
-socket errno 97 [0,41,SCMP_CMP_EQ]
-socket errno 97 [0,42,SCMP_CMP_EQ]
-socket errno 97 [0,43,SCMP_CMP_EQ]
-socket errno 97 [0,44,SCMP_CMP_EQ]
-socket errno 97 [0,5,SCMP_CMP_EQ]
-socket errno 97 [0,9,SCMP_CMP_EQ]
+socket errno 97 [0,11,SCMP_CMP_MASKED_EQ,4294967295]
+socket errno 97 [0,12,SCMP_CMP_MASKED_EQ,4294967295]
+socket errno 97 [0,13,SCMP_CMP_MASKED_EQ,4294967295]
+socket errno 97 [0,14,SCMP_CMP_MASKED_EQ,4294967295]
+socket errno 97 [0,15,SCMP_CMP_MASKED_EQ,4294967295]
+socket errno 97 [0,17,SCMP_CMP_GE]
+socket errno 97 [0,3,SCMP_CMP_MASKED_EQ,4294967295]
+socket errno 97 [0,4,SCMP_CMP_MASKED_EQ,4294967295]
+socket errno 97 [0,5,SCMP_CMP_MASKED_EQ,4294967295]
+socket errno 97 [0,6,SCMP_CMP_MASKED_EQ,4294967295]
+socket errno 97 [0,7,SCMP_CMP_MASKED_EQ,4294967295]
+socket errno 97 [0,8,SCMP_CMP_MASKED_EQ,4294967295]
+socket errno 97 [0,9,SCMP_CMP_MASKED_EQ,4294967295]
 swapoff errno 1
 swapon errno 1
 sysfs errno 1
@@ -164,13 +174,14 @@ cleanup() {
   trap - EXIT INT TERM
   step "Aufraeumen"
   for i in "${INSTANCES[@]}"; do incus delete -f "$i" >/dev/null 2>&1 && note "Instanz $i geloescht"; done
-  [ "$ADDED_REMOTE" = 1 ] && incus remote remove "$REMOTE" >/dev/null 2>&1 && note "Remote $REMOTE entfernt"
+  for r in "${ADDED_REMOTES[@]}"; do incus remote remove "$r" >/dev/null 2>&1 && note "Remote $r entfernt"; done
   rm -rf "$WORK"
   printf '\n================ ZUSAMMENFASSUNG (bitte zurueckmelden) ================\n'
   printf 'Incus: %s | Image: %s\n' "${R[version]:-?}" "${R[image]:-?}"
-  printf 'Digest-Feld des Images: %s\n' "${R[digestfield]:-?}"
+  printf 'Digest-Feld des Images (M5): %s\n' "${R[digestfield]:-?}"
   printf 'Instanz-Schluessel image.*/volatile.base_image: %s\n' "${R[instkeys]:-?}"
-  for v in $VARIANTS; do printf '\n--- %s ---\n%s\n' "$v" "${R[$v]:-nicht gelaufen}"; done
+  printf 'M5 Pull per Tag: %s\n' "${R[m5tag]:-nicht gelaufen}"
+  for v in "${LABELS[@]}"; do printf '\n--- %s ---\n%s\n' "$v" "${R[$v]:-nicht gelaufen}"; done
   printf '======================================================================\n'
   exit "$rc"
 }
@@ -199,14 +210,44 @@ POOL="$(incus storage list -f csv -c n | head -n1)"; [ -n "$POOL" ] || die "kein
 step "ELF-Programme erzeugen"
 python3 "$ELF_PY" gen "$WORK/elf" || die "ELF-Erzeugung fehlgeschlagen"
 
-step "Remote und Digest"
-incus remote add "$REMOTE" "https://$REGISTRY_HOST" --protocol=oci >/dev/null && ADDED_REMOTE=1 || die "Remote fuer $REGISTRY_HOST ging nicht"
-if [ -z "$DIGEST" ]; then
-  TOKEN="$(curl -fsS --max-time 20 "https://gitlab.com/jwt/auth?service=container_registry&scope=repository:$REPO:pull" | sed -n 's/.*"token":"\([^"]*\)".*/\1/p')"
-  DIGEST="$(curl -fsSI --max-time 20 -H "Authorization: Bearer $TOKEN" -H 'Accept: application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.docker.distribution.manifest.v2+json' "https://$REGISTRY_HOST/v2/$REPO/manifests/latest" | tr -d '\r' | sed -n 's/^[Dd]ocker-[Cc]ontent-[Dd]igest: //p')"
-fi
+# ---- Registry: Remote je Registry, Digest zur Laufzeit ueber die Registry-API
+# ensure_remote <host>: legt (einmal) die OCI-Remote an; Name in RMT[host]
+ensure_remote() {
+  local host="$1" n
+  [ -z "${RMT[$host]:-}" ] || return 0
+  n="probe-$$-${host%%.*}"
+  incus remote add "$n" "https://$host" --protocol=oci >/dev/null 2>&1 || return 1
+  RMT[$host]="$n"; ADDED_REMOTES+=("$n")
+}
+# split_ref <host/repo[:tag]>: setzt RH (Registry), RR (Repo), RT (Tag, Standard latest)
+split_ref() {
+  local ref="$1" rest
+  RH="${ref%%/*}"; rest="${ref#*/}"
+  if [[ "$rest" == *:* ]]; then RT="${rest##*:}"; RR="${rest%:*}"; else RT=latest; RR="$rest"; fi
+}
+# resolve_digest <host> <repo> <tag>: Digest des Manifests (Index) ueber die Registry-API; leer, wenn nicht aufloesbar
+resolve_digest() {
+  local host="$1" repo="$2" tag="$3" api auth tok
+  case "$host" in
+    registry.gitlab.com) api=registry.gitlab.com; auth="https://gitlab.com/jwt/auth?service=container_registry&scope=repository:$repo:pull" ;;
+    ghcr.io) api=ghcr.io; auth="https://ghcr.io/token?service=ghcr.io&scope=repository:$repo:pull" ;;
+    docker.io) api=registry-1.docker.io; auth="https://auth.docker.io/token?service=registry.docker.io&scope=repository:$repo:pull" ;;
+    quay.io) api=quay.io; auth="" ;;
+    *) return 1 ;;
+  esac
+  tok=""
+  [ -z "$auth" ] || tok="$(curl -fsS --max-time 20 "$auth" | sed -n 's/.*"token":"\([^"]*\)".*/\1/p')"
+  curl -fsSI --max-time 20 ${tok:+-H "Authorization: Bearer $tok"} \
+    -H 'Accept: application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.docker.distribution.manifest.v2+json' \
+    "https://$api/v2/$repo/manifests/$tag" | tr -d '\r' | sed -n 's/^[Dd]ocker-[Cc]ontent-[Dd]igest: //p'
+}
+
+step "Remote und Digest (crafty)"
+ensure_remote "$REGISTRY_HOST" || die "Remote fuer $REGISTRY_HOST ging nicht"
+[ -n "$DIGEST" ] || DIGEST="$(resolve_digest "$REGISTRY_HOST" "$REPO" latest)"
 [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || die "Digest nicht aufloesbar ('$DIGEST'); mit --digest sha256:... angeben"
 R[image]="$REGISTRY_HOST/$REPO@$DIGEST"; note "Digest: $DIGEST"
+CRAFTY_REF="${RMT[$REGISTRY_HOST]}:$REPO@$DIGEST"
 
 # Netz: default-Profil ohne NIC (OpenNexus-Host) -> nexusbr0 mit fester freier Adresse
 NETARGS=(); NET=""; CIDR=""
@@ -220,7 +261,7 @@ free_ip() {
   for last in $(seq 250 -1 200); do cand="${CIDR%.*}.$last"; grep -qw "$cand" <<<"$used" || { echo "$cand"; return; }; done
 }
 
-# elf_tests <instanz>: 32-/64-Bit-Syscall-Nachweis (BC-21); gibt "<arch>-<art>=<exit-code> ..." aus
+# elf_tests <instanz>: 32-/64-Bit-Syscall-Nachweis (BC-21, M2); gibt "<arch>-<art>=<exit-code> ..." aus
 elf_tests() {
   local name="$1" f b line=""
   for f in "$WORK"/elf/*; do
@@ -231,12 +272,46 @@ elf_tests() {
   echo "$line"
 }
 
-# run_variant <V> <incus-init -c Argumente...>
+# M1: Zeile je Prozess "<pid> <comm> <exe> CapInh=.. CapPrm=.. CapEff=.. CapBnd=.. CapAmb=.."
+PROCS_SH='for d in /proc/[0-9]*; do p=${d#/proc/}; [ "$p" = "$$" ] && continue; [ -r "$d/status" ] || continue
+  printf "%s %s %s %s\n" "$p" "$(cat "$d/comm" 2>/dev/null)" "$(readlink "$d/exe" 2>/dev/null || echo -)" \
+    "$(grep -E "^Cap(Inh|Prm|Eff|Bnd|Amb):" "$d/status" 2>/dev/null | tr -d "\t" | tr "\n" " ")"; done'
+# m1_verdict: liest die Zeilen auf stdin; Prm/Eff muessen in KEEP_MASK liegen, Inh und Amb null sein (ausser fuer PID 1: wird getrennt genannt)
+m1_verdict() {
+  local line pid bad="" n=0 prm eff inh amb bnd
+  while IFS= read -r line; do
+    [[ "$line" =~ CapInh:([0-9a-f]+).*CapPrm:([0-9a-f]+).*CapEff:([0-9a-f]+).*CapBnd:([0-9a-f]+).*CapAmb:([0-9a-f]+) ]] || continue
+    inh="${BASH_REMATCH[1]}"; prm="${BASH_REMATCH[2]}"; eff="${BASH_REMATCH[3]}"; bnd="${BASH_REMATCH[4]}"; amb="${BASH_REMATCH[5]}"
+    pid="${line%% *}"; n=$((n + 1))
+    if (( (16#$prm & ~KEEP_MASK) != 0 || (16#$eff & ~KEEP_MASK) != 0 || 16#$inh != 0 || 16#$amb != 0 )); then bad+="[${line%% Cap*}] "; fi
+  done
+  if [ -z "$bad" ]; then echo "M1-Urteil: alle $n Prozesse mit CapPrm/CapEff in $KEEP_MASK und CapInh=CapAmb=0"
+  else echo "M1-Urteil: $n Prozesse; AUSSERHALB $KEEP_MASK oder CapInh/CapAmb != 0 (BC-31 bestaetigt, wenn ein vom Image bestimmter Prozess dabei ist): $bad"; fi
+}
+
+# M7: Netlink-Schreibzugriff (RTM_NEWLINK, Dummy-Schnittstelle "pb0"); gibt "errno N" aus
+read -r -d '' NL_PY <<'NL_END' || true
+import socket, struct, os
+s = socket.socket(16, 3, 0)
+def rta(t, d):
+    l = 4 + len(d)
+    return struct.pack("HH", l, t) + d + b"\0" * ((4 - l % 4) % 4)
+attrs = rta(3, b"pb0\0") + rta(18, rta(1, b"dummy\0"))
+msg = struct.pack("BxHiII", 0, 0, 0, 0, 0) + attrs
+s.send(struct.pack("IHHII", 16 + len(msg), 16, 0x605, 1, 0) + msg)
+r = s.recv(4096)
+t = struct.unpack_from("H", r, 4)[0]
+e = struct.unpack_from("i", r, 16)[0] if t == 2 else 0
+print("errno %d (%s)" % (-e, os.strerror(-e) if e else "Erfolg"))
+NL_END
+
+# run_variant <label> <remote:repo@digest> <crafty|other> <incus-init -c Argumente...>
 run_variant() {
-  local v="$1"; shift
-  local name="probe-$$-${v,,}" out ip pid code
-  step "$v: Instanz $name"
-  if ! incus init "$REMOTE:$REPO@$DIGEST" "$name" -s "$POOL" "${NETARGS[@]}" -c security.idmap.isolated=true -c limits.memory=1GiB -c limits.cpu=2 "$@" >"$WORK/$v.init" 2>&1; then
+  local v="$1" ref="$2" kind="$3"; shift 3
+  local name="probe-$$-${v,,}" out ip pid code log
+  name="${name//[^a-z0-9-]/-}"; LABELS+=("$v")
+  step "$v: Instanz $name ($ref)"
+  if ! incus init "$ref" "$name" -s "$POOL" "${NETARGS[@]}" -c security.idmap.isolated=true -c limits.memory=1GiB -c limits.cpu=2 "$@" >"$WORK/$v.init" 2>&1; then
     R[$v]="init fehlgeschlagen: $(tr '\n' ' ' <"$WORK/$v.init" | cut -c1-400)"; return
   fi
   INSTANCES+=("$name")
@@ -247,49 +322,120 @@ run_variant() {
     R[$v]="$out"; incus delete -f "$name" >/dev/null 2>&1; return
   fi
   sleep 10
-  out="$(incus exec "$name" -- /bin/sh -c 'grep -E "^(Uid|CapEff|CapBnd|CapPrm|NoNewPrivs|Seccomp):" /proc/1/status' 2>&1 | tr '\t' ' ')"
-  out+=$'\n'"exec-Shell: $(incus exec "$name" -- /bin/sh -c 'grep -E "^(CapEff|CapBnd):" /proc/self/status' 2>&1 | tr '\t\n' '  ')"
-  out+=$'\n'"Capabilities aller Prozesse (Anzahl CapEff Name): $(incus exec "$name" -- /bin/sh -c 'for d in /proc/[0-9]*; do [ "${d#/proc/}" = "$$" ] && continue; printf "%s %s\n" "$(sed -n "s/^CapEff:\t//p" $d/status 2>/dev/null)" "$(cat $d/comm 2>/dev/null)"; done | sort | uniq -c' 2>&1 | tr '\n' ';' | cut -c1-600)"
+  out="PID 1 (/proc/1/status): $(incus exec "$name" -- /bin/sh -c 'grep -E "^(Uid|CapInh|CapPrm|CapEff|CapBnd|CapAmb|NoNewPrivs|Seccomp):" /proc/1/status' 2>&1 | tr '\t\n' '  ')"
+  local procs
+  procs="$(incus exec "$name" -- /bin/sh -c "$PROCS_SH" 2>&1)"
+  out+=$'\n'"M1 Prozesse (pid comm exe Caps), exe von PID 1: $(incus exec "$name" -- /bin/sh -c 'readlink /proc/1/exe; tr "\0" " " </proc/1/cmdline' 2>&1 | tr '\n' ' ')"
+  out+=$'\n'"$(head -n 60 <<<"$procs")"
+  out+=$'\n'"$(m1_verdict <<<"$procs")"
+  out+=$'\n'"M6 exec-Shell root: $(incus exec "$name" -- /bin/sh -c 'id; grep -E "^(Groups|CapInh|CapPrm|CapEff|CapBnd|CapAmb|NoNewPrivs|Seccomp):" /proc/self/status' 2>&1 | tr '\t\n' '  ' | cut -c1-600)"
+  out+=$'\n'"M6 exec-Shell uid/gid 1000: $(incus exec "$name" --user 1000 --group 1000 -- /bin/sh -c 'id; grep -E "^(Groups|CapEff|CapBnd|NoNewPrivs|Seccomp):" /proc/self/status' 2>&1 | tr '\t\n' '  ' | cut -c1-600)"
   out+=$'\n'"max_user_namespaces: $(incus exec "$name" -- cat /proc/sys/user/max_user_namespaces 2>&1)"
+  out+=$'\n'"M4 Schreiben nach /proc/sys/user/max_user_namespaces (erwartet: scheitert): $(incus exec "$name" -- /bin/sh -c 'echo 1 >/proc/sys/user/max_user_namespaces 2>&1 && echo GEHT; echo "danach: $(cat /proc/sys/user/max_user_namespaces)"' 2>&1 | tr '\n' ' ')"
   out+=$'\n'"unshare -U true: $(incus exec "$name" -- /bin/sh -c 'unshare -U true 2>&1 && echo GEHT' 2>&1 | tail -n1)"
   out+=$'\n'"unshare -m true: $(incus exec "$name" -- /bin/sh -c 'unshare -m true 2>&1 && echo GEHT' 2>&1 | tail -n1)"
   out+=$'\n'"mount tmpfs: $(incus exec "$name" -- /bin/sh -c 'mkdir -p /tmp/m && mount -t tmpfs x /tmp/m 2>&1 && echo GEHT' 2>&1 | tail -n1)"
   out+=$'\n'"mknod: $(incus exec "$name" -- /bin/sh -c 'mknod /tmp/n c 1 3 2>&1 && echo GEHT' 2>&1 | tail -n1)"
   out+=$'\n'"chown (muss gehen): $(incus exec "$name" -- /bin/sh -c 'touch /tmp/c && chown 1:1 /tmp/c 2>&1 && echo GEHT' 2>&1 | tail -n1)"
-  out+=$'\n'"Syscall-Nachweis (Exit-Code, siehe Kopf; x64 = Kontrolle): $(elf_tests "$name")"
+  local nl
+  nl="$(incus exec "$name" -- python3 -c "$NL_PY" 2>&1 | tail -n1)"; nl="python3: $nl"
+  case "$nl" in *errno*) ;; *)
+    nl="ip: $(incus exec "$name" -- /bin/sh -c 'ip link add pb0 type dummy 2>&1 && echo GEHT' 2>&1 | tail -n1)"
+    case "$nl" in *"not found"*|*"nicht gefunden"*|*"executable file"*) nl="nft: $(incus exec "$name" -- /bin/sh -c 'nft add table inet pbt 2>&1 && echo GEHT' 2>&1 | tail -n1) (python3 und ip fehlen)" ;; esac ;;
+  esac
+  out+=$'\n'"M7 Netlink schreiben (erwartet EPERM/Operation not permitted): $nl"
+  out+=$'\n'"M2 Syscall-Nachweis (Exit-Code, siehe Kopf von oci_elf.py; x64 = Kontrolle; <art>359 = direkter socket-Aufruf, <art> = socketcall): $(elf_tests "$name")"
+  log="$(incus info --show-log "$name" 2>&1)"
+  out+=$'\n'"M2 LXC-Protokoll ($(wc -l <<<"$log") Zeilen): not supported on compat arch: $(grep -c 'not supported on compat arch' <<<"$log"); pseudo syscall: $(grep -ci 'pseudo syscall' <<<"$log"); undefined on host native arch: $(grep -ci 'undefined on host native arch' <<<"$log"); Failed to add rule: $(grep -ci 'Failed to add rule' <<<"$log"). (0 kann auch heissen: Loglevel zu hoch, Warnungen fehlen im Protokoll)"
+  out+=$'\n'"M2 LXC-Protokoll, Beispiel: $(grep -m3 -iE 'compat arch|pseudo syscall|undefined on host' <<<"$log" | cut -c1-200 | tr '\n' ';')"
   local conf prof
   conf="$(find /run/incus /var/log/incus /var/lib/incus/containers -maxdepth 3 -name lxc.conf -path "*$name*" 2>/dev/null | head -n1)"
-  out+=$'\n'"lxc.conf ($conf): $(grep -hE '^lxc\.(cap|seccomp)' "$conf" 2>/dev/null | sort -u | tr '\n' ' ' | cut -c1-600)"
+  out+=$'\n'"M1 lxc.conf ($conf): $(grep -hE '^lxc\.(cap|seccomp|init|execute)' "$conf" 2>/dev/null | sort -u | tr '\n' ' ' | cut -c1-700)"
   prof="$(find /var/lib/incus/security/seccomp /run/incus -maxdepth 2 -name "*$name*" -type f 2>/dev/null | head -n1)"
   out+=$'\n'"Seccomp-Profil ($prof): $(wc -l <"$prof" 2>/dev/null) Zeilen; Abschnitte: $(grep -E '^\[' "$prof" 2>/dev/null | sort -u | tr '\n' ' '); Beispiele: $(grep -E '^(unshare|mount|io_uring_setup|clone|socket)' "$prof" 2>/dev/null | head -n 4 | tr '\n' ';')"
-  [ -n "$ip" ] || ip="$(incus list "$name" -c 4 -f csv | sed -n 's/^\([0-9.]*\) .*/\1/p' | head -n1)"
-  code=000
-  for _ in $(seq 1 24); do
-    code="$(curl -k -s -o /dev/null -w '%{http_code}' --max-time 5 "https://$ip:8443/" 2>/dev/null)"; [ -n "$code" ] || code=000
-    [ "$code" != 000 ] && break; sleep 5
-  done
-  out+=$'\n'"Crafty Port 8443 ($ip): HTTP $code"
+  if [ -n "$prof" ]; then
+    out+=$'\n'"Seccomp-Profil gleich dem Wert von raw.seccomp (ohne Zeilenende-Unterschied): $( [ "$(cat "$prof" 2>/dev/null)" = "$(incus config get "$name" raw.seccomp 2>/dev/null)" ] && echo JA || echo NEIN)"
+  fi
+  if [ "$kind" = crafty ]; then
+    [ -n "$ip" ] || ip="$(incus list "$name" -c 4 -f csv | sed -n 's/^\([0-9.]*\) .*/\1/p' | head -n1)"
+    code=000
+    for _ in $(seq 1 24); do
+      code="$(curl -k -s -o /dev/null -w '%{http_code}' --max-time 5 "https://$ip:8443/" 2>/dev/null)"; [ -n "$code" ] || code=000
+      [ "$code" != 000 ] && break; sleep 5
+    done
+    out+=$'\n'"Crafty Port 8443 ($ip): HTTP $code"
+  fi
   [ "$(incus list "$name" -c s -f csv)" = RUNNING ] || out+=$'\n'"Log: $(incus info --show-log "$name" 2>&1 | tail -n 12 | tr '\n' ' ' | cut -c1-900)"
-  out+=$'\n'"Zustand: $(incus list "$name" -c s -f csv) | Neustarts/Fehler im Log: $(incus info --show-log "$name" 2>&1 | grep -ciE 'error|denied|operation not permitted')"
+  out+=$'\n'"Zustand: $(incus list "$name" -c s -f csv) | Neustarts/Fehler im Log: $(grep -ciE 'error|denied|operation not permitted' <<<"$log")"
+  # M5: Fingerabdruck und Eigenschaft id des Images, aus dem die Instanz entstand
+  local FP idv
+  FP="$(incus config get "$name" volatile.base_image 2>/dev/null)"
+  if [ -n "$FP" ]; then
+    idv="$(incus image show "$FP" 2>/dev/null | sed -n 's/^ *id: *//p' | head -n1)"
+    out+=$'\n'"M5 Image: Fingerabdruck $FP | Eigenschaft id: ${idv:-?} | Fingerabdruck = Hex des Digests: $( [ "$FP" = "${ref##*@sha256:}" ] && echo JA || echo "NEIN (Digest ${ref##*@})")"
+  fi
   if [ "$v" = V0 ]; then
     R[instkeys]="$(incus config show "$name" | grep -E '^\s*(image\.|volatile\.base_image)' | sed 's/^ *//' | tr '\n' ';' | cut -c1-600)"
-    FP="$(incus config get "$name" volatile.base_image 2>/dev/null)"
-    [ -z "$FP" ] || R[digestfield]="$(incus image show "$FP" 2>/dev/null | grep -iE 'digest|sha256|oci|properties' | sed 's/^ *//' | tr '\n' ';' | cut -c1-800)"
+    [ -z "$FP" ] || R[digestfield]="$(incus image show "$FP" 2>/dev/null | grep -iE 'digest|sha256|oci|properties|^ *id:|fingerprint' | sed 's/^ *//' | tr '\n' ';' | cut -c1-800)"
   fi
   R[$v]="$out"
   incus delete -f "$name" >/dev/null 2>&1
 }
 
+# M5 (b): Pull per TAG - steht der Tag in id (dann ist id das Echo der Anfrage, BC-32)? Vor den Digest-Laeufen, solange der Cache leer sein kann.
+m5_tag() {
+  local name="probe-$$-tag" FP idv
+  step "M5: Pull per Tag ($CRAFTY_TAGREF)"
+  if ! incus init "$CRAFTY_TAGREF" "$name" -s "$POOL" "${NETARGS[@]}" -c limits.memory=1GiB >"$WORK/tag.init" 2>&1; then
+    R[m5tag]="init per Tag fehlgeschlagen: $(tr '\n' ' ' <"$WORK/tag.init" | cut -c1-300)"; return
+  fi
+  INSTANCES+=("$name")
+  FP="$(incus config get "$name" volatile.base_image 2>/dev/null)"
+  idv="$(incus image show "$FP" 2>/dev/null | sed -n 's/^ *id: *//p' | head -n1)"
+  R[m5tag]="Referenz $CRAFTY_TAGREF -> Fingerabdruck $FP, id = '${idv:-?}' ($(grep -q '@sha256:' <<<"${idv:-}" && echo 'enthaelt einen Digest: id ist berechnet' || echo 'ohne Digest: id ist das Echo der Anfrage, BC-32 bestaetigt')). Eigenschaften: $(incus image show "$FP" 2>/dev/null | sed -n '/^properties:/,/^[a-z]/p' | grep -v '^[a-z_]*:$' | sed 's/^ *//' | tr '\n' ';' | cut -c1-500)"
+  incus delete -f "$name" >/dev/null 2>&1
+}
+CRAFTY_TAGREF="${RMT[$REGISTRY_HOST]}:$REPO:latest"
+m5_tag
+
+RAWARGS_V7=(-c raw.lxc="$RAW_KEEP" -c raw.seccomp="$RAW_SECCOMP_FULL" -c linux.sysctl.user.max_user_namespaces=$MAXUSERNS)
+
 for v in $VARIANTS; do
   case "$v" in
-    V0) run_variant V0 ;;
-    V1) run_variant V1 -c raw.lxc="$RAW_DROP" ;;
-    V2) run_variant V2 -c raw.lxc="$RAW_KEEP" ;;
-    V3) run_variant V3 -c security.syscalls.deny_default=true -c security.syscalls.deny_compat=true -c security.syscalls.deny="$DENY_NAMES" ;;
-    V4) run_variant V4 -c linux.sysctl.user.max_user_namespaces=$MAXUSERNS ;;
-    V5) run_variant V5 -c raw.seccomp="$RAW_SECCOMP" ;;
-    V6) run_variant V6 -c raw.lxc="$RAW_KEEP" -c security.syscalls.deny_default=true -c security.syscalls.deny_compat=true -c security.syscalls.deny="$DENY_NAMES" -c linux.sysctl.user.max_user_namespaces=$MAXUSERNS ;;
-    V7) run_variant V7 -c raw.lxc="$RAW_KEEP" -c raw.seccomp="$RAW_SECCOMP_FULL" -c linux.sysctl.user.max_user_namespaces=$MAXUSERNS ;;
+    V0) run_variant V0 "$CRAFTY_REF" crafty ;;
+    V1) run_variant V1 "$CRAFTY_REF" crafty -c raw.lxc="$RAW_DROP" ;;
+    V2) run_variant V2 "$CRAFTY_REF" crafty -c raw.lxc="$RAW_KEEP" ;;
+    V3) run_variant V3 "$CRAFTY_REF" crafty -c security.syscalls.deny_default=true -c security.syscalls.deny_compat=true -c security.syscalls.deny="$DENY_NAMES" ;;
+    V4) run_variant V4 "$CRAFTY_REF" crafty -c linux.sysctl.user.max_user_namespaces=$MAXUSERNS ;;
+    V5) run_variant V5 "$CRAFTY_REF" crafty -c raw.seccomp="$RAW_SECCOMP" ;;
+    V6) run_variant V6 "$CRAFTY_REF" crafty -c raw.lxc="$RAW_KEEP" -c security.syscalls.deny_default=true -c security.syscalls.deny_compat=true -c security.syscalls.deny="$DENY_NAMES" -c linux.sysctl.user.max_user_namespaces=$MAXUSERNS ;;
+    V7) run_variant V7 "$CRAFTY_REF" crafty "${RAWARGS_V7[@]}" ;;
     *) note "unbekannte Variante: $v" ;;
+  esac
+done
+
+# Weitere Images (M1/BC-31), immer als V7: ein Image mit Einstieg /init (s6-overlay) und ein statischer Einstieg ohne execve
+# extra_image <label> <host/repo[:tag]> <crafty|other> <init-Argumente...>
+extra_image() {
+  local label="$1" ref="$2" kind="$3"; shift 3
+  local rd
+  split_ref "$ref"
+  case " docker.io ghcr.io registry.gitlab.com quay.io " in *" $RH "*) ;; *) note "$label: Registry $RH nicht erlaubt, uebersprungen"; R[$label]="Registry $RH nicht in der Allowlist"; LABELS+=("$label"); return ;; esac
+  ensure_remote "$RH" || { R[$label]="Remote fuer $RH ging nicht"; LABELS+=("$label"); return; }
+  rd="$(resolve_digest "$RH" "$RR" "$RT")"
+  [[ "$rd" =~ ^sha256:[0-9a-f]{64}$ ]] || { R[$label]="Digest von $ref nicht aufloesbar ('$rd')"; LABELS+=("$label"); return; }
+  note "$label: $RH/$RR@$rd"
+  run_variant "$label" "${RMT[$RH]}:$RR@$rd" "$kind" "${RAWARGS_V7[@]}" "$@"
+  R[$label]="Image $RH/$RR@$rd"$'\n'"${R[$label]}"
+}
+for i in $IMAGES; do
+  case "$i" in
+    s6) extra_image V7-s6 "$S6_IMAGE" other ;;
+    static)
+      # PID 1 ist busybox sleep selbst (kein Init von LXC dazwischen, nie ein execve danach): zwei Schreibweisen von oci.entrypoint/oci.cmd
+      extra_image V7-static "$STATIC_IMAGE" other -c oci.entrypoint=/bin/sleep -c oci.cmd=3600
+      case "${R[V7-static]:-}" in *"init fehlgeschlagen"*)
+        extra_image V7-static-b "$STATIC_IMAGE" other -c oci.entrypoint="/bin/sleep 3600" ;;
+      esac ;;
   esac
 done

@@ -7,7 +7,12 @@ Fehlercode des Aufrufs. Abbildung des Exit-Codes: 0 = Aufruf erfolgreich (Rueckg
   22 EINVAL   38 ENOSYS   97 EAFNOSUPPORT.  Beim Ausfuehren selbst: 126/127 = Programm nicht startbar (kein 32-Bit-Kernel?).
 Arten: getpid (Kontrolle: Programm laeuft, Ergebnis 0), enosys (Kontrolle: Syscall 9999 -> 38), unshare (CLONE_NEWUSER),
   mount (none -> /nonexistent-probe, tmpfs: 2 = Kernel erreicht, 1 = gesperrt), uring (io_uring_setup(0, NULL): 14 = Kernel
-  erreicht), alg (socket(AF_ALG): 97 ist allein nicht eindeutig, mit V0 vergleichen), pause (blockiert; Einstieg der Images).
+  erreicht), pause (blockiert; Einstieg der Images). Neu (Pruefung nach Phase 0, M2):
+  socket je Familie AF_ALG (alg), AF_VSOCK (vsock), AF_RDS (rds), je ueber socketcall (Name <art>) UND ueber den direkten
+  Aufruf 359 (Name <art>359; auf x64 ist beides socket 41): 97 ist allein nicht eindeutig (auch "Familie nicht vorhanden"),
+  mit V0 vergleichen; clone/clone3 (CLONE_NEWUSER bzw. leere Struktur: 22 = Kernel erreicht, 38 = gesperrt),
+  umount (i386 22, altes Gegenstueck zu umount2; "/" ist Wurzel des Mount-Namespaces: 1 = ohne Capability/gesperrt,
+  16 EBUSY = Kernel hat die Pruefung der Capability bestanden, haengt aber nichts aus) und umount2 (i386 52, x64 166).
 
   python3 oci_elf.py gen DIR      alle Programme <arch>-<art> nach DIR schreiben
   python3 oci_elf.py selftest     erzeugen, Header pruefen, lokal ausfuehren (ohne root)
@@ -24,8 +29,20 @@ KINDS = {
     "mount": {"i386": (21, [b"none\0", b"/nonexistent-probe\0", b"tmpfs\0"]),
               "x64": (165, [b"none\0", b"/nonexistent-probe\0", b"tmpfs\0"])},
     "uring": {"i386": (425, [0, 0]), "x64": (425, [0, 0])},
-    # i386 hat kein socket: socketcall(1 = SYS_SOCKET, Zeiger auf {38, SOCK_SEQPACKET, 0})
+    # i386: socketcall(1 = SYS_SOCKET, Zeiger auf {Familie, Typ, 0}) UND der direkte Aufruf 359 (seit Kernel 4.3, BC-30);
+    # x64: socket (41) in beiden Namen. Typen: ALG SOCK_SEQPACKET (5), VSOCK SOCK_STREAM (1), RDS SOCK_SEQPACKET (5)
     "alg": {"i386": (102, [1, struct.pack("<III", 38, 5, 0)]), "x64": (41, [38, 5, 0])},
+    "alg359": {"i386": (359, [38, 5, 0]), "x64": (41, [38, 5, 0])},
+    "vsock": {"i386": (102, [1, struct.pack("<III", 40, 1, 0)]), "x64": (41, [40, 1, 0])},
+    "vsock359": {"i386": (359, [40, 1, 0]), "x64": (41, [40, 1, 0])},
+    "rds": {"i386": (102, [1, struct.pack("<III", 21, 5, 0)]), "x64": (41, [21, 5, 0])},
+    "rds359": {"i386": (359, [21, 5, 0]), "x64": (41, [21, 5, 0])},
+    # clone(CLONE_NEWUSER | SIGCHLD, 0, ...): 1 = gesperrt; 0 = ging durch (Kind und Eltern beenden sich beide mit 0)
+    "clone": {"i386": (120, [NEWUSER | 17]), "x64": (56, [NEWUSER | 17])},
+    # clone3(NULL, 0): 22 EINVAL = Kernel erreicht, 38 = gesperrt (Soll unter V7)
+    "clone3": {"i386": (435, [0, 0]), "x64": (435, [0, 0])},
+    "umount": {"i386": (22, [b"/\0"]), "x64": (166, [b"/\0", 0])},
+    "umount2": {"i386": (52, [b"/\0", 0]), "x64": (166, [b"/\0", 0])},
     "pause": {"x64": (34, [])},
 }
 # mov <Argumentregister>, imm32 und xor-Nullung, in Argumentreihenfolge (i386: ebx ecx edx esi edi; x64: rdi rsi rdx)
@@ -82,8 +99,12 @@ def selftest():
         fails += not ok
         print(f"  {'ok  ' if ok else 'FAIL'} {label} {extra}")
 
+    sock = [0, 97, 1, 22, 93, 94]  # 93/94: Typ/Protokoll nicht unterstuetzt (Familie vorhanden, Aufruf erreichte den Kernel)
     allowed = {"getpid": [0], "enosys": [38], "uring": [14, 1, 38], "mount": [2, 1, 13, 38],
-               "unshare": [0, 1, 22, 38], "alg": [0, 97, 1]}
+               "unshare": [0, 1, 22, 38], "clone": [0, 1, 22, 38], "clone3": [22, 1, 38, 14],
+               "umount": [1, 16, 22], "umount2": [1, 16, 22]}
+    for k in ("alg", "alg359", "vsock", "vsock359", "rds", "rds359"):
+        allowed[k] = sock
     for arch, mach, cls in (("i386", 3, 1), ("x64", 62, 2)):
         b = build(arch, "getpid")
         check(f"{arch}: ELF-Kopf", b[:4] == b"\x7fELF" and b[4] == cls and struct.unpack_from("<H", b, 18)[0] == mach)

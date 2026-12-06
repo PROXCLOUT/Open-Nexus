@@ -277,6 +277,23 @@ grep -q 'kill "\$SERVER_PID"' "$HI" && grep -q 'incus image delete' "$HI" && gre
 grep -q '127\.0\.0\.1' "$HERE/../spike/oci_hostile.py" && ! grep -q '0\.0\.0\.0' "$HERE/../spike/oci_hostile.py" && ok "oci_hostile.py: Registry nur auf 127.0.0.1" || fail "oci_hostile.py: Bindung"
 bash "$HI" --selftest >/dev/null 2>&1 && ok "oci-hostile: --selftest (Images, Registry, TLS, ELF)" || fail "oci-hostile: --selftest"
 bash "$HERE/../spike/oci-reduction-probe.sh" --selftest-elf >/dev/null 2>&1 && ok "oci-reduction-probe: --selftest-elf" || fail "oci-reduction-probe: --selftest-elf"
+RP="$HERE/../spike/oci-reduction-probe.sh"
+# das Seccomp-Profil der Probe ist eine Kopie des Golden-Files von nexusd (gleiche Regeln, ohne Kopf und Incus-Standardzeile)
+GOLD="$HERE/../../components/nexusd/internal/backend/incus/testdata/raw_seccomp.golden"
+if [ -f "$GOLD" ]; then
+  if [ "$(sed -n "/^read -r -d '' SECCOMP <<'SECCOMP_END'/,/^SECCOMP_END/p" "$RP" | sed '1d;$d')" = "$(sed '1,2d;$d' "$GOLD")" ]; then ok "oci-reduction-probe: Seccomp-Profil = raw_seccomp.golden"; else fail "oci-reduction-probe: Seccomp-Profil weicht von raw_seccomp.golden ab"; fi
+fi
+for pat in 'CapInh\|CapPrm\|CapEff\|CapBnd\|CapAmb' 'm1_verdict' '--images' 'V7-s6' 'V7-static' 'oci.entrypoint' 'ghcr.io/linuxserver' 'docker.io/library/busybox' 'not supported on compat arch' 'max_user_namespaces 2>&1' 'M5: Pull per Tag' 'RTM_NEWLINK\|rta(18' 'seccomp|init|execute)'; do
+  grep -q -- "$pat" "$RP" && ok "oci-reduction-probe: enthaelt $pat" || fail "oci-reduction-probe: $pat fehlt"
+done
+# M1-Urteil: Verhalten von m1_verdict mit erfundenen Prozesszeilen
+eval "$(sed -n '/^KEEP_MASK=/p' "$RP")"; eval "$(awk '/^m1_verdict\(\)/{p=1} p{print} p&&/^}/{exit}' "$RP")"
+GOODL='1 crafty /usr/bin/python3 CapInh:0000000000000000 CapPrm:00000000a00405fb CapEff:00000000a00405fb CapBnd:00000000a00405fb CapAmb:0000000000000000 '
+BADL='7 s6-svscan /bin/s6-svscan CapInh:0000000000000000 CapPrm:000001ffffffffff CapEff:000001ffffffffff CapBnd:00000000a00405fb CapAmb:0000000000000000 '
+INHL='9 x /bin/x CapInh:00000000a00405fb CapPrm:0000000000000000 CapEff:0000000000000000 CapBnd:00000000a00405fb CapAmb:0000000000000000 '
+v="$(m1_verdict <<<"$GOODL")"; grep -q 'alle 1 Prozesse' <<<"$v" && ok "m1_verdict: Prozess innerhalb der Grenze" || fail "m1_verdict gut: $v"
+v="$(m1_verdict <<<"$GOODL"$'\n'"$BADL")"; grep -q 'AUSSERHALB' <<<"$v" && grep -q '\[7 s6-svscan' <<<"$v" && ok "m1_verdict: Prozess mit voller Menge wird genannt" || fail "m1_verdict schlecht: $v"
+v="$(m1_verdict <<<"$INHL")"; grep -q 'AUSSERHALB' <<<"$v" && ok "m1_verdict: gefuellte CapInh ist ein Verstoss" || fail "m1_verdict Inh: $v"
 grep -q 'int 0x80' "$HERE/../spike/oci-reduction-probe.sh" && grep -q 'elf_tests "\$name"' "$HERE/../spike/oci-reduction-probe.sh" && ok "oci-reduction-probe: 32-Bit-Nachweis (BC-21) eingebunden" || fail "oci-reduction-probe: BC-21"
 
 echo "== Rueckwaertsprobe: Trockenlauf bricht ohne root sauber ab"
