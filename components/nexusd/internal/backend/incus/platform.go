@@ -229,8 +229,8 @@ func (b *Backend) PlatformCellStatus(ctx context.Context, a ops.PlatformCellStat
 
 // provisionEdge installs Caddy inside the edge cell and writes the fixed configuration. With b.CaddyBinary (the signed
 // build of components/edge-caddy: Coraza WAF, Cloudflare DNS-01) that binary is pushed into the cell after its hash was
-// checked against the signed entry; without it Debian's Caddy is installed from the packages (apt inside a cell is
-// allowed), which has neither module.
+// checked against the signed entry. Without it provisioning fails (no Debian fallback); an edge provisioned earlier keeps
+// running (refreshEdgeDropIn stays tolerant).
 // refreshEdgeDropIn brings the drop-in of Debian's Caddy of an edge provisioned by an older nexusd up to date and restarts
 // Caddy when it changed (the provisioning itself runs only once). The built edge Caddy has its own unit.
 func (b *Backend) refreshEdgeDropIn(ctx context.Context) error {
@@ -261,14 +261,14 @@ func (b *Backend) provisionEdge(ctx context.Context) error {
 	if r, err := b.exec(ctx, edgeName, []string{"/usr/bin/test", "-f", edgeReadyMk}, execOpts{}); err == nil && r.Code == 0 {
 		return b.refreshEdgeDropIn(ctx)
 	}
+	if b.CaddyBinary == "" { // no Debian fallback (HP-01): its Caddy 2.6 has no hybrid key exchange, no WAF, no DNS-01
+		return ops.Errorf(ops.CodeBackend, "signed edge Caddy required: install with scripts/install.sh / host-setup.sh --edge-caddy (nexusd --edge-caddy-binary), there is no Debian fallback")
+	}
 	if err := b.waitNetwork(ctx, edgeName); err != nil {
 		return err
 	}
 	env := execOpts{Env: map[string]string{"DEBIAN_FRONTEND": "noninteractive"}}
-	pkgs := []string{"caddy", "ca-certificates"}
-	if b.CaddyBinary != "" {
-		pkgs = []string{"ca-certificates"}
-	}
+	pkgs := []string{"ca-certificates"}
 	steps := [][]string{
 		{"/usr/bin/apt-get", "-o", "DPkg::Lock::Timeout=300", "update", "-q"},
 		append([]string{"/usr/bin/apt-get", "-o", "DPkg::Lock::Timeout=300", "install", "-y", "-q", "--no-install-recommends"}, pkgs...),
@@ -284,11 +284,7 @@ func (b *Backend) provisionEdge(ctx context.Context) error {
 	if _, err := b.run(ctx, edgeName, []string{"/usr/bin/mkdir", "-p", filepath.Dir(edgeDropIn), filepath.Dir(edgeReadyMk)}, execOpts{}); err != nil {
 		return err
 	}
-	if b.CaddyBinary != "" {
-		if err := b.installEdgeCaddy(ctx); err != nil {
-			return err
-		}
-	} else if err := b.putFile(ctx, edgeName, edgeDropIn, []byte(edgeDropInBody), "0644", 0, 0); err != nil {
+	if err := b.installEdgeCaddy(ctx); err != nil {
 		return err
 	}
 	b.forgetModules()

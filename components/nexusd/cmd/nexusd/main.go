@@ -106,7 +106,7 @@ func serve(args []string) error {
 	approvalCert := fs.String("approval-tls-cert", env("NEXUSD_APPROVAL_TLS_CERT", ""), "TLS certificate of the approval page (PEM); empty: plain HTTP behind a terminator YOU control")
 	approvalKey := fs.String("approval-tls-key", env("NEXUSD_APPROVAL_TLS_KEY", ""), "TLS key of the approval page (PEM)")
 	expectedPorts := fs.String("expected-ports", env("NEXUSD_EXPECTED_PORTS", ""), "TCP ports besides 22 and 53 that may listen on a non-loopback address (node.baseline ports.expected), comma separated")
-	edgeCaddy := fs.String("edge-caddy-binary", env("NEXUSD_EDGE_CADDY_BINARY", ""), "built edge Caddy (components/edge-caddy: Coraza WAF, Cloudflare DNS-01); empty: Debian's Caddy in p-edge without WAF and DNS-01")
+	edgeCaddy := fs.String("edge-caddy-binary", env("NEXUSD_EDGE_CADDY_BINARY", ""), "built edge Caddy (components/edge-caddy: Coraza WAF, Cloudflare DNS-01); REQUIRED to provision the edge cell p-edge (no Debian fallback); empty only keeps an already provisioned edge running (warning at start)")
 	edgeEntry := fs.String("edge-caddy-entry", env("NEXUSD_EDGE_CADDY_ENTRY", ""), "signed entry of the edge Caddy (caddy.entry.json, with caddy.entry.json.sig next to it); default: <binary>.entry.json")
 	edgePubkey := fs.String("edge-caddy-pubkey", env("NEXUSD_EDGE_CADDY_PUBKEY", ""), "Ed25519 public key (PEM) the entry is signed with; required with --edge-caddy-binary")
 	panelEgress := fs.String("panel-egress", env("NEXUSD_PANEL_EGRESS", ""), "extra egress destinations of p-panel (host:port, comma separated), e.g. the SMTP relay smtp.example.com:587; web and DNS are always allowed, port 25 never")
@@ -219,6 +219,9 @@ func serve(args []string) error {
 				return eerr
 			}
 			ib.CaddyBinary, ib.CaddyEntry = *edgeCaddy, &entry
+		}
+		if *edgeCaddy == "" {
+			slog.Warn("no --edge-caddy-binary: a new edge cell (p-edge) cannot be provisioned; an existing edge keeps running (install with scripts/install.sh / host-setup.sh --edge-caddy)")
 		}
 		if err := ib.Validate(); err != nil {
 			return err

@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/edgebuild"
 	"io"
 	"net"
 	"net/http"
@@ -104,6 +105,7 @@ func newMock(t *testing.T) (*mockIncus, *Backend) {
 	m.sock, m.caddySock = sock, "unix:"+filepath.Join(dir, "caddy.sock")
 	b := New(sock, "unix:"+filepath.Join(dir, "caddy.sock"))
 	b.NodeDir = dir
+	useBuiltCaddy(t, b, dir)
 	// a sound host for kernel.modules_blocked (BC-39): block file complete, nothing loaded, nothing built in, no exception
 	var conf strings.Builder
 	for _, mod := range modblock.Required(nil) {
@@ -634,4 +636,20 @@ func (m *mockIncus) volumePath(w http.ResponseWriter, r *http.Request, p string)
 	default:
 		fail(w, 404, "no such mock volume route: "+r.Method+" "+p)
 	}
+}
+
+// useBuiltCaddy gives the backend a hash-matching fake edge Caddy: provisioning the edge needs one (no Debian fallback).
+func useBuiltCaddy(t *testing.T, b *Backend, dir string) {
+	t.Helper()
+	bin := filepath.Join(dir, "edge-caddy")
+	if err := os.WriteFile(bin, []byte("\x7fELF pretend caddy"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	sum, size, err := edgebuild.FileSHA256(bin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b.CaddyBinary = bin
+	b.CaddyEntry = &edgebuild.Entry{Schema: 1, Kind: "platform-binary", Name: "opennexus-edge-caddy", Role: "edge", InstallPath: "/usr/local/bin/caddy", GOOS: "linux", GOARCH: "amd64",
+		SHA256: sum, Size: size, Caddy: "v2.11.9", WAF: "v2.6.2", DNSCloudflare: "v0.2.4", Coraza: "v3.8.1", CRS: "4.25.0", Toolchain: "1.27.4"}
 }
