@@ -85,6 +85,9 @@ func env(name, def string) string {
 	return def
 }
 
+// errMultiNodeDisabled: until the mTLS worker listener exists (ADR-0029 MN-13) --mode worker does not start.
+var errMultiNodeDisabled = errors.New("--mode worker is disabled: multi-node operation needs the mTLS 1.3 listener of ADR-0029 (no plaintext worker listener, HP-03)")
+
 func serve(args []string) error {
 	fs := flag.NewFlagSet("nexusd", flag.ExitOnError)
 	listen := fs.String("listen", env("NEXUSD_LISTEN", "127.0.0.1:7701"), "listen address(es), comma separated: host:port or unix:/path")
@@ -121,6 +124,9 @@ func serve(args []string) error {
 	fs.Parse(args)
 	if *mode != "standalone" && *mode != "worker" {
 		return fmt.Errorf("unknown mode %q", *mode)
+	}
+	if *mode == "worker" { // MN-00 (ADR-0029): no plaintext worker listener; the mTLS listener arrives with MN-13
+		return errMultiNodeDisabled
 	}
 	joined, err := node.LoadJoined(*stateDir)
 	if err != nil {
