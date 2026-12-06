@@ -1,0 +1,58 @@
+Reduktionsprobe M1/M2/M4..M7, Host OpenNexusReal (Debian 13, Kernel 6.12, Zabbly Incus 7.0.2), 2026-12-06
+Aufruf: sudo bash scripts/spike/oci-reduction-probe.sh --on-this-host-with-vm-snapshot --images "crafty s6 static"
+Hinweis: host-setup.sh mit Modulsperre (BC-30) war zum Messzeitpunkt NOCH NICHT erneut ausgefuehrt.
+Wortlaut der Zusammenfassung (vom Betreiber zurueckgemeldet; ueberlange Zeilen am Ende abgeschnitten wie geliefert):
+
+================ ZUSAMMENFASSUNG (bitte zurueckmelden) ================
+Incus: 7.0.2 | Image: registry.gitlab.com/crafty-controller/crafty-4@sha256:e40accbeeb3e66dea0842c0673484e459eccf021825fb33ad1cd0ef6111ce365
+Digest-Feld des Images (M5): properties:;description: registry.gitlab.com/crafty-controller/crafty-4 (OCI);id: crafty-controller/crafty-4@sha256:e40accbeeb3e66dea0842c0673484e459eccf021825fb33ad1cd0ef6111ce365;oci.created: "2026-11-18T22:46:47Z";oci.description: A Game Server Control Panel / Launcher;oci.documentation: https://docs.craftycontrol.com;oci.licenses: GPL-3.0;oci.revision: c5c08effa959d570075f951a364216ebd658ca22;oci.source: https://gitlab.com/crafty-controller/crafty-4;oci.title: Crafty Controller;oci.url: https://craftycontrol.com/;oci.vendor: Arcadia Technology, LLC.;oci.version: 4.11.1;type: oci;
+M5 Pull per Tag: Referenz probe-110723-registry:crafty-controller/crafty-4:latest -> Fingerabdruck b78409c63320b9feee7f41555ff41d699f044d45079d139e34ae0edb91e0f6c6, id = 'crafty-controller/crafty-4@sha256:e40accbeeb3e66dea0842c0673484e459eccf021825fb33ad1cd0ef6111ce365' (enthaelt einen Digest: id ist berechnet).
+
+--- V0 (keine Reduktion, Kontrolle) ---
+PID 1: CapPrm/CapEff/CapBnd 000001ffffffffff, Seccomp 2
+M1 Prozesse: 1 incusd /opt/incus/bin/incusd (voll), 23/43 sudo (voll), 44 python3 Prm 0 Bnd voll
+M6 exec root: CapPrm/Eff/Bnd 000001ffffffffff | uid 1000: CapEff 0, Bnd voll
+M4 max_user_namespaces 2147483647, Schreiben GEHT (danach 1); unshare -U/-m GEHT; mount tmpfs GEHT; mknod EPERM; chown GEHT
+M7 Netlink schreiben: python3 errno 0 (Erfolg)
+M2: i386-alg=0 i386-alg359=0 i386-clone=0 i386-clone3=22 i386-enosys=38 i386-getpid=0 i386-mount=2 i386-rds=97 i386-rds359=97 i386-umount=22 i386-umount2=22 i386-unshare=0 i386-uring=14 i386-vsock=0 i386-vsock359=0 x64-alg=0 x64-alg359=0 x64-clone=0 x64-clone3=22 x64-enosys=38 x64-getpid=0 x64-mount=2 x64-rds=97 x64-rds359=97 x64-umount=22 x64-umount2=22 x64-unshare=0 x64-uring=14 x64-vsock=0 x64-vsock359=0
+lxc.conf: lxc.execute.cmd = /crafty/docker_launcher.sh -d -i; kein lxc.cap.keep
+Seccomp-Profil 10 Zeilen (Incus-Standard), gleich raw.seccomp: NEIN (erwartet)
+Crafty 8443: HTTP 302 | RUNNING | Neustarts 0
+M5: Fingerabdruck b78409c6... ; id crafty-controller/crafty-4@sha256:e40accbe... ; Fingerabdruck = Hex des Digests: NEIN
+
+--- V7 (Zielbild: raw.lxc cap.keep + raw.seccomp + max_user_namespaces=0), Crafty ---
+PID 1: Uid 0, CapInh 0, CapPrm 000001ffffffffff, CapEff 000001ffffffffff, CapBnd 00000000a00405fb, CapAmb 0, NoNewPrivs 0, Seccomp 2
+M1 Prozesse, exe von PID 1: "init" (exe fuer Container-root nicht lesbar: "-")
+ 1 incusd -        Prm/Eff 000001ffffffffff Bnd a00405fb
+ 23 sudo           Prm/Eff a00405fb Bnd a00405fb
+ 43 sudo           Prm/Eff a00405fb Bnd a00405fb
+ 44 python3 -      Prm/Eff 0 Bnd a00405fb
+M1-Urteil: nur [1 incusd -] ausserhalb 0xa00405fb
+M6 exec root: CapPrm/Eff/Bnd a00405fb, Inh/Amb 0 | uid 1000 (crafty): CapEff 0, Bnd a00405fb
+M4 max_user_namespaces 0; Schreiben: Permission denied, danach 0; unshare -U/-m EPERM; mount tmpfs scheitert; mknod EPERM; chown GEHT
+M7 Netlink schreiben: python3 errno 1 (EPERM)
+M2: i386-alg=0 i386-alg359=0 i386-clone=1 i386-clone3=38 i386-enosys=38 i386-getpid=0 i386-mount=1 i386-rds=97 i386-rds359=97 i386-umount=1 i386-umount2=1 i386-unshare=1 i386-uring=1 i386-vsock=0 i386-vsock359=0 x64-alg=97 x64-alg359=97 x64-clone=1 x64-clone3=38 x64-enosys=38 x64-getpid=0 x64-mount=1 x64-rds=97 x64-rds359=97 x64-umount=1 x64-umount2=1 x64-unshare=1 x64-uring=1 x64-vsock=97 x64-vsock359=97
+M2 LXC-Protokoll (45 Zeilen): compat arch 0; pseudo syscall 0; undefined on host native arch 0; Failed to add rule 0 (Loglevel evtl. zu hoch)
+lxc.conf: lxc.cap.keep = audit_write chown dac_override fowner fsetid kill net_bind_service setfcap setgid setpcap setuid sys_chroot; lxc.execute.cmd = /crafty/docker_launcher.sh -d -i; lxc.init.uid/gid 0
+Seccomp-Profil 86 Zeilen, Abschnitt [all], gleich raw.seccomp: JA
+Crafty 8443: HTTP 302 | RUNNING | Neustarts 0
+
+--- V7-s6 (ghcr.io/linuxserver/nginx@sha256:1671034576875677024ba6f061f4a49f6c625ea034d7136904856a2e60008410) ---
+PID 1 = s6-svscan (aus dem Image, lxc.init.cmd = /init): CapPrm/Eff/Bnd a00405fb, Inh/Amb 0
+M1-Urteil: alle 21 Prozesse mit CapPrm/CapEff in 0xa00405fb und CapInh=CapAmb=0 (nginx/php-fpm Worker: 0)
+M6 exec root: a00405fb | uid 1000: CapEff 0
+M4: Permission denied, bleibt 0; unshare -U/-m EPERM; mount EPERM; mknod EPERM; chown GEHT
+M7: ip: RTNETLINK answers: Operation not permitted
+M2: identisch zu V7 Crafty (i386 alg/vsock = 0, x64 alg/vsock = 97, rds beide 97)
+Seccomp gleich raw.seccomp: JA | RUNNING | Neustarts/Fehler im Log: 1
+
+--- V7-static (docker.io/library/busybox@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4) ---
+Erster Versuch: "Failed instance creation: Failed creating instance record: Unknown configuration key: oci.cmd" (Incus 7.0.2 kennt oci.cmd nicht)
+V7-static-b (oci.entrypoint als ein String, lxc.execute.cmd = /bin/sleep 3600):
+ 1 incusd -  Prm/Eff 000001ffffffffff Bnd a00405fb
+ 23 sleep    Prm/Eff a00405fb
+M1-Urteil: nur [1 incusd -] ausserhalb
+M6/M4/M7/M2: wie V7 Crafty
+Seccomp gleich raw.seccomp: JA | RUNNING | Neustarts/Fehler im Log: 1
+M5: id library/busybox@sha256:a46257e0... ; Fingerabdruck = Hex des Digests: NEIN
+======================================================================
