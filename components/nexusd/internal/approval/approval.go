@@ -6,14 +6,11 @@ package approval
 import (
 	"crypto/ecdsa"
 	"crypto/ed25519"
-	"crypto/elliptic"
 	"crypto/sha256"
 	"crypto/subtle"
-	"crypto/x509"
 	"encoding/base64"
 	"encoding/binary"
 	"encoding/json"
-	"encoding/pem"
 	"errors"
 	"fmt"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/fsutil"
@@ -26,6 +23,7 @@ import (
 	"time"
 
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/ops"
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/pubkey"
 )
 
 // MaxLifetime is the longest allowed validity of an approval.
@@ -62,25 +60,13 @@ var (
 	rpRe    = regexp.MustCompile(`^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$`)
 )
 
-// ParsePublicKey reads an SPKI PEM ECDSA P-256 or Ed25519 key.
+// ParsePublicKey reads exactly one SPKI PEM ECDSA P-256 or Ed25519 key (passkeys, WebAuthn) with the shared strict parser (HP-23).
 func ParsePublicKey(p string) (any, error) {
-	blk, _ := pem.Decode([]byte(p))
-	if blk == nil || blk.Type != "PUBLIC KEY" {
-		return nil, errors.New("not a PEM PUBLIC KEY")
-	}
-	k, err := x509.ParsePKIXPublicKey(blk.Bytes)
+	k, err := pubkey.ParseOne([]byte(p), pubkey.Ed25519, pubkey.ECDSAP256)
 	if err != nil {
 		return nil, err
 	}
-	switch t := k.(type) {
-	case ed25519.PublicKey:
-		return t, nil
-	case *ecdsa.PublicKey:
-		if t.Curve == elliptic.P256() {
-			return t, nil
-		}
-	}
-	return nil, errors.New("only ECDSA P-256 and Ed25519 keys are supported")
+	return k.Public, nil
 }
 
 // Validate checks an approver entry.
