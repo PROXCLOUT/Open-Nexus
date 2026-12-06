@@ -47,7 +47,7 @@ final readonly class ImageApprovals
     public function targets(): array
     {
         $this->nodes->local();
-        $all = array_values(array_filter($this->em->getRepository(Node::class)->findAll(), static fn (Node $n) => $n->hasRole('web')));
+        $all = array_values(array_filter($this->em->getRepository(Node::class)->findAll(), static fn (Node $n) => $n->hasRole('web') && !in_array($n->getStatus(), ['joining', 'pending_approval', 'revoked'], true))); // a node the relay does not know (yet) cannot be asked
         usort($all, static fn (Node $a, Node $b) => [!$a->isLocal(), $a->getName()] <=> [!$b->isLocal(), $b->getName()]);
 
         return $all;
