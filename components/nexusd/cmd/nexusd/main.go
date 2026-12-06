@@ -6,6 +6,7 @@ import (
 	"crypto/ed25519"
 	"crypto/rand"
 	"crypto/x509"
+	"encoding/hex"
 	"encoding/pem"
 	"errors"
 	"flag"
@@ -35,6 +36,7 @@ import (
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/imageapproval"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/node"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/ops"
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/pubkey"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/tlspolicy"
 )
 
@@ -450,8 +452,42 @@ func serve(args []string) error {
 	return nil
 }
 
-// join is replaced by `join --file` with MN-14 (ADR-0029); the old network registration is gone.
-func join(args []string) error { return errors.New("join: use `nexusd join --file <join file>` (ADR-0029)") }
+// join applies a join file (ADR-0029): `nexusd join --file <file>`. It makes no network connection; it is a local command, not a signed operation.
+func join(args []string) error {
+	fs := flag.NewFlagSet("join", flag.ExitOnError)
+	file := fs.String("file", "", "join file created in the panel (one line, nxjoin1.…, mode 0600)")
+	stateDir := fs.String("state-dir", env("NEXUSD_STATE_DIR", "/var/lib/nexusd"), "state directory")
+	keysPath := fs.String("trusted-keys", env("NEXUSD_TRUSTED_KEYS", "/etc/nexusd/trusted-keys.pem"), "PEM file that receives the signing keys of the control plane")
+	peerTLS := fs.String("peer-tls", env("NEXUSD_PEER_TLS", ""), "PEM file that receives the transport keys of the relay (default <state-dir>/peer-tls.pem)")
+	subnet := fs.String("subnet", env("NEXUSD_SUBNET", node.DefaultBridge.String()), "subnet of the cell bridge; the worker address must not be inside it")
+	fs.Parse(args)
+	if *file == "" {
+		return errors.New("join: --file is required")
+	}
+	bridge, err := netip.ParsePrefix(*subnet)
+	if err != nil {
+		return fmt.Errorf("join: --subnet: %w", err)
+	}
+	res, err := node.Apply(node.ApplyOptions{File: *file, StateDir: *stateDir, TrustedKeys: *keysPath, PeerTLS: *peerTLS, Bridge: bridge})
+	if err != nil {
+		return fmt.Errorf("join: %w", err)
+	}
+	disp := func(hexFP string) string {
+		var fp [32]byte
+		b, _ := hex.DecodeString(hexFP)
+		copy(fp[:], b)
+		return pubkey.Display(fp)
+	}
+	fmt.Printf("joined as node %s (%s), address %s\n", res.NodeID, res.Name, res.Address)
+	fmt.Printf("fingerprint of THIS server:   %s\n", disp(res.NodeFingerprint))
+	fmt.Printf("fingerprint of the panel:     %s\n", disp(res.ControlPlaneFingerprint))
+	fmt.Println("Compare the first line with the admission page in the panel before you approve.")
+	if !res.TokenRemoved {
+		fmt.Fprintf(os.Stderr, "WARNING: the token could not be removed from %s; delete the file\n", *file)
+	}
+	fmt.Printf("start with: nexusd --mode worker --state-dir %s\n", *stateDir)
+	return nil
+}
 
 // approverCmd manages registered approvers (N5): a local console command,
 // never an operation and never reachable through the control plane.

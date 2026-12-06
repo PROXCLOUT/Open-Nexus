@@ -98,7 +98,7 @@ func TestParseOneTable(t *testing.T) {
 		{"empty", nil, edOnly, "", false},
 		{"only white space", []byte(" \n\n"), edOnly, "", false},
 		{"two blocks", cat(f.ed, f.ed2), edOnly, "", false},
-		{"the same block twice is still one key", cat(f.ed, f.ed), edOnly, Ed25519, true},
+		{"the same block twice is still two blocks", cat(f.ed, f.ed), edOnly, "", false},
 		{"text before the block", cat([]byte("# the key\n"), f.ed), edOnly, "", false},
 		{"text after the block", cat(f.ed, []byte("trailing\n")), edOnly, "", false},
 		{"NUL after the block", cat(f.ed, []byte{0}), edOnly, "", false},
@@ -130,6 +130,9 @@ func TestParseManyAllOrNothing(t *testing.T) {
 	keys, err := ParseMany(cat(f.ed, []byte("\n"), f.ed2), Ed25519)
 	if err != nil || len(keys) != 2 {
 		t.Fatalf("two good blocks: %v %d", err, len(keys))
+	}
+	if dup, err := ParseMany(cat(f.ed, f.ed), Ed25519); err != nil || len(dup) != 1 {
+		t.Fatalf("a key listed twice is one key: %v %d", err, len(dup))
 	}
 	// HP-23: a damaged second block used to lose that key silently; now the whole file is refused
 	for name, data := range map[string][]byte{

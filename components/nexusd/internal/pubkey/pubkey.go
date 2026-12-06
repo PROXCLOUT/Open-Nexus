@@ -63,12 +63,12 @@ func (k Key) Ed25519() (ed25519.PublicKey, bool) {
 
 // ParseOne reads exactly one key. allow must name at least one algorithm.
 func ParseOne(data []byte, allow ...Algorithm) (Key, error) {
-	keys, err := ParseMany(data, allow...)
+	keys, blocks, err := parse(data, allow)
 	if err != nil {
 		return Key{}, err
 	}
-	if len(keys) != 1 {
-		return Key{}, fmt.Errorf("pubkey: want exactly one key, found %d", len(keys))
+	if blocks != 1 || len(keys) != 1 {
+		return Key{}, fmt.Errorf("pubkey: want exactly one PEM block, found %d", blocks)
 	}
 	return keys[0], nil
 }
@@ -76,13 +76,20 @@ func ParseOne(data []byte, allow ...Algorithm) (Key, error) {
 // ParseMany reads one or more keys (trusted-keys.pem). Every byte of data must belong to a valid block (surrounding white space excepted):
 // a damaged or truncated block is an error, never a silently dropped key.
 func ParseMany(data []byte, allow ...Algorithm) ([]Key, error) {
+	keys, _, err := parse(data, allow)
+	return keys, err
+}
+
+// parse returns the distinct keys and the number of PEM blocks that were read.
+func parse(data []byte, allow []Algorithm) ([]Key, int, error) {
 	if len(allow) == 0 {
-		return nil, errors.New("pubkey: the caller names no accepted algorithm")
+		return nil, 0, errors.New("pubkey: the caller names no accepted algorithm")
 	}
 	if len(data) > MaxBytes {
-		return nil, fmt.Errorf("pubkey: input larger than %d bytes", MaxBytes)
+		return nil, 0, fmt.Errorf("pubkey: input larger than %d bytes", MaxBytes)
 	}
 	var keys []Key
+	blocks := 0
 	rest := data
 	for {
 		if len(bytes.TrimSpace(rest)) == 0 {
@@ -90,34 +97,35 @@ func ParseMany(data []byte, allow ...Algorithm) ([]Key, error) {
 		}
 		// pem.Decode skips anything before the first "-----BEGIN"; that would hide junk, so the block has to start right here.
 		if !bytes.HasPrefix(bytes.TrimLeft(rest, " \t\r\n"), []byte("-----BEGIN ")) {
-			return nil, errors.New("pubkey: data outside of a PEM block")
+			return nil, 0, errors.New("pubkey: data outside of a PEM block")
 		}
 		var blk *pem.Block
 		blk, rest = pem.Decode(rest)
 		if blk == nil {
-			return nil, errors.New("pubkey: damaged or truncated PEM block")
+			return nil, 0, errors.New("pubkey: damaged or truncated PEM block")
 		}
 		if blk.Type != "PUBLIC KEY" {
-			return nil, fmt.Errorf("pubkey: unexpected PEM block %q", blk.Type)
+			return nil, 0, fmt.Errorf("pubkey: unexpected PEM block %q", blk.Type)
 		}
 		if len(blk.Headers) != 0 {
-			return nil, errors.New("pubkey: PEM headers are not allowed")
+			return nil, 0, errors.New("pubkey: PEM headers are not allowed")
 		}
-		if len(keys) == MaxKeys {
-			return nil, fmt.Errorf("pubkey: more than %d keys", MaxKeys)
+		blocks++
+		if blocks > MaxKeys {
+			return nil, 0, fmt.Errorf("pubkey: more than %d keys", MaxKeys)
 		}
 		k, err := fromDER(blk.Bytes, allow)
 		if err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 		if !contains(keys, k) { // a key listed twice (a file appended to by hand) is one key, never a second one
 			keys = append(keys, k)
 		}
 	}
 	if len(keys) == 0 {
-		return nil, errors.New("pubkey: no public key found")
+		return nil, 0, errors.New("pubkey: no public key found")
 	}
-	return keys, nil
+	return keys, blocks, nil
 }
 
 func contains(keys []Key, k Key) bool {
