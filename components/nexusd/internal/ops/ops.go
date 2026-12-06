@@ -95,11 +95,13 @@ func (e *Error) Status() int {
 		return 415
 	case CodeActorInvalid:
 		return 401
+	case CodeNodeRoleForbidden:
+		return 403
 	case CodeApprovalRequired, CodeApprovalInvalid, CodeApprovalUnknownCred, CodeHostShellDisabled:
 		return 403
 	case CodeRateLimited:
 		return 429
-	case CodeCellExists, CodeRequestConflict, CodeWorkloadBusy, CodeDatabaseExists, CodeNodeNotJoined,
+	case CodeCellExists, CodeRequestConflict, CodeWorkloadBusy, CodeDatabaseExists, CodeNodeNotJoined, CodeNodeNotActive,
 		CodeCellQuarantined, CodeCellNotQuarantined, CodeCellPendingDeletion, CodeCellNotPending,
 		CodeGracePeriodActive, CodeBuildQueueFull, CodeNodeBaselineFailed, CodeNodeIsolated, CodeEvidenceProtected,
 		CodePlatformCellProtected, CodeFilesConflict, CodeFilesExists, CodeSshLoginExists,

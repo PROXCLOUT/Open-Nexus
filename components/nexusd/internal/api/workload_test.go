@@ -4,7 +4,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -149,7 +148,7 @@ func TestNodeInfoAndGate(t *testing.T) {
 	if !r.OK || info.Mode != "standalone" || !strings.Contains(info.PublicKey, "PUBLIC KEY") {
 		t.Fatalf("%+v", r)
 	}
-	e.h.Gate = func() error { return errors.New("not joined") }
+	e.h.opt.Worker = true // a worker that has not joined
 	if r := e.call("cell.list", `null`); r.Status != 409 || r.Error.Code != "node.not_joined" {
 		t.Fatalf("%+v", r)
 	}

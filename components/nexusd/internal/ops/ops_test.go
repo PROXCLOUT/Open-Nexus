@@ -120,7 +120,7 @@ func TestEnvForms(t *testing.T) {
 }
 
 func TestEveryOpHasASpec(t *testing.T) {
-	want := []string{"host.info", "host.health", "node.baseline", "cell.create", "cell.clone", "cell.update_limits", "cell.delete",
+	want := []string{"host.info", "host.health", "node.baseline", "node.activate", "cell.create", "cell.clone", "cell.update_limits", "cell.delete",
 		"cell.undelete", "cell.purge", "cell.purge_now", "cell.start", "cell.stop", "cell.list", "cell.egress.set", "cell.quarantine", "cell.compare",
 		"cell.release", "route.set", "route.delete", "route.list", "snapshot.create", "snapshot.list", "snapshot.diff", "snapshot.restore",
 		"snapshot.delete", "cell.export", "cell.import", "build.run", "compose.check", "workload.deploy", "workload.logs", "workload.start",

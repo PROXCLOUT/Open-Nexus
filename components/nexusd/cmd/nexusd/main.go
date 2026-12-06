@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/ed25519"
 	"crypto/rand"
+	"crypto/tls"
 	"crypto/x509"
 	"encoding/hex"
 	"encoding/pem"
@@ -87,9 +88,6 @@ func env(name, def string) string {
 	return def
 }
 
-// errMultiNodeDisabled: until the mTLS worker listener exists (ADR-0029 MN-13) --mode worker does not start.
-var errMultiNodeDisabled = errors.New("--mode worker is disabled: multi-node operation needs the mTLS 1.3 listener of ADR-0029 (no plaintext worker listener, HP-03)")
-
 func serve(args []string) error {
 	fs := flag.NewFlagSet("nexusd", flag.ExitOnError)
 	listen := fs.String("listen", env("NEXUSD_LISTEN", "127.0.0.1:7701"), "listen address(es), comma separated: host:port or unix:/path")
@@ -122,17 +120,24 @@ func serve(args []string) error {
 	allowHostShell := fs.Bool("allow-host-shell", envBool("NEXUSD_ALLOW_HOST_SHELL"), "enable the break-glass system terminal (host.shell.open: root login shell on THIS host, second signature, recorded; ADR-0027). Off by default")
 	hostShellSocket := fs.String("host-shell-socket", env("NEXUSD_HOST_SHELL_SOCKET", hostshell.DefaultSocket), "socket of opennexus-hostshell.socket: the host shell runs in that unsandboxed unit, never inside nexusd (ADR-0027)")
 	approvedImages := fs.String("approved-images", env("NEXUSD_APPROVED_IMAGES", imageapproval.DefaultPath), "node-local list of approved container images (root-owned, 0644, written only by `nexusd images approve` on the host; BC-04). nexusd only reads it; without it no image service starts")
-	mode := fs.String("mode", env("NEXUSD_MODE", "standalone"), "standalone | worker (worker: ops are refused with node.not_joined until `nexusd join` ran)")
+	peerTLS := fs.String("peer-tls", env("NEXUSD_PEER_TLS", ""), "worker: PEM file with the transport keys (SPKI pins) of the relay allowed to connect (default <state-dir>/peer-tls.pem)")
+	mode := fs.String("mode", env("NEXUSD_MODE", "standalone"), "standalone | worker (worker: mTLS 1.3 listener on the address of the join file; needs `nexusd join` first)")
 	fs.Parse(args)
 	if *mode != "standalone" && *mode != "worker" {
 		return fmt.Errorf("unknown mode %q", *mode)
 	}
-	if *mode == "worker" { // MN-00 (ADR-0029): no plaintext worker listener; the mTLS listener arrives with MN-13
-		return errMultiNodeDisabled
-	}
 	joined, err := node.LoadJoined(*stateDir)
 	if err != nil {
 		return err
+	}
+	var workerCfg *tls.Config
+	if *mode == "worker" { // ADR-0029: the only listener of a worker is mTLS 1.3, hybrid only, pinned keys; no plaintext fallback
+		if joined == nil {
+			return errors.New("--mode worker: this node has not joined; run `nexusd join --file <file>` first")
+		}
+		if workerCfg, err = workerTLS(*stateDir, *peerTLS, time.Now()); err != nil {
+			return fmt.Errorf("--mode worker: %w", err)
+		}
 	}
 
 	log := slog.New(slog.NewJSONHandler(os.Stderr, nil))
@@ -149,8 +154,6 @@ func serve(args []string) error {
 		if keys, err = api.ParseKeys(data); err != nil {
 			return fmt.Errorf("%s: %w", *keysPath, err)
 		}
-	case errors.Is(err, os.ErrNotExist) && *mode == "worker" && joined == nil:
-		log.Warn("worker not joined yet: no trusted keys; run `nexusd join`", "trustedKeys", *keysPath)
 	default:
 		return err
 	}
@@ -281,7 +284,18 @@ func serve(args []string) error {
 	}
 
 	var lns []net.Listener
+	if workerCfg != nil {
+		ln, err := net.Listen("tcp", joined.Address)
+		if err != nil {
+			return fmt.Errorf("worker listener %s: %w", joined.Address, err)
+		}
+		lns = append(lns, ln)
+		*listen = joined.Address
+	}
 	for _, addr := range strings.Split(*listen, ",") {
+		if workerCfg != nil {
+			break
+		}
 		ln, err := listenOn(strings.TrimSpace(addr), *socketGroup)
 		if err != nil {
 			return err
@@ -324,13 +338,14 @@ func serve(args []string) error {
 		log.Warn("no approval page configured (--approval-listen/--approval-origin): approvals cannot show the human what they sign (B-04)")
 	}
 	h, err := api.New(b, keys, log, api.Options{
-		RequireNodeBinding: *be == "incus",
+		RequireNodeBinding: *be == "incus" || *mode == "worker",
+		Worker:             *mode == "worker",
 		AllowHostShell:     *allowHostShell,
 		HostShellSocket:    *hostShellSocket,
 		LoginOrigins:       loginOrigins,
 		StateDir:           *stateDir, ApproversPath: *approvers, TrustedKeysPath: *keysPath, DestructiveLimit: *destructiveLimit,
 		NodeID:       func() string { return node.ID(*stateDir) },
-		Decommission: func() error { return node.Decommission(*stateDir, "") },
+		Decommission: func() error { return node.Decommission(*stateDir, *peerTLS) },
 	})
 	if err != nil {
 		return err
@@ -341,17 +356,9 @@ func serve(args []string) error {
 	if _, err := h.Events().Append(eventlog.Event{
 		Severity: "info", Category: "system", Action: "nexusd.start", Result: "success",
 		Actor:    eventlog.Actor{Type: "system", ID: "nexusd"},
-		Metadata: map[string]any{"backend": *be, "mode": *mode, "trusted_keys": len(keys)},
+		Metadata: startMeta(*be, *mode, len(keys), workerCfg != nil),
 	}); err != nil {
 		return fmt.Errorf("event log: %w", err)
-	}
-	if *mode == "worker" {
-		h.Gate = func() error {
-			if j, err := node.LoadJoined(*stateDir); err != nil || j == nil {
-				return errors.New("node has not joined a control plane")
-			}
-			return nil
-		}
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -401,6 +408,7 @@ func serve(args []string) error {
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      150 * time.Second,
+		TLSConfig:         workerCfg,
 	}
 
 	go func() {
@@ -421,7 +429,13 @@ func serve(args []string) error {
 	servers := len(lns)
 	errc := make(chan error, len(lns)+1)
 	for _, ln := range lns {
-		go func(ln net.Listener) { errc <- srv.Serve(ln) }(ln)
+		go func(ln net.Listener) {
+			if workerCfg != nil {
+				errc <- srv.ServeTLS(ln, "", "")
+				return
+			}
+			errc <- srv.Serve(ln)
+		}(ln)
 	}
 	if pageCfg != nil { // the approval page: its own listener, its own origin, no operation behind it
 		pageLn, err := net.Listen("tcp", *approvalListen)
