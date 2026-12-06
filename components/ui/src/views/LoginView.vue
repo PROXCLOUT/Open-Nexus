@@ -105,6 +105,7 @@ const passkeyLogin = () => run(async () => {
       <p v-if="error" class="err" role="alert">{{ error }}</p>
       <Button variant="primary" type="submit" :busy="busy" class="go">{{ t('auth.login') }}</Button>
       <Button v-if="passkeyOk" :icon="Fingerprint" :busy="busy" class="go" @click="passkeyLogin">{{ t('auth.login_passkey') }}</Button>
+      <p v-if="passkeyOk" class="muted small" data-test="passkey-roles">{{ t('auth.passkey_roles') }}</p>
       <Button variant="ghost" @click="forgot = true; error = ''">{{ t('auth.forgot.link') }}</Button>
       <label class="lang">
         <span class="sr-only">{{ t('common.language') }}</span>

@@ -1507,3 +1507,5 @@
 "image.template_required": "Les images Docker libres ne sont pas possibles. Veuillez choisir un modèle du store ; l'opérateur peut en proposer d'autres."
 "notification.image.approval_missing.subject": "Approbation d'image manquante"
 "notification.image.approval_missing.body": "Une tâche client ({job}) a échoué car l'image d'un modèle du store n'est pas approuvée sur ce serveur. Veuillez l'approuver dans l'administration du store."
+"auth.passkey_enrolment_required": "En tant qu’opérateur, vous devez d’abord configurer une clé d’accès."
+"auth.operator_passkey_required": "Les opérateurs ont besoin d’au moins une clé d’accès. Configurez d’abord une nouvelle clé, vous pourrez ensuite supprimer celle-ci."

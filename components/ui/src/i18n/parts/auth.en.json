@@ -65,5 +65,17 @@
   "approval.target.environment": "An environment is affected.",
   "approval.target.backup": "A backup is affected.",
   "approval.target.node": "A server is affected.",
-  "approval.target.subscription": "A subscription is affected."
+  "approval.target.subscription": "A subscription is affected.",
+  "enrol.title": "Set up a passkey",
+  "enrol.why": "As an operator you manage servers and customer data. That is why a passkey is mandatory for operators: it protects your account even if your password falls into the wrong hands. Until you have set one up, nothing else in the panel is available.",
+  "enrol.step_name": "1. Give the passkey a name so you recognise it later (for example “Laptop”).",
+  "enrol.step_browser": "2. Confirm in the window of your browser or device (fingerprint, face recognition, PIN or security key).",
+  "enrol.step_done": "3. Then the panel opens as usual.",
+  "enrol.roles": "A passkey can do two jobs: at sign-in it replaces the password (“Sign in with passkey”), or it serves as the second proof after the password. Both work with the same passkey.",
+  "enrol.default_name": "My device",
+  "enrol.submit": "Set up passkey",
+  "enrol.logout": "Sign out",
+  "auth.passkey_roles": "A passkey has two jobs: “Sign in with passkey” replaces the password entirely. If you sign in with your password instead and have a passkey, we ask for it afterwards as the second proof.",
+  "auth.passkey_enrolment_required": "As an operator you must set up a passkey first.",
+  "auth.operator_passkey_required": "Operators need at least one passkey. Set up a new one first, then you can remove this one."
 }

@@ -43,6 +43,8 @@ const SECTION_CAPS = { files: 'files.read', sftp: 'ssh.read', terminal: 'termina
 
 export const routes: RouteRecordRaw[] = [
   { path: '/login', component: () => import('@/views/LoginView.vue'), meta: { public: true } },
+  // an operator without a passkey sees only this page (HP-10); the server enforces it, the guard below sends the user here
+  { path: '/enrol-passkey', component: () => import('@/views/PasskeyEnrolView.vue'), meta: { title: 'enrol.title' } },
   {
     path: '/',
     component: AppShell,
@@ -145,6 +147,10 @@ router.beforeEach(async (to) => {
   if (!auth.me.value) {
     try { await auth.fetchMe() } catch { auth.clearSession(); return '/login' }
   }
+  // mandatory operator passkey: nothing but the enrolment page until one exists
+  const enrol = auth.me.value?.security?.passkeyEnrolmentRequired === true
+  if (enrol && to.path !== '/enrol-passkey') return '/enrol-passkey'
+  if (!enrol && to.path === '/enrol-passkey') return '/'
   // a page of a switched-off module is not there (the server answers 404 module.disabled): back to the start page
   if (!moduleOn(auth.me.value?.modules, moduleOfPath(to.path))) return '/'
   const needed = to.matched.flatMap((r) => r.meta.capabilities ?? [])

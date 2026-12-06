@@ -11,6 +11,8 @@ parameters:
     # No default key: dev/test set it in .env.dev/.env.test, production must provide its own (UpdateChecker refuses to run without)
     env(NEXUS_UPDATE_PUBKEY): ''
     env(NEXUS_UPDATE_MAX_AGE_DAYS): '14'
+    # Operators must hold a passkey (HP-10): on by default, switched off only in .env.dev (fake backend, demo logins) and .env.test
+    env(NEXUS_OPERATOR_PASSKEY_REQUIRED): '1'
     env(NEXUS_BASE_DOMAIN): 'nexus.localhost'
     # WebAuthn relying party (passkeys, second signature): default derived from DEFAULT_URI
     env(NEXUS_RP_ID): ''

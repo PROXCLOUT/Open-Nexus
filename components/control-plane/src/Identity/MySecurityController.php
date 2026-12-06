@@ -49,6 +49,7 @@ final class MySecurityController extends ApiController
         private readonly Access $access,
         private readonly Audit $audit,
         private readonly Events $events,
+        private readonly \App\Security\OperatorPasskeyPolicy $passkeyPolicy,
     ) {
     }
 
@@ -235,6 +236,8 @@ final class MySecurityController extends ApiController
     {
         $passkey = $this->em->getRepository(Passkey::class)->findOneBy(['id' => $passkeyId, 'user' => $user]) ?? throw ProblemException::notFound('passkey.not_found');
         $this->settings->mfaRequirementFor($user)['required'] && $this->auth->totp($user) === null && count($this->auth->passkeys($user)) === 1 && throw ProblemException::conflict('mfa.required');
+        // an operator keeps at least one passkey (HP-10): the last one cannot be removed, add the new one first
+        $this->passkeyPolicy->required() && $user->isOperator() && count($this->auth->passkeys($user)) === 1 && throw ProblemException::conflict('auth.operator_passkey_required');
         $this->em->remove($passkey);
         $this->em->flush();
         $this->audit->log('passkey.deleted', ['actor' => ['type' => 'user', 'id' => $user->getId()], 'severity' => 'warning', 'resource' => ['type' => 'passkey', 'id' => $passkeyId]]);

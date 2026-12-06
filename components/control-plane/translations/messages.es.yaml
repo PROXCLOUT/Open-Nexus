@@ -1507,3 +1507,5 @@
 "image.template_required": "No es posible usar imágenes Docker libres. Elija una plantilla del store; el operador puede ofrecer más."
 "notification.image.approval_missing.subject": "Falta la aprobación de la imagen"
 "notification.image.approval_missing.body": "Una tarea de cliente ({job}) ha fallado porque la imagen de una plantilla del store no está aprobada en este servidor. Apruébela en la administración del store."
+"auth.passkey_enrolment_required": "Como operador debe configurar primero una llave de acceso."
+"auth.operator_passkey_required": "Los operadores necesitan al menos una llave de acceso. Configure primero una nueva y después podrá eliminar esta."

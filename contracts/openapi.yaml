@@ -2544,6 +2544,7 @@ paths:
         Startet die Prüfung sofort als Job (`domain.verify`). Erst nach erfolgreicher Prüfung wird die Domain geroutet
         (Job `domain.route`, `route.set`). Plattform-Adressen (unter der Basisdomain) sind vorab verifiziert.
         Eine als `failed` markierte Domain wird dadurch wieder `pending` (neue 7-Tage-Frist).
+        Das Job-Ergebnis (`result`) nennt `status` (`pending|verified|failed`) und bei fehlendem Nachweis den Grund `reason`: `txt_missing` (kein TXT-Eintrag am Namen), `txt_mismatch` (TXT-Eintrag vorhanden, aber nicht unserer), `expired` (Frist abgelaufen); bei `verified` ist `reason` `null`.
       operationId: verifyDomain
       x-capability: domain.manage
       responses:
@@ -11722,37 +11723,23 @@ paths:
   /system/operator-roles:
     get:
       tags: [Team]
-      summary: 'Betreiberrollen (eingebaute und eigene)'
-      description: 'Eingebaut: `administrator` (alle Fähigkeiten einschließlich `content.access`), `support` (Kundeninhalte nur mit Support-Freigabe), `technician`, `readonly`. Eingebaute Rollen sind unveränderlich.'
+      summary: 'Betreiberrollen (feste Rollen, ggf. frühere eigene Rollen)'
+      description: 'Feste Rollen (HP-10): `administrator` (alle Fähigkeiten einschließlich `content.access`, nicht änderbar), `support` (Kundeninhalte nur mit Support-Freigabe), `technician`, `readonly`; die Berechtigungen von `support`, `technician` und `readonly` sind einstellbar (`adjustable`, `defaultCapabilities` = Auslieferungszustand). Rollen anlegen oder löschen gibt es nicht mehr. Eigene Rollen früherer Versionen erscheinen nur, solange Betreiber sie noch haben (`legacy: true`, eingefroren: nicht änderbar, nicht neu zuweisbar).'
       operationId: listOperatorRoles
       x-capability: operator.team.read
       responses:
         '200': { description: 'Rollen', content: { application/json: { schema: { $ref: '#/components/schemas/OperatorRoleList' } } } }
         '403': { $ref: '#/components/responses/Forbidden' }
-    post:
-      tags: [Team]
-      summary: 'Eigene Betreiberrolle anlegen (nur Administratoren)'
-      description: >
-        Nur Administratoren. Die Rolle darf nie mehr Fähigkeiten enthalten, als der Anlegende selbst hat (`403 operator.role_escalation`,
-        `params.capabilities`); unbekannte Fähigkeiten: `422 validation.failed`. `x-reauth`. Audit: `operator.role.created`.
-      operationId: createOperatorRole
-      x-capability: operator.team.manage
-      x-reauth: true
-      parameters:
-        - { $ref: '#/components/parameters/reauth' }
-      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/OperatorRoleInput' } } } }
-      responses:
-        '201': { description: 'Angelegt', content: { application/json: { schema: { $ref: '#/components/schemas/OperatorRole' } } } }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '422': { $ref: '#/components/responses/Unprocessable' }
   /system/operator-roles/{roleId}:
     parameters: [ { $ref: '#/components/parameters/operatorRoleId' } ]
     patch:
       tags: [Team]
-      summary: 'Eigene Betreiberrolle ändern (nur Administratoren)'
+      summary: 'Berechtigungen einer festen Rolle einstellen (nur Administratoren)'
       description: >
-        Nur eigene Rollen (eingebaute: `409 operator.role_builtin`). Wie beim Anlegen: nie mehr Fähigkeiten, als der Ändernde hat
-        (`403 operator.role_escalation`). Wirkt sofort für alle Betreiber mit dieser Rolle. `x-reauth`. Audit: `operator.role.updated` (hinzugefügte und entfernte Fähigkeiten).
+        Nur `support`, `technician` und `readonly` (`administrator`: `409 operator.role_builtin`; Rolle früherer Versionen: `409 operator.role_legacy`).
+        Der Satz ersetzt die Berechtigungen der Rolle. Nie mehr, als der Ändernde selbst hat (`403 operator.role_escalation`), nie die nur dem Administrator
+        vorbehaltenen `content.access`, `operator.team.manage`, `system.purge` (`422 operator.role_admin_only`); unbekannte Fähigkeiten: `422 validation.failed`.
+        Wirkt sofort für alle Betreiber mit dieser Rolle. `x-reauth`. Audit: `operator.role.updated` (hinzugefügte und entfernte Fähigkeiten).
       operationId: updateOperatorRole
       x-capability: operator.team.manage
       x-reauth: true
@@ -11765,20 +11752,6 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-    delete:
-      tags: [Team]
-      summary: 'Eigene Betreiberrolle löschen (nur Administratoren)'
-      description: 'Nur eigene Rollen ohne zugewiesene Betreiber (`409 operator.role_in_use`, `params.count`); eingebaute: `409 operator.role_builtin`. `x-reauth`. Audit: `operator.role.deleted`.'
-      operationId: deleteOperatorRole
-      x-capability: operator.team.manage
-      x-reauth: true
-      parameters:
-        - { $ref: '#/components/parameters/reauth' }
-      responses:
-        '204': { description: 'Gelöscht' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/Conflict' }
   /system/operators:
     get:
       tags: [Team]
@@ -12206,7 +12179,7 @@ components:
         name: { type: string }
         locale: { $ref: '#/components/schemas/Locale' }
         memberships: { type: array, items: { $ref: '#/components/schemas/Membership' } }
-        security: { type: object, properties: { mfaEnabled: { type: boolean }, mfaRequired: { type: boolean }, passkeys: { type: integer } } }
+        security: { type: object, properties: { mfaEnabled: { type: boolean }, mfaRequired: { type: boolean }, passkeys: { type: integer }, passkeyEnrolmentRequired: { type: boolean, description: 'Betreiber ohne Passkey (HP-10): bis zur Einrichtung antwortet jede Operation außer `getMe`, Passkey-Einrichtung, erneute Bestätigung (`reauth`), `listPasskeys`, `getMfaStatus` und `logout` mit `403 auth.passkey_enrolment_required`' } } }
         impersonation: { oneOf: [ { type: 'null' }, { $ref: '#/components/schemas/MeImpersonation' } ], description: 'Nur gesetzt, wenn die Anfrage mit einem Impersonationstoken kommt; Fähigkeiten und Mitgliedschaften sind dann genau die des Zielbenutzers.' }
         singleOwnerMode: { type: boolean, description: 'Einzelbetrieb ist an: die Oberfläche blendet Kunden, Abonnements, Servicepläne und Abrechnung aus und legt Projekte direkt an (`createOwnerProject`)' }
         modules: { type: object, additionalProperties: { type: boolean }, description: 'Modulschalter (`GET /system/modules`): Modul-Kennung => an. Die Oberfläche blendet Einträge und Seiten ausgeschalteter Module aus; der Server erzwingt es (`404 module.disabled`).' }
@@ -12231,12 +12204,15 @@ components:
         items: { type: array, items: { $ref: '#/components/schemas/OperatorCapability' } }
     OperatorRole:
       type: object
-      required: [id, name, builtin, capabilities, operatorCount]
+      required: [id, name, builtin, adjustable, legacy, defaultCapabilities, capabilities, operatorCount]
       properties:
         id: { type: string }
         name: { type: string, description: 'Eingebaut: gleich der Kennung (`administrator|support|technician|readonly`), die UI übersetzt über `team.role.<id>.name`; eigen: der gewählte Name' }
         description: { type: [string, 'null'], maxLength: 300 }
-        builtin: { type: boolean }
+        builtin: { type: boolean, description: 'Feste Rolle (`false`: Rolle früherer Versionen, siehe `legacy`)' }
+        adjustable: { type: boolean, description: 'Berechtigungen einstellbar (`support`, `technician`, `readonly`)' }
+        legacy: { type: boolean, description: 'Eigene Rolle früherer Versionen: eingefroren, nicht änderbar und nicht neu zuweisbar' }
+        defaultCapabilities: { type: array, items: { type: string }, description: 'Auslieferungszustand der Rolle (zum Zurücksetzen und für den Vergleich)' }
         capabilities: { type: array, items: { type: string }, description: 'Alle enthaltenen Fähigkeiten (Administrator: der gesamte Katalog)' }
         grantsContentAccess: { type: boolean, description: '`content.access` enthalten: Kundeninhalte ohne Support-Freigabe (jeder Zugriff protokolliert)' }
         operatorCount: { type: integer }
@@ -12248,10 +12224,8 @@ components:
         items: { type: array, items: { $ref: '#/components/schemas/OperatorRole' } }
     OperatorRoleInput:
       type: object
-      required: [name, capabilities]
+      required: [capabilities]
       properties:
-        name: { type: string, minLength: 2, maxLength: 60, example: 'Rechnungswesen' }
-        description: { type: [string, 'null'], maxLength: 300, example: 'Sieht Kunden und Abrechnung, ändert nichts am Hosting.' }
         capabilities: { type: array, items: { type: string }, maxItems: 300, example: [customer.read, billing.read] }
     Operator:
       type: object

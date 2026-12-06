@@ -32,6 +32,7 @@ final class MeController
         private readonly \App\Security\DeletionPolicy $deletion,
         private readonly \App\System\SingleOwner $singleOwner,
         private readonly \App\Module\Modules $modules,
+        private readonly \App\Security\OperatorPasskeyPolicy $passkeyPolicy,
     ) {
     }
 
@@ -92,7 +93,7 @@ final class MeController
             'billingEnabled' => $this->billing->isEnabled() && !$single,
             'singleOwnerMode' => $single,
             'modules' => $this->modules->states(),
-            'security' => ['mfaEnabled' => $this->auth->hasSecondFactor($user), 'mfaRequired' => $required['required'], 'passkeys' => count($this->auth->passkeys($user))],
+            'security' => ['mfaEnabled' => $this->auth->hasSecondFactor($user), 'mfaRequired' => $required['required'], 'passkeys' => count($this->auth->passkeys($user)), 'passkeyEnrolmentRequired' => $this->passkeyPolicy->enrolmentPending($user)],
             'impersonation' => $impersonation instanceof SupportAccess ? [
                 'id' => $impersonation->getId(),
                 'mode' => $impersonation->getMode(),

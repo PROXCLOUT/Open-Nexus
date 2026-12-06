@@ -65,5 +65,17 @@
   "approval.target.environment": "Afecta a un entorno.",
   "approval.target.backup": "Afecta a una copia de seguridad.",
   "approval.target.node": "Afecta a un servidor.",
-  "approval.target.subscription": "Afecta a una suscripción."
+  "approval.target.subscription": "Afecta a una suscripción.",
+  "enrol.title": "Configurar una llave de acceso",
+  "enrol.why": "Como operador gestiona servidores y datos de clientes. Por eso la llave de acceso es obligatoria para los operadores: protege su cuenta incluso si su contraseña cae en malas manos. Hasta que configure una, no hay nada más disponible en el panel.",
+  "enrol.step_name": "1. Dele un nombre a la llave de acceso para reconocerla después (por ejemplo «Portátil»).",
+  "enrol.step_browser": "2. Confirme en la ventana de su navegador o dispositivo (huella, reconocimiento facial, PIN o llave de seguridad).",
+  "enrol.step_done": "3. Después el panel se abre como siempre.",
+  "enrol.roles": "Una llave de acceso puede tener dos funciones: al iniciar sesión sustituye a la contraseña («Iniciar sesión con llave de acceso») o sirve como segunda prueba tras la contraseña. Ambas funcionan con la misma llave.",
+  "enrol.default_name": "Mi dispositivo",
+  "enrol.submit": "Configurar la llave de acceso",
+  "enrol.logout": "Cerrar sesión",
+  "auth.passkey_roles": "Una llave de acceso tiene dos funciones: «Iniciar sesión con llave de acceso» sustituye por completo a la contraseña. Si inicia sesión con contraseña y tiene una llave, se la pedimos después como segunda prueba.",
+  "auth.passkey_enrolment_required": "Como operador debe configurar primero una llave de acceso.",
+  "auth.operator_passkey_required": "Los operadores necesitan al menos una llave de acceso. Configure primero una nueva y después podrá eliminar esta."
 }

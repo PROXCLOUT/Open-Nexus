@@ -65,5 +65,17 @@
   "approval.target.environment": "Betroffen ist eine Umgebung.",
   "approval.target.backup": "Betroffen ist eine Sicherung.",
   "approval.target.node": "Betroffen ist ein Server.",
-  "approval.target.subscription": "Betroffen ist ein Abo."
+  "approval.target.subscription": "Betroffen ist ein Abo.",
+  "enrol.title": "Passkey einrichten",
+  "enrol.why": "Als Betreiber verwalten Sie Server und Kundendaten. Deshalb ist für Betreiber ein Passkey Pflicht: Er schützt Ihr Konto auch dann, wenn Ihr Passwort in falsche Hände gerät. Bis Sie einen eingerichtet haben, ist sonst nichts im Panel erreichbar.",
+  "enrol.step_name": "1. Geben Sie dem Passkey einen Namen, damit Sie ihn später erkennen (zum Beispiel „Laptop“).",
+  "enrol.step_browser": "2. Bestätigen Sie im Fenster Ihres Browsers oder Geräts (Fingerabdruck, Gesichtserkennung, PIN oder Sicherheitsschlüssel).",
+  "enrol.step_done": "3. Danach öffnet sich das Panel wie gewohnt.",
+  "enrol.roles": "Ein Passkey kann zwei Aufgaben haben: Beim Anmelden ersetzt er das Passwort („Mit Passkey anmelden“), oder er dient nach dem Passwort als zweiter Nachweis. Beides geht mit demselben Passkey.",
+  "enrol.default_name": "Mein Gerät",
+  "enrol.submit": "Passkey einrichten",
+  "enrol.logout": "Abmelden",
+  "auth.passkey_roles": "Passkey, zwei Aufgaben: „Mit Passkey anmelden“ ersetzt das Passwort ganz. Melden Sie sich stattdessen mit Passwort an und haben einen Passkey, fragen wir ihn danach als zweiten Nachweis ab.",
+  "auth.passkey_enrolment_required": "Als Betreiber müssen Sie zuerst einen Passkey einrichten.",
+  "auth.operator_passkey_required": "Betreiber brauchen mindestens einen Passkey. Richten Sie zuerst einen neuen ein, dann können Sie diesen entfernen."
 }

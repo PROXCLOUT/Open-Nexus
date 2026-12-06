@@ -1513,3 +1513,5 @@
 "image.template_required": "Frei wählbare Docker-Images sind nicht möglich. Bitte wählen Sie eine Vorlage aus dem Store; der Betreiber kann weitere Vorlagen bereitstellen."
 "notification.image.approval_missing.subject": "Image-Freigabe fehlt"
 "notification.image.approval_missing.body": "Ein Kunden-Auftrag ({job}) ist gescheitert, weil das Image einer Store-Vorlage auf diesem Server nicht freigegeben ist. Bitte geben Sie es unter Store-Verwaltung frei."
+"auth.passkey_enrolment_required": "Als Betreiber müssen Sie zuerst einen Passkey einrichten."
+"auth.operator_passkey_required": "Betreiber brauchen mindestens einen Passkey. Richten Sie zuerst einen neuen ein, dann können Sie diesen entfernen."

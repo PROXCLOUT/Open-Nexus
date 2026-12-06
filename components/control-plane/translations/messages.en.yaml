@@ -1513,3 +1513,5 @@
 "image.template_required": "Free Docker images are not possible. Please choose a template from the store; the operator can provide more templates."
 "notification.image.approval_missing.subject": "Image approval missing"
 "notification.image.approval_missing.body": "A customer job ({job}) failed because the image of a store template is not approved on this server. Please approve it under Store administration."
+"auth.passkey_enrolment_required": "As an operator you must set up a passkey first."
+"auth.operator_passkey_required": "Operators need at least one passkey. Set up a new one first, then you can remove this one."

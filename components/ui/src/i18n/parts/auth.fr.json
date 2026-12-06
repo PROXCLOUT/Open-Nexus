@@ -65,5 +65,17 @@
   "approval.target.environment": "Un environnement est concerné.",
   "approval.target.backup": "Une sauvegarde est concernée.",
   "approval.target.node": "Un serveur est concerné.",
-  "approval.target.subscription": "Un abonnement est concerné."
+  "approval.target.subscription": "Un abonnement est concerné.",
+  "enrol.title": "Configurer une clé d’accès",
+  "enrol.why": "En tant qu’opérateur, vous gérez des serveurs et des données clients. C’est pourquoi une clé d’accès est obligatoire pour les opérateurs : elle protège votre compte même si votre mot de passe tombe entre de mauvaises mains. Tant que vous n’en avez pas configuré une, rien d’autre n’est accessible dans le panneau.",
+  "enrol.step_name": "1. Donnez un nom à la clé d’accès pour la reconnaître plus tard (par exemple « Portable »).",
+  "enrol.step_browser": "2. Confirmez dans la fenêtre de votre navigateur ou appareil (empreinte, reconnaissance faciale, code PIN ou clé de sécurité).",
+  "enrol.step_done": "3. Ensuite, le panneau s’ouvre comme d’habitude.",
+  "enrol.roles": "Une clé d’accès peut avoir deux rôles : à la connexion elle remplace le mot de passe (« Se connecter avec une clé d’accès »), ou elle sert de seconde preuve après le mot de passe. Les deux fonctionnent avec la même clé.",
+  "enrol.default_name": "Mon appareil",
+  "enrol.submit": "Configurer la clé d’accès",
+  "enrol.logout": "Se déconnecter",
+  "auth.passkey_roles": "Une clé d’accès a deux rôles : « Se connecter avec une clé d’accès » remplace entièrement le mot de passe. Si vous vous connectez avec votre mot de passe et avez une clé, nous la demandons ensuite comme seconde preuve.",
+  "auth.passkey_enrolment_required": "En tant qu’opérateur, vous devez d’abord configurer une clé d’accès.",
+  "auth.operator_passkey_required": "Les opérateurs ont besoin d’au moins une clé d’accès. Configurez d’abord une nouvelle clé, vous pourrez ensuite supprimer celle-ci."
 }

@@ -2317,7 +2317,7 @@ export interface paths {
         put?: never;
         /**
          * Eigentumsnachweis jetzt prüfen (TXT-Eintrag)
-         * @description Startet die Prüfung sofort als Job (`domain.verify`). Erst nach erfolgreicher Prüfung wird die Domain geroutet (Job `domain.route`, `route.set`). Plattform-Adressen (unter der Basisdomain) sind vorab verifiziert. Eine als `failed` markierte Domain wird dadurch wieder `pending` (neue 7-Tage-Frist).
+         * @description Startet die Prüfung sofort als Job (`domain.verify`). Erst nach erfolgreicher Prüfung wird die Domain geroutet (Job `domain.route`, `route.set`). Plattform-Adressen (unter der Basisdomain) sind vorab verifiziert. Eine als `failed` markierte Domain wird dadurch wieder `pending` (neue 7-Tage-Frist). Das Job-Ergebnis (`result`) nennt `status` (`pending|verified|failed`) und bei fehlendem Nachweis den Grund `reason`: `txt_missing` (kein TXT-Eintrag am Namen), `txt_mismatch` (TXT-Eintrag vorhanden, aber nicht unserer), `expired` (Frist abgelaufen); bei `verified` ist `reason` `null`.
          */
         post: operations["verifyDomain"];
         delete?: never;
@@ -11542,16 +11542,12 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Betreiberrollen (eingebaute und eigene)
-         * @description Eingebaut: `administrator` (alle Fähigkeiten einschließlich `content.access`), `support` (Kundeninhalte nur mit Support-Freigabe), `technician`, `readonly`. Eingebaute Rollen sind unveränderlich.
+         * Betreiberrollen (feste Rollen, ggf. frühere eigene Rollen)
+         * @description Feste Rollen (HP-10): `administrator` (alle Fähigkeiten einschließlich `content.access`, nicht änderbar), `support` (Kundeninhalte nur mit Support-Freigabe), `technician`, `readonly`; die Berechtigungen von `support`, `technician` und `readonly` sind einstellbar (`adjustable`, `defaultCapabilities` = Auslieferungszustand). Rollen anlegen oder löschen gibt es nicht mehr. Eigene Rollen früherer Versionen erscheinen nur, solange Betreiber sie noch haben (`legacy: true`, eingefroren: nicht änderbar, nicht neu zuweisbar).
          */
         get: operations["listOperatorRoles"];
         put?: never;
-        /**
-         * Eigene Betreiberrolle anlegen (nur Administratoren)
-         * @description Nur Administratoren. Die Rolle darf nie mehr Fähigkeiten enthalten, als der Anlegende selbst hat (`403 operator.role_escalation`, `params.capabilities`); unbekannte Fähigkeiten: `422 validation.failed`. `x-reauth`. Audit: `operator.role.created`.
-         */
-        post: operations["createOperatorRole"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -11571,16 +11567,12 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /**
-         * Eigene Betreiberrolle löschen (nur Administratoren)
-         * @description Nur eigene Rollen ohne zugewiesene Betreiber (`409 operator.role_in_use`, `params.count`); eingebaute: `409 operator.role_builtin`. `x-reauth`. Audit: `operator.role.deleted`.
-         */
-        delete: operations["deleteOperatorRole"];
+        delete?: never;
         options?: never;
         head?: never;
         /**
-         * Eigene Betreiberrolle ändern (nur Administratoren)
-         * @description Nur eigene Rollen (eingebaute: `409 operator.role_builtin`). Wie beim Anlegen: nie mehr Fähigkeiten, als der Ändernde hat (`403 operator.role_escalation`). Wirkt sofort für alle Betreiber mit dieser Rolle. `x-reauth`. Audit: `operator.role.updated` (hinzugefügte und entfernte Fähigkeiten).
+         * Berechtigungen einer festen Rolle einstellen (nur Administratoren)
+         * @description Nur `support`, `technician` und `readonly` (`administrator`: `409 operator.role_builtin`; Rolle früherer Versionen: `409 operator.role_legacy`). Der Satz ersetzt die Berechtigungen der Rolle. Nie mehr, als der Ändernde selbst hat (`403 operator.role_escalation`), nie die nur dem Administrator vorbehaltenen `content.access`, `operator.team.manage`, `system.purge` (`422 operator.role_admin_only`); unbekannte Fähigkeiten: `422 validation.failed`. Wirkt sofort für alle Betreiber mit dieser Rolle. `x-reauth`. Audit: `operator.role.updated` (hinzugefügte und entfernte Fähigkeiten).
          */
         patch: operations["updateOperatorRole"];
         trace?: never;
@@ -11899,6 +11891,8 @@ export interface components {
                 mfaEnabled?: boolean;
                 mfaRequired?: boolean;
                 passkeys?: number;
+                /** @description Betreiber ohne Passkey (HP-10): bis zur Einrichtung antwortet jede Operation außer `getMe`, Passkey-Einrichtung, erneute Bestätigung (`reauth`), `listPasskeys`, `getMfaStatus` und `logout` mit `403 auth.passkey_enrolment_required` */
+                passkeyEnrolmentRequired?: boolean;
             };
             /** @description Nur gesetzt, wenn die Anfrage mit einem Impersonationstoken kommt; Fähigkeiten und Mitgliedschaften sind dann genau die des Zielbenutzers. */
             impersonation?: null | components["schemas"]["MeImpersonation"];
@@ -11945,7 +11939,14 @@ export interface components {
             /** @description Eingebaut: gleich der Kennung (`administrator|support|technician|readonly`), die UI übersetzt über `team.role.<id>.name`; eigen: der gewählte Name */
             name: string;
             description?: string | null;
+            /** @description Feste Rolle (`false`: Rolle früherer Versionen, siehe `legacy`) */
             builtin: boolean;
+            /** @description Berechtigungen einstellbar (`support`, `technician`, `readonly`) */
+            adjustable: boolean;
+            /** @description Eigene Rolle früherer Versionen: eingefroren, nicht änderbar und nicht neu zuweisbar */
+            legacy: boolean;
+            /** @description Auslieferungszustand der Rolle (zum Zurücksetzen und für den Vergleich) */
+            defaultCapabilities: string[];
             /** @description Alle enthaltenen Fähigkeiten (Administrator: der gesamte Katalog) */
             capabilities: string[];
             /** @description `content.access` enthalten: Kundeninhalte ohne Support-Freigabe (jeder Zugriff protokolliert) */
@@ -11958,10 +11959,6 @@ export interface components {
             items: components["schemas"]["OperatorRole"][];
         };
         OperatorRoleInput: {
-            /** @example Rechnungswesen */
-            name: string;
-            /** @example Sieht Kunden und Abrechnung, ändert nichts am Hosting. */
-            description?: string | null;
             /**
              * @example [
              *       "customer.read",
@@ -12543,6 +12540,7 @@ export interface components {
             /** @default main */
             branch: string;
         };
+        /** @description Nur lesend relevant: beim Anlegen (`POST /environments/{id}/services`) wird ein freies Image mit 422 `image.template_required` abgelehnt (Kunden nutzen Vorlagen des Betreibers); ein Dienst, der schon eines nutzt, bleibt änderbar. */
         ImageSource: {
             /**
              * @description discriminator enum property added by openapi-typescript
@@ -43518,62 +43516,6 @@ export interface operations {
                 };
             };
             403: components["responses"]["Forbidden"];
-        };
-    };
-    createOperatorRole: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
-                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["OperatorRoleInput"];
-            };
-        };
-        responses: {
-            /** @description Angelegt */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["OperatorRole"];
-                };
-            };
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    deleteOperatorRole: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
-                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
-            };
-            path: {
-                /** @description Kennung der Betreiberrolle: eingebaut (`administrator`, `support`, `technician`, `readonly`) oder die ID einer eigenen Rolle */
-                roleId: components["parameters"]["operatorRoleId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Gelöscht */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
         };
     };
     updateOperatorRole: {
