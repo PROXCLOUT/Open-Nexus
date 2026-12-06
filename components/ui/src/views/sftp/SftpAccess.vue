@@ -39,7 +39,7 @@ const { data: settings } = useLoad<SftpSettings>(async () => {
   if (!can('settings.read')) return DEFAULT_SFTP_SETTINGS
   try {
     const s = (await unwrap(api.GET('/system/settings'))).ssh
-    return { allowPasswordAuth: s?.allowPasswordAuth ?? true, passwordMinLength: s?.passwordMinLength ?? 16, allowedKeyTypes: s?.allowedKeyTypes ?? DEFAULT_SFTP_SETTINGS.allowedKeyTypes }
+    return { allowPasswordAuth: s?.allowPasswordAuth ?? false, passwordMinLength: s?.passwordMinLength ?? 16, allowedKeyTypes: s?.allowedKeyTypes ?? DEFAULT_SFTP_SETTINGS.allowedKeyTypes }
   } catch { return DEFAULT_SFTP_SETTINGS }
 })
 

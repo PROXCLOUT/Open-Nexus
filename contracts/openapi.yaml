@@ -8483,7 +8483,7 @@ paths:
     post:
       tags: [Runtimes]
       summary: 'SFTP-/SSH-Passwort neu setzen oder erzeugen'
-      description: 'Setzt `passwordAuth: true`. Ohne `password` im Body wird ein starkes Passwort erzeugt und **einmal** zurückgegeben. `403 ssh.password_auth_disabled`, wenn in den Einstellungen abgeschaltet.'
+      description: 'Seit 2026-12-06 (Härtung HP-06) wird am SSH-/SFTP-Gateway keine Passwort-Anmeldung mehr angeboten: immer `403 ssh.password_auth_disabled`. Anmelden geht nur mit Schlüssel (Ed25519, ECDSA oder RSA ab 3072 Bit). Die Operation bleibt aus Kompatibilitätsgründen im Vertrag.'
       operationId: setSshUserPassword
       x-content: true
       x-capability: ssh.manage
@@ -18795,7 +18795,7 @@ components:
     SshUserInput:
       type: object
       required: [username]
-      description: 'Mindestens eines: `publicKeys` (nicht leer) oder `passwordAuth: true` (wenn `ssh.allowPasswordAuth` in den Einstellungen an ist). Ohne `password` erzeugt der Server ein starkes Passwort und gibt es **einmal** in `SshUserCreated.generatedPassword` zurück.'
+      description: '`publicKeys` (nicht leer) ist Pflicht. Passwort-Anmeldung wird seit 2026-12-06 nicht mehr angeboten (Härtung HP-06): `passwordAuth: true` oder `password` ergeben `403 ssh.password_auth_disabled`; `generatedPassword` ist immer `null`.'
       properties:
         username: { type: string, pattern: '^[a-z][a-z0-9_-]{2,31}$' }
         publicKeys: { type: array, maxItems: 10, items: { $ref: '#/components/schemas/SshPublicKey' } }
@@ -18969,7 +18969,7 @@ components:
         ftp: { type: object, required: [status], properties: { status: { type: string, enum: [off, ftps] }, host: { type: [string, 'null'] }, port: { type: [integer, 'null'] } }, description: 'Standard `off`; FTPS nur bei `settings.ssh.ftpLegacy` (Altlast)' }
         exampleCommand: { type: string, example: 'sftp -P 2222 deploy@mein-projekt-produktion@ssh.panel.example' }
         loginSuffix: { type: string, example: 'mein-projekt-produktion', description: 'Teil nach dem `@` im Anmeldenamen dieser Umgebung (Anmeldebezeichnung, keine Adresse – N14)' }
-        allowPasswordAuth: { type: boolean, description: 'Wirksame Einstellung `ssh.allowPasswordAuth` (für Kunden lesbar)' }
+        allowPasswordAuth: { type: boolean, description: 'Immer `false`: das Gateway nimmt nur Schlüssel (seit 2026-12-06, HP-06)' }
         passwordMinLength: { type: integer, description: 'Wirksame Mindestlänge für eigene Passwörter' }
     FileEntryType: { type: string, enum: [file, dir, symlink] }
     FileEntry:
@@ -19165,7 +19165,7 @@ components:
         allowedKeyTypes: { type: array, items: { $ref: '#/components/schemas/SshKeyType' }, default: [ed25519, ecdsa, rsa] }
         rsaMinBits: { type: integer, enum: [3072, 4096], default: 3072 }
         ftpLegacy: { type: boolean, default: false, description: 'FTPS als Altlast anbieten (nie unverschlüsseltes FTP); Einschalten verlangt erneute Bestätigung' }
-        allowPasswordAuth: { type: boolean, default: true, description: 'SFTP-/SSH-Anmeldung mit Passwort erlauben (Kundenwunsch: FTP-Programme). Fehlversuche sperrt die Einbruchsabwehr.' }
+        allowPasswordAuth: { type: boolean, default: false, description: 'Wird nicht mehr ausgewertet: Passwort-Anmeldung am SSH-/SFTP-Gateway gibt es seit 2026-12-06 nicht mehr (HP-06, nur Schlüssel).' }
         passwordMinLength: { type: integer, minimum: 12, maximum: 64, default: 16 }
 
     # ───────── Erweiterungsbibliothek (ADR-0015) ─────────

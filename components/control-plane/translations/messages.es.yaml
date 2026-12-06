@@ -1081,7 +1081,7 @@
 "notification.operator.content_access.body": "Un operador ({operator}) accedió a contenido de tipo {content} en {scope} (operación: {operation}). El acceso queda registrado en el registro de auditoría."
 "notification.alert.test.subject": "Mensaje de prueba: {rule}"
 "notification.alert.test.body": "Este es un mensaje de prueba de la regla de alerta {rule}. No se ha activado ninguna alerta."
-"ssh.password_auth_disabled": "El inicio de sesión con contraseña está desactivado en los ajustes."
+"ssh.password_auth_disabled": "No se ofrece el inicio de sesión con contraseña: el acceso SSH/SFTP solo funciona con clave (Ed25519, ECDSA o RSA de al menos 3072 bits)."
 "plan.domain_rename_verify": "Hay que demostrar la propiedad del nuevo nombre {hostname} (registro TXT); hasta entonces {oldHostname} no cambia."
 "plan.domain_rename_certificate": "Se solicita un certificado para {hostname}."
 "plan.domain_rename_route_switch": "La ruta cambia a {hostname}; {oldHostname} sigue accesible hasta entonces."
