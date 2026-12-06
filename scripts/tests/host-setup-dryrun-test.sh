@@ -214,7 +214,7 @@ if unshare -Ur true 2>/dev/null && [ "$(. /etc/os-release; echo "${ID}${VERSION_
 else ok "(keine User-Namespace/kein Debian 13: Trockenlauf des ganzen Skripts uebersprungen)"; fi
 
 echo "== Spike-Skripte (Wegwerf-VM): Schutz und Aufbau"
-for f in oci-spike.sh incus-migration-rehearsal.sh; do
+for f in oci-spike.sh incus-migration-rehearsal.sh oci-reduction-probe.sh oci-hostile-images.sh; do
   SP="$HERE/../spike/$f"
   bash -n "$SP" && ok "$f: bash -n" || fail "$f: bash -n"
   grep -q '^trap cleanup EXIT INT TERM' "$SP" && ok "$f: trap cleanup" || fail "$f: trap cleanup fehlt"
@@ -230,6 +230,15 @@ grep -q 'EXPECTED_CHANNEL=lts-7\.0' "$HERE/../spike/oci-spike.sh" && ok "oci-spi
 grep -q "instance_oci" "$HERE/../spike/oci-spike.sh" && ok "oci-spike: OCI ueber API-Erweiterungen" || fail "oci-spike: API-Erweiterungen"
 for sec in a b c d e f; do grep -q "section $sec " "$HERE/../spike/oci-spike.sh" && ok "oci-spike: Abschnitt ($sec) in der Zusammenfassung" || fail "oci-spike: Abschnitt ($sec) fehlt"; done
 grep -q 'host-setup.sh' "$HERE/../spike/incus-migration-rehearsal.sh" && grep -q 'zabbly_apt_preferences' "$HERE/../spike/incus-migration-rehearsal.sh" && ok "Probe nutzt die Logik von host-setup.sh" || fail "Probe nutzt host-setup.sh nicht"
+
+HI="$HERE/../spike/oci-hostile-images.sh"
+for c in symlinks setuid devices hardlinks traversal whiteout bomb; do grep -q "^#   $c  " "$HI" && ok "oci-hostile: Fall $c dokumentiert" || fail "oci-hostile: Fall $c fehlt"; done
+grep -q 'ZUSAMMENFASSUNG (bitte zurueckmelden)' "$HI" && ok "oci-hostile: Zusammenfassungsblock" || fail "oci-hostile: Zusammenfassung"
+grep -q 'kill "\$SERVER_PID"' "$HI" && grep -q 'incus image delete' "$HI" && grep -q 'incus remote remove' "$HI" && ok "oci-hostile: Cleanup (Server, Images, Remote)" || fail "oci-hostile: Cleanup"
+grep -q '127\.0\.0\.1' "$HERE/../spike/oci_hostile.py" && ! grep -q '0\.0\.0\.0' "$HERE/../spike/oci_hostile.py" && ok "oci_hostile.py: Registry nur auf 127.0.0.1" || fail "oci_hostile.py: Bindung"
+bash "$HI" --selftest >/dev/null 2>&1 && ok "oci-hostile: --selftest (Images, Registry, TLS, ELF)" || fail "oci-hostile: --selftest"
+bash "$HERE/../spike/oci-reduction-probe.sh" --selftest-elf >/dev/null 2>&1 && ok "oci-reduction-probe: --selftest-elf" || fail "oci-reduction-probe: --selftest-elf"
+grep -q 'int 0x80' "$HERE/../spike/oci-reduction-probe.sh" && grep -q 'elf_tests "\$name"' "$HERE/../spike/oci-reduction-probe.sh" && ok "oci-reduction-probe: 32-Bit-Nachweis (BC-21) eingebunden" || fail "oci-reduction-probe: BC-21"
 
 echo "== Rueckwaertsprobe: Trockenlauf bricht ohne root sauber ab"
 out="$(bash "$HS" --dry-run 2>&1 || true)"

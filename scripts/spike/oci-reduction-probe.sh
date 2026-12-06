@@ -15,6 +15,10 @@
 # Dritter Lauf: V3/V6 stoppen (Incus' deny-Aktion beendet den Init beim Probieren), V5 laeuft. Standard jetzt: V0 und V7;
 # andere Varianten mit --variants "V1 V3 ..." waehlen.
 # Zweiter Lauf: der erste zeigte "Invalid syscall name [all]" fuer security.syscalls.deny.
+# Vierter Lauf (BC-21): je Variante 32-Bit-Nachweis: statische ELF-Programme (scripts/spike/oci_elf.py, ohne Compiler) rufen per
+# `int 0x80` (i386) bzw. `syscall` (x86_64, Kontrolle) unshare(CLONE_NEWUSER), mount, io_uring_setup und socket(AF_ALG) auf; Exit-Code
+# 0 = Aufruf ging durch, N = errno N (1 EPERM = gesperrt, 14/2 = Kernel erreicht, 38 ENOSYS, 97 EAFNOSUPPORT; 126/127 = nicht startbar).
+# Kontrollen: getpid (muss 0 sein), enosys (muss 38 sein). Ohne root/Incus pruefen: bash oci-reduction-probe.sh --selftest-elf
 # Ausserdem: welches Feld des Incus-Images den OCI-Digest traegt (fuer die Digest-Nachpruefung in nexusd, BC-09).
 #
 # WEGWERF-VM oder Test-Host mit VM-Snapshot. Angelegt und geloescht werden nur probe-*-Instanzen und eine Remote; je Variante
@@ -31,8 +35,9 @@ while [ $# -gt 0 ]; do
     --throwaway-vm) CONFIRMED=1 ;;
     --on-this-host-with-vm-snapshot) CONFIRMED=1; ONHOST=1 ;;
     --variants) VARIANTS="${2:?--variants braucht eine Liste}"; shift ;;
+    --selftest-elf) exec python3 "$(dirname "${BASH_SOURCE[0]}")/oci_elf.py" selftest ;;
     --digest) DIGEST="${2:?--digest braucht einen Wert}"; shift ;;
-    -h|--help) sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "Unbekannte Option: $1" >&2; exit 2 ;;
   esac
   shift
@@ -41,6 +46,7 @@ done
 REGISTRY_HOST=registry.gitlab.com
 REPO=crafty-controller/crafty-4
 REMOTE="probe-gl-$$"
+ELF_PY="$(dirname "${BASH_SOURCE[0]}")/oci_elf.py"
 WORK="$(mktemp -d /var/tmp/oci-probe.XXXXXX)"
 INSTANCES=(); ADDED_REMOTE=0
 die() { printf 'FEHLER: %s\n' "$*" >&2; exit 1; }
@@ -190,6 +196,9 @@ incus admin waitready --timeout 60 || die "Incus-Daemon antwortet nicht"
 R[version]="$(incus --version)"
 POOL="$(incus storage list -f csv -c n | head -n1)"; [ -n "$POOL" ] || die "kein Speicherpool"
 
+step "ELF-Programme erzeugen"
+python3 "$ELF_PY" gen "$WORK/elf" || die "ELF-Erzeugung fehlgeschlagen"
+
 step "Remote und Digest"
 incus remote add "$REMOTE" "https://$REGISTRY_HOST" --protocol=oci >/dev/null && ADDED_REMOTE=1 || die "Remote fuer $REGISTRY_HOST ging nicht"
 if [ -z "$DIGEST" ]; then
@@ -209,6 +218,17 @@ free_ip() {
   local used last cand
   used="$(incus list --all-projects -c 4 -f csv 2>/dev/null; incus network list-leases "$NET" -f csv 2>/dev/null)"
   for last in $(seq 250 -1 200); do cand="${CIDR%.*}.$last"; grep -qw "$cand" <<<"$used" || { echo "$cand"; return; }; done
+}
+
+# elf_tests <instanz>: 32-/64-Bit-Syscall-Nachweis (BC-21); gibt "<arch>-<art>=<exit-code> ..." aus
+elf_tests() {
+  local name="$1" f b line=""
+  for f in "$WORK"/elf/*; do
+    b="${f##*/}"; [ "$b" = x64-pause ] && continue
+    incus file push "$f" "$name/tmp/$b" --mode 0755 >/dev/null 2>&1 || { line+="$b=push-fehlt "; continue; }
+    incus exec "$name" -- "/tmp/$b" >/dev/null 2>&1; line+="$b=$? "
+  done
+  echo "$line"
 }
 
 # run_variant <V> <incus-init -c Argumente...>
@@ -236,6 +256,7 @@ run_variant() {
   out+=$'\n'"mount tmpfs: $(incus exec "$name" -- /bin/sh -c 'mkdir -p /tmp/m && mount -t tmpfs x /tmp/m 2>&1 && echo GEHT' 2>&1 | tail -n1)"
   out+=$'\n'"mknod: $(incus exec "$name" -- /bin/sh -c 'mknod /tmp/n c 1 3 2>&1 && echo GEHT' 2>&1 | tail -n1)"
   out+=$'\n'"chown (muss gehen): $(incus exec "$name" -- /bin/sh -c 'touch /tmp/c && chown 1:1 /tmp/c 2>&1 && echo GEHT' 2>&1 | tail -n1)"
+  out+=$'\n'"Syscall-Nachweis (Exit-Code, siehe Kopf; x64 = Kontrolle): $(elf_tests "$name")"
   local conf prof
   conf="$(find /run/incus /var/log/incus /var/lib/incus/containers -maxdepth 3 -name lxc.conf -path "*$name*" 2>/dev/null | head -n1)"
   out+=$'\n'"lxc.conf ($conf): $(grep -hE '^lxc\.(cap|seccomp)' "$conf" 2>/dev/null | sort -u | tr '\n' ' ' | cut -c1-600)"
