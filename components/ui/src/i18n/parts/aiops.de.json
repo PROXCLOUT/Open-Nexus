@@ -29,5 +29,5 @@
   "job.ask_ai": "Was ist hier los?",
   "job.ask_ai_question": "Was ist bei diesem Auftrag schiefgelaufen und was kann ich tun?",
   "job.ask_ai_note": "Die Einschätzung stammt von einem KI-Modell und kann falsch sein. Die KI führt nichts aus.",
-  "plan.assistant_restart_service": "Der Service {name} wird neu gestartet."
+  "plan.assistant_restart_service": "Der Dienst {name} wird neu gestartet."
 }

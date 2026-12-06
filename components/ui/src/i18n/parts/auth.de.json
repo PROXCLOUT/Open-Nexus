@@ -36,12 +36,12 @@
   "reauth.confirm": "Bestätigen",
   "approval.title": "Zweite Unterschrift nötig",
   "approval.title_step": "Zweite Unterschrift {n} von {of}",
-  "approval.step_hint": "Für jede Umgebung (Zelle) ist eine eigene Passkey-Unterschrift nötig. Dies ist Unterschrift {n} von {of} – danach geht es automatisch weiter.",
+  "approval.step_hint": "Für jede Umgebung ist eine eigene Passkey-Unterschrift nötig. Dies ist Unterschrift {n} von {of} – danach geht es automatisch weiter.",
   "approval.what": "Diese Aktion lässt sich nicht rückgängig machen. Deshalb unterschreiben Sie sie zusätzlich mit Ihrem Passkey. Der Server prüft die Unterschrift selbst.",
   "approval.next": "Nach der Unterschrift startet die Aktion sofort.",
   "approval.sign": "Mit Passkey unterschreiben",
   "approval.title_batch": "Eine Unterschrift für {n} Umgebungen",
-  "approval.batch_hint": "Eine einzige Passkey-Unterschrift gilt für alle {n} Umgebungen (Zellen) dieses Servers. Sie ist an genau diese Aktion und genau diese Ziele gebunden.",
+  "approval.batch_hint": "Eine einzige Passkey-Unterschrift gilt für alle {n} Umgebungen dieses Servers. Sie ist an genau diese Aktion und genau diese Ziele gebunden.",
   "approval.waiting": "Warte auf Ihren Passkey …",
   "approval.retry": "Erneut versuchen",
   "passkey.error.timeout": "Zeitüberschreitung: Der Passkey wurde nicht innerhalb von 90 Sekunden bestätigt. Bitte versuchen Sie es erneut.",
@@ -65,5 +65,5 @@
   "approval.target.environment": "Betroffen ist eine Umgebung.",
   "approval.target.backup": "Betroffen ist eine Sicherung.",
   "approval.target.node": "Betroffen ist ein Server.",
-  "approval.target.subscription": "Betroffen ist ein Abonnement."
+  "approval.target.subscription": "Betroffen ist ein Abo."
 }

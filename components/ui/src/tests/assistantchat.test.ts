@@ -87,7 +87,7 @@ describe('suggestion chips', () => {
       for (const l of LIMITS) expect(i18n.global.te(`assistant.limit.${l}`), `${lang} limit.${l}`).toBe(true)
     }
     await setLocale('de')
-    expect(i18n.global.t('assistant.sugg.service_slow')).toBe('Warum ist der Service langsam?')
+    expect(i18n.global.t('assistant.sugg.service_slow')).toBe('Warum ist der Dienst langsam?')
     expect(i18n.global.t('assistant.sugg.global_count')).toBe('Wie viele Projekte gibt es?')
   })
   it('the tools list only promises what the backend loads', () => {

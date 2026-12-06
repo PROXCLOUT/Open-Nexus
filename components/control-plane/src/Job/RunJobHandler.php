@@ -23,6 +23,8 @@ final class RunJobHandler
         private readonly Actor $nexusdActor,
         private readonly BulkGuard $bulk,
         private readonly JobActions $actions,
+        private readonly \App\Module\Modules $modules,
+        private readonly \App\Event\Events $events,
     ) {
     }
 
@@ -35,6 +37,12 @@ final class RunJobHandler
 
         if ($this->bulk->mustSkip($job)) { // an item of a canceled or stopped bulk operation: it was never started, nothing is undone
             $job->fail('bulk.canceled', []);
+            $this->em->flush();
+
+            return;
+        }
+        if (!$this->modules->jobAllowed($job->getType())) { // the module was switched off after the job was queued: it does not run (data stays as it is)
+            $job->fail('module.disabled', ['module' => (string) $this->modules->forJob($job->getType())]);
             $this->em->flush();
 
             return;
@@ -76,6 +84,8 @@ final class RunJobHandler
         }
 
         $job->fail($code, $params);
+        // a customer cannot fix a missing image approval: the operator is told once per job (the customer sees a plain "not yet released" text)
+        $code === 'image.not_approved' && $this->events->publish('image.approval_missing', ['job' => $job->getType()], ['customerId' => (string) $job->getCustomerId()], 'image.approval_missing:'.$job->getId());
         $this->audit->recordIds($job->getActor(), $job->getType().'.failed', $job->getTarget(), ['error' => $code], $job->getCustomerId(), $job->getSubscriptionId(), $job->getProjectId());
         $this->em->flush();
         $action->failed($job);

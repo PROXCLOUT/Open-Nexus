@@ -1,4 +1,5 @@
 {
+  "image.template_required": "Les images Docker libres ne sont pas possibles. Veuillez choisir un modèle du store ; l'opérateur peut en proposer d'autres.",
   "image.operator_only": "Les images de conteneur ne peuvent être exploitées que par l'opérateur, via des modèles de boutique vérifiés.",
   "image.registry_forbidden": "Le registre {host} ne figure pas dans la liste des registres autorisés.",
   "image.unsupported_platform": "L'image n'est pas construite pour cette plateforme ({arch}).",
@@ -171,7 +172,7 @@
   "plan.quota_bar.of_mb": "{used} sur {max} Mo",
   "plan.quota_bar.of_gb": "{used} sur {max} Go",
   "service.image.no_backup": "La sauvegarde, le clonage et l'export d'un environnement avec des services de conteneur ne sont pas encore possibles ; le serveur les refuse. Sauvegardez vous-même les volumes d'ici là.",
-  "image.not_approved": "Cette image n'est pas approuvée sur le serveur. L'opérateur l'approuve une fois sur le serveur (voir Boutique, modèle, « Approuver sur le serveur »).",
+  "image.not_approved": "Cette offre n'est pas encore activée sur ce serveur. L'opérateur a été informé ; veuillez réessayer plus tard.",
   "host.modules_not_blocked": "Ce serveur n'est pas assez durci : le contrôle de base « modules du noyau bloqués » est rouge (un module bloqué est chargé ou intégré, ou le fichier de blocage manque). Les services d'image ne redémarrent qu'après la remise en état de l'hôte par l'opérateur, comme documenté (host-setup.sh, redémarrage).",
   "plan.store_publish_image_approval": "Chaque serveur ne démarre que les images de sa propre liste d'approbation. Approuvez {image} (digest {digest}…) sur les serveurs, sinon l'installation échoue avec « non approuvée ».",
   "storeadmin.approval.title": "Approuver sur le serveur",
@@ -189,5 +190,10 @@
   "storeadmin.approval.state.approved": "Approuvée",
   "storeadmin.approval.state.pending": "Pas encore approuvée",
   "storeadmin.approval.state.insecure": "Liste inutilisable (propriétaire ou droits incorrects)",
-  "storeadmin.approval.state.unreachable": "Injoignable"
+  "storeadmin.approval.state.unreachable": "Injoignable",
+  "storeadmin.approval.step_login": "1. Connectez-vous au serveur (via SSH, en tant qu’administrateur).",
+  "storeadmin.approval.step_login_where": "Serveurs concernés : {servers}",
+  "storeadmin.approval.step_command": "2. Exécutez cette commande une fois sur place.",
+  "storeadmin.approval.step_check": "3. Cette vue vérifie automatiquement toutes les 10 secondes si l’approbation est arrivée.",
+  "storeadmin.approval.publish_blocked": "Approuvez d’abord l’image sur le serveur (onglet « Versions », étapes 1 à 3)."
 }

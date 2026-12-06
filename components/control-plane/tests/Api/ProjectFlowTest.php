@@ -341,7 +341,7 @@ final class ProjectFlowTest extends ApiTestCase
     public function testNexusdRejectsAppsThatBreakTheComposeRulesEvenAfterTheControlPlaneSaidYes(): void
     {
         $this->nexusd->violations = [['compose.no_host_network', 'web', 'services.web.network_mode']];
-        $job = $this->api('POST', "/environments/{$this->production->getId()}/services", $this->owner, ['name' => 'app', 'kind' => 'app', 'app' => ['port' => 80, 'source' => ['type' => 'image', 'image' => 'nginx']]]);
+        $job = $this->api('POST', "/environments/{$this->production->getId()}/services", $this->owner, ['name' => 'app', 'kind' => 'app', 'app' => ['port' => 80, 'source' => ['type' => 'git', 'url' => 'https://x.example/a.git']]]);
         $job = $this->api('GET', '/jobs/'.$job['id'], $this->owner);
         self::assertSame(['failed', 'policy.violation', 'deployment.policy_violation'], [$job['status'], $job['error']['code'], $job['diagnosis']['state']]);
     }

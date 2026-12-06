@@ -1,4 +1,5 @@
 {
+  "image.template_required": "No es posible usar imágenes Docker libres. Elija una plantilla del store; el operador puede ofrecer más.",
   "image.operator_only": "Las imágenes de contenedor solo las puede ejecutar el operador, mediante plantillas de la tienda revisadas.",
   "image.registry_forbidden": "El registro {host} no está en la lista de registros permitidos.",
   "image.unsupported_platform": "La imagen no está construida para esta plataforma ({arch}).",
@@ -171,7 +172,7 @@
   "plan.quota_bar.of_mb": "{used} de {max} MB",
   "plan.quota_bar.of_gb": "{used} de {max} GB",
   "service.image.no_backup": "La copia de seguridad, la clonación y la exportación de un entorno con servicios de contenedor aún no son posibles; el servidor las rechaza. Haga usted mismo la copia de los volúmenes mientras tanto.",
-  "image.not_approved": "Esta imagen no está aprobada en el servidor. El operador la aprueba una vez en el servidor (véase Tienda, plantilla, «Aprobar en el servidor»).",
+  "image.not_approved": "Esta oferta aún no está habilitada en este servidor. Se ha avisado al operador; inténtelo de nuevo más tarde.",
   "host.modules_not_blocked": "Este servidor no está suficientemente endurecido: la comprobación base «módulos del kernel bloqueados» está en rojo (un módulo bloqueado está cargado o integrado, o falta el archivo de bloqueo). Los servicios de imagen solo se inician de nuevo cuando el operador haya corregido el host según la documentación (host-setup.sh, reinicio).",
   "plan.store_publish_image_approval": "Cada servidor solo inicia imágenes de su propia lista de aprobación. Apruebe {image} (digest {digest}…) en los servidores; de lo contrario la instalación falla con «no aprobada».",
   "storeadmin.approval.title": "Aprobar en el servidor",
@@ -189,5 +190,10 @@
   "storeadmin.approval.state.approved": "Aprobada",
   "storeadmin.approval.state.pending": "Aún no aprobada",
   "storeadmin.approval.state.insecure": "Lista inutilizable (propietario o permisos incorrectos)",
-  "storeadmin.approval.state.unreachable": "No accesible"
+  "storeadmin.approval.state.unreachable": "No accesible",
+  "storeadmin.approval.step_login": "1. Inicie sesión en el servidor (por SSH, como administrador).",
+  "storeadmin.approval.step_login_where": "Servidores afectados: {servers}",
+  "storeadmin.approval.step_command": "2. Ejecute allí este comando una vez.",
+  "storeadmin.approval.step_check": "3. Esta vista comprueba automáticamente cada 10 segundos si la aprobación ha llegado.",
+  "storeadmin.approval.publish_blocked": "Apruebe primero la imagen en el servidor (pestaña «Versiones», pasos 1 a 3)."
 }

@@ -3,7 +3,7 @@
   "purge.title": "Endgültig löschen: {name}",
   "purge.warning.environment": "Die Umgebung samt Zelle, Daten, Domains und Sicherungsverweisen wird sofort und unwiderruflich gelöscht.",
   "purge.warning.project": "Alle Umgebungen des Projekts samt Zellen und Daten werden sofort und unwiderruflich gelöscht.",
-  "purge.warning.subscription": "Alle Projekte des Abonnements samt Zellen und Daten und das Abonnement selbst werden sofort und unwiderruflich gelöscht. Die Abrechnung endet wie bei einer normalen Löschung.",
+  "purge.warning.subscription": "Alle Projekte des Abos samt Zellen und Daten und das Abo selbst werden sofort und unwiderruflich gelöscht. Die Abrechnung endet wie bei einer normalen Löschung.",
   "purge.warning.mailDomain": "Die Mail-Domain mit allen Postfächern und allen Nachrichten wird sofort und unwiderruflich gelöscht.",
   "purge.warning.mailbox": "Das Postfach mit allen Nachrichten wird sofort und unwiderruflich gelöscht.",
   "purge.intro": "Das überspringt die Wartezeit, in der man das Löschen noch rückgängig machen könnte. Es gibt danach keine Wiederherstellung. Der Kunde sieht den Vorgang mit Ihrer Begründung in seinem Protokoll.",
@@ -26,7 +26,7 @@
   "purge.now_hint": "Ohne Wartezeit und ohne Wiederherstellung. Mit Begründung, getipptem Namen und, wo der Server es verlangt, zweiter Signatur.",
   "job.type.environment.purge_now": "Umgebung sofort endgültig löschen",
   "job.type.project.purge_now": "Projekt sofort endgültig löschen",
-  "job.type.subscription.purge_now": "Abonnement sofort endgültig löschen",
+  "job.type.subscription.purge_now": "Abo sofort endgültig löschen",
   "job.type.mail.domain_purge_now": "Mail-Domain sofort endgültig löschen",
   "job.type.mail.mailbox_purge_now": "Postfach sofort endgültig löschen"
 }

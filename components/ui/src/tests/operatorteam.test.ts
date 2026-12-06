@@ -81,7 +81,7 @@ describe('subscription team drawer', () => {
   it('offers deactivating with the subscription wording, like the customer people', async () => {
     const html = await render(PersonDrawer, { scope: 'subscription', scopeId: 's1', row: person, canManage: true, roles: ['developer', 'editor', 'readonly'] })
     expect(html).toContain('Deaktivieren')
-    expect(html).toContain('diesem Abonnement')
+    expect(html).toContain('diesem Abo')
     expect(html).toContain('Passwort-Link')
   })
   it('offers reactivation for a deactivated member and no toggle for an open invitation', async () => {

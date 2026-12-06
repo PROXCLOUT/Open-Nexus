@@ -101,9 +101,9 @@ final class ServiceFlowTest extends ApiTestCase
             ['name' => 'app', 'kind' => 'app', 'app' => ['port' => 80, 'source' => ['type' => 'git', 'url' => '-oProxyCommand=x']]],
             ['name' => 'app', 'kind' => 'app', 'app' => ['port' => 80, 'source' => ['type' => 'git', 'url' => 'file:///etc']]],
             ['name' => 'app', 'kind' => 'app', 'app' => ['port' => 80, 'source' => ['type' => 'git', 'url' => 'https://x.example/a.git', 'branch' => '--upload-pack=x']]],
-            ['name' => 'app', 'kind' => 'app', 'app' => ['port' => 0, 'source' => ['type' => 'image', 'image' => 'nginx']]],
-            ['name' => 'app', 'kind' => 'app', 'app' => ['port' => 80, 'source' => ['type' => 'image', 'image' => 'nginx'], 'healthCheck' => ['path' => 'no-slash']]],
-            ['name' => 'app', 'kind' => 'app', 'app' => ['port' => 80, 'source' => ['type' => 'image', 'image' => 'nginx'], 'healthCheck' => ['observeSeconds' => 5]]],
+            ['name' => 'app', 'kind' => 'app', 'app' => ['port' => 0, 'source' => ['type' => 'git', 'url' => 'https://x.example/a.git']]],
+            ['name' => 'app', 'kind' => 'app', 'app' => ['port' => 80, 'source' => ['type' => 'git', 'url' => 'https://x.example/a.git'], 'healthCheck' => ['path' => 'no-slash']]],
+            ['name' => 'app', 'kind' => 'app', 'app' => ['port' => 80, 'source' => ['type' => 'git', 'url' => 'https://x.example/a.git'], 'healthCheck' => ['observeSeconds' => 5]]],
             ['name' => 'db', 'kind' => 'database', 'database' => ['engine' => 'oracle', 'version' => '1']],
             ['name' => 'cat', 'kind' => 'catalog', 'catalog' => ['catalogId' => 'wordpress', 'inputs' => []]],                  // required inputs missing
             ['name' => 'cat', 'kind' => 'catalog', 'catalog' => ['catalogId' => 'wordpress', 'inputs' => ['adminEmail' => 'no', 'adminPassword' => 'x']]],
@@ -115,6 +115,17 @@ final class ServiceFlowTest extends ApiTestCase
         }
         $this->api('POST', $this->path, $this->owner, ['name' => 'cat', 'kind' => 'catalog', 'catalog' => ['catalogId' => 'nope']]);
         $this->assertProblem(404, 'catalog.not_found');
+    }
+
+    /** Customers use operator templates only: a free image is refused with its own code, templates and git sources keep working. */
+    public function testAFreeDockerImageIsRefusedForCustomers(): void
+    {
+        $this->api('POST', $this->path, $this->owner, ['name' => 'app', 'kind' => 'app', 'app' => ['port' => 80, 'source' => ['type' => 'image', 'image' => 'nginx']]]);
+        $this->assertProblem(422, 'image.template_required');
+        $this->api('POST', $this->path, $this->owner, ['name' => 'app', 'kind' => 'app', 'app' => ['runtime' => 'image', 'port' => 80]]);
+        $this->assertProblem(403, 'image.operator_only');
+        $this->api('POST', $this->path, $this->owner, ['name' => 'app', 'kind' => 'app', 'app' => ['port' => 80, 'source' => ['type' => 'git', 'url' => 'https://x.example/a.git']]]);
+        self::assertSame(202, $this->statusCode());
     }
 
     public function testLimitsAndDuplicateNames(): void

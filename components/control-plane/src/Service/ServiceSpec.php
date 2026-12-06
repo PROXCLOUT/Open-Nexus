@@ -64,7 +64,7 @@ final class ServiceSpec
 
         return match ($service->getKind()) {
             'website' => $body->has('website') ? self::website(Body::of($body->object('website')), $spec['php']['version'] ?? null, DocumentRoot::stored($spec['documentRoot'] ?? null)) + array_intersect_key($spec, ['phpState' => 1]) + $keep : $spec,
-            'app' => $body->has('app') ? self::app(Body::of($body->object('app'))) + $keep : $spec,
+            'app' => $body->has('app') ? self::app(Body::of($body->object('app')), ($spec['source']['type'] ?? '') === 'image') + $keep : $spec,
             'catalog' => $body->has('catalog') ? ['inputs' => self::catalogInputs($template($spec['catalogId']) ?? [], Body::of($body->object('catalog')))['plain']] + $spec : $spec,
             default => $body->has('database') ? throw ProblemException::invalid('database', 'immutable') : $spec,
         };
@@ -90,7 +90,7 @@ final class ServiceSpec
     }
 
     /** @return array<string, mixed> */
-    private static function app(Body $b): array
+    private static function app(Body $b, bool $keepsImage = false): array
     {
         $runtime = $b->optionalString('runtime') ?? 'container';
         // a free image for a customer is never accepted (ADR-0028, phase 1): image services come only from curated store templates (a catalog service)
@@ -103,6 +103,8 @@ final class ServiceSpec
         $b->optionalObject('binary') !== null && throw ProblemException::invalid('app.binary', 'only with runtime binary');
         $source = Body::of($b->object('source'));
         $type = $source->string('type');
+        // customers use operator templates only: a free image is refused (`image.template_required`); a service that already runs one keeps its settings editable
+        $type === 'image' && !$keepsImage && throw new ProblemException(422, 'image.template_required');
         $build = $b->optionalString('build') ?? 'auto';
         in_array($build, self::BUILDS, true) || throw ProblemException::invalid('app.build', 'one of: '.implode(', ', self::BUILDS));
 

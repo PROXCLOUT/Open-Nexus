@@ -43,6 +43,18 @@ describe('image approval card', () => {
     expect(html).toContain('data-test="approval-recheck"')
   })
 
+  it('shows numbered steps naming the exact servers that still need the command, and looks again by itself', async () => {
+    const html = await render()
+    expect(html).toContain('data-test="approval-steps"')
+    expect(html).toContain('1. Melden Sie sich auf dem Server an')
+    expect(html).toContain('Betroffene Server: worker, old, far')
+    const src = readFileSync(new URL('../views/store-admin/ImageApprovalCard.vue', import.meta.url), 'utf8')
+    expect(src).toMatch(/setInterval/)
+    expect(src).toMatch(/emit\('complete'/)
+    const page = readFileSync(new URL('../views/store-admin/StoreItemEditView.vue', import.meta.url), 'utf8')
+    expect(page, 'publish is blocked while the approval is missing').toMatch(/!approvalMissing\.value/)
+  })
+
   it('has no way to approve: the card only reads', () => {
     const src = readFileSync(new URL('../views/store-admin/ImageApprovalCard.vue', import.meta.url), 'utf8')
     expect(src).toMatch(/api\.GET\('\/system\/store\/items\/\{storeItemId\}\/image-approval'/)
@@ -55,7 +67,8 @@ describe('texts', () => {
     'image.not_approved', 'plan.store_publish_image_approval', 'storeadmin.approval.title', 'storeadmin.approval.intro', 'storeadmin.approval.help', 'storeadmin.approval.example',
     'storeadmin.approval.command', 'storeadmin.approval.copy', 'storeadmin.approval.copied', 'storeadmin.approval.recheck', 'storeadmin.approval.complete',
     'storeadmin.approval.incomplete', 'storeadmin.approval.no_nodes', 'storeadmin.approval.state.approved', 'storeadmin.approval.state.pending',
-    'storeadmin.approval.state.insecure', 'storeadmin.approval.state.unreachable',
+    'storeadmin.approval.state.insecure', 'storeadmin.approval.state.unreachable', 'storeadmin.approval.step_login', 'storeadmin.approval.step_login_where',
+    'storeadmin.approval.step_command', 'storeadmin.approval.step_check', 'storeadmin.approval.publish_blocked', 'image.template_required',
   ]
   it.each(['de', 'en', 'fr', 'es'] as const)('every key of the approval step exists in %s', async (lang) => {
     await setLocale(lang)

@@ -79,7 +79,7 @@
   "vuln.accept_scope": "Bereich der Ausnahme",
   "vuln.accept_scope_hint": "Wofür gilt die Ausnahme?",
   "vuln.accept_scope_help": "Es entsteht eine befristete Ausnahme der Regel „Sicherheitsupdates eingespielt“. Sie verlängert sich nie von selbst und ist unter Ausnahmen einsehbar und widerrufbar.",
-  "vuln.accept_scope_example": "Abonnement",
+  "vuln.accept_scope_example": "Abo",
   "vuln.accept_reason_hint": "Warum ist das Risiko vertretbar? Mindestens 20 Zeichen.",
   "vuln.accept_reason_example": "Die Website wird in zwei Wochen abgeschaltet und ist bis dahin gesperrt.",
   "vuln.accept_expires_hint": "Höchstens {days} Tage in der Zukunft.",

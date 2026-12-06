@@ -217,7 +217,7 @@
   "wordpress.auto_title": "Automatische Updates",
   "wordpress.auto_some": "{count} Plugin(s) oder Theme(s) werden im Wartungsfenster automatisch aktualisiert.",
   "wordpress.auto_none": "Im Moment wird nichts automatisch aktualisiert.",
-  "wordpress.auto_help": "Es gilt die Update-Richtlinie Ihres Abonnements. Große Versionssprünge laufen nie von allein.",
+  "wordpress.auto_help": "Es gilt die Update-Richtlinie Ihres Abos. Große Versionssprünge laufen nie von allein.",
   "wordpress.auto_link": "Update-Richtlinie ansehen",
   "wordpress.log_empty": "Noch nichts protokolliert",
   "wordpress.log_empty_text": "Hier erscheinen Prüfungen, Updates und Änderungen an dieser Website.",

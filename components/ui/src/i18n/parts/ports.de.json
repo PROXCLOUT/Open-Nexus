@@ -3,7 +3,7 @@
   "ports.subtitle": "Machen Sie einen Port Ihres Dienstes aus dem Internet erreichbar, zum Beispiel für einen Minecraft-Server.",
   "ports.off": "Öffentliche Ports sind in Ihrem Tarif nicht enthalten. Bitten Sie Ihren Anbieter, sie freizuschalten.",
   "ports.empty": "Noch kein öffentlicher Port.",
-  "ports.usage": "{used} von {max} Ports im Abonnement belegt",
+  "ports.usage": "{used} von {max} Ports im Abo belegt",
   "ports.col_name": "Bezeichnung",
   "ports.col_protocol": "Protokoll",
   "ports.col_address": "Adresse von außen",
@@ -33,6 +33,6 @@
   "port.not_found": "Port nicht gefunden.",
   "port.out_of_range": "Der Port muss zwischen {min} und {max} liegen.",
   "port.reserved": "Dieser Port ist reserviert und kann nicht freigegeben werden.",
-  "port.target_forbidden": "Dieser Zielport gehört der Plattform in der Zelle (zum Beispiel Web-Port, SSH oder Datenbank) und kann nicht öffentlich freigegeben werden.",
+  "port.target_forbidden": "Dieser Zielport gehört der Plattform im Container (zum Beispiel Web-Port, SSH oder Datenbank) und kann nicht öffentlich freigegeben werden.",
   "port.service_invalid": "Für Datenbanken gibt es keine öffentlichen Ports, nutzen Sie den Zugriff von außen der Datenbank."
 }

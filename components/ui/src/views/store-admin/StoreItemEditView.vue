@@ -60,6 +60,14 @@ watch(loaded, (d) => { if (d && !draft.value) adopt(d) }, { immediate: true })
 
 // BC-04: an image template needs the approval on the servers (their own lists) before customers can install it
 const isImageTemplate = computed(() => detail.value?.kind === 'template' && detail.value.head.source?.type === 'image')
+// publishing is blocked until every server has approved the image (null: not known yet)
+const approvalComplete = ref<boolean | null>(null)
+// known on every tab, not only where the card is shown (the card keeps it fresh while it is open)
+watch([isImageTemplate, () => props.id, reloadKey], async () => {
+  if (!isImageTemplate.value) { approvalComplete.value = null; return }
+  approvalComplete.value = await unwrap(api.GET('/system/store/items/{storeItemId}/image-approval', { params: { path: { storeItemId: props.id } } })).then((a) => a.complete, () => null)
+}, { immediate: true })
+const approvalMissing = computed(() => isImageTemplate.value && approvalComplete.value !== true)
 const dirty = computed(() => !!draft.value && !!base.value && isDirty(draft.value, base.value))
 const hasScripts = computed(() => !!draft.value && PHASES.some((p) => draft.value!.scripts[p].trim() !== ''))
 const tabs = computed<TabItem[]>(() => [
@@ -117,7 +125,7 @@ function remove() {
 }
 
 const tone = { draft: 'neutral', published: 'ok', disabled: 'warn' } as const
-const canPublish = computed(() => !!detail.value && detail.value.status !== 'disabled' && !detail.value.head.sealed && !dirty.value)
+const canPublish = computed(() => !!detail.value && detail.value.status !== 'disabled' && !detail.value.head.sealed && !dirty.value && !approvalMissing.value)
 const testVersion = computed(() => detail.value?.headVersion ?? '1.0.0')
 </script>
 
@@ -131,7 +139,7 @@ const testVersion = computed(() => detail.value?.headVersion ?? '1.0.0')
           <Badge v-if="detail.publishedVersion" tone="info">{{ t('storeadmin.published_version', { version: detail.publishedVersion }) }}</Badge>
         </template>
         <span v-if="dirty && detail.status !== 'disabled' && !detail.head.sealed" class="small muted" data-test="save-first" role="status">{{ t('storeadmin.save_first_line') }}</span>
-        <Button v-if="detail.status !== 'disabled'" variant="primary" :icon="Rocket":disabled="!canPublish" :title="dirty ? t('storeadmin.save_first') : undefined" @click="act('publish')">{{ t('storeadmin.publish') }}</Button>
+        <Button v-if="detail.status !== 'disabled'" variant="primary" :icon="Rocket":disabled="!canPublish" :title="dirty ? t('storeadmin.save_first') : approvalMissing ? t('storeadmin.approval.publish_blocked') : undefined" @click="act('publish')">{{ t('storeadmin.publish') }}</Button>
         <Button v-else variant="primary" :icon="CheckCircle2" @click="act('enable')">{{ t('storeadmin.enable') }}</Button>
         <template #more>
           <Button variant="ghost" :icon="Download" data-test="export-open" @click="exporting = true">{{ t('storeadmin.export.open') }}</Button>
@@ -156,7 +164,7 @@ const testVersion = computed(() => detail.value?.headVersion ?? '1.0.0')
       <RightsTab v-else-if="tab === 'rights'" v-model="draft" />
       <PricingTab v-else-if="tab === 'pricing'" v-model="draft" />
       <div v-else-if="tab === 'versions'" class="stack">
-        <ImageApprovalCard v-if="isImageTemplate" :item-id="detail.id" :reload-key="reloadKey" />
+        <ImageApprovalCard v-if="isImageTemplate" :item-id="detail.id" :reload-key="reloadKey" @complete="approvalComplete = $event" />
         <VersionsTab :item-id="detail.id" :reload-key="reloadKey" :can-publish="canPublish" @publish="act('publish')" />
       </div>
       <TestRunTab v-else :item-id="detail.id" :version="testVersion" :inputs="detail.head.inputs" :dirty="dirty" :has-scripts="hasScripts" />

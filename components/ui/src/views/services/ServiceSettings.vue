@@ -150,7 +150,7 @@ function jump(id: string) { document.getElementById(`set-${id}`)?.scrollIntoView
           <template v-else-if="service.app && !simple">
             <div v-if="service.app.runtime !== 'binary'" class="form-row">
               <TextField v-if="service.app.source?.type === 'git'" v-model="app.branch" :label="t('services.wizard.branch')" mono />
-              <TextField v-else v-model="app.tag" :label="t('services.wizard.tag')" mono />
+              <TextField v-else v-model="app.tag" :label="t('services.wizard.tag')" mono disabled />
               <SelectField v-model="app.build" :label="t('services.wizard.build')" :options="['auto', 'dockerfile', 'compose'].map((r) => ({ value: r, label: t(`services.wizard.build_${r}`) }))" />
             </div>
             <div class="form-row">

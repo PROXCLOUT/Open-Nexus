@@ -253,6 +253,7 @@ ADR-0014/0015. Zielgruppe `–` = nur Ereignis. Parameter: Anzeigewerte (`hostna
 | `ingress.tunnel_recovered` | `node` | `info` | operator | Tunnel wieder verbunden |
 | `platform_cell.updated` | `role`, `node`, `version` | `info` | operator | `platform.cell.ensure` mit neuer Version |
 | `files.saved` | `path`, `service`, `snapshotId` | `info` | – | `PUT …/files/content` (nur Ereignis für Automatisierungen; kein Inhalt) |
+| `image.approval_missing` | `job` | `warning` | operator | Ein Auftrag scheitert mit `image.not_approved`: das Image einer Store-Vorlage ist auf dem Server nicht freigegeben (einmal je Auftrag; Link: Store-Verwaltung) |
 | `image.pulled` | `service`, `digest` | `info` | operator | Pull eines Dienst-Images abgeschlossen (nexusd `image.pulled`; nie Env) |
 | `service.image_updated` | `service`, `from`, `to` (Digests) | `info` | customer | neuer Digest ausgerollt (`workload.deploy`, Revision; bei `rolled_back` stattdessen `service.deploy_rolled_back`) |
 | `terminal.session_started` | `environment`, `user`, `recording` | `info` | – | `POST …/terminal-sessions` (bei Betreibern in Freigabe: zusätzlich Hinweis an den Kunden `support_access.used`) |
