@@ -40,4 +40,4 @@ Keine Verhaltensaenderung vorgenommen, nur zur Pruefung gemeldet:
 
 - `useBulk` / `useBulkDelete`: genehmigungspflichtiger Ablauf, gemeinsamer Anteil klein, Risiko groesser als Nutzen.
 - Entity-Boilerplate: Doctrine-Mapping, Auslagerung in Traits wuerde Mapping und Migrationen beruehren.
-- Performance: keine offensichtlichen Regex-Kompilierungen in heissen Pfaden gefunden (alle `MustCompile` auf Paketebene).
+- Performance: Regex-Kompilierung pro Aufruf in `ops/ssh.go` und `ops/restic.go` auf Paketebene gehoben (5 Muster, Verhalten identisch). Weitere Treffer nur in `fake/waf.go` (Testdouble) und `hostexec` (einmalige Tabelle).

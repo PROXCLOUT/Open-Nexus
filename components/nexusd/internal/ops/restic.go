@@ -34,6 +34,10 @@ var (
 	resticSnapID     = regexp.MustCompile(`^[0-9a-f]{8,64}$`)
 	hostRe           = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$`)
 	ipv6Re           = regexp.MustCompile(`^[0-9A-Fa-f:]{2,45}$`)
+	azureAccountRe   = regexp.MustCompile(`^[a-z0-9]{3,24}$`)
+	azureContainerRe = regexp.MustCompile(`^[A-Za-z0-9._-]{1,63}$`)
+	nodeIDRe         = regexp.MustCompile(`^[0-9A-Za-z_-]{1,40}$`)
+	endpointRe       = regexp.MustCompile(`^[A-Za-z0-9.:/_\[\]-]{1,300}$`)
 	bucketRe         = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{1,62}$`)
 	userRe           = regexp.MustCompile(`^[A-Za-z0-9._@-]{1,64}$`)
 	regionRe         = regexp.MustCompile(`^[A-Za-z0-9-]{1,40}$`)
@@ -183,9 +187,9 @@ func (t BackupTarget) Validate() error {
 	}
 	for _, e := range []error{
 		check("region", c.Region, regionRe), check("bucket", c.Bucket, bucketRe), check("storageClass", c.StorageClass, storageClassRe),
-		check("accountName", c.AccountName, regexp.MustCompile(`^[a-z0-9]{3,24}$`)), check("container", c.Container, regexp.MustCompile(`^[A-Za-z0-9._-]{1,63}$`)),
+		check("accountName", c.AccountName, azureAccountRe), check("container", c.Container, azureContainerRe),
 		check("username", c.Username, userRe), check("hostKeyFingerprint", c.HostKeyFingerprint, hostKeyRe),
-		check("nodeId", c.NodeID, regexp.MustCompile(`^[0-9A-Za-z_-]{1,40}$`)),
+		check("nodeId", c.NodeID, nodeIDRe),
 		pathOK("path", c.Path), pathOK("prefix", c.Prefix),
 	} {
 		if e != nil {
@@ -204,7 +208,7 @@ func (t BackupTarget) Validate() error {
 	if c.Endpoint != nil {
 		u, err := url.Parse(*c.Endpoint)
 		if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" ||
-			!regexp.MustCompile(`^[A-Za-z0-9.:/_\[\]-]{1,300}$`).MatchString(*c.Endpoint) {
+			!endpointRe.MatchString(*c.Endpoint) {
 			return targetInvalid("config field 'endpoint' must be an http(s) URL without credentials")
 		}
 	}

@@ -18,9 +18,10 @@ const (
 )
 
 var (
-	sshUsernameRe = regexp.MustCompile(`^[a-z][a-z0-9_-]{2,31}$`)
-	sshLoginRe    = regexp.MustCompile(`^[a-z][a-z0-9_-]{2,31}@([a-z0-9]([a-z0-9-]{0,62}[a-z0-9])?)$`)
-	sshPasswordRe = regexp.MustCompile(`^\$(6|y)\$[A-Za-z0-9./$,=_-]{8,500}$`)
+	sshUsernameRe     = regexp.MustCompile(`^[a-z][a-z0-9_-]{2,31}$`)
+	sshLoginRe        = regexp.MustCompile(`^[a-z][a-z0-9_-]{2,31}@([a-z0-9]([a-z0-9-]{0,62}[a-z0-9])?)$`)
+	sshOptionPrefixRe = regexp.MustCompile(`^[a-z]+=`)
+	sshPasswordRe     = regexp.MustCompile(`^\$(6|y)\$[A-Za-z0-9./$,=_-]{8,500}$`)
 
 	sshKeyTypes = map[string]string{
 		"ssh-ed25519":         "ed25519",
@@ -174,7 +175,7 @@ func SSHKeyFingerprint(line string) (string, error) {
 	}
 	typ := parts[0]
 	if strings.Contains(typ, "=") || strings.Contains(typ, ",") ||
-		strings.HasPrefix(typ, "no-") || regexp.MustCompile(`^[a-z]+=`).MatchString(typ) {
+		strings.HasPrefix(typ, "no-") || sshOptionPrefixRe.MatchString(typ) {
 		return "", Errorf(CodeSshKeyInvalid, "key options not allowed")
 	}
 	if _, ok := sshKeyTypes[typ]; !ok {
