@@ -29,13 +29,7 @@ final class PlatformOperationsAuthzTest extends ApiTestCase
 
     private function custom(string $email, array $capabilities): User
     {
-        $role = $this->api('POST', '/system/operator-roles', $this->operator, ['name' => 'R '.$email, 'capabilities' => $capabilities]);
-        self::assertSame(201, $this->statusCode(), json_encode($this->lastProblem()));
-        $user = $this->user($email, operator: true);
-        $this->api('PUT', "/system/operators/{$user->getId()}/role", $this->operator, ['roleId' => $role['id']]);
-        self::assertSame(200, $this->statusCode(), json_encode($this->lastProblem()));
-
-        return $user;
+        return $this->legacyOperator($email, $capabilities);
     }
 
     /** @return array<string, mixed> the IP lookup is a GET with `x-reauth` */

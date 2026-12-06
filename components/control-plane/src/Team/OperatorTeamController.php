@@ -30,7 +30,7 @@ use Symfony\Component\Security\Http\Attribute\CurrentUser;
  */
 final class OperatorTeamController extends ApiController
 {
-    public function __construct(private readonly EntityManagerInterface $em, private readonly Audit $audit, private readonly PasswordLinks $links, private readonly Members $members)
+    public function __construct(private readonly EntityManagerInterface $em, private readonly Audit $audit, private readonly PasswordLinks $links, private readonly Members $members, private readonly \App\Security\OperatorRoleSettings $adjusted)
     {
     }
 
@@ -48,54 +48,40 @@ final class OperatorTeamController extends ApiController
         $counts = $this->counts();
         $items = array_map(fn (string $id) => $this->builtinView($id, $counts[$id] ?? 0), OperatorRoles::BUILTIN);
         foreach ($this->em->getRepository(OperatorRole::class)->findBy([], ['name' => 'ASC']) as $role) {
-            $items[] = $this->customView($role, $counts[$role->getId()] ?? 0);
+            ($counts[$role->getId()] ?? 0) > 0 && $items[] = $this->customView($role, $counts[$role->getId()]); // frozen legacy roles show only while someone still has one
         }
 
         return $this->json(['items' => $items]);
     }
 
-    #[Op('POST', '/system/operator-roles', 'createOperatorRole', 'operator.team.manage')]
-    public function create(Request $request, #[CurrentUser] User $user): JsonResponse
-    {
-        $this->administrator($user);
-        [$name, $description, $capabilities] = $this->input(Body::from($request), $user);
-        $role = new OperatorRole($name, $description, $capabilities);
-        $this->em->persist($role);
-        $this->em->flush();
-        $this->audit->log('operator.role.created', ['actor' => ['type' => 'user', 'id' => $user->getId()], 'resource' => ['type' => 'operator_role', 'id' => $role->getId()], 'metadata' => ['name' => $name, 'capabilities' => $capabilities, 'content_access' => in_array(OperatorRoles::CONTENT, $capabilities, true)]]);
-
-        return $this->json($this->customView($role, 0), 201);
-    }
-
+    /**
+     * Roles are fixed (HP-10): no role is created or deleted. The permissions of `support`, `technician` and `readonly` are adjustable by an administrator
+     * (never more than the editor holds, never the administrator-only capabilities); `administrator` always holds everything. Custom roles of earlier
+     * versions are frozen legacy: kept for their members, not editable.
+     */
     #[Op('PATCH', '/system/operator-roles/{roleId}', 'updateOperatorRole', 'operator.team.manage')]
     public function update(string $roleId, Request $request, #[CurrentUser] User $user): JsonResponse
     {
         $this->administrator($user);
-        $role = $this->custom($roleId);
-        [$name, $description, $capabilities] = $this->input(Body::from($request), $user);
-        $before = $role->getCapabilities();
-        $role->update($name, $description, $capabilities);
-        $this->em->flush();
-        foreach ($this->em->getRepository(Membership::class)->findBy(['customRole' => $role]) as $m) {
-            $m->getUser()->overrideGrants(null);
+        if (!in_array($roleId, OperatorRoles::ADJUSTABLE, true)) {
+            throw ProblemException::conflict(OperatorRoles::isBuiltin($roleId) ? 'operator.role_builtin' : 'operator.role_legacy');
         }
-        $this->audit->log('operator.role.updated', ['actor' => ['type' => 'user', 'id' => $user->getId()], 'resource' => ['type' => 'operator_role', 'id' => $role->getId()], 'metadata' => ['name' => $name, 'added' => array_values(array_diff($capabilities, $before)), 'removed' => array_values(array_diff($before, $capabilities)), 'content_access' => in_array(OperatorRoles::CONTENT, $capabilities, true)]]);
+        $list = Body::from($request)->optionalList('capabilities', 0, 300) ?? throw ProblemException::invalid('capabilities', 'required');
+        $catalog = OperatorRoles::catalog();
+        foreach ($list as $c) {
+            is_string($c) && in_array($c, $catalog, true) || throw ProblemException::invalid('capabilities', 'known operator capabilities');
+        }
+        $capabilities = array_values(array_unique($list));
+        $adminOnly = array_values(array_intersect($capabilities, OperatorRoles::ADMIN_ONLY));
+        $adminOnly === [] || throw new ProblemException(422, 'operator.role_admin_only', ['capabilities' => implode(', ', $adminOnly)]);
+        $this->assertHeld($user, $capabilities);
 
-        return $this->json($this->customView($role, $this->counts()[$role->getId()] ?? 0));
-    }
+        $before = OperatorRoles::builtinCapabilities($roleId) ?? [];
+        $this->adjusted->set($roleId, $capabilities);
+        $after = OperatorRoles::builtinCapabilities($roleId) ?? [];
+        $this->audit->log('operator.role.updated', ['actor' => ['type' => 'user', 'id' => $user->getId()], 'resource' => ['type' => 'operator_role', 'id' => $roleId], 'metadata' => ['name' => $roleId, 'added' => array_values(array_diff($after, $before)), 'removed' => array_values(array_diff($before, $after)), 'content_access' => false]]);
 
-    #[Op('DELETE', '/system/operator-roles/{roleId}', 'deleteOperatorRole', 'operator.team.manage')]
-    public function delete(string $roleId, #[CurrentUser] User $user): Response
-    {
-        $this->administrator($user);
-        $role = $this->custom($roleId);
-        $count = $this->counts()[$role->getId()] ?? 0;
-        $count === 0 || throw ProblemException::conflict('operator.role_in_use', ['count' => $count]);
-        $this->em->remove($role);
-        $this->em->flush();
-        $this->audit->log('operator.role.deleted', ['actor' => ['type' => 'user', 'id' => $user->getId()], 'resource' => ['type' => 'operator_role', 'id' => $roleId], 'metadata' => ['name' => $role->getName()]]);
-
-        return new Response(null, 204);
+        return $this->json($this->builtinView($roleId, $this->counts()[$roleId] ?? 0));
     }
 
     #[Op('GET', '/system/operators', 'listOperators', 'operator.team.read')]
@@ -163,6 +149,7 @@ final class OperatorTeamController extends ApiController
         $roleId = Body::from($request)->string('roleId', 1, 26);
         $membership = $this->em->getRepository(Membership::class)->findOneBy(['user' => $userId, 'role' => Role::Operator]) ?? throw ProblemException::notFound('operator.not_found');
         $custom = OperatorRoles::isBuiltin($roleId) ? null : $this->custom($roleId);
+        $custom === null || $membership->getCustomRole()?->getId() === $custom->getId() || throw ProblemException::conflict('operator.role_legacy'); // a custom role of an earlier version is not given out any more
         $capabilities = OperatorRoles::capabilitiesOf($custom === null ? $roleId : 'custom', $custom);
         $this->assertHeld($user, $capabilities ?? OperatorRoles::catalog());
 
@@ -217,22 +204,6 @@ final class OperatorTeamController extends ApiController
         $more === [] || throw new ProblemException(403, 'operator.role_escalation', ['capabilities' => implode(', ', $more)]);
     }
 
-    /** @return array{string, string|null, list<string>} */
-    private function input(Body $body, User $user): array
-    {
-        $name = $body->string('name', 2, 60);
-        $description = $body->optionalString('description', 1, 300);
-        $list = $body->optionalList('capabilities', 0, 300) ?? throw ProblemException::invalid('capabilities', 'required');
-        $catalog = OperatorRoles::catalog();
-        foreach ($list as $c) {
-            is_string($c) && in_array($c, $catalog, true) || throw ProblemException::invalid('capabilities', 'known operator capabilities');
-        }
-        $capabilities = array_values(array_unique($list));
-        $this->assertHeld($user, $capabilities);
-
-        return [$name, $description, $capabilities];
-    }
-
     private function custom(string $id): OperatorRole
     {
         if (OperatorRoles::isBuiltin($id)) {
@@ -266,8 +237,9 @@ final class OperatorTeamController extends ApiController
     private function builtinView(string $id, int $count): array
     {
         $capabilities = OperatorRoles::builtinCapabilities($id) ?? OperatorRoles::catalog();
+        $defaults = OperatorRoles::defaultCapabilities($id) ?? OperatorRoles::catalog();
 
-        return ['id' => $id, 'name' => $id, 'description' => null, 'builtin' => true, 'capabilities' => $capabilities, 'grantsContentAccess' => in_array(OperatorRoles::CONTENT, $capabilities, true), 'operatorCount' => $count, 'createdAt' => null];
+        return ['id' => $id, 'name' => $id, 'description' => null, 'builtin' => true, 'adjustable' => in_array($id, OperatorRoles::ADJUSTABLE, true), 'legacy' => false, 'defaultCapabilities' => $defaults, 'capabilities' => $capabilities, 'grantsContentAccess' => in_array(OperatorRoles::CONTENT, $capabilities, true), 'operatorCount' => $count, 'createdAt' => null];
     }
 
     /** @return array<string, mixed> */
@@ -275,7 +247,7 @@ final class OperatorTeamController extends ApiController
     {
         $capabilities = OperatorRoles::capabilitiesOf('custom', $role) ?? [];
 
-        return ['id' => $role->getId(), 'name' => $role->getName(), 'description' => $role->getDescription(), 'builtin' => false, 'capabilities' => $capabilities, 'grantsContentAccess' => in_array(OperatorRoles::CONTENT, $capabilities, true), 'operatorCount' => $count, 'createdAt' => $role->getCreatedAt()->format('Y-m-d\TH:i:s\Z')];
+        return ['id' => $role->getId(), 'name' => $role->getName(), 'description' => $role->getDescription(), 'builtin' => false, 'adjustable' => false, 'legacy' => true, 'defaultCapabilities' => $capabilities, 'capabilities' => $capabilities, 'grantsContentAccess' => in_array(OperatorRoles::CONTENT, $capabilities, true), 'operatorCount' => $count, 'createdAt' => $role->getCreatedAt()->format('Y-m-d\TH:i:s\Z')];
     }
 
     /** @return array<string, mixed> */

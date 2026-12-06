@@ -6,6 +6,8 @@ export type CheckState = 'none' | 'some' | 'all'
 export type Translate = (key: string, params?: Record<string, unknown>) => string
 
 export const CONTENT_ACCESS = 'content.access'
+/** Capabilities only the administrator holds: a fixed role can never contain them (server: `operator.role_admin_only`) */
+export const ADMIN_ONLY = ['content.access', 'operator.team.manage', 'system.purge']
 
 /** Plain-language label of one capability: "Dateien: ansehen"; `content.access` has its own sentence */
 export function capLabel(cap: Pick<Cap, 'id' | 'area' | 'action'>, t: Translate): string {

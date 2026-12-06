@@ -2,7 +2,7 @@
   "hub.entry.team.title": "Team & roles",
   "hub.entry.team.desc": "Who may do what in the operator team, with custom roles and customer content without a support grant.",
   "team.title": "Team & roles",
-  "team.subtitle": "Decide who may do what in the operator team. Administrators have access everywhere.",
+  "team.subtitle": "The roles are fixed. You decide who in the operator team has which role and what support, technician and read-only may do. Administrators have access everywhere.",
   "team.admin_only": "Only administrators may change and assign roles. You can view this page.",
   "team.operators.title": "Operators",
   "team.operators.caption": "Operators with their role",
@@ -165,7 +165,7 @@
   "team.action.write": "write",
   "operator.role_escalation": "A role can never contain more capabilities than you hold yourself: {capabilities}.",
   "operator.last_administrator": "The last active administrator cannot be demoted, deactivated or removed. Appoint another administrator first.",
-  "operator.role_builtin": "Built-in roles cannot be changed or deleted. Create a custom role.",
+  "operator.role_builtin": "The administrator always has every permission and cannot be changed.",
   "operator.role_in_use": "The role is still assigned to {count} operators. Assign them another role first.",
   "operator.not_found": "This operator was not found.",
   "operator.role_not_found": "This role was not found.",
@@ -192,5 +192,13 @@
   "team.bulk_skipped": "{count} skipped (yourself or the last active administrator).",
   "operator.self": "You cannot deactivate or remove yourself.",
   "audit.actions.operator.status.changed": "Operator deactivated or reactivated",
-  "audit.actions.operator.removed": "Operator removed from the team"
+  "audit.actions.operator.removed": "Operator removed from the team",
+  "team.role.legacy": "Earlier custom role (frozen)",
+  "team.editor.reset": "Reset to shipped permissions",
+  "team.editor.fixed_note": "Roles are fixed: there are no custom roles any more. You can adjust what this role may do. The change applies at once to every operator with this role.",
+  "team.editor.admin_note": "The administrator can always do everything. This role cannot be restricted, so nobody can lock themselves out.",
+  "team.editor.legacy_note": "A custom role from an earlier version. It stays unchanged for its operators but can no longer be edited or assigned again. Assign the operators a fixed role.",
+  "team.editor.admin_only_cap": "Administrators only",
+  "operator.role_legacy": "This custom role comes from an earlier version and is frozen. Assign the operator a fixed role.",
+  "operator.role_admin_only": "These capabilities belong to the administrator only and cannot be given to another role: {capabilities}."
 }

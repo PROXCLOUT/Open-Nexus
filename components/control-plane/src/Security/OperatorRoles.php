@@ -13,6 +13,14 @@ use App\Entity\OperatorRole;
  */
 final class OperatorRoles
 {
+    /** The roles whose permissions an administrator may adjust; `administrator` always holds everything (no lock-out), custom roles are frozen legacy */
+    public const ADJUSTABLE = ['support', 'technician', 'readonly'];
+    /** Never part of an adjustable role: only the administrator holds them */
+    public const ADMIN_ONLY = ['content.access', 'operator.team.manage', 'system.purge'];
+
+    /** @var array<string, list<string>> stored adjustments per fixed role (set per request from the settings, see `OperatorRoleSettings`) */
+    private static array $adjusted = [];
+
     public const BUILTIN = ['administrator', 'support', 'technician', 'readonly'];
     public const CONTENT = 'content.access';
     public const MANAGE = 'operator.team.manage';
@@ -40,8 +48,14 @@ final class OperatorRoles
         return in_array($id, self::BUILTIN, true);
     }
 
-    /** @return list<string>|null null = every capability (administrator) */
-    public static function builtinCapabilities(string $id): ?array
+    /** @param array<string, list<string>> $adjusted */
+    public static function useAdjusted(array $adjusted): void
+    {
+        self::$adjusted = array_intersect_key($adjusted, array_flip(self::ADJUSTABLE));
+    }
+
+    /** @return list<string>|null null = every capability (administrator); the shipped permissions of the role, without the operator's adjustments */
+    public static function defaultCapabilities(string $id): ?array
     {
         $support = array_values(array_diff(self::catalog(), [self::CONTENT, self::MANAGE, self::PURGE]));
 
@@ -51,6 +65,16 @@ final class OperatorRoles
             'readonly' => array_values(array_filter($support, static fn (string $c) => str_ends_with($c, '.read'))),
             default => null,
         };
+    }
+
+    /** @return list<string>|null null = every capability (administrator); adjusted permissions replace the defaults of `support`, `technician` and `readonly` */
+    public static function builtinCapabilities(string $id): ?array
+    {
+        if (isset(self::$adjusted[$id])) {
+            return array_values(array_intersect(self::catalog(), self::$adjusted[$id], ...[array_values(array_diff(self::catalog(), self::ADMIN_ONLY))]));
+        }
+
+        return self::defaultCapabilities($id);
     }
 
     /** @return list<string>|null null = every capability; `$key` is the stored `operator_role` of the membership */

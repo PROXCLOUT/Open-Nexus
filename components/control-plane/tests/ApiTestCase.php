@@ -109,6 +109,20 @@ abstract class ApiTestCase extends WebTestCase
         return $user;
     }
 
+    /** An operator on a custom role of an earlier version (custom roles cannot be created through the API any more; HP-10): frozen legacy data */
+    protected function legacyOperator(string $email, array $capabilities, string $roleName = 'Legacy'): User
+    {
+        $user = $this->user($email, operator: true);
+        $role = new \App\Entity\OperatorRole($roleName.' '.$email, null, $capabilities);
+        $this->em->persist($role);
+        foreach ($user->getMemberships() as $m) {
+            $m->setOperatorRole('custom', $role);
+        }
+        $this->em->flush();
+
+        return $user;
+    }
+
     /** The operator keeps customer content behind a support grant (role `support`, ADR-0021) */
     protected function asSupport(User $operator): void
     {

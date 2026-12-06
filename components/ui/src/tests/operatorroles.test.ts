@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { areaState, assignable, capLabel, escalation, groupCatalog, roleDiff, toggleArea, toggleCap, type Cap } from '../utils/operatorRoles'
 
@@ -59,5 +60,15 @@ describe('operator role editor logic', () => {
   it('offers only roles whose capabilities the editor holds', () => {
     expect(assignable({ id: 'a', capabilities: ['files.read'] }, catalog)).toBe(true)
     expect(assignable({ id: 'b', capabilities: ['files.read', 'billing.manage'] }, catalog)).toBe(false)
+  })
+})
+
+describe('fixed roles (HP-10)', () => {
+  const view = readFileSync(new URL('../views/settings/TeamRolesView.vue', import.meta.url), 'utf8')
+  it('offers no way to create or delete a role; saving sends only the capabilities of a fixed role', () => {
+    expect(view).not.toMatch(/api\.POST\('\/system\/operator-roles'/)
+    expect(view).not.toMatch(/api\.DELETE\('\/system\/operator-roles/)
+    expect(view).toMatch(/api\.PATCH\('\/system\/operator-roles\/\{roleId\}'[^\n]*body: \{ capabilities:/)
+    expect(view).toMatch(/!r\.legacy/)
   })
 })

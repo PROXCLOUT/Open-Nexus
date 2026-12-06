@@ -98,17 +98,16 @@ final class OperatorRolesTest extends ApiTestCase
         self::assertSame(200, $this->statusCode(), 'everything else works as before');
         $this->api('GET', '/system/operators', $support);
         self::assertSame(200, $this->statusCode(), 'may read the team');
-        $this->api('POST', '/system/operator-roles', $support, ['name' => 'Neu', 'capabilities' => ['customer.read']]);
+        $this->api('PATCH', '/system/operator-roles/readonly', $support, ['capabilities' => ['customer.read']]);
         $this->assertProblem(403, 'auth.forbidden');
         self::assertSame([], $this->items("/subscriptions/{$this->subscriptionId()}/audit?action=operator.content_access", $this->owner));
     }
 
-    public function testCustomRoleLimitsAndContentAccessThroughTheRole(): void
+    /** Custom roles of earlier versions keep working for their members (frozen legacy data) */
+    public function testALegacyCustomRoleStillLimitsAndGrantsContentAccessButIsFrozen(): void
     {
-        $role = $this->api('POST', '/system/operator-roles', $this->admin, ['name' => 'Logs', 'description' => 'Nur Dienste lesen', 'capabilities' => ['service.read', 'service.logs', 'content.access']]);
-        self::assertSame(201, $this->statusCode(), json_encode($this->lastProblem()));
-        self::assertTrue($role['grantsContentAccess']);
-        $viewer = $this->operatorWith('logs@example.test', $role['id']);
+        $viewer = $this->legacyOperator('logs@example.test', ['service.read', 'service.logs', 'content.access'], 'Logs');
+        $roleId = $viewer->getMemberships()[0]->getCustomRole()->getId();
         $this->api('GET', "/services/{$this->serviceId}/logs", $viewer);
         self::assertSame(200, $this->statusCode(), 'content.access passes without a grant');
         $this->api('GET', "/services/{$this->serviceId}/env", $viewer);
@@ -116,32 +115,75 @@ final class OperatorRolesTest extends ApiTestCase
         $this->api('GET', '/system/nodes', $viewer);
         $this->assertProblem(403, 'auth.forbidden');
 
-        // without content.access the role falls back to the grant model
-        $this->api('PATCH', "/system/operator-roles/{$role['id']}", $this->admin, ['name' => 'Logs', 'capabilities' => ['service.read', 'service.logs']]);
-        self::assertSame(200, $this->statusCode());
-        $this->api('GET', "/services/{$this->serviceId}/logs", $viewer);
-        $this->assertProblem(403, 'support.access_required');
-
         $roles = array_column($this->api('GET', '/system/operator-roles', $this->admin)['items'], null, 'id');
-        self::assertSame(1, $roles[$role['id']]['operatorCount']);
-        $this->api('DELETE', "/system/operator-roles/{$role['id']}", $this->admin);
-        $this->assertProblem(409, 'operator.role_in_use');
+        self::assertSame([false, true, 1], [$roles[$roleId]['builtin'], $roles[$roleId]['legacy'], $roles[$roleId]['operatorCount']]);
+
+        // frozen: not editable, not assignable to anybody else, no way to create or delete roles
+        $this->api('PATCH', "/system/operator-roles/{$roleId}", $this->admin, ['capabilities' => ['service.read']]);
+        $this->assertProblem(409, 'operator.role_legacy');
+        $other = $this->operatorWith('other@example.test', 'readonly');
+        $this->api('PUT', "/system/operators/{$other->getId()}/role", $this->admin, ['roleId' => $roleId]);
+        $this->assertProblem(409, 'operator.role_legacy');
+        $this->api('POST', '/system/operator-roles', $this->admin, ['capabilities' => ['customer.read']]);
+        self::assertSame(405, $this->statusCode(), 'roles cannot be created');
+        $this->api('DELETE', "/system/operator-roles/{$roleId}", $this->admin);
+        self::assertSame(405, $this->statusCode(), 'roles cannot be deleted');
+
+        // moving the last member to a fixed role makes the legacy role disappear from the list (the row stays)
         $this->api('PUT', "/system/operators/{$viewer->getId()}/role", $this->admin, ['roleId' => 'readonly']);
-        $this->api('DELETE', "/system/operator-roles/{$role['id']}", $this->admin);
-        self::assertSame(204, $this->statusCode());
-        $this->api('PATCH', '/system/operator-roles/administrator', $this->admin, ['name' => 'x', 'capabilities' => []]);
+        self::assertSame(200, $this->statusCode());
+        self::assertArrayNotHasKey($roleId, array_column($this->api('GET', '/system/operator-roles', $this->admin)['items'], null, 'id'));
+        self::assertSame(1, (int) $this->em->getConnection()->fetchOne('SELECT COUNT(*) FROM operator_roles WHERE id = ?', [$roleId]));
+        $this->api('PATCH', '/system/operator-roles/administrator', $this->admin, ['capabilities' => []]);
         $this->assertProblem(409, 'operator.role_builtin');
+    }
+
+    /** The permissions of a fixed role are adjustable by an administrator, with the guard rails of the role model */
+    public function testThePermissionsOfAFixedRoleAreAdjustable(): void
+    {
+        $tech = $this->operatorWith('tech@example.test', 'technician');
+        $this->api('GET', "/services/{$this->serviceId}", $tech);
+        self::assertSame(200, $this->statusCode());
+        $this->api('GET', '/system/operator-roles', $this->admin);
+        $role = array_column($this->api('GET', '/system/operator-roles', $this->admin)['items'], null, 'id')['technician'];
+        self::assertSame([true, true, false], [$role['builtin'], $role['adjustable'], $role['legacy']]);
+        self::assertSame($role['capabilities'], $role['defaultCapabilities']);
+
+        $fewer = array_values(array_diff($role['capabilities'], ['service.control']));
+        $updated = $this->api('PATCH', '/system/operator-roles/technician', $this->admin, ['capabilities' => $fewer]);
+        self::assertSame(200, $this->statusCode(), json_encode($this->lastProblem()));
+        self::assertNotContains('service.control', $updated['capabilities']);
+        self::assertContains('service.control', $updated['defaultCapabilities'], 'the shipped state stays visible for a reset');
+        $this->api('POST', "/services/{$this->serviceId}/stop", $tech);
+        $this->assertProblem(403, 'auth.forbidden');
+        self::assertSame(1, (int) $this->em->getConnection()->fetchOne("SELECT COUNT(*) FROM audit_events WHERE action = 'operator.role.updated'"));
+
+        // never the administrator-only capabilities, never unknown ones, never the administrator role
+        $this->api('PATCH', '/system/operator-roles/technician', $this->admin, ['capabilities' => ['customer.read', 'content.access']]);
+        $this->assertProblem(422, 'operator.role_admin_only');
+        $this->api('PATCH', '/system/operator-roles/technician', $this->admin, ['capabilities' => ['does.not.exist']]);
+        $this->assertProblem(422, 'validation.failed');
+        $this->api('PATCH', '/system/operator-roles/administrator', $this->admin, ['capabilities' => ['customer.read']]);
+        $this->assertProblem(409, 'operator.role_builtin');
+
+        // administrators only, and never more than the editor holds
+        $this->api('PATCH', '/system/operator-roles/readonly', $tech, ['capabilities' => ['customer.read']]);
+        $this->assertProblem(403, 'auth.forbidden');
+        $limited = $this->legacyOperator('limited@example.test', ['operator.team.read', 'operator.team.manage', 'customer.read']);
+        $this->api('PATCH', '/system/operator-roles/readonly', $limited, ['capabilities' => ['customer.read']]);
+        $this->assertProblem(403, 'auth.forbidden', 'a legacy role is not an administrator');
+
+        // other roles are not affected, and the adjusted role can be put back to the shipped permissions
+        self::assertContains('service.control', OperatorRoles::defaultCapabilities('technician'));
+        $this->api('PATCH', '/system/operator-roles/technician', $this->admin, ['capabilities' => $role['defaultCapabilities']]);
+        $this->api('POST', "/services/{$this->serviceId}/stop", $tech);
+        self::assertNotSame(403, $this->statusCode());
     }
 
     public function testRolesValidateTheCatalogAndNeverGrantMoreThanTheEditorHolds(): void
     {
-        $this->api('POST', '/system/operator-roles', $this->admin, ['name' => 'Kaputt', 'capabilities' => ['does.not.exist']]);
-        $this->assertProblem(422, 'validation.failed');
-        $this->api('POST', '/system/operator-roles', $this->admin, ['name' => 'Kunden', 'capabilities' => ['customer.read']]);
-        self::assertSame(201, $this->statusCode());
-
         // an editor can never hand out what he does not hold himself (guard of the controller, reached by a restricted operator)
-        $limited = $this->operatorWith('limited@example.test', $this->api('POST', '/system/operator-roles', $this->admin, ['name' => 'Eng', 'capabilities' => ['customer.read']])['id']);
+        $limited = $this->legacyOperator('limited@example.test', ['customer.read']);
         $controller = static::getContainer()->get(\App\Team\OperatorTeamController::class);
         $guard = new \ReflectionMethod($controller, 'assertHeld');
         $limited = $this->em->find(User::class, $limited->getId());
@@ -160,11 +202,10 @@ final class OperatorRolesTest extends ApiTestCase
         self::assertEqualsCanonicalizing(OperatorRoles::catalog(), array_column($catalog, 'id'));
     }
 
-    public function testNonAdministratorsCannotEditRolesEvenWithTheCapabilityInACustomRole(): void
+    public function testNonAdministratorsCannotEditRolesEvenWithTheCapabilityInALegacyRole(): void
     {
-        $role = $this->api('POST', '/system/operator-roles', $this->admin, ['name' => 'Verwalter', 'capabilities' => ['operator.team.read', 'operator.team.manage', 'customer.read']]);
-        $manager = $this->operatorWith('manager@example.test', $role['id']);
-        $this->api('POST', '/system/operator-roles', $manager, ['name' => 'Neu', 'capabilities' => ['customer.read']]);
+        $manager = $this->legacyOperator('manager@example.test', ['operator.team.read', 'operator.team.manage', 'customer.read'], 'Verwalter');
+        $this->api('PATCH', '/system/operator-roles/readonly', $manager, ['capabilities' => ['customer.read']]);
         $this->assertProblem(403, 'auth.forbidden');
         $this->api('PUT', "/system/operators/{$manager->getId()}/role", $manager, ['roleId' => 'administrator']);
         $this->assertProblem(403, 'auth.forbidden');

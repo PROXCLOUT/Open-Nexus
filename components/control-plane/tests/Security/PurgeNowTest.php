@@ -76,14 +76,11 @@ final class PurgeNowTest extends ApiTestCase
         self::assertSame(200, $this->statusCode(), 'the administrator holds it by default');
 
         // a custom role gets it only when someone puts it in
-        $without = $this->api('POST', '/system/operator-roles', $this->admin, ['name' => 'Betrieb', 'capabilities' => ['project.read', 'project.manage']]);
-        $with = $this->api('POST', '/system/operator-roles', $this->admin, ['name' => 'Aufraeumer', 'capabilities' => ['project.read', 'system.purge']]);
-        self::assertSame(201, $this->statusCode(), json_encode($this->lastProblem()));
-        foreach ([[$without['id'], 403], [$with['id'], 200]] as $i => [$roleId, $status]) {
-            $user = $this->user("custom{$i}@example.test", true);
-            $this->api('PUT', "/system/operators/{$user->getId()}/role", $this->admin, ['roleId' => $roleId]);
+        $without = $this->legacyOperator('custom0@example.test', ['project.read', 'project.manage'], 'Betrieb');
+        $with = $this->legacyOperator('custom1@example.test', ['project.read', 'system.purge'], 'Aufraeumer');
+        foreach ([[$without, 403], [$with, 200]] as $i => [$user, $status]) {
             $this->api('POST', $path, $user, ['reason' => 'test reason']);
-            self::assertSame($status, $this->statusCode(), $roleId);
+            self::assertSame($status, $this->statusCode(), (string) $i);
         }
     }
 

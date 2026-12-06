@@ -2,7 +2,7 @@
   "hub.entry.team.title": "Equipo y roles",
   "hub.entry.team.desc": "Quién puede hacer qué en el equipo de operadores, con roles propios y contenido de clientes sin permiso de soporte.",
   "team.title": "Equipo y roles",
-  "team.subtitle": "Determine quién puede hacer qué en el equipo de operadores. Los administradores tienen acceso en todas partes.",
+  "team.subtitle": "Los roles son fijos. Usted decide quién del equipo de operadores tiene qué rol y qué pueden hacer soporte, técnico y solo lectura. Los administradores tienen acceso a todo.",
   "team.admin_only": "Solo los administradores pueden cambiar y asignar roles. Puede consultar esta página.",
   "team.operators.title": "Operadores",
   "team.operators.caption": "Operadores con su rol",
@@ -165,7 +165,7 @@
   "team.action.write": "escribir",
   "operator.role_escalation": "Un rol nunca puede contener más capacidades de las que usted mismo posee: {capabilities}.",
   "operator.last_administrator": "El último administrador activo no se puede degradar, desactivar ni eliminar. Nombre primero a otro administrador.",
-  "operator.role_builtin": "Los roles integrados no se pueden cambiar ni eliminar. Cree un rol propio.",
+  "operator.role_builtin": "El administrador siempre tiene todos los permisos y no se puede cambiar.",
   "operator.role_in_use": "El rol sigue asignado a {count} operadores. Asígneles primero otro rol.",
   "operator.not_found": "No se encontró este operador.",
   "operator.role_not_found": "No se encontró este rol.",
@@ -192,5 +192,13 @@
   "team.bulk_skipped": "{count} omitido(s) (usted mismo o el último administrador activo).",
   "operator.self": "No puede desactivarse ni eliminarse a sí mismo.",
   "audit.actions.operator.status.changed": "Operador desactivado o reactivado",
-  "audit.actions.operator.removed": "Operador eliminado del equipo"
+  "audit.actions.operator.removed": "Operador eliminado del equipo",
+  "team.role.legacy": "Rol personalizado anterior (congelado)",
+  "team.editor.reset": "Restablecer los permisos de fábrica",
+  "team.editor.fixed_note": "Los roles son fijos: ya no hay roles personalizados. Puede ajustar lo que puede hacer este rol. El cambio se aplica de inmediato a todos los operadores con este rol.",
+  "team.editor.admin_note": "El administrador siempre puede hacerlo todo. Este rol no se puede restringir, para que nadie se quede sin acceso.",
+  "team.editor.legacy_note": "Un rol personalizado de una versión anterior. Se mantiene sin cambios para sus operadores, pero ya no se puede editar ni asignar de nuevo. Asigne a los operadores un rol fijo.",
+  "team.editor.admin_only_cap": "Solo administradores",
+  "operator.role_legacy": "Este rol personalizado procede de una versión anterior y está congelado. Asigne al operador un rol fijo.",
+  "operator.role_admin_only": "Estas capacidades pertenecen solo al administrador y no se pueden dar a otro rol: {capabilities}."
 }

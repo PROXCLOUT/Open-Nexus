@@ -2,7 +2,7 @@
   "hub.entry.team.title": "Équipe et rôles",
   "hub.entry.team.desc": "Qui peut faire quoi dans l'équipe d'exploitation, avec des rôles personnalisés et le contenu client sans autorisation support.",
   "team.title": "Équipe et rôles",
-  "team.subtitle": "Déterminez qui peut faire quoi dans l'équipe d'exploitation. Les administrateurs ont accès partout.",
+  "team.subtitle": "Les rôles sont fixes. Vous décidez qui, dans l’équipe d’opérateurs, a quel rôle et ce que peuvent faire support, technicien et lecture seule. Les administrateurs ont accès à tout.",
   "team.admin_only": "Seuls les administrateurs peuvent modifier et attribuer des rôles. Vous pouvez consulter cette page.",
   "team.operators.title": "Opérateurs",
   "team.operators.caption": "Opérateurs avec leur rôle",
@@ -165,7 +165,7 @@
   "team.action.write": "écrire",
   "operator.role_escalation": "Un rôle ne peut jamais contenir plus de capacités que vous n'en détenez vous-même : {capabilities}.",
   "operator.last_administrator": "Le dernier administrateur actif ne peut pas être rétrogradé, désactivé ni supprimé. Nommez d'abord un autre administrateur.",
-  "operator.role_builtin": "Les rôles intégrés ne peuvent être ni modifiés ni supprimés. Créez un rôle personnalisé.",
+  "operator.role_builtin": "L’administrateur a toujours tous les droits et ne peut pas être modifié.",
   "operator.role_in_use": "Le rôle est encore attribué à {count} opérateurs. Attribuez-leur d'abord un autre rôle.",
   "operator.not_found": "Cet opérateur est introuvable.",
   "operator.role_not_found": "Ce rôle est introuvable.",
@@ -192,5 +192,13 @@
   "team.bulk_skipped": "{count} ignoré(s) (vous-même ou le dernier administrateur actif).",
   "operator.self": "Vous ne pouvez pas vous désactiver ni vous supprimer vous-même.",
   "audit.actions.operator.status.changed": "Opérateur désactivé ou réactivé",
-  "audit.actions.operator.removed": "Opérateur retiré de l'équipe"
+  "audit.actions.operator.removed": "Opérateur retiré de l'équipe",
+  "team.role.legacy": "Ancien rôle personnalisé (figé)",
+  "team.editor.reset": "Rétablir les droits d’origine",
+  "team.editor.fixed_note": "Les rôles sont fixes : il n’y a plus de rôles personnalisés. Vous pouvez toutefois régler ce que ce rôle peut faire. La modification s’applique aussitôt à tous les opérateurs ayant ce rôle.",
+  "team.editor.admin_note": "L’administrateur peut toujours tout faire. Ce rôle ne peut pas être restreint, afin que personne ne se verrouille l’accès.",
+  "team.editor.legacy_note": "Un rôle personnalisé d’une version antérieure. Il reste inchangé pour ses opérateurs mais ne peut plus être modifié ni attribué de nouveau. Attribuez aux opérateurs un rôle fixe.",
+  "team.editor.admin_only_cap": "Administrateurs uniquement",
+  "operator.role_legacy": "Ce rôle personnalisé provient d’une version antérieure et est figé. Attribuez à l’opérateur un rôle fixe.",
+  "operator.role_admin_only": "Ces droits appartiennent uniquement à l’administrateur et ne peuvent être donnés à un autre rôle : {capabilities}."
 }

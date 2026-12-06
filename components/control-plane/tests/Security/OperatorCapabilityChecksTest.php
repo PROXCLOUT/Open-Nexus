@@ -25,13 +25,7 @@ final class OperatorCapabilityChecksTest extends ApiTestCase
 
     private function custom(string $email, array $capabilities): User
     {
-        $role = $this->api('POST', '/system/operator-roles', $this->admin, ['name' => 'R '.$email, 'capabilities' => $capabilities]);
-        self::assertSame(201, $this->statusCode(), json_encode($this->lastProblem()));
-        $user = $this->user($email, operator: true);
-        $this->api('PUT', "/system/operators/{$user->getId()}/role", $this->admin, ['roleId' => $role['id']]);
-        self::assertSame(200, $this->statusCode(), json_encode($this->lastProblem()));
-
-        return $user;
+        return $this->legacyOperator($email, $capabilities);
     }
 
     public function testCustomerNotesNeedTheNotesCapability(): void

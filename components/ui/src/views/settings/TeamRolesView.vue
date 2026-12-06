@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Plus, Pencil, Trash2, Eye, ShieldCheck, Lock, KeyRound, UserX } from 'lucide-vue-next'
+import { Pencil, Trash2, Eye, ShieldCheck, Lock, KeyRound, UserX, RotateCcw } from 'lucide-vue-next'
 import { api, unwrap, errorMessage, useLoad, query } from '@/composables/useApi'
 import { useAuth } from '@/composables/useAuth'
 import { useToasts } from '@/composables/useToasts'
@@ -16,10 +16,9 @@ import DataTable, { type Column } from '@/components/ui/DataTable.vue'
 import FormDialog from '@/components/ui/FormDialog.vue'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
 import SelectField from '@/components/ui/SelectField.vue'
-import TextField from '@/components/ui/TextField.vue'
 import PasswordLinkDialog from '@/components/domain/PasswordLinkDialog.vue'
 import OperatorDrawer from '@/components/domain/OperatorDrawer.vue'
-import { areaState, assignable, escalation, groupCatalog, roleDiff, toggleArea, toggleCap, CONTENT_ACCESS, type Cap } from '@/utils/operatorRoles'
+import { areaState, assignable, escalation, groupCatalog, roleDiff, toggleArea, toggleCap, CONTENT_ACCESS, ADMIN_ONLY, type Cap } from '@/utils/operatorRoles'
 import type { components } from '@/api/schema'
 
 type Role = components['schemas']['OperatorRole']
@@ -39,7 +38,7 @@ const error = computed(() => operators.error.value || roles.error.value || catal
 
 const roleName = (r: { id: string; name: string; builtin: boolean }) => (r.builtin ? t(`team.role.${r.id}.name`) : r.name)
 const roleOptions = (current: string) => (roles.data.value?.items ?? [])
-  .filter((r) => r.id === current || assignable(r, items.value))
+  .filter((r) => r.id === current || (!r.legacy && assignable(r, items.value))) // a legacy role is not given out again
   .map((r) => ({ value: r.id, label: roleName(r) }))
 
 const opColumns = computed<Column[]>(() => [
@@ -99,55 +98,45 @@ async function assign(op: Operator, roleId: string) {
   } finally { assigning.value = '' }
 }
 
-// Role editor
-const editing = ref<Role | 'new' | null>(null)
-const readOnly = computed(() => editing.value !== 'new' && (editing.value?.builtin === true || !canManage.value))
-const draft = reactive({ name: '', description: '', search: '' })
+// Role editor (HP-10): roles are fixed; the permissions of support, technician and readonly can be adjusted, nothing is created or deleted
+const editing = ref<Role | null>(null)
+const readOnly = computed(() => editing.value?.adjustable !== true || !canManage.value)
+const draft = reactive({ search: '' })
 const selected = ref<Set<string>>(new Set())
 const busy = ref(false)
 const editorError = ref('')
 const groups = computed(() => groupCatalog(items.value, t, draft.search))
 const over = computed(() => escalation(selected.value, items.value))
+const lockedCap = (id: string) => ADMIN_ONLY.includes(id) // only the administrator holds these
 
-function open(role: Role | 'new') {
+function open(role: Role) {
   editing.value = role
   editorError.value = ''
   draft.search = ''
-  draft.name = role === 'new' ? '' : role.builtin ? t(`team.role.${role.id}.name`) : role.name
-  draft.description = role === 'new' ? '' : role.builtin ? t(`team.role.${role.id}.desc`) : (role.description ?? '')
-  selected.value = new Set(role === 'new' ? [] : role.capabilities)
+  selected.value = new Set(role.capabilities)
 }
-const editorTitle = computed(() => editing.value === 'new' ? t('team.editor.title_new') : readOnly.value ? t('team.editor.title_view', { name: draft.name }) : t('team.editor.title_edit', { name: draft.name }))
-const diff = computed(() => editing.value && editing.value !== 'new' ? roleDiff(editing.value.capabilities, selected.value) : null)
+const roleLabel = computed(() => (editing.value ? roleName(editing.value) : ''))
+const editorTitle = computed(() => (readOnly.value ? t('team.editor.title_view', { name: roleLabel.value }) : t('team.editor.title_edit', { name: roleLabel.value })))
+const diff = computed(() => (editing.value ? roleDiff(editing.value.capabilities, selected.value) : null))
+const isDefault = computed(() => !!editing.value && roleDiff(editing.value.defaultCapabilities, selected.value).added.length + roleDiff(editing.value.defaultCapabilities, selected.value).removed.length === 0)
+const resetToDefaults = () => { if (editing.value) selected.value = new Set(editing.value.defaultCapabilities) }
 
 async function save() {
   if (editing.value === null || readOnly.value) return
   busy.value = true
   editorError.value = ''
-  const body = { name: draft.name.trim(), description: draft.description.trim() || null, capabilities: [...selected.value].sort() }
   try {
-    if (editing.value === 'new') await unwrap(api.POST('/system/operator-roles', { body }))
-    else await unwrap(api.PATCH('/system/operator-roles/{roleId}', { params: { path: { roleId: editing.value.id } }, body }))
-    push(t('team.saved', { name: body.name }))
+    await unwrap(api.PATCH('/system/operator-roles/{roleId}', { params: { path: { roleId: editing.value.id } }, body: { capabilities: [...selected.value].sort() } }))
+    push(t('team.saved', { name: roleLabel.value }))
     editing.value = null
     await Promise.all([roles.reload(), operators.reload()])
   } catch (e) { editorError.value = errorMessage(e) } finally { busy.value = false }
-}
-
-const removing = ref<Role | null>(null)
-const remove = async () => {
-  const role = removing.value!
-  await unwrap(api.DELETE('/system/operator-roles/{roleId}', { params: { path: { roleId: role.id } } }))
-  push(t('team.deleted', { name: role.name }))
-  await roles.reload()
 }
 </script>
 
 <template>
   <div class="page">
-    <PageHeader :title="t('team.title')" :subtitle="t('team.subtitle')">
-      <Button v-if="canManage" variant="primary" :icon="Plus" @click="open('new')">{{ t('team.roles.new') }}</Button>
-    </PageHeader>
+    <PageHeader :title="t('team.title')" :subtitle="t('team.subtitle')" />
     <p v-if="!canManage" class="note"><Lock :size="14" aria-hidden="true" /> {{ t('team.admin_only') }}</p>
 
     <LoadState :loading="loading" :error="error" :ready="!!operators.data.value && !!roles.data.value">
@@ -186,14 +175,13 @@ const remove = async () => {
           <li v-for="r in roles.data.value?.items ?? []" :key="r.id" class="role">
             <div class="head">
               <strong>{{ roleName(r) }}</strong>
-              <Badge :tone="r.builtin ? 'neutral' : 'info'">{{ r.builtin ? t('team.role.builtin') : t('team.role.custom') }}</Badge>
+              <Badge :tone="r.legacy ? 'warn' : 'neutral'">{{ r.legacy ? t('team.role.legacy') : t('team.role.builtin') }}</Badge>
               <Badge v-if="r.grantsContentAccess" tone="warn" :icon="ShieldCheck">{{ t('team.role.content_access') }}</Badge>
             </div>
             <p class="desc">{{ r.builtin ? t(`team.role.${r.id}.desc`) : (r.description ?? '') }}</p>
             <p class="meta">{{ t('team.role.operators', { count: r.operatorCount }) }} · {{ t('team.role.capcount', { count: r.capabilities.length }) }}</p>
             <div class="acts">
-              <Button size="s" :icon="r.builtin || !canManage ? Eye : Pencil" safe @click="open(r)">{{ r.builtin || !canManage ? t('team.role.view') : t('team.role.edit') }}</Button>
-              <Button v-if="!r.builtin && canManage" size="s" variant="danger" :icon="Trash2" :disabled="r.operatorCount > 0" @click="removing = r">{{ t('team.role.delete') }}</Button>
+              <Button size="s" :icon="r.adjustable && canManage ? Pencil : Eye" safe @click="open(r)">{{ r.adjustable && canManage ? t('team.role.edit') : t('team.role.view') }}</Button>
             </div>
           </li>
         </ul>
@@ -201,11 +189,11 @@ const remove = async () => {
     </LoadState>
 
     <FormDialog
-      v-if="editing" :title="editorTitle" size="l" :busy="busy" :error="editorError" :hide-submit="readOnly" :disabled="over.length > 0 || draft.name.trim().length < 2"
+      v-if="editing" :title="editorTitle" size="l" :busy="busy" :error="editorError" :hide-submit="readOnly" :disabled="over.length > 0"
       @close="editing = null" @submit="save"
     >
-      <TextField v-model="draft.name" :label="t('team.editor.name.label')" :hint="t('team.editor.name.hint')" :help="t('team.editor.name.help')" :example="t('team.editor.name.example')" :disabled="readOnly" required />
-      <TextField v-model="draft.description" :label="t('team.editor.description.label')" :hint="t('team.editor.description.hint')" :help="t('team.editor.description.help')" :example="t('team.editor.description.example')" :disabled="readOnly" multiline :rows="2" />
+      <p class="muted">{{ t(editing.legacy ? 'team.editor.legacy_note' : editing.adjustable ? 'team.editor.fixed_note' : 'team.editor.admin_note') }}</p>
+      <Button v-if="!readOnly" variant="ghost" size="s" :icon="RotateCcw" :disabled="isDefault" @click="resetToDefaults">{{ t('team.editor.reset') }}</Button>
 
       <fieldset class="caps">
         <legend>{{ t('team.editor.caps.title') }} <span class="count">{{ t('team.editor.selected', { count: selected.size, total: items.length }) }}</span></legend>
@@ -223,10 +211,11 @@ const remove = async () => {
           <ul>
             <li v-for="c in g.caps" :key="c.id" :class="{ sensitive: c.id === CONTENT_ACCESS }">
               <label>
-                <input type="checkbox" :checked="selected.has(c.id)" :disabled="readOnly || !c.held" @change="selected = toggleCap(selected, c, ($event.target as HTMLInputElement).checked)" />
+                <input type="checkbox" :checked="selected.has(c.id)" :disabled="readOnly || !c.held || lockedCap(c.id)" @change="selected = toggleCap(selected, c, ($event.target as HTMLInputElement).checked)" />
                 <span>{{ c.label }}</span>
                 <Badge v-if="c.sensitive" tone="warn" :icon="ShieldCheck">{{ t('team.editor.sensitive') }}</Badge>
-                <span v-if="!c.held && !readOnly" class="muted small">{{ t('team.editor.not_held') }}</span>
+                <span v-if="lockedCap(c.id) && !readOnly" class="muted small">{{ t('team.editor.admin_only_cap') }}</span>
+                <span v-else-if="!c.held && !readOnly" class="muted small">{{ t('team.editor.not_held') }}</span>
               </label>
               <p v-if="c.id === CONTENT_ACCESS" class="explain">{{ t('team.cap.content.access.explain') }}</p>
             </li>
@@ -244,10 +233,6 @@ const remove = async () => {
     <ConfirmDialog v-if="removingOperator" :title="t('team.remove.title', { name: removingOperator.name })" :text="t('team.remove.text')" :confirm-label="t('common.remove')" danger :action="removeOperator(removingOperator)" @close="removingOperator = null" />
     <ConfirmDialog v-if="bulkRemoving" :title="t('team.bulk_remove_title', { count: selection.count.value })" :text="t('team.bulk_remove_text')" :confirm-label="t('common.remove')" danger :action="() => bulk('remove')" @close="bulkRemoving = false" />
 
-    <ConfirmDialog
-      v-if="removing" :title="t('team.delete.title', { name: removing.name })" :text="t('team.delete.text')" :confirm-label="t('team.delete.confirm')" danger
-      :action="remove" @close="removing = null"
-    />
   </div>
 </template>
 

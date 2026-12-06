@@ -2,7 +2,7 @@
   "hub.entry.team.title": "Team & Rollen",
   "hub.entry.team.desc": "Wer im Betreiber-Team was darf, mit eigenen Rollen und Kundeninhalten ohne Support-Freigabe.",
   "team.title": "Team & Rollen",
-  "team.subtitle": "Legen Sie fest, wer im Betreiber-Team was darf. Administratoren haben überall Zugriff.",
+  "team.subtitle": "Die Rollen sind fest vorgegeben. Sie legen fest, wer im Betreiber-Team welche Rolle hat und was Support, Techniker und Nur-Lesen dürfen. Administratoren haben überall Zugriff.",
   "team.admin_only": "Rollen ändern und zuweisen dürfen nur Administratoren. Sie sehen die Seite zum Lesen.",
   "team.operators.title": "Betreiber",
   "team.operators.caption": "Betreiber mit ihrer Rolle",
@@ -165,7 +165,7 @@
   "team.action.write": "schreiben",
   "operator.role_escalation": "Eine Rolle kann nie mehr Fähigkeiten enthalten, als Sie selbst besitzen: {capabilities}.",
   "operator.last_administrator": "Der letzte aktive Administrator kann nicht herabgestuft, deaktiviert oder entfernt werden. Ernennen Sie zuerst einen weiteren Administrator.",
-  "operator.role_builtin": "Eingebaute Rollen lassen sich nicht ändern oder löschen. Legen Sie eine eigene Rolle an.",
+  "operator.role_builtin": "Der Administrator hat immer alle Rechte und lässt sich nicht ändern.",
   "operator.role_in_use": "Die Rolle ist noch {count} Betreibern zugewiesen. Weisen Sie diesen zuerst eine andere Rolle zu.",
   "operator.not_found": "Dieser Betreiber wurde nicht gefunden.",
   "operator.role_not_found": "Diese Rolle wurde nicht gefunden.",
@@ -192,5 +192,13 @@
   "team.bulk_skipped": "{count} übersprungen (Sie selbst oder der letzte aktive Administrator).",
   "operator.self": "Sie können sich nicht selbst deaktivieren oder entfernen.",
   "audit.actions.operator.status.changed": "Betreiber deaktiviert oder reaktiviert",
-  "audit.actions.operator.removed": "Betreiber aus dem Team entfernt"
+  "audit.actions.operator.removed": "Betreiber aus dem Team entfernt",
+  "team.role.legacy": "Frühere eigene Rolle (eingefroren)",
+  "team.editor.reset": "Auf Auslieferungszustand zurücksetzen",
+  "team.editor.fixed_note": "Die Rollen sind fest vorgegeben: Es gibt keine eigenen Rollen mehr. Sie können aber einstellen, was diese Rolle darf. Die Änderung gilt sofort für alle Betreiber mit dieser Rolle.",
+  "team.editor.admin_note": "Der Administrator darf immer alles. Diese Rolle lässt sich nicht einschränken, damit sich niemand aussperren kann.",
+  "team.editor.legacy_note": "Eine eigene Rolle aus einer früheren Version. Sie bleibt für ihre Betreiber unverändert erhalten, kann aber nicht mehr geändert oder neu vergeben werden. Weisen Sie den Betreibern eine feste Rolle zu.",
+  "team.editor.admin_only_cap": "Nur Administratoren",
+  "operator.role_legacy": "Diese eigene Rolle stammt aus einer früheren Version und ist eingefroren. Weisen Sie dem Betreiber eine feste Rolle zu.",
+  "operator.role_admin_only": "Diese Fähigkeiten gehören nur dem Administrator und können keiner anderen Rolle gegeben werden: {capabilities}."
 }
