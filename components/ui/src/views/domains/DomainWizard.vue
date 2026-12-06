@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { CheckCircle2, ShieldCheck } from 'lucide-vue-next'
 import { api, errorMessage, unwrap } from '@/composables/useApi'
@@ -29,6 +29,24 @@ const error = ref('')
 const domain = ref<Domain>()
 const jobId = ref('')
 const verified = ref(false)
+// why the proof is still missing (job result of `domain.verify`: `txt_missing`, `txt_mismatch`, `expired`) and the certificate poll after the proof
+const reason = ref('')
+const checked = ref(false)
+const CERT_POLL_MS = 4000
+const CERT_POLL_MAX = 45 // about 3 minutes
+let certTimer: ReturnType<typeof setInterval> | undefined
+let certTries = 0
+function stopCertPoll() { clearInterval(certTimer); certTimer = undefined }
+function pollCertificate() {
+  stopCertPoll()
+  certTries = 0
+  certTimer = setInterval(async () => {
+    if (!domain.value || ++certTries > CERT_POLL_MAX) return stopCertPoll()
+    try { domain.value = await unwrap(api.GET('/domains/{domainId}', { params: { path: { domainId: domain.value.id } } })) } catch { return }
+    if (domain.value.certificate !== 'pending') { stopCertPoll(); emit('changed') }
+  }, CERT_POLL_MS)
+}
+onBeforeUnmount(stopCertPoll)
 
 watch(environmentId, () => { void loadServices() })
 async function loadServices() {
@@ -63,6 +81,8 @@ async function verify() {
   try {
     const job = (await unwrap(api.POST('/domains/{domainId}/verify', { params: { path: { domainId: domain.value.id } } }))) as Job
     jobId.value = job.id
+    reason.value = ''
+    checked.value = false
     step.value = 3
   } catch (e) {
     error.value = errorMessage(e)
@@ -74,6 +94,9 @@ async function done(job: Job) {
   if (job.status !== 'succeeded' || !domain.value) return
   try { domain.value = await unwrap(api.GET('/domains/{domainId}', { params: { path: { domainId: domain.value.id } } })) } catch { /* shows the last known state */ }
   verified.value = domain.value?.verification.status === 'verified'
+  reason.value = verified.value ? '' : String((job.result as { reason?: string } | null)?.reason ?? '')
+  checked.value = true
+  verified.value && domain.value?.certificate === 'pending' && pollCertificate()
   emit('changed')
 }
 const records = computed(() => {
@@ -115,7 +138,13 @@ const records = computed(() => {
     <div v-else-if="domain" class="stack">
       <JobProgress :job-id="jobId" @done="done" />
       <p v-if="verified" class="okline"><CheckCircle2 :size="18" aria-hidden="true" /> {{ t('domains.verified_text', { hostname: domain.hostname }) }}</p>
-      <p v-else-if="domain.verification.status !== 'pending'" class="err">{{ t('domains.verify_failed', { hostname: domain.hostname }) }}</p>
+      <div v-else-if="checked" class="err" role="alert">
+        <p>{{ t(domain.verification.status === 'failed' ? 'domains.verify_failed' : 'domains.verify_pending', { hostname: domain.hostname }) }}</p>
+        <p v-if="reason" data-test="verify-reason">{{ t(`domains.verify_reason.${reason}`, { name: domain.verification.txtName ?? '' }) }}</p>
+      </div>
+      <p v-if="verified && domain.certificate === 'pending'" class="small muted" role="status" data-test="cert-poll">{{ t('domains.cert_waiting') }}</p>
+      <p v-else-if="verified && domain.certificate === 'active'" class="okline" data-test="cert-active"><CheckCircle2 :size="18" aria-hidden="true" /> {{ t('domains.cert_active', { hostname: domain.hostname }) }}</p>
+      <p v-else-if="verified && domain.certificate === 'failed'" class="err" role="alert">{{ t('domains.cert_failed') }}</p>
       <p class="row"><ShieldCheck :size="16" aria-hidden="true" /> <StatusBadge kind="verification" :value="domain.verification.status" /> <StatusBadge kind="certificate" :value="domain.certificate" /></p>
     </div>
 

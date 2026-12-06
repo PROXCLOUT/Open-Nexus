@@ -1,0 +1,9 @@
+{
+  "domains.verify_pending": "We could not confirm {hostname} yet.",
+  "domains.verify_reason.txt_missing": "There is no TXT record at {name} yet. Create it at your provider. New records sometimes need a few minutes to become visible everywhere.",
+  "domains.verify_reason.txt_mismatch": "There is a TXT record at {name}, but with a different value. Check the value for typos or an old entry and replace it with the one shown.",
+  "domains.verify_reason.expired": "The 7-day period for the proof has ended. Check the records and start the check again.",
+  "domains.cert_waiting": "The certificate is being issued. This usually takes a minute or two; this view updates by itself.",
+  "domains.cert_active": "The certificate for {hostname} is active. The site is reachable over HTTPS.",
+  "domains.cert_failed": "The certificate could not be issued. Check that the domain points to the address shown and try again later."
+}

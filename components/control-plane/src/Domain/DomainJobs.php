@@ -30,8 +30,10 @@ final readonly class DomainJobs implements JobAction
             return $this->renamer->run($domain, $job);
         }
 
+        if ($job->getType() === 'domain.verify') {
+            return $this->verifier->diagnose($domain, $job->getActor()); // `status` and the reason why the proof is missing: the wizard shows it
+        }
         match ($job->getType()) {
-            'domain.verify' => $this->verifier->check($domain, $job->getActor()),
             'domain.route' => $this->router->sync($domain, $job),
             default => $this->delete($domain, $job),
         };

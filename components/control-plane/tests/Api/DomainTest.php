@@ -54,9 +54,17 @@ final class DomainTest extends ApiTestCase
         self::assertSame('pending', $this->api('GET', "/domains/{$domain['id']}", $this->owner)['verification']['status']);
         self::assertNotNull($this->api('GET', "/domains/{$domain['id']}", $this->owner)['verification']['checkedAt']);
         self::assertSame([], $this->nexusd->routes);
+        // the job result says why the proof is missing (the wizard shows it)
+        $first = $this->api('GET', '/jobs/'.$job['id'], $this->owner)['result'];
+        self::assertSame(['pending', 'txt_missing'], [$first['status'], $first['reason']]);
+        $dns->records['_opennexus-challenge.shop.example.com'] = ['wrong-value'];
+        $wrong = $this->api('POST', "/domains/{$domain['id']}/verify", $this->owner);
+        self::assertSame('txt_mismatch', $this->api('GET', '/jobs/'.$wrong['id'], $this->owner)['result']['reason']);
 
         $dns->records['_opennexus-challenge.shop.example.com'] = [$domain['verification']['txtValue']];
-        $this->api('POST', "/domains/{$domain['id']}/verify", $this->owner);
+        $ok = $this->api('POST', "/domains/{$domain['id']}/verify", $this->owner);
+        $okResult = $this->api('GET', '/jobs/'.$ok['id'], $this->owner)['result'];
+        self::assertSame(['verified', null], [$okResult['status'], $okResult['reason']]);
         $verified = $this->api('GET', "/domains/{$domain['id']}", $this->owner);
         self::assertSame(['verified', null, null], [$verified['verification']['status'], $verified['verification']['txtName'], $verified['verification']['txtValue']]);
         self::assertSame($this->service->getWorkload(), $this->nexusd->routes['shop.example.com']['service']);

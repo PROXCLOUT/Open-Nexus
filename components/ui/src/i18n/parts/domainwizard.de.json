@@ -1,0 +1,9 @@
+{
+  "domains.verify_pending": "Wir konnten {hostname} noch nicht bestätigen.",
+  "domains.verify_reason.txt_missing": "Am Namen {name} gibt es noch keinen TXT-Eintrag. Legen Sie ihn bei Ihrem Anbieter an. Neue Einträge brauchen manchmal einige Minuten, bis sie überall sichtbar sind.",
+  "domains.verify_reason.txt_mismatch": "Am Namen {name} gibt es einen TXT-Eintrag, aber mit einem anderen Wert. Prüfen Sie den Wert auf Tippfehler oder einen alten Eintrag und ersetzen Sie ihn durch den angezeigten.",
+  "domains.verify_reason.expired": "Die Frist von 7 Tagen für den Nachweis ist abgelaufen. Prüfen Sie die Einträge und starten Sie die Prüfung erneut.",
+  "domains.cert_waiting": "Das Zertifikat wird ausgestellt. Das dauert meist ein bis zwei Minuten; diese Ansicht aktualisiert sich selbst.",
+  "domains.cert_active": "Das Zertifikat für {hostname} ist aktiv. Die Seite ist per HTTPS erreichbar.",
+  "domains.cert_failed": "Das Zertifikat konnte nicht ausgestellt werden. Prüfen Sie, ob die Domain auf die angezeigte Adresse zeigt, und versuchen Sie es später erneut."
+}

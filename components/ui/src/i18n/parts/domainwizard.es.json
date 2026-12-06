@@ -1,0 +1,9 @@
+{
+  "domains.verify_pending": "Todavía no hemos podido confirmar {hostname}.",
+  "domains.verify_reason.txt_missing": "Todavía no hay un registro TXT en {name}. Créelo en su proveedor. Los registros nuevos a veces tardan unos minutos en verse en todas partes.",
+  "domains.verify_reason.txt_mismatch": "Hay un registro TXT en {name}, pero con otro valor. Compruebe el valor (errores de escritura o una entrada antigua) y sustitúyalo por el mostrado.",
+  "domains.verify_reason.expired": "El plazo de 7 días para la prueba ha terminado. Compruebe los registros y vuelva a iniciar la comprobación.",
+  "domains.cert_waiting": "El certificado se está emitiendo. Suele tardar uno o dos minutos; esta vista se actualiza sola.",
+  "domains.cert_active": "El certificado de {hostname} está activo. El sitio es accesible por HTTPS.",
+  "domains.cert_failed": "No se pudo emitir el certificado. Compruebe que el dominio apunta a la dirección indicada e inténtelo de nuevo más tarde."
+}

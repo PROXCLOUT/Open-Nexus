@@ -25,20 +25,32 @@ final readonly class DomainVerifier
     /** @return string the resulting status: pending, verified or failed */
     public function check(Domain $domain, string $actor = 'system', ?\DateTimeImmutable $now = null): string
     {
+        return $this->diagnose($domain, $actor, $now)['status'];
+    }
+
+    /**
+     * Like `check`, plus why the proof is still missing (for the wizard): `txt_missing` (no TXT record at the name yet: not set or DNS not propagated),
+     * `txt_mismatch` (a TXT record exists, but not ours: typo or an old value), `expired` (the proof window of 7 days ended); null once verified.
+     *
+     * @return array{status: string, reason: string|null}
+     */
+    public function diagnose(Domain $domain, string $actor = 'system', ?\DateTimeImmutable $now = null): array
+    {
         $now ??= new \DateTimeImmutable();
         if (!$domain->isVerificationPending()) {
-            return $domain->getVerificationStatus();
+            return ['status' => $domain->getVerificationStatus(), 'reason' => $domain->getVerificationStatus() === 'failed' ? 'expired' : null];
         }
 
         $domain->recordCheck($now);
         $token = $domain->getVerificationToken();
-        if ($token !== null && in_array($token, array_map('trim', $this->dns->txt(Domain::CHALLENGE_PREFIX.$domain->getHostname())), true)) {
+        $found = array_map('trim', $this->dns->txt(Domain::CHALLENGE_PREFIX.$domain->getHostname()));
+        if ($token !== null && in_array($token, $found, true)) {
             $domain->markVerified();
             $this->em->flush();
             $this->events->publish('domain.verified', ['hostname' => $domain->getHostname()], $this->ids($domain));
             $domain->getService() === null || $this->jobs->enqueue('domain.route', $actor, $domain->getHostname(), ['domainId' => $domain->getId()], $domain, ['type' => 'domain', 'id' => $domain->getId()]);
 
-            return 'verified';
+            return ['status' => 'verified', 'reason' => null];
         }
 
         $started = $domain->getVerificationStartedAt() ?? $now;
@@ -47,8 +59,9 @@ final readonly class DomainVerifier
             $this->events->publish('domain.verification_failed', ['hostname' => $domain->getHostname()], $this->ids($domain), 'domain.verification_failed:'.$domain->getId().':'.$started->getTimestamp());
         }
         $this->em->flush();
+        $status = $domain->getVerificationStatus();
 
-        return $domain->getVerificationStatus();
+        return ['status' => $status, 'reason' => $status === 'failed' ? 'expired' : ($found === [] ? 'txt_missing' : 'txt_mismatch')];
     }
 
     /** Periodic run (nexus:reconcile) */

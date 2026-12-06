@@ -1,0 +1,9 @@
+{
+  "domains.verify_pending": "Nous n’avons pas encore pu confirmer {hostname}.",
+  "domains.verify_reason.txt_missing": "Il n’y a pas encore d’enregistrement TXT à {name}. Créez-le chez votre fournisseur. Les nouveaux enregistrements mettent parfois quelques minutes à être visibles partout.",
+  "domains.verify_reason.txt_mismatch": "Il existe un enregistrement TXT à {name}, mais avec une autre valeur. Vérifiez la valeur (faute de frappe, ancienne entrée) et remplacez-la par celle affichée.",
+  "domains.verify_reason.expired": "Le délai de 7 jours pour la preuve est écoulé. Vérifiez les enregistrements et relancez la vérification.",
+  "domains.cert_waiting": "Le certificat est en cours d’émission. Cela prend généralement une à deux minutes ; cette vue se met à jour automatiquement.",
+  "domains.cert_active": "Le certificat de {hostname} est actif. Le site est accessible en HTTPS.",
+  "domains.cert_failed": "Le certificat n’a pas pu être émis. Vérifiez que le domaine pointe vers l’adresse indiquée et réessayez plus tard."
+}
