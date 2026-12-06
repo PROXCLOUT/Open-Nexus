@@ -50,7 +50,7 @@ nexusd setzt die Konfiguration einer Dienst-Instanz **vollständig selbst aus ei
 
 In Zellen läuft Mandantencode als uid 1000. In OCI-Instanzen läuft er laut Image oft als **root im Benutzer-Namespace** (Crafty: root). Das ist eine größere Angriffsfläche auf den gemeinsamen Kernel (R-27). Festlegung:
 
-- Phase 0 bestimmt eine **feste, von nexusd gesetzte Reduktion**, mit der Crafty noch läuft: Capability-Drop, `security.syscalls.deny`-Liste, `user.max_user_namespaces`. Diese Reduktion ist nicht vom Aufrufer änderbar und kommt ins Härtungsprofil (Prüfpunkt B).
+- **Feste, von nexusd gesetzte Reduktion**, mit der Crafty läuft (auf Incus 7.0.2 gemessen, Variante V7): `raw.lxc = lxc.cap.keep …` (Allowlist, `CapBnd` `0xa00405fb`), `raw.seccomp` (Version 2, `denylist`, `[all]`, Aktion `errno`, Incus-Standardsperren enthalten) und `linux.sysctl.user.max_user_namespaces=0`; **kein** `security.syscalls.deny*` (Incus nimmt dort nur reine Namen, mit seiner Aktion startet der OCI-Init nicht). Die Reduktion ist nicht vom Aufrufer änderbar und kommt ins Härtungsprofil (Prüfpunkt B).
 - Optional `runAsNonRoot` je Vorlage (Image-Benutzer ungleich 0 oder Vorlage erzwingt uid).
 - `security.syscalls.intercept.*` wird nie gesetzt.
 - Das Restrisiko wird in der Risikoliste geführt (R-34).
@@ -231,7 +231,7 @@ Sicherheitsprüfung (Prüfpunkt A, Entwurfsstand 2026-12-04). „Gelöst“ = no
 | 1 | Kanal/Version, Digest-OCI in 7.0 LTS | gelöst: Abschnitt 7 (`lts-7.0`, exakte Version, Anhebe-Verfahren); Phase 0 prüft `instance_oci` + Digest |
 | 2 | Paketquelle root-gleich | gelöst: Abschnitt 7 (Schlüssel-Pin, apt-Pins -1/1001, kein UI-Paket, keine Auto-Upgrades), Prüfpunkt-1-Bericht 1.4, R-33; `skopeo`/`umoci` als Phase-0-Nachweis |
 | 3 | Migration | gelöst: Abschnitt 7 (Sicherung, kein Downgrade, Probe, Tests T-02/T-07/T-13/T-15, Verweigerung) |
-| 4 | Mandantencode als Userns-root | gelöst: 1.2 (feste Reduktion, Phase 0 bestimmt Werte), R-34 |
+| 4 | Mandantencode als Userns-root | gelöst: 1.2 (feste Reduktion, auf Incus 7.0.2 gemessen), R-34 |
 | 5 | VM-Stufe | gelöst: 1.3 (`container.runtime_unsupported_tier`) |
 | 6 | Host entpackt Images als root | gelöst: Abschnitt 3 (Grenzen, `storage.images_volume`, Tests, nur Vorlagen) |
 | 7 | Firewall/Quarantäne/Lebenszyklus | gelöst: Abschnitt 2 (Netz und Firewall normativ), Tests je Regel |
@@ -289,3 +289,10 @@ Lauf auf der Entwicklungs-VM (VirtualBox ohne verschachtelte Virtualisierung, da
 | `raw.seccomp` (nexusd-Profil, `[all]`, Aktion `errno`, `clone`-/`socket`-Argumentregeln) | **greift**: `unshare -U`/`-m`, `mount` gesperrt; Crafty läuft |
 
 Folge für nexusd (Umbau): `raw.lxc = lxc.cap.keep …`, `raw.seccomp` = vollständiges Profil (Incus-Standardregeln plus nexusd-Regeln, Aktion `errno`, `[all]`), `linux.sysctl.user.max_user_namespaces=0`; **kein** `security.syscalls.deny*`. Alle drei sind feste, von nexusd gesetzte Werte (für Aufrufer bleiben `raw.*`/`linux.*` verboten). Digest-Nachprüfung über `image.id` der Instanz bzw. Image-Eigenschaft `id` (`<repo>@sha256:<digest>`). Die Kombination wird als Zielbild (V7) noch einmal gemessen.
+
+### Umsetzung der Messungen (nexusd, 2026-12-06)
+
+- Erkennung nur über `instance_oci`; keine Digest-Erweiterung verlangt (auch `scripts/host-setup.sh`).
+- Digest-Nachprüfung: Image-Eigenschaft `id` = `<repo>@sha256:<64 Hex>`, Repo und Digest exakt; sonst `image.digest_mismatch`. Das Platzhalterfeld `oci.digest` entfällt.
+- Reduktion wie oben; BC-12 (Capability-Zählung des Kernels) ist nur noch eine Warnung; Exec setzt Benutzer und Gruppe immer ausdrücklich.
+- Noch nicht gemessen: Wirkung je Prozess (PID 1 behält seine Erlaubt-Menge), 32-Bit-Nachweis (BC-21), feindliche Images.

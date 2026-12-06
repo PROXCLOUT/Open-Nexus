@@ -249,3 +249,17 @@ Umgesetzt in `components/nexusd` (Zweig `worktree-agent-a7480ace5b907439d`), jew
 | **BC-29** | behoben | `b8f7239` | Die Aufhebung der Quarantäne ruft `preStartChecks` (Abweichung, Freigabe, Capabilities) vor dem Auftauen; schlägt eine fehl, wird die Instanz angehalten (`want=false`). |
 
 **Weiter offen:** die Phase-0-Nachweise aus N5 (i386-Aufruf, Seccomp-Profil lesen, Digest-Feld, Entzug mit Host-Neustart, Conntrack), BC-06 Rest, BC-16, BC-17b, das Panel-Textfeld zu BC-23. Über die Annahme der Restrisiken entscheidet ein Mensch.
+
+## Nachbesserung 3 (Phase 0, 2026-12-06)
+
+Anlass: Messungen auf einem echten Host mit Incus 7.0.2 LTS (Zabbly), Crafty 4.11.1 (ADR-0028, „Phase-0-Ergebnisse“ und „Reduktionsprobe“). Umgesetzt in `components/nexusd`; `make -C components/nexusd test` ist grün. Die Aussagen sind **auf Incus 7.0.2 gemessen**, nicht auf anderen Versionen.
+
+| Nr. | Stand | Was sich durch die Messung ändert |
+|---|---|---|
+| **BC-05** | geändert, gemessen | `security.syscalls.deny*` entfällt (Incus nimmt nur reine Namen, mit seiner Aktion startet Crafty nicht). Die Sperrliste steht als `raw.seccomp` (Version 2, `denylist`, `[all]`, jede Regel `errno`, `clone`-Flag- und `socket`-Familienregeln, Incus-Standardsperren `kexec_load`, `open_by_handle_at`, `init_module`, `finit_module`, `delete_module` und `reject_force_umount` enthalten). Gemessen: `unshare -U/-m` und `mount` scheitern, Crafty läuft. Das Profil ist als `testdata/raw_seccomp.golden` wörtlich festgehalten. |
+| **BC-12** | entschärft | Die Capability-Reduktion ist jetzt eine Allowlist (`raw.lxc = lxc.cap.keep …`, `CapBnd` `0xa00405fb` gemessen): neue Kernel-Capabilities bleiben von selbst draußen. Die Verweigerung bei `cap_last_cap` über 40 entfällt, es bleibt eine Warnung. Test: `TestUnknownKernelCapabilitiesOnlyWarn`. |
+| **BC-21** | Teilnachweis | Das Profil beginnt mit `[all]` im eigenen `raw.seccomp`; der i386-Aufruf (`int 0x80`) und das Lesen des erzeugten Profils sind weiter offen. Die Abweichungsprüfung verlangt den exakten Wert. |
+| **BC-09** | Feld bestimmt | Der Digest steht in der Image-Eigenschaft `id` (`<repo>@sha256:<64 Hex>`, bei der Instanz `image.id`); geprüft werden Repo und voller Digest, sonst `image.digest_mismatch`. Das Platzhalterfeld `oci.digest` entfällt. Die Erkennung braucht nur `instance_oci` (keine Digest-Erweiterung auf 7.0.2). Test: `TestPulledDigestIsVerifiedFromTheImageID`. |
+| **neu** | gemessen | `exec --user N` ohne Gruppe läuft als gid 0: nexusd setzt Benutzer und Gruppe immer ausdrücklich (`TestExecAlwaysCarriesUserAndGroup`). |
+
+**Weiter offen:** Wirkung der Reduktion je Prozess (PID 1 des Incus-Init behält seine Erlaubt-Menge), 32-Bit-Nachweis zu BC-21, feindliche Image-Tests, Entzug mit Host-Neustart, Conntrack. Über die Annahme der Restrisiken entscheidet ein Mensch.
