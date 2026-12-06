@@ -213,6 +213,51 @@ if unshare -Ur true 2>/dev/null && [ "$(. /etc/os-release; echo "${ID}${VERSION_
   fi
 else ok "(keine User-Namespace/kein Debian 13: Trockenlauf des ganzen Skripts uebersprungen)"; fi
 
+echo "== HP-02/HP-05/HP-06: Standardwerte (Direktbetrieb, nur Socket, sshd-Drop-in)"
+has   "NEXUSD_TCP Standard 0"                   '^NEXUSD_TCP=0 '
+has   "--nexusd-tcp Schalter"                   '--nexusd-tcp\) NEXUSD_TCP=1'
+has   "INGRESS Standard direct"                 '^INGRESS=direct '
+has   "--ingress Schalter"                      '--ingress\) INGRESS='
+has   "cloudflared-Abschnitt nur im Tunnel"     'if \[ "\$INGRESS" = direct \]; then'
+has   "Benutzer cloudflared nur im Tunnel"      'if \[ "\$INGRESS" = tunnel \]; then$'
+has   "nft-Regeln nur im Tunnel"                '\[ "\$INGRESS" = tunnel \] && \[ -n "\$CF_RESOLVERS" \]'
+has   "Host mit Tunnel ohne --ingress tunnel: Abbruch" 'Mit --ingress tunnel erneut ausfuehren'
+has   "sshd-Drop-in 00-opennexus-hardening.conf" 'sshd_config\.d/00-opennexus-hardening\.conf'
+has   "Kex nur PQ-Hybride"                      'ssh_supported kex mlkem768x25519-sha256 sntrup761x25519-sha512 sntrup761x25519-sha512@openssh\.com'
+hasnt "kein klassischer Kex in der Liste"       'ssh_supported kex [^)]*(curve25519-sha256|ecdh|diffie)'
+has   "Chiffren AEAD"                           'ssh_supported cipher chacha20-poly1305@openssh\.com aes256-gcm@openssh\.com'
+has   "MACs Etm"                                'ssh_supported mac hmac-sha2-512-etm@openssh\.com'
+has   "sshd -t vor dem Neuladen"                '/usr/sbin/sshd -t'
+has   "Drop-in wird bei sshd -t-Fehler entfernt" 'rm -f "\$SSH_DROPIN"'
+has   "Passwort nur mit Schluessel abschalten"  'elif \[ -n "\$SSH_KEY_USERS" \]'
+has   "Option --no-ssh-hardening"               '--no-ssh-hardening\) SSH_HARDEN=0'
+has   "Option --ssh-keep-password"              '--ssh-keep-password\) SSH_KEEP_PASSWORD=1'
+hasnt "kein Debian-Caddy-Rueckfall im Hinweis"  'p-edge laeuft mit Debians Caddy'
+# sshd-Abschnitt als Funktionsprobe: Drop-in-Inhalt mit/ohne authorized_keys (ssh -Q wird gegen den echten OpenSSH gelesen)
+if command -v ssh >/dev/null 2>&1 && command -v ssh-keygen >/dev/null 2>&1; then
+  SH="$T/ssh-home"; mkdir -p "$SH/.ssh"
+  ssh-keygen -q -t ed25519 -N '' -f "$SH/id" && cp "$SH/id.pub" "$SH/.ssh/authorized_keys"
+  sshsec() { # <HOME> -> Drop-in-Text; getent/Benutzer werden durch eine Funktion ersetzt
+    (
+      DRY_RUN=1; SSH_HARDEN=1; SSH_KEEP_PASSWORD=0; SSH_DROPIN="$T/dropin.conf"; SUDO_USER_NAME=""
+      step() { :; }; note() { :; }; have() { command -v "$1" >/dev/null 2>&1; }
+      getent() { echo "root:x:0:0::$1:/bin/sh"; }
+      write_file() { cat; }
+      eval "$(sed -n '/^SSH_STATE="nicht angefasst/,/^fi$/p' "$HS" | sed 's#"\$_h/.ssh/authorized_keys"#"'"$1"'/.ssh/authorized_keys"#; s#_h="\$(getent passwd "\$_u" | cut -d: -f6 || true)"#_h="'"$1"'"#')"
+    )
+  }
+  OUTK="$(sshsec "$SH" 2>&1)"
+  if grep -q '^KexAlgorithms mlkem768x25519-sha256' <<<"$OUTK" && ! grep -qE 'KexAlgorithms.*curve25519|ecdh|diffie' <<<"$OUTK"; then ok "Drop-in: nur PQ-Hybrid-Kex"; else fail "Drop-in Kex: $OUTK"; fi
+  grep -q '^PasswordAuthentication no' <<<"$OUTK" && ok "mit authorized_keys: PasswordAuthentication no" || fail "mit authorized_keys fehlt PasswordAuthentication no: $OUTK"
+  mkdir -p "$T/nohome"
+  OUTN="$(sshsec "$T/nohome" 2>&1)"
+  grep -q 'PasswordAuthentication' <<<"$OUTN" && fail "ohne authorized_keys darf PasswordAuthentication nicht stehen: $OUTN" || ok "ohne authorized_keys: Passwort-Anmeldung bleibt (kein Aussperren)"
+else ok "(ssh/ssh-keygen fehlt: Funktionsprobe des Drop-ins uebersprungen)"; fi
+if [ -n "${D:-}" ] && grep -q 'Incus aus Debian' <<<"$D"; then
+  grep -q 'cloudflared: entfaellt' <<<"$D" && ok "Standard-Trockenlauf: kein cloudflared" || fail "Standard-Trockenlauf: cloudflared nicht uebersprungen"
+  grep -qE 'pkg\.cloudflare\.com|apt-get install .*cloudflared|useradd .*cloudflared' <<<"$D" && fail "Standard-Trockenlauf beruehrt cloudflared" || ok "Standard-Trockenlauf: keine Cloudflare-Quelle, kein Paket, kein Benutzer"
+fi
+
 echo "== BC-30: Kernelmodule sperren (modprobe.d, install <modul> /bin/false)"
 has   "Datei /etc/modprobe.d/opennexus-blocklist.conf"  'write_file /etc/modprobe\.d/opennexus-blocklist\.conf 0644 root:root'
 has   "install statt nur blacklist"                    "printf 'install %s /bin/false"

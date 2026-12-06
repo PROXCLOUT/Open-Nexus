@@ -110,8 +110,9 @@ if have incus && incus storage show default >/dev/null 2>&1; then
 fi
 
 head_ "$(tr_ '== nexusd ==' '== nexusd ==')"
-if have curl && curl -fsS --max-time 5 http://127.0.0.1:7710/v1/health >/dev/null 2>&1; then ok "nexusd /v1/health (127.0.0.1:7710)"
-elif have curl && [ -S /run/nexusd/nexusd.sock ] && curl -fsS --max-time 5 --unix-socket /run/nexusd/nexusd.sock http://localhost/v1/health >/dev/null 2>&1; then ok "nexusd /v1/health (Unix-Socket)"
+# Unix-Socket ist der Weg (HP-05); TCP 127.0.0.1:7710 gibt es nur mit host-setup.sh --nexusd-tcp (Dev-Stack) und wird dann zusaetzlich gemeldet
+if have curl && [ -S /run/nexusd/nexusd.sock ] && curl -fsS --max-time 5 --unix-socket /run/nexusd/nexusd.sock http://localhost/v1/health >/dev/null 2>&1; then ok "nexusd /v1/health (Unix-Socket)"
+  if curl -fsS --max-time 2 http://127.0.0.1:7710/v1/health >/dev/null 2>&1; then warn "$(tr_ 'nexusd lauscht zusaetzlich auf TCP 127.0.0.1:7710 (--nexusd-tcp, nur fuer den Dev-Stack gedacht)' 'nexusd also listens on TCP 127.0.0.1:7710 (--nexusd-tcp, meant for the dev stack only)')"; fi
 else bad "nexusd /v1/health $(tr_ 'antwortet nicht' 'does not answer')"; fi
 
 head_ "$(tr_ '== Zellen (Incus) ==' '== Cells (Incus) ==')"

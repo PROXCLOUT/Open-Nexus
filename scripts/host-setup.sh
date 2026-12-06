@@ -5,7 +5,7 @@
 #   sudo bash scripts/host-setup.sh --trust-key <pfad> [Optionen]    # dann ausfuehren
 #
 # Installiert NUR: incus (Standard: Debians Paket; auf Wunsch --incus-source zabbly, siehe unten), nftables (+ btrfs-progs fuer den Loop-Pool, ggf. ZFS),
-# cloudflared (Cloudflares apt-Repo, Drittquelle), den Dienst nexusd und den Stream-Relay
+# (nur mit --ingress tunnel: cloudflared aus Cloudflares apt-Repo, Drittquelle), den Dienst nexusd und den Stream-Relay
 # nexus-relay (gehaerteter Dienst, eigener Benutzer, nur Loopback; --no-relay laesst ihn weg).
 # Optional (--edge-caddy): den signierten Edge-Caddy fuer p-edge (nur Installation, gebaut wird er nicht).
 # PHP, Node.js, Caddy, PowerDNS, Postfix kommen NICHT auf den Host: sie laufen
@@ -34,7 +34,11 @@ BRIDGE_ADDR="10.77.0.1/24"  # Gateway der Bruecke; Zellen: .10 aufwaerts, Plattf
 ALLOW_TCP=()              # zusaetzlich offene Eingangs-Ports (Standard: 22, damit du dich nicht aussperrst)
 SSH_GATEWAY_PORT=2222     # vorbereiteter Port fuer das SSH-Gateway (0 = nicht oeffnen)
 NEXUSD_PORT=7710          # TCP-Port (nur 127.0.0.1) des echten nexusd; 7701/7702 belegt der simulierte Dev-Stack
-NEXUSD_TCP=1              # 0: nur der Unix-Socket (B-12: kein TCP-Listener, den ein Tunnel erreichen koennte)
+NEXUSD_TCP=0              # Standard 0 (HP-05): nur der Unix-Socket. 1 (--nexusd-tcp): zusaetzlich 127.0.0.1:NEXUSD_PORT, nur fuer den Dev-Stack
+INGRESS=direct            # direct (Standard, HP-02): kein cloudflared. tunnel (--ingress tunnel): cloudflared, apt-Quelle, Benutzer, nft-Regeln
+SSH_HARDEN=1              # 1: sshd-Drop-in mit PQ-Hybrid-Kex (HP-06); --no-ssh-hardening laesst sshd unberuehrt
+SSH_KEEP_PASSWORD=0       # 1: PasswordAuthentication im Drop-in NICHT abschalten (--ssh-keep-password)
+SSH_DROPIN=/etc/ssh/sshd_config.d/00-opennexus-hardening.conf
 DNS_PUBLIC=0              # 1: Port 53 (tcp/udp) von aussen oeffnen (Nameserver-Adresse, p-dns; docs/platform/dns.md)
 ALLOW_HOST_SHELL=0        # 1: Break-glass System-Terminal (Root-Shell auf dem Host, ADR-0027) einschalten; Standard AUS
 APPROVAL_LISTEN=""        # Freigabeseite von nexusd (eigene Herkunft, B-04), z. B. 0.0.0.0:7720
@@ -101,9 +105,18 @@ Optionen:
   --ssh-gateway-port <p>  Port des SSH-Gateways (Standard 2222; 0 = nicht oeffnen)
   --public-dns            Port 53 (tcp und udp) von aussen oeffnen, damit p-dns (PowerDNS) als Nameserver antwortet.
                           Nur auf einem Node, der die Nameserver-Adresse traegt (docs/platform/dns.md).
-  --nexusd-port <p>       lokaler TCP-Port des echten nexusd (Standard 7710; nur 127.0.0.1)
-  --no-nexusd-tcp         nexusd lauscht nur auf dem Unix-Socket (kein TCP-Port). Empfohlen, sobald die Control
-                          Plane den Socket nutzt (NEXUSD_URL=unix:///run/nexusd/nexusd.sock) (B-12).
+  --ingress <m>           direct (Standard) | tunnel. Nur mit "tunnel" werden cloudflared, die Cloudflare-apt-Quelle,
+                          der Benutzer cloudflared und dessen nft-Regeln eingerichtet. Ein Host, auf dem cloudflared schon
+                          laeuft, MUSS --ingress tunnel angeben (sonst bricht das Skript ab; nichts wird still entfernt).
+  --nexusd-tcp            nexusd lauscht zusaetzlich auf 127.0.0.1:<nexusd-port> (Standard AUS, HP-05). Nur fuer den
+                          Dev-Stack, dessen Control Plane per NEXUSD_URL=http://127.0.0.1:7710 spricht. Produktion: Unix-Socket.
+  --nexusd-port <p>       lokaler TCP-Port fuer --nexusd-tcp (Standard 7710; nur 127.0.0.1)
+  --no-nexusd-tcp         (Standard, bleibt als Alias) nur der Unix-Socket, kein TCP-Port (B-12).
+  --no-ssh-hardening      den sshd des Hosts NICHT haerten (Standard: Drop-in /etc/ssh/sshd_config.d/00-opennexus-hardening.conf, HP-06: nur
+                          PQ-Hybrid-Kex mlkem768x25519-sha256 / sntrup761x25519-sha512, AEAD-Chiffren, Etm-MACs;
+                          PasswordAuthentication no NUR wenn fuer root oder den aufrufenden Benutzer ein Schluessel in
+                          authorized_keys steht). Vorher pruefen: `ssh -Q kex` am CLIENT; Rueckweg: Konsole des Anbieters
+  --ssh-keep-password     Passwort-Anmeldung im sshd NICHT abschalten (Drop-in setzt dann nur Kex/Chiffren/MACs)
   --allow-host-shell      schaltet das System-Terminal ein (nexusd --allow-host-shell, ADR-0027): Root-Shell AUF DEM HOST, nur mit zweiter Signatur,
                           aufgezeichnet unter /var/lib/opennexus/nexusd/host-shell (90 Tage). Die Shell laeuft in einer EIGENEN, unsandboxed
                           Einheit (opennexus-hostshell.socket + opennexus-hostshell@.service); nexusd behaelt seine volle systemd-Haertung.
@@ -159,6 +172,10 @@ while [ $# -gt 0 ]; do
     --ssh-gateway-port) SSH_GATEWAY_PORT="${2:?}"; shift ;;
     --nexusd-port) NEXUSD_PORT="${2:?}"; shift ;;
     --no-nexusd-tcp) NEXUSD_TCP=0 ;;
+    --nexusd-tcp) NEXUSD_TCP=1 ;;
+    --ingress) INGRESS="${2:?--ingress braucht direct oder tunnel}"; shift ;;
+    --no-ssh-hardening) SSH_HARDEN=0 ;;
+    --ssh-keep-password) SSH_KEEP_PASSWORD=1 ;;
     --public-dns) DNS_PUBLIC=1 ;;
     --allow-host-shell) ALLOW_HOST_SHELL=1 ;;
     --approval-listen) APPROVAL_LISTEN="${2:?--approval-listen braucht host:port}"; shift ;;
@@ -340,6 +357,13 @@ grep -q 'BEGIN PUBLIC KEY' "$TRUST_KEY" || die "$TRUST_KEY ist kein oeffentliche
 grep -q 'PRIVATE KEY' "$TRUST_KEY" && die "$TRUST_KEY enthaelt einen PRIVATEN Schluessel - nur den oeffentlichen angeben"
 [ -n "$LOGIN_ORIGIN" ] || die "--login-origin <url> fehlt (Herkunft der Control-Plane-Anmeldung, z. B. https://panel.example.com)"
 [[ "$LOGIN_ORIGIN" =~ ^https?://[A-Za-z0-9.-]+(:[0-9]+)?$ ]] || die "--login-origin: Form http(s)://host[:port] ohne Pfad erwartet"
+case "$INGRESS" in direct|tunnel) ;; *) die "--ingress: direct oder tunnel" ;; esac
+[ "$INGRESS" = tunnel ] || [ -z "$CLOUDFLARED_VERSION" ] || die "--cloudflared-version gehoert zu --ingress tunnel"
+# Ein Host mit laufendem Tunnel darf nicht still ohne cloudflared-Regeln weiterlaufen: Betreiber entscheidet bewusst.
+if [ "$INGRESS" = direct ] && { [ -f "$CF_DIR/token" ] || systemctl is-enabled cloudflared.service >/dev/null 2>&1; }; then
+  _m="auf diesem Host ist cloudflared eingerichtet (Tunnel). Mit --ingress tunnel erneut ausfuehren, damit der Tunnel unveraendert weiterlaeuft; fuer den Direktbetrieb den Tunnel zuerst bewusst abbauen (systemctl disable --now cloudflared; rm $CF_DIR/token) - HP-02, docs/betrieb/installation.md (Umstieg Tunnel -> direkt)"
+  if [ "$DRY_RUN" = 1 ]; then note "WARNUNG (Trockenlauf): $_m"; else die "$_m"; fi
+fi
 [ -z "$CLOUDFLARED_VERSION" ] || [[ "$CLOUDFLARED_VERSION" =~ ^[0-9A-Za-z.+~:-]+$ ]] || die "--cloudflared-version: ungueltige Versionsangabe"
 case "$SWAP_GB" in ''|*[!0-9]*) die "--swap-gb muss eine Zahl sein" ;; esac
 POOL_AUTO=0
@@ -373,9 +397,9 @@ fi
 # Freigabeseite (B-04): Adresse und Herkunft gehoeren zusammen, die Herkunft ist https und NICHT die der Anmeldung
 if [ -n "$APPROVAL_LISTEN" ] || [ -n "$APPROVAL_ORIGIN" ]; then
   [ -n "$APPROVAL_LISTEN" ] && [ -n "$APPROVAL_ORIGIN" ] || die "--approval-listen und --approval-origin gehoeren zusammen"
-  [[ "$APPROVAL_LISTEN" =~ ^[A-Za-z0-9.:\[\]-]+:[0-9]+$ ]] || die "--approval-listen: host:port erwartet"
+  [[ "$APPROVAL_LISTEN" =~ ^[][A-Za-z0-9.:-]+:[0-9]+$ ]] || die "--approval-listen: host:port erwartet"
   # Die Firewall (B-12) laesst cloudflared nur Loopback-Ports 18000-18999 erreichen: ein Tunnel zur Freigabeseite liefe sonst in einen Timeout.
-  if [[ "$APPROVAL_LISTEN" == 127.0.0.1:* || "$APPROVAL_LISTEN" == localhost:* ]]; then
+  if [ "$INGRESS" = tunnel ] && { [[ "$APPROVAL_LISTEN" == 127.0.0.1:* ]] || [[ "$APPROVAL_LISTEN" == localhost:* ]]; }; then
     { [ "${APPROVAL_LISTEN##*:}" -ge 18000 ] && [ "${APPROVAL_LISTEN##*:}" -le 18999 ]; } || die "--approval-listen $APPROVAL_LISTEN: hinter dem Cloudflare-Tunnel muss der Port in 18000-18999 liegen (z. B. 127.0.0.1:18730); cloudflared erreicht sonst nichts (Firewall, B-12)"
   fi
   [[ "$APPROVAL_ORIGIN" =~ ^https://[a-z0-9.-]*[a-z][a-z0-9.-]*(:[0-9]+)?$ ]] || die "--approval-origin: https://hostname[:port] erwartet (ein Hostname, keine IP-Adresse, kein Pfad)"
@@ -685,7 +709,11 @@ note "Nach dem Lauf: NEUSTART des Hosts (Pflichtschritt), dann Pruefung: node.ba
 # --------------------------------------------------------------------------
 step "Firewall: Tabelle inet opennexus_host (eingehend gesperrt, Ausgang des Tunnel-Benutzers begrenzt)"
 # Der Benutzer cloudflared muss existieren, bevor eine Regel ihn nennt (nft loest den Namen beim Laden auf).
-if getent passwd cloudflared >/dev/null; then note "Benutzer cloudflared existiert"; else run useradd --system --home-dir /nonexistent --shell /usr/sbin/nologin cloudflared; fi
+if [ "$INGRESS" = tunnel ]; then
+  if getent passwd cloudflared >/dev/null; then note "Benutzer cloudflared existiert"; else run useradd --system --home-dir /nonexistent --shell /usr/sbin/nologin cloudflared; fi
+else
+  note "Direktbetrieb (HP-02): kein Benutzer cloudflared, keine Tunnel-Regeln."
+fi
 # SSH (22) bleibt offen, sonst sperrst du dich auf einer entfernten VM aus. Web (80/443) braucht
 # NICHT eingehend offen zu sein: die Domains laufen ueber den ausgehenden Cloudflare Tunnel.
 PORTS="22"
@@ -702,9 +730,22 @@ DNS_RULES=""
 # DNS genau an diese Adressen fragen, sonst findet er Cloudflare nicht; alles andere ins private Netz bleibt zu (B-12).
 CF_RESOLVERS="$(awk '$1=="nameserver" && $2 ~ /^[0-9.]+$/ && $2 !~ /^127\./ {print $2}' /etc/resolv.conf 2>/dev/null | paste -sd, -)"
 CF_DNS_RULE=""
-if [ -n "$CF_RESOLVERS" ]; then
+CF_OUT_RULES=""
+if [ "$INGRESS" = tunnel ]; then
+  CF_OUT_RULES='# B-12: cloudflared ist ferngesteuert (Hostnamen und Ursprung stehen im Cloudflare-Konto). Wer das Konto
+		# hat, darf trotzdem nur den vorgesehenen Ursprung auf Loopback (18000-18999, ingress.tunnel.set), seinen
+		# eigenen Metrik-Port und den Resolver erreichen: weder nexusd noch die Control Plane noch Zellen,
+		# private Netze oder den Metadatendienst.
+		meta skuid "cloudflared" oifname "lo" tcp dport { 18000-18999, 20241 } accept
+		meta skuid "cloudflared" oifname "lo" udp dport 53 accept
+		meta skuid "cloudflared" oifname "lo" tcp dport 53 accept
+		meta skuid "cloudflared" oifname "lo" drop'
+fi
+if [ "$INGRESS" = tunnel ] && [ -n "$CF_RESOLVERS" ]; then
   CF_DNS_RULE="meta skuid \"cloudflared\" ip daddr { $CF_RESOLVERS } meta l4proto { udp, tcp } th dport 53 accept"
 fi
+CF_PRIVATE_RULE=""
+[ "$INGRESS" != tunnel ] || CF_PRIVATE_RULE='meta skuid "cloudflared" ip daddr { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16, 100.64.0.0/10, 127.0.0.0/8 } drop'
 write_file "$CONF_DIR/host.nft" 0644 root:root <<EOF
 # Von scripts/host-setup.sh erzeugt. Nur die eigene Tabelle; Incus und nexusd haben eigene.
 # Die Zellen-Regeln (Ausgang, Port 25, Isolation) pflegt nexusd in der Tabelle "opennexus".
@@ -726,18 +767,11 @@ table inet opennexus_host {
 		iifname "$BRIDGE" udp dport { 53, 67 } accept
 		iifname "$BRIDGE" tcp dport 53 accept
 	}
-	# B-12: cloudflared ist ferngesteuert (Hostnamen und Ursprung stehen im Cloudflare-Konto). Wer das Konto
-	# hat, darf trotzdem nur den vorgesehenen Ursprung auf Loopback (18000-18999, ingress.tunnel.set), seinen
-	# eigenen Metrik-Port und den Resolver erreichen: weder nexusd noch die Control Plane noch Zellen,
-	# private Netze oder den Metadatendienst.
 	chain output {
 		type filter hook output priority -10; policy accept;
-		meta skuid "cloudflared" oifname "lo" tcp dport { 18000-18999, 20241 } accept
-		meta skuid "cloudflared" oifname "lo" udp dport 53 accept
-		meta skuid "cloudflared" oifname "lo" tcp dport 53 accept
-		meta skuid "cloudflared" oifname "lo" drop
+		$CF_OUT_RULES
 		$CF_DNS_RULE
-		meta skuid "cloudflared" ip daddr { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16, 100.64.0.0/10, 127.0.0.0/8 } drop
+		$CF_PRIVATE_RULE
 	}
 }
 EOF
@@ -768,9 +802,82 @@ else
 fi
 
 # --------------------------------------------------------------------------
+# 5b. sshd des Hosts haerten (HP-06): Drop-in mit PQ-Hybrid-Kex, AEAD-Chiffren, Etm-MACs; Schluessel statt Passwort
+# --------------------------------------------------------------------------
+SSH_STATE="nicht angefasst (--no-ssh-hardening)"
+if [ "$SSH_HARDEN" = 1 ]; then
+  step "sshd haerten ($SSH_DROPIN)"
+  # Nur, was der installierte OpenSSH wirklich kennt (ssh -Q kex): Debian 13 (OpenSSH 10.0) kennt mlkem768x25519-sha256 und beide
+  # sntrup761x25519-sha512-Namen. Ohne ssh (Trockenlauf auf einem Fremdsystem) gilt die feste Liste.
+  ssh_supported() { # <ssh -Q Art> <gewuenschte Namen...>: gewuenschte Reihenfolge, nur Unterstuetztes
+    local kind="$1" have_list out="" n; shift
+    if have ssh; then have_list="$(ssh -Q "$kind" 2>/dev/null || true)"; else have_list="$(printf '%s\n' "$@")"; fi
+    for n in "$@"; do if grep -qxF "$n" <<<"$have_list"; then out="${out:+$out,}$n"; fi; done
+    printf '%s' "$out"
+  }
+  SSH_KEX="$(ssh_supported kex mlkem768x25519-sha256 sntrup761x25519-sha512 sntrup761x25519-sha512@openssh.com)"
+  SSH_CIPHERS="$(ssh_supported cipher chacha20-poly1305@openssh.com aes256-gcm@openssh.com)"
+  SSH_MACS="$(ssh_supported mac hmac-sha2-512-etm@openssh.com hmac-sha2-256-etm@openssh.com)"
+  # Schluessel-Anmeldung vorhanden? root und der aufrufende Benutzer: eine gueltige Zeile in authorized_keys (ssh-keygen -l liest sie).
+  SSH_KEY_USERS=""
+  for _u in root "${SUDO_USER_NAME:-}"; do
+    [ -n "$_u" ] || continue
+    _h="$(getent passwd "$_u" | cut -d: -f6 || true)"; [ -n "$_h" ] || continue
+    _ak="$_h/.ssh/authorized_keys"
+    [ -s "$_ak" ] || continue
+    if have ssh-keygen && ssh-keygen -l -f "$_ak" >/dev/null 2>&1; then SSH_KEY_USERS="${SSH_KEY_USERS:+$SSH_KEY_USERS }$_u"; fi
+  done
+  if [ -z "$SSH_KEX" ]; then
+    note "WARNUNG: der installierte OpenSSH kennt keinen PQ-Hybrid-Kex (ssh -Q kex): sshd bleibt unveraendert."
+    SSH_STATE="NICHT gehaertet (OpenSSH ohne PQ-Kex)"
+  else
+    SSH_PW=""
+    if [ "$SSH_KEEP_PASSWORD" = 1 ]; then
+      note "--ssh-keep-password: Passwort-Anmeldung bleibt, wie sie ist."
+    elif [ -n "$SSH_KEY_USERS" ]; then
+      SSH_PW="PasswordAuthentication no
+KbdInteractiveAuthentication no"
+      note "authorized_keys vorhanden fuer: $SSH_KEY_USERS - PasswordAuthentication wird abgeschaltet."
+    else
+      note "WARNUNG: weder root noch ${SUDO_USER_NAME:-der aufrufende Benutzer} hat einen gueltigen Schluessel in ~/.ssh/authorized_keys: PasswordAuthentication wird NICHT abgeschaltet (kein Aussperren). Schluessel eintragen (ssh-copy-id) und dieses Skript erneut ausfuehren."
+    fi
+    # Dateiname 00-: sshd nimmt je Schluesselwort den ERSTEN Treffer, also gewinnt dieses Drop-in vor 50-cloud-init.conf & Co.
+    write_file "$SSH_DROPIN" 0644 root:root <<EOF
+# Von scripts/host-setup.sh erzeugt (HP-06). Entfernen = alte Vorgaben (Rueckweg: Konsole des Anbieters).
+# Hybrid aus ML-KEM-768/Streamlined NTRU Prime + X25519: ein Mitschnitt von heute ist auch gegen spaetere Quantenrechner sicher.
+# Clients vor OpenSSH 9.0 (alte PuTTY/Termius-Staende) verbinden sich damit NICHT mehr: vorher am Client "ssh -Q kex" pruefen.
+KexAlgorithms $SSH_KEX
+Ciphers ${SSH_CIPHERS:-chacha20-poly1305@openssh.com}
+MACs ${SSH_MACS:-hmac-sha2-512-etm@openssh.com}
+$SSH_PW
+EOF
+    if [ "$DRY_RUN" = 1 ]; then
+      note "(Trockenlauf: wuerde danach 'sshd -t' pruefen und ssh neu laden; bei Fehler wird das Drop-in wieder entfernt.)"
+      SSH_STATE="gehaertet (Trockenlauf): Kex $SSH_KEX; Passwort-Anmeldung: $([ -n "$SSH_PW" ] && echo AUS || echo "unveraendert")"
+    else
+      SSHT_ERR="$(mktemp)"
+      if /usr/sbin/sshd -t 2>"$SSHT_ERR"; then
+        systemctl reload ssh.service 2>/dev/null || systemctl reload sshd.service 2>/dev/null || note "WARNUNG: sshd konnte nicht neu geladen werden (systemctl reload ssh): das Drop-in gilt erst nach dem naechsten Laden."
+        SSH_STATE="gehaertet: Kex $SSH_KEX; Passwort-Anmeldung: $([ -n "$SSH_PW" ] && echo AUS || echo "unveraendert")"
+        note "sshd -t ok, ssh neu geladen. Bestehende Sitzungen bleiben. NICHT abmelden, bevor eine ZWEITE Sitzung mit Schluessel funktioniert."
+      else
+        rm -f "$SSH_DROPIN"
+        note "sshd -t meldet einen Fehler ($(tr '\n' ' ' <"$SSHT_ERR")): Drop-in wieder entfernt, sshd unveraendert."
+        SSH_STATE="NICHT gehaertet (sshd -t schlug fehl)"
+      fi
+      rm -f "$SSHT_ERR"
+    fi
+  fi
+fi
+
+# --------------------------------------------------------------------------
 # 6. cloudflared aus Cloudflares signiertem apt-Repository (DRITTQUELLE)
 # --------------------------------------------------------------------------
-step "cloudflared (Drittquelle pkg.cloudflare.com, Schluessel gepinnt)"
+if [ "$INGRESS" = direct ]; then
+  step "cloudflared: entfaellt (--ingress direct, Standard; HP-02)"
+  note "Keine Drittquelle pkg.cloudflare.com, kein Paket, kein Benutzer, kein Dienst. Tunnel nur mit --ingress tunnel."
+else
+step "cloudflared (Drittquelle pkg.cloudflare.com, Schluessel gepinnt; --ingress tunnel)"
 KEYRING=/usr/share/keyrings/cloudflare-main.gpg
 if [ ! -f "$KEYRING" ]; then
   if [ "$DRY_RUN" = 1 ]; then
@@ -859,6 +966,7 @@ EOF
 run systemctl daemon-reload
 run systemctl enable cloudflared.service
 note "Der Tunnel-Dienst startet erst, wenn nexusd das Token geschrieben hat (ingress.tunnel.set)."
+fi
 
 # --------------------------------------------------------------------------
 # 7. nexusd: Binary, Vertrauensschluessel, systemd-Dienst
@@ -1005,12 +1113,13 @@ if [ -n "$EDGE_CADDY" ]; then
   run install -m 0644 -o root -g root "$EDGE_CADDY_PUBKEY" "$STORE_PUBKEY"
   note "p-edge nimmt den neuen Caddy erst bei der naechsten Bereitstellung (platform.cell.ensure {role: edge}); eine laufende Edge-Zelle wird hier nicht angefasst."
 else
-  note "Kein --edge-caddy: p-edge laeuft mit Debians Caddy (kein Coraza-WAF, kein DNS-01)."
+  note "Kein --edge-caddy: nexusd stellt p-edge NICHT bereit (kein Rueckfall auf Debians Caddy, HP-01). Die Installation (scripts/install.sh) uebergibt den signierten Edge-Caddy immer."
 fi
 NEXUSD_LISTEN="unix:/run/nexusd/nexusd.sock"
 [ "$NEXUSD_TCP" = 0 ] || NEXUSD_LISTEN="$NEXUSD_LISTEN,127.0.0.1:$NEXUSD_PORT"
 # Zusaetzliche Optionen (Freigabeseite, erwartete Ports, Image-Fingerabdruck): nur, was angegeben wurde
 NEXUSD_EXTRA=""
+NEXUSD_CF=""; [ "$INGRESS" != tunnel ] || NEXUSD_CF=" --cloudflared-dir $CF_DIR"
 [ -z "$APPROVAL_LISTEN" ] || NEXUSD_EXTRA="$NEXUSD_EXTRA --approval-listen $APPROVAL_LISTEN --approval-origin $APPROVAL_ORIGIN"
 [ -z "$APPROVAL_CERT" ] || NEXUSD_EXTRA="$NEXUSD_EXTRA --approval-tls-cert $APPROVAL_CERT --approval-tls-key $APPROVAL_KEY"
 [ "$ALLOW_HOST_SHELL" = 0 ] || [ -n "$APPROVAL_LISTEN" ] || die "--allow-host-shell braucht die Freigabeseite (--approval-listen/--approval-origin): ohne zweite Signatur gibt es keine Host-Shell"
@@ -1029,7 +1138,7 @@ NEXUSD_HARDENING=$(cat <<'HARD'
 NoNewPrivileges=true
 ProtectHome=true
 ProtectSystem=strict
-ReadWritePaths=@STATE_DIR@ /run/nexusd @CF_DIR@
+ReadWritePaths=@STATE_DIR@ /run/nexusd@CF_RW@
 PrivateTmp=true
 ProtectKernelModules=true
 ProtectControlGroups=true
@@ -1043,7 +1152,7 @@ LockPersonality=true
 HARD
 )
 NEXUSD_HARDENING="${NEXUSD_HARDENING//@STATE_DIR@/$STATE_DIR}"
-NEXUSD_HARDENING="${NEXUSD_HARDENING//@CF_DIR@/$CF_DIR}"
+if [ "$INGRESS" = tunnel ]; then NEXUSD_HARDENING="${NEXUSD_HARDENING//@CF_RW@/ $CF_DIR}"; else NEXUSD_HARDENING="${NEXUSD_HARDENING//@CF_RW@/}"; fi
 write_file /etc/systemd/system/nexusd.service 0644 root:root <<EOF
 [Unit]
 Description=OpenNexus nexusd (privilegierter Host-Agent)
@@ -1060,7 +1169,7 @@ ExecStart=$LIBEXEC_DIR/nexusd --backend incus \\
   --listen $NEXUSD_LISTEN --socket-group opennexus \\
   --state-dir $STATE_DIR/nexusd --trusted-keys $STATE_DIR/nexusd/trusted-keys.pem --approvers $CONF_DIR/approvers.json --approved-images $CONF_DIR/approved-images \\
   --login-origin $LOGIN_ORIGIN \\
-  --pool $POOL_NAME --network $BRIDGE --subnet $BRIDGE_NET --cloudflared-dir $CF_DIR$NEXUSD_EXTRA
+  --pool $POOL_NAME --network $BRIDGE --subnet $BRIDGE_NET$NEXUSD_CF$NEXUSD_EXTRA
 RuntimeDirectory=nexusd
 RuntimeDirectoryMode=0755
 RuntimeDirectoryPreserve=yes
@@ -1359,7 +1468,7 @@ OPENNEXUS_STATE_DIR=$STATE_DIR/nexusd
 OPENNEXUS_APPROVERS=$CONF_DIR/approvers.json
 OPENNEXUS_LOGIN_ORIGIN=$LOGIN_ORIGIN
 OPENNEXUS_LIBEXEC=$LIBEXEC_DIR
-OPENNEXUS_NEXUSD_PORT=$NEXUSD_PORT
+OPENNEXUS_NEXUSD_PORT=$([ "$NEXUSD_TCP" = 0 ] || printf %s "$NEXUSD_PORT")
 OPENNEXUS_RELAY_PORT=$RELAY_PORT
 EOF
   note "opennexus status | logs | restart | update | diag | approver add | cell exec | backup now | version   (opennexus help)"
@@ -1397,11 +1506,13 @@ cat <<EOF
     nexusd:      Unix-Socket /run/nexusd/nexusd.sock (Gruppe opennexus)$([ "$NEXUSD_TCP" = 0 ] || printf ', TCP 127.0.0.1:%s' "$NEXUSD_PORT")
     Freigabe:    $([ -n "$APPROVAL_LISTEN" ] && echo "$APPROVAL_ORIGIN (Seite auf $APPROVAL_LISTEN; Genehmiger-Passkey: im Panel als Administrator unter Sicherheit > Anmeldung > Freigabe-Passkey einrichten; die Seite funktioniert nur vom Panel aus)" || echo "KEINE Freigabeseite (--approval-listen/--approval-origin)")
     Relay:       $RELAY_DONE
-    Edge-Caddy:  $([ -n "$EDGE_CADDY" ] && echo "signierter Build in $EDGE_DIR (nexusd prueft Signatur und Hash beim Start)" || echo "Debians Caddy (kein Coraza-WAF/DNS-01; --edge-caddy)")
+    Edge-Caddy:  $([ -n "$EDGE_CADDY" ] && echo "signierter Build in $EDGE_DIR (nexusd prueft Signatur und Hash beim Start)" || echo "KEINER: p-edge wird nicht bereitgestellt (--edge-caddy, kein Rueckfall auf Debians Caddy; HP-01)")
     Firewall:    opennexus-cell-firewall.service laedt die Zellenregeln vor Incus (ohne sie startet keine Zelle)
     Anmeldung:   Genehmiger muessen eine andere Herkunft haben als $LOGIN_ORIGIN (nexusd approver add)
-    Pruefen:     curl -s http://127.0.0.1:$NEXUSD_PORT/v1/health
-    Control Plane: NEXUSD_URL=http://127.0.0.1:$NEXUSD_PORT (der simulierte Dev-Stack bleibt auf 7701)
+    Ingress:     $INGRESS$([ "$INGRESS" = tunnel ] || echo " (kein cloudflared)")
+    SSH:         $SSH_STATE
+    Pruefen:     $([ "$NEXUSD_TCP" = 0 ] && echo "curl -s --unix-socket /run/nexusd/nexusd.sock http://localhost/v1/health" || echo "curl -s http://127.0.0.1:$NEXUSD_PORT/v1/health")
+    Control Plane: NEXUSD_URL=$([ "$NEXUSD_TCP" = 0 ] && echo "unix:///run/nexusd/nexusd.sock" || echo "http://127.0.0.1:$NEXUSD_PORT") (der simulierte Dev-Stack bleibt auf 7701)
     Weiter:      docs/betrieb/entwicklungs-host.md (Control Plane verbinden, erste Website, Tunnel)
 EOF
 [ "$DRY_RUN" = 1 ] && echo "    (Trockenlauf: nichts wurde veraendert.)"

@@ -30,7 +30,7 @@ STATE_DIR="${OPENNEXUS_STATE_DIR:-/var/lib/opennexus/nexusd}"
 APPROVERS="${OPENNEXUS_APPROVERS:-/etc/opennexus/approvers.json}"
 APPROVED_IMAGES="${OPENNEXUS_APPROVED_IMAGES:-/etc/opennexus/approved-images}"
 LOGIN_ORIGIN="${OPENNEXUS_LOGIN_ORIGIN:-}"
-NEXUSD_PORT="${OPENNEXUS_NEXUSD_PORT:-7710}"
+NEXUSD_PORT="${OPENNEXUS_NEXUSD_PORT:-}"   # leer = nur Unix-Socket (HP-05); gesetzt nur mit host-setup.sh --nexusd-tcp
 INSTALL_ROOT="${OPENNEXUS_INSTALL_ROOT:-/opt/opennexus-os}"
 DIAG_DIR="${OPENNEXUS_DIAG_DIR:-/root}"
 # Anmelde-Herkunft: sonst aus nexusd.env (OS-Image: opennexus-firstboot schreibt sie dorthin)
@@ -146,7 +146,7 @@ is_elf() { [ "$(head -c4 "$1" 2>/dev/null | od -An -tx1 | tr -d ' \n')" = 7f454c
 health_wait() {
   local i
   for i in $(seq 1 30); do
-    curl -fsS --max-time 2 "http://127.0.0.1:$NEXUSD_PORT/v1/health" >/dev/null 2>&1 && return 0
+    [ -z "$NEXUSD_PORT" ] || ! curl -fsS --max-time 2 "http://127.0.0.1:$NEXUSD_PORT/v1/health" >/dev/null 2>&1 || return 0
     [ -S /run/nexusd/nexusd.sock ] && curl -fsS --max-time 2 --unix-socket /run/nexusd/nexusd.sock http://localhost/v1/health >/dev/null 2>&1 && return 0
     sleep 1
   done
@@ -313,7 +313,7 @@ cmd_diag() {
   sec "$f" "Journal-Groesse" journalctl --disk-usage
   sec "$f" "groesste Verzeichnisse unter /var/lib/opennexus" bash -c "du -xh --max-depth=2 /var/lib/opennexus 2>/dev/null | sort -rh | head -15"
   sec "$f" "Top-Prozesse (Speicher)" bash -c "ps -eo pid,user:12,rss,pmem,comm --sort=-rss | head -15"
-  sec "$f" "nexusd health" bash -c "curl -fsS --max-time 5 http://127.0.0.1:$NEXUSD_PORT/v1/health || curl -fsS --max-time 5 --unix-socket /run/nexusd/nexusd.sock http://localhost/v1/health"
+  sec "$f" "nexusd health" bash -c "curl -fsS --max-time 5 --unix-socket /run/nexusd/nexusd.sock http://localhost/v1/health"
   sec "$f" "opennexus status" bash -c "$(repo_dir 2>/dev/null)/scripts/opennexus-status.sh --no-color 2>&1 || /usr/local/sbin/opennexus-status --no-color 2>&1"
   # Sicherheitsnetz: bleibt trotz Redaktion etwas Geheimnisaehnliches, wird die Zeile entfernt und gezaehlt
   local leaks=0
