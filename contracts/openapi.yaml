@@ -3642,7 +3642,7 @@ paths:
       x-approval: true
       parameters:
         - { $ref: '#/components/parameters/reauth' }
-      requestBody: { $ref: '#/components/requestBodies/Confirm' }
+      requestBody: { $ref: '#/components/requestBodies/ConfirmApproval' }
       responses:
         '200': { $ref: '#/components/responses/PlanResponse' }
         '202': { $ref: '#/components/responses/JobAccepted' }
