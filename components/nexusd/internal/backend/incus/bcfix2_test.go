@@ -2,7 +2,6 @@ package incus
 
 import (
 	"context"
-	"os"
 	"testing"
 
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/ops"
@@ -74,7 +73,7 @@ func TestAutostartOnAServiceIsDrift(t *testing.T) {
 	}
 }
 
-// BC-29: lifting a quarantine runs drift, approval and capability checks before anything is thawed.
+// BC-29: lifting a quarantine runs the drift and approval checks before anything is thawed.
 func TestQuarantineReleaseRunsTheStartChecks(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
@@ -82,11 +81,6 @@ func TestQuarantineReleaseRunsTheStartChecks(t *testing.T) {
 	}{
 		{"approval revoked", func(b *Backend, _ map[string]string) { setApproved(nil, b) }},
 		{"drift", func(_ *Backend, cfg map[string]string) { cfg["limits.memory.swap"] = "true" }},
-		{"kernel capabilities", func(b *Backend, _ map[string]string) {
-			if err := os.WriteFile(b.KernelCapPath, []byte("41\n"), 0o600); err != nil {
-				t.Fatal(err)
-			}
-		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			m, b, _ := ociEnv(t)

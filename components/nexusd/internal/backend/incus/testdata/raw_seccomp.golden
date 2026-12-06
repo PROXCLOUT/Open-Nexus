@@ -1,0 +1,97 @@
+2
+denylist
+[all]
+_sysctl errno 1
+acct errno 1
+add_key errno 1
+bpf errno 1
+clock_adjtime errno 1
+clock_settime errno 1
+clone errno 1 [0,1073741824,SCMP_CMP_MASKED_EQ,1073741824]
+clone errno 1 [0,131072,SCMP_CMP_MASKED_EQ,131072]
+clone errno 1 [0,134217728,SCMP_CMP_MASKED_EQ,134217728]
+clone errno 1 [0,268435456,SCMP_CMP_MASKED_EQ,268435456]
+clone errno 1 [0,33554432,SCMP_CMP_MASKED_EQ,33554432]
+clone errno 1 [0,536870912,SCMP_CMP_MASKED_EQ,536870912]
+clone errno 1 [0,67108864,SCMP_CMP_MASKED_EQ,67108864]
+clone3 errno 38
+create_module errno 1
+delete_module errno 1
+finit_module errno 1
+fsconfig errno 1
+fsmount errno 1
+fsopen errno 1
+fspick errno 1
+get_kernel_syms errno 1
+init_module errno 1
+io_uring_enter errno 1
+io_uring_register errno 1
+io_uring_setup errno 1
+ioperm errno 1
+iopl errno 1
+kcmp errno 1
+kexec_file_load errno 1
+kexec_load errno 1
+keyctl errno 1
+lookup_dcookie errno 1
+mbind errno 1
+migrate_pages errno 1
+mount errno 1
+mount_setattr errno 1
+move_mount errno 1
+move_pages errno 1
+name_to_handle_at errno 1
+nfsservctl errno 1
+open_by_handle_at errno 1
+open_tree errno 1
+perf_event_open errno 1
+personality errno 1
+pidfd_getfd errno 1
+pivot_root errno 1
+process_madvise errno 1
+process_vm_readv errno 1
+process_vm_writev errno 1
+ptrace errno 1
+query_module errno 1
+quotactl errno 1
+quotactl_fd errno 1
+reboot errno 1
+request_key errno 1
+set_mempolicy errno 1
+setns errno 1
+settimeofday errno 1
+socket errno 97 [0,12,SCMP_CMP_EQ]
+socket errno 97 [0,15,SCMP_CMP_EQ]
+socket errno 97 [0,21,SCMP_CMP_EQ]
+socket errno 97 [0,26,SCMP_CMP_EQ]
+socket errno 97 [0,29,SCMP_CMP_EQ]
+socket errno 97 [0,3,SCMP_CMP_EQ]
+socket errno 97 [0,30,SCMP_CMP_EQ]
+socket errno 97 [0,31,SCMP_CMP_EQ]
+socket errno 97 [0,32,SCMP_CMP_EQ]
+socket errno 97 [0,33,SCMP_CMP_EQ]
+socket errno 97 [0,34,SCMP_CMP_EQ]
+socket errno 97 [0,35,SCMP_CMP_EQ]
+socket errno 97 [0,36,SCMP_CMP_EQ]
+socket errno 97 [0,37,SCMP_CMP_EQ]
+socket errno 97 [0,38,SCMP_CMP_EQ]
+socket errno 97 [0,39,SCMP_CMP_EQ]
+socket errno 97 [0,4,SCMP_CMP_EQ]
+socket errno 97 [0,40,SCMP_CMP_EQ]
+socket errno 97 [0,41,SCMP_CMP_EQ]
+socket errno 97 [0,42,SCMP_CMP_EQ]
+socket errno 97 [0,43,SCMP_CMP_EQ]
+socket errno 97 [0,44,SCMP_CMP_EQ]
+socket errno 97 [0,5,SCMP_CMP_EQ]
+socket errno 97 [0,9,SCMP_CMP_EQ]
+swapoff errno 1
+swapon errno 1
+sysfs errno 1
+syslog errno 1
+umount2 errno 1
+unshare errno 1
+uselib errno 1
+userfaultfd errno 1
+ustat errno 1
+vhangup errno 1
+reject_force_umount  # Incus-Standard

@@ -233,9 +233,7 @@ func serve(args []string) error {
 		} else {
 			slog.Info("boot.autostart reconciled", "tuned", rep.Tuned, "enabled", rep.Enabled, "disabled", rep.Disabled, "stopped_on_purpose", rep.Skipped)
 		}
-		if err := ib.KernelCapsCheck(); err != nil {
-			slog.Warn("container services are refused on this kernel", "err", err)
-		}
+		ib.KernelCapsNote()
 		if rep, err := ib.ReconcileServices(context.Background()); err != nil {
 			slog.Warn("checking the container services failed", "err", err)
 		} else if len(rep.Orphans)+len(rep.Drifted)+len(rep.Unapproved) > 0 {

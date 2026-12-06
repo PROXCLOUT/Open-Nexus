@@ -67,6 +67,7 @@ type mockIncus struct {
 	ociDigest   string
 	ociSize     int64
 	ociUID      string            // oci.uid of instances made from a pulled image (default 1000; "" -> 1000, "x" = not numeric)
+	ociID       string            // overrides the id property of a pulled image
 	ociNoDigest bool              // a pulled image carries no digest property (only the update source alias)
 	imagesVol   map[string]any    // the custom volume behind storage.images_volume ("images"): {name, config}
 	poolAfter   map[string]any    // pool resources after an OCI pull (the growth of the used space)
@@ -189,7 +190,11 @@ func (m *mockIncus) serve(w http.ResponseWriter, r *http.Request) {
 			if m.imageMeta == nil {
 				m.imageMeta = map[string]map[string]any{}
 			}
-			props := map[string]string{"oci.digest": digest}
+			repo, _, _ := strings.Cut(fmt.Sprint(src["alias"]), "@")
+			props := map[string]string{"id": repo + "@" + digest} // as measured on Incus 7.0.2: "<repo>@sha256:<hex>"
+			if m.ociID != "" {
+				props["id"] = m.ociID
+			}
 			if m.ociNoDigest {
 				props = map[string]string{}
 			}

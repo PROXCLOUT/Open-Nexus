@@ -13,9 +13,9 @@ import (
 
 // Container services (runtime: image, ADR-0028, contracts/nexusd-ops.md "Container-Dienste").
 //
-// MOCK-TESTED, UNTESTED ON A REAL HOST (auf echtem Host ungetestet): the host runs Incus 6.0.4 without OCI; everything here
-// follows the Incus documentation and is checked against the mock only. The values marked PROVISIONAL below are conservative
-// proposals for checkpoint B (Phase 0 fixes them with a real Crafty run).
+// The reduction values below were measured on a real host (Incus 7.0.2 LTS from Zabbly, Crafty 4.11.1, ADR-0028 "Reduktionsprobe",
+// variant V7): the capability bound, the seccomp profile and the user-namespace limit take effect and Crafty runs. Everything else
+// here follows the Incus documentation and is checked against the mock.
 //
 // The instance of a service is built ONLY from the allowlists of this file (serviceConfig, serviceDevice). Nothing a caller
 // sends becomes a config key or a device: env becomes environment.<NAME> (name regex), volumes become disk devices whose source
@@ -39,33 +39,27 @@ const (
 	kindService = "service"
 	kindVolume  = "volume"
 
-	// Incus API extensions that mean "OCI containers with a pinned digest". Detected by extension, never by version number.
-	// The digest extension's exact name is not known on the 6.0.4 host; like scripts/host-setup.sh the check accepts any
-	// extension whose name contains "digest" (PROVISIONAL, Phase 0).
+	// Incus API extension that means "OCI containers". Detected by extension, never by version number. Incus 7.0.2 has no digest
+	// extension, yet launching remote:repo@sha256:... works (measured on Incus 7.0.2): the digest is verified after the pull
+	// from the id Incus stores (verifyPulledDigest), not announced by an extension.
 	extOCI = "instance_oci"
 )
 
-// Reduction of the container (ADR-0028 1.2). The caller cannot change any of it. PROVISIONAL (checkpoint B): conservative values
-// derived from the Docker default (images are built for that set), not yet run with Crafty.
+// Reduction of the container (ADR-0028 1.2), measured on Incus 7.0.2. The caller cannot change any of it.
 //
-// CONTRACT TENSION, reported: Incus has no key for a capability drop or for user.max_user_namespaces other than raw.lxc and
-// linux.sysctl.*, the two key families the contract forbids for callers. They are set here by nexusd with these fixed values
-// only (checkServiceInstance accepts exactly these values), never from input.
+// Incus has no dedicated keys for a capability bound, a seccomp profile with argument rules or user.max_user_namespaces; they are
+// raw.lxc, raw.seccomp and linux.sysctl.*, key families the contract forbids for callers. They are set here by nexusd with these
+// three fixed values only (checkServiceInstance and checkDrift accept exactly these values), never from input.
 var (
-	// every capability the Docker default set does not have, plus mknod and net_raw (no device nodes, no raw sockets)
-	ociDroppedCaps = []string{"audit_control", "audit_read", "block_suspend", "bpf", "checkpoint_restore", "dac_read_search", "ipc_lock",
-		"ipc_owner", "lease", "linux_immutable", "mac_admin", "mac_override", "mknod", "net_admin", "net_broadcast", "net_raw", "perfmon",
-		"sys_admin", "sys_boot", "sys_module", "sys_nice", "sys_pacct", "sys_ptrace", "sys_rawio", "sys_resource", "sys_time", "sys_tty_config",
-		"syslog", "wake_alarm"}
-	// the capabilities that stay (Docker default set without mknod and net_raw). Together with ociDroppedCaps this is all 41 Linux
-	// capabilities of a kernel up to CAP_CHECKPOINT_RESTORE (cap_last_cap 40); the lists are pinned literally in the tests and the
-	// start of a service is refused on a kernel that knows more (KernelCapsCheck, BC-12)
+	// the capabilities that stay (the Docker default set without mknod and net_raw): lxc.cap.keep is an allowlist, a capability a
+	// newer kernel adds stays out by itself. Measured: CapBnd 0xa00405fb, Crafty runs
 	ociKeptCaps = []string{"audit_write", "chown", "dac_override", "fowner", "fsetid", "kill", "net_bind_service", "setfcap", "setgid",
 		"setpcap", "setuid", "sys_chroot"}
 	// seccomp deny list, syscall names (BC-05): kernel modules and image loading, mounts and namespaces, tracing and cross-process
 	// memory, clock, keyrings, BPF and perf, io_uring (the largest source of kernel LPE), handles and quota, accounting,
-	// personality, NUMA policy, obsolete calls, reboot. Every entry is written with an EXPLICIT action (errno 1, EPERM): an entry
-	// without an action means "kill the thread" in the syntax of LXC and kills programs that only probe (PROVISIONAL, Phase 0)
+	// personality, NUMA policy, obsolete calls, reboot. It contains the denials Incus itself writes into its default profile
+	// (kexec_load, open_by_handle_at, init_module, finit_module, delete_module): raw.seccomp replaces that profile. Every entry is
+	// written with an EXPLICIT action (errno 1, EPERM): an entry without an action means "kill the thread" in the syntax of LXC
 	ociSyscallsDeny = []string{"_sysctl", "acct", "add_key", "bpf", "clock_adjtime", "clock_settime", "create_module", "delete_module",
 		"finit_module", "fsconfig", "fsmount", "fsopen", "fspick", "get_kernel_syms", "init_module", "io_uring_enter", "io_uring_register",
 		"io_uring_setup", "ioperm", "iopl", "kcmp", "kexec_file_load", "kexec_load", "keyctl", "lookup_dcookie", "mbind", "migrate_pages",
@@ -82,15 +76,13 @@ var (
 	ociDeniedSocketFamilies = []int{3, 4, 5, 9, 12, 15, 21, 26, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44}
 )
 
-// ociSeccompRules is the value of security.syscalls.deny: one rule per line in the syntax of the LXC seccomp profile (version 2,
-// list "blacklist"): "<syscall> <action> [<arg index>,<value>,<op>,<mask>]". clone3 cannot be filtered by flags (they are in a
-// struct): it answers ENOSYS, glibc then falls back to clone, which is filtered above. PROVISIONAL: the syntax and the action
-// are derived from the LXC documentation, not run on a real host (Phase 0 reads /proc/<pid>/status "Seccomp: 2" and probes
-// unshare(CLONE_NEWUSER), clone(CLONE_NEWNET), io_uring_setup and socket(AF_ALG)).
+// ociSeccompRules are the rule lines of the profile in the syntax of the LXC seccomp profile (version 2, list "denylist"):
+// "<syscall> <action> [<arg index>,<value>,<op>,<mask>]", all under the section "[all]" (BC-21: every ABI, also int 0x80 / x32).
+// clone3 cannot be filtered by flags (they are in a struct): it answers ENOSYS, glibc then falls back to clone, which is filtered
+// above. Measured on Incus 7.0.2: unshare -U/-m and mount fail, Crafty runs. security.syscalls.deny cannot be used: Incus accepts
+// only plain names there and with its deny action the OCI init dies.
 func ociSeccompRules() []string {
-	// "[all]" first (BC-21): with deny_compat Incus writes an "[x86_64]" section before the custom lines; without our own section
-	// header the list would sit in that section and LXC would apply it to native calls only, not to int 0x80 / x32 / compat calls.
-	out := []string{"[all]"}
+	var out []string
 	for _, n := range ociSyscallsDeny {
 		out = append(out, n+" errno 1")
 	}
@@ -105,9 +97,17 @@ func ociSeccompRules() []string {
 	return out
 }
 
+// ociIncusDefaultLine is the one default line of Incus that is not a syscall denial of the list above.
+const ociIncusDefaultLine = "reject_force_umount  # Incus-Standard"
+
+// ociRawSeccomp is the value of raw.seccomp: header, "[all]", the rules, the Incus default line (as in variant V7 of the probe).
+func ociRawSeccomp() string {
+	return "2\ndenylist\n[all]\n" + strings.Join(ociSeccompRules(), "\n") + "\n" + ociIncusDefaultLine + "\n"
+}
+
 const ociMaxUserNamespaces = "0"
 
-func ociRawLXC() string { return "lxc.cap.drop = " + strings.Join(ociDroppedCaps, " ") }
+func ociRawLXC() string { return "lxc.cap.keep = " + strings.Join(ociKeptCaps, " ") }
 
 // Restart-loop cap (ADR-0028 1.1): nexusd refuses a start when the service was started maxStarts times within startWindow
 // seconds. Incus itself never restarts a stopped service (no autorestart key is set), so a crash loop can only be driven by
@@ -124,14 +124,12 @@ var serviceConfigFixed = map[string]func() string{
 	"security.privileged":                   func() string { return "false" },
 	"security.nesting":                      func() string { return "false" },
 	"security.guestapi":                     func() string { return "false" },
-	"security.syscalls.deny_default":        func() string { return "true" },
-	"security.syscalls.deny_compat":         func() string { return "true" },
-	"security.syscalls.deny":                func() string { return strings.Join(ociSeccompRules(), "\n") },
 	"limits.memory.enforce":                 func() string { return "hard" },
 	"limits.memory.swap":                    func() string { return "false" },
 	"limits.disk.priority":                  func() string { return ioPriority },
 	"limits.processes":                      func() string { return strconv.Itoa(maxProcesses) },
 	"raw.lxc":                               ociRawLXC,
+	"raw.seccomp":                           ociRawSeccomp,
 	"linux.sysctl.user.max_user_namespaces": func() string { return ociMaxUserNamespaces },
 }
 

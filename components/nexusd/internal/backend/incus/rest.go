@@ -185,6 +185,9 @@ func (b *Backend) exec(ctx context.Context, cell string, argv []string, o execOp
 	for k, v := range o.Env {
 		env[k] = v
 	}
+	if o.User != 0 && o.Group == 0 {
+		o.Group = o.User // measured on Incus 7.0.2: "exec --user N" without a group runs as gid 0; user AND group are always explicit
+	}
 	body := map[string]any{
 		"command": argv, "environment": env, "wait-for-websocket": false, "interactive": false,
 		"record-output": true, "user": o.User, "group": o.Group,

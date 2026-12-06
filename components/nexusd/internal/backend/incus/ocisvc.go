@@ -132,7 +132,7 @@ func (b *Backend) checkDrift(in instance) error {
 		if _, fixed := serviceConfigFixed[k]; fixed {
 			continue
 		}
-		for _, p := range []string{"raw.", "linux.", "nvidia.", "security.syscalls.intercept."} {
+		for _, p := range []string{"raw.", "linux.", "nvidia.", "security.syscalls."} {
 			if strings.HasPrefix(k, p) {
 				rules[ops.RuleConfigForbidden], detail = true, k
 			}
@@ -187,7 +187,7 @@ func (b *Backend) preStartChecks(in instance) error {
 	if err := b.checkApproved(in); err != nil { // BC-04: only an image on the node's own list starts, whatever the control plane's record says
 		return err
 	}
-	return b.KernelCapsCheck() // the capability drop is a deny list: an unknown capability of the kernel would stay (BC-12)
+	return nil
 }
 
 // startInstance starts a service instance: drift check, restart-loop cap, firewall rules first, then the start.
@@ -300,9 +300,7 @@ func (b *Backend) deployImage(ctx context.Context, parent instance, a ops.Deploy
 	if err := b.requireOCI(ctx); err != nil {
 		return ops.DeployResult{}, err
 	}
-	if err := b.KernelCapsCheck(); err != nil {
-		return ops.DeployResult{}, err
-	}
+	b.KernelCapsNote()
 	ref, err := ops.ParseImage(a.Image.Name, a.Image.Tag, a.Image.Digest)
 	if err != nil {
 		return ops.DeployResult{}, err

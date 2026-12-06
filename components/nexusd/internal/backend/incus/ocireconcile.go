@@ -2,6 +2,7 @@ package incus
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/url"
@@ -93,10 +94,10 @@ func (b *Backend) haltInstance(ctx context.Context, in instance) error {
 
 // ---- capabilities of the kernel (BC-12) ---------------------------------------------------------------------------------
 
-// ociKnownCaps is the number of Linux capabilities the lists ociDroppedCaps and ociKeptCaps together account for
-// (CAP_CHOWN = 0 ... CAP_CHECKPOINT_RESTORE = 40, so cap_last_cap = 40). The drop is a deny list (lxc.cap.keep cannot be used,
-// Incus sets lxc.cap.drop itself): a capability that a newer kernel adds would stay in the container. A kernel that knows more
-// capabilities than this refuses container services until somebody has put the new one on a list.
+// ociKnownCaps is the number of Linux capabilities up to CAP_CHECKPOINT_RESTORE (cap_last_cap = 40). The reduction is an
+// allowlist (lxc.cap.keep, measured on Incus 7.0.2): a capability a newer kernel adds is excluded by itself. A kernel that
+// knows more capabilities is therefore only worth a warning, no refusal (BC-12 relaxed): somebody should look whether a new
+// capability is one the services need.
 const ociKnownCaps = 41
 
 func (b *Backend) capLastCapPath() string {
@@ -106,21 +107,28 @@ func (b *Backend) capLastCapPath() string {
 	return "/proc/sys/kernel/cap_last_cap"
 }
 
-// KernelCapsCheck reads cap_last_cap and compares it with the lists; nil means "the lists cover every capability of this kernel".
-// An unreadable value fails closed.
-func (b *Backend) KernelCapsCheck() error {
+// kernelCapsNotice reads cap_last_cap and returns a warning text, or "" if the kernel is known. Never an error: unreadable is a
+// warning too.
+func (b *Backend) kernelCapsNotice() string {
 	data, err := os.ReadFile(b.capLastCapPath())
 	if err != nil {
-		return ops.Errorf(ops.CodeOCIUnsupported, "the capability count of the kernel cannot be read: container services are refused")
+		return "the capability count of the kernel cannot be read"
 	}
 	last, err := strconv.Atoi(strings.TrimSpace(string(data)))
 	if err != nil || last < 0 {
-		return ops.Errorf(ops.CodeOCIUnsupported, "the capability count of the kernel is unreadable: container services are refused")
+		return "the capability count of the kernel is unreadable"
 	}
 	if last+1 > ociKnownCaps {
-		return ops.Errorf(ops.CodeOCIUnsupported, "this kernel has %d capabilities, the container reduction knows %d: container services are refused until the lists are extended", last+1, ociKnownCaps)
+		return fmt.Sprintf("this kernel has %d capabilities, the reduction knows %d; the new ones are excluded by lxc.cap.keep", last+1, ociKnownCaps)
 	}
-	return nil
+	return ""
+}
+
+// KernelCapsNote logs the notice of kernelCapsNotice (BC-12, a warning only).
+func (b *Backend) KernelCapsNote() {
+	if n := b.kernelCapsNotice(); n != "" {
+		slog.Warn("container services: " + n)
+	}
 }
 
 // reconcileServiceRoutes brings the edge routes of container services back in line with the instances (BC-02): Caddy keeps its

@@ -145,7 +145,7 @@ func TestServiceInstanceConfigIsAllowlisted(t *testing.T) {
 	allowed := map[string]bool{}
 	for _, k := range strings.Fields(`boot.autostart limits.cpu limits.memory limits.memory.enforce limits.memory.swap limits.processes limits.disk.priority
 		raw.lxc linux.sysctl.user.max_user_namespaces security.guestapi security.idmap.isolated security.nesting security.privileged
-		security.syscalls.deny security.syscalls.deny_compat security.syscalls.deny_default
+		raw.seccomp
 		user.opennexus.parent user.opennexus.service user.opennexus.kind user.opennexus.image user.opennexus.digest user.opennexus.ip user.opennexus.egress
 		user.opennexus.starts user.opennexus.prev user.opennexus.want environment.A environment.DB_URL`) {
 		allowed[k] = true
@@ -157,7 +157,7 @@ func TestServiceInstanceConfigIsAllowlisted(t *testing.T) {
 		if !allowed[k] {
 			t.Errorf("config key %q is not on the allowlist", k)
 		}
-		for _, bad := range []string{"raw.apparmor", "raw.idmap", "raw.seccomp", "linux.kernel_modules", "nvidia.", "security.syscalls.intercept", "security.devlxd", "boot.host_shutdown"} {
+		for _, bad := range []string{"raw.apparmor", "raw.idmap", "security.syscalls.deny", "linux.kernel_modules", "nvidia.", "security.syscalls.intercept", "security.devlxd", "boot.host_shutdown"} {
 			if strings.HasPrefix(k, bad) {
 				t.Errorf("forbidden key family %q present: %q", bad, k)
 			}

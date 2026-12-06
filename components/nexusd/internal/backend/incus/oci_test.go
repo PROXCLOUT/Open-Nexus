@@ -45,7 +45,7 @@ func (f *fakeImages) Resolve(_ context.Context, ref ops.ImageRef) (registry.Imag
 
 // ociSetup makes a mock host that supports OCI (extensions, images volume, free space) and a registry fake.
 func ociSetup(m *mockIncus, b *Backend) *fakeImages {
-	m.extensions = []string{"instance_oci", "oci_image_digest"}
+	m.extensions = []string{"instance_oci", "instance_oci_entrypoint"} // Incus 7.0.2 has no digest extension
 	m.serverCfg = map[string]string{"storage.images_volume": "default/images"}
 	m.imagesVol = map[string]any{"name": "images", "config": map[string]string{"size": "50GiB"}}
 	m.poolRes = map[string]any{"space": map[string]any{"used": int64(1) << 30, "total": int64(100) << 30}}
@@ -138,7 +138,7 @@ func onlyService(t *testing.T, m *mockIncus) (string, map[string]string) {
 // ADR-0028 1.1: OCI support is detected from the API extensions, never from a version number. The real host (Incus 6.0.4
 // without OCI) must answer incus.oci_unsupported and create nothing.
 func TestOCIUnsupportedWithoutTheExtensions(t *testing.T) {
-	for _, ext := range [][]string{nil, {"instance_oci"}, {"oci_image_digest"}, {"projects", "version_6_0_4"}} {
+	for _, ext := range [][]string{nil, {"oci_image_digest"}, {"instance_oci_entrypoint"}, {"projects", "version_6_0_4"}} {
 		m, b := newMock(t)
 		ociSetup(m, b)
 		m.extensions = ext
@@ -221,11 +221,11 @@ func TestImageDeployCreatesAHardenedAllowlistedInstance(t *testing.T) {
 			t.Errorf("%s = %q, want %q", k, cfg[k], want)
 		}
 	}
-	if !strings.HasPrefix(cfg["raw.lxc"], "lxc.cap.drop = ") || !strings.Contains(cfg["raw.lxc"], "sys_admin") || strings.Contains(cfg["raw.lxc"], "\n") {
+	if !strings.HasPrefix(cfg["raw.lxc"], "lxc.cap.keep = ") || strings.Contains(cfg["raw.lxc"], "sys_admin") || strings.Contains(cfg["raw.lxc"], "\n") {
 		t.Errorf("raw.lxc: %q", cfg["raw.lxc"])
 	}
-	if !strings.Contains(cfg["security.syscalls.deny"], "ptrace") || cfg["security.syscalls.deny_default"] != "true" {
-		t.Errorf("seccomp: %q", cfg["security.syscalls.deny"])
+	if !strings.Contains(cfg["raw.seccomp"], "ptrace errno 1") || cfg["security.syscalls.deny_default"] != "" || cfg["security.syscalls.deny"] != "" {
+		t.Errorf("seccomp: %q", cfg["raw.seccomp"])
 	}
 	if e := m.instances[name]["config"].(map[string]string)[keyEgress]; !strings.Contains(e, `"strict"`) || !strings.Contains(e, "api.example.com:443") {
 		t.Errorf("egress is strict with the manifest entries only: %s", e)
@@ -288,15 +288,18 @@ func TestServiceAllowlistRejects(t *testing.T) {
 		"raw.lxc":        {"raw.lxc", "lxc.mount.entry = /etc etc none bind"},
 		"raw.apparmor":   {"raw.apparmor", "x"},
 		"raw.seccomp":    {"raw.seccomp", "x"},
+		"deny":           {"security.syscalls.deny", "ptrace"},
+		"deny_compat":    {"security.syscalls.deny_compat", "true"},
 		"linux.sysctl":   {"linux.sysctl.net.ipv4.ip_forward", "1"},
 		"linux.modules":  {"linux.kernel_modules", "overlay"},
 		"nvidia":         {"nvidia.runtime", "true"},
 		"intercept":      {"security.syscalls.intercept.mknod", "true"},
-		"unprivileged":   {"security.syscalls.deny_default", "false"},
+		"unprivileged":   {"security.syscalls.deny_default", "true"},
 		"swap":           {"limits.memory.swap", "true"},
 		"enforce":        {"limits.memory.enforce", "soft"},
 		"proc limit":     {"limits.processes", "100000"},
 		"cap drop":       {"raw.lxc", "lxc.cap.drop ="},
+		"cap keep more":  {"raw.lxc", ociRawLXC() + " sys_admin"},
 		"bad env name":   {"environment.bad name", "x"},
 		"env newline":    {"environment.A", "x\ny"},
 		"foreign parent": {keyParent, "not-a-cell"},

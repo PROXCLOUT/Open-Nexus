@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 
@@ -79,15 +80,12 @@ func (b *Backend) requireOCI(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	oci, digest := false, false
 	for _, e := range srv.APIExtensions {
-		oci = oci || e == extOCI
-		digest = digest || strings.Contains(e, "digest")
+		if e == extOCI {
+			return nil
+		}
 	}
-	if !oci || !digest {
-		return ops.Errorf(ops.CodeOCIUnsupported, "this Incus has no OCI containers with a pinned digest (API extensions %s and *digest*)", extOCI)
-	}
-	return nil
+	return ops.Errorf(ops.CodeOCIUnsupported, "this Incus has no OCI containers (API extension %s)", extOCI)
 }
 
 type serverInfo struct {
@@ -107,11 +105,15 @@ type incusImage struct {
 	Properties  map[string]string `json:"properties"`
 }
 
-// digestOf reads the digest Incus recorded for an image. PROVISIONAL: which field carries it is a Phase 0 finding (the property
-// name oci.digest is a placeholder); an image whose digest cannot be read is a mismatch (fail closed). There is NO fallback to
-// update_source.alias: that is the text nexusd sent itself, comparing it would always be true (BC-09). Phase 0 must confirm the field.
-func (i incusImage) digestOf() string {
-	return i.Properties["oci.digest"]
+var pinnedID = regexp.MustCompile(`^([a-z0-9][a-z0-9._/-]*)@(sha256:[0-9a-f]{64})$`)
+
+// verifyPulledDigest checks the digest Incus recorded for a pulled image (measured on Incus 7.0.2): Incus stores the pinned
+// reference in the image property "id" (and in the instance key image.id) as "<repo>@sha256:<64 hex>". Both parts must equal
+// what nexusd asked for. A missing or different value is a mismatch (fail closed). There is NO fallback to update_source.alias:
+// that is the text nexusd sent itself, comparing it would always be true (BC-09).
+func (i incusImage) verifyPulledDigest(repo, digest string) bool {
+	m := pinnedID.FindStringSubmatch(i.Properties["id"])
+	return m != nil && m[1] == repo && m[2] == digest
 }
 
 // freeSpace is the free space of the storage pool (unreadable: error, the pull does not start).
@@ -280,7 +282,7 @@ func (b *Backend) pullImage(base context.Context, img registry.Image) (string, p
 		b.dropImage(cctx, meta.Fingerprint)
 		return "", pullDone{}, ops.Errorf(ops.CodeImagePullFailed, "the pulled image cannot be read back")
 	}
-	if got := stored.digestOf(); got != digest {
+	if !stored.verifyPulledDigest(img.Ref.Repo, digest) {
 		b.dropImage(cctx, meta.Fingerprint)
 		return "", pullDone{}, ops.Errorf(ops.CodeImageDigestMismatch, "the pulled image does not carry the requested digest")
 	}

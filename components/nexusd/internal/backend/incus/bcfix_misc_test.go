@@ -12,40 +12,45 @@ import (
 
 // Review 2026-12 (checkpoint B/C): BC-05, BC-07, BC-08, BC-12, BC-13 and the orphan reconciliation of BC-03.
 
-// BC-12: both capability lists are pinned LITERALLY, independent of the generator: whoever removes bpf or net_admin from the drop
-// list, or adds a capability to the kept ones, must change this test and so make a decision.
-func TestCapabilityListsArePinned(t *testing.T) {
-	wantDropped := strings.Fields(`audit_control audit_read block_suspend bpf checkpoint_restore dac_read_search ipc_lock ipc_owner lease
-		linux_immutable mac_admin mac_override mknod net_admin net_broadcast net_raw perfmon sys_admin sys_boot sys_module sys_nice sys_pacct
-		sys_ptrace sys_rawio sys_resource sys_time sys_tty_config syslog wake_alarm`)
-	wantKept := strings.Fields(`audit_write chown dac_override fowner fsetid kill net_bind_service setfcap setgid setpcap setuid sys_chroot`)
-	// all capabilities of a kernel with cap_last_cap 40, in the order of their numbers
-	all := strings.Fields(`chown dac_override dac_read_search fowner fsetid kill setgid setuid setpcap linux_immutable net_bind_service
-		net_broadcast net_admin net_raw ipc_lock ipc_owner sys_module sys_rawio sys_chroot sys_ptrace sys_pacct sys_admin sys_boot sys_nice
-		sys_resource sys_time sys_tty_config mknod lease audit_write audit_control setfcap mac_override mac_admin syslog wake_alarm
-		block_suspend audit_read perfmon bpf checkpoint_restore`)
-	if len(all) != ociKnownCaps {
-		t.Fatalf("the literal list has %d capabilities, ociKnownCaps is %d", len(all), ociKnownCaps)
-	}
-	if strings.Join(ociDroppedCaps, " ") != strings.Join(wantDropped, " ") {
-		t.Errorf("dropped capabilities changed:\n%v", ociDroppedCaps)
-	}
-	if strings.Join(ociKeptCaps, " ") != strings.Join(wantKept, " ") {
-		t.Errorf("kept capabilities changed:\n%v", ociKeptCaps)
-	}
-	if got, want := ociRawLXC(), "lxc.cap.drop = "+strings.Join(wantDropped, " "); got != want {
+// BC-12 / ADR-0028 1.2: the reduction values are pinned LITERALLY, independent of the generator. Whoever adds a capability to the
+// kept ones or changes the seccomp profile must change this test (and the golden file) and so make a decision.
+func TestReductionValuesArePinned(t *testing.T) {
+	// measured on Incus 7.0.2: this allowlist gives CapBnd 0xa00405fb and Crafty runs
+	if got, want := ociRawLXC(), "lxc.cap.keep = audit_write chown dac_override fowner fsetid kill net_bind_service setfcap setgid setpcap setuid sys_chroot"; got != want {
 		t.Errorf("raw.lxc:\n%s\nwant\n%s", got, want)
 	}
-	union := append(append([]string{}, wantDropped...), wantKept...)
-	sort.Strings(union)
-	sorted := append([]string{}, all...)
-	sort.Strings(sorted)
-	if strings.Join(union, " ") != strings.Join(sorted, " ") {
-		t.Errorf("dropped and kept must be exactly the capabilities of the kernel:\n%v\n%v", union, sorted)
+	// the names above as a bit mask must be the measured bound
+	num := map[string]uint{"chown": 0, "dac_override": 1, "fowner": 3, "fsetid": 4, "kill": 5, "setgid": 6, "setuid": 7, "setpcap": 8,
+		"net_bind_service": 10, "sys_chroot": 18, "audit_write": 29, "setfcap": 31}
+	var mask uint64
+	for _, c := range ociKeptCaps {
+		n, ok := num[c]
+		if !ok {
+			t.Fatalf("unknown kept capability %s", c)
+		}
+		mask |= 1 << n
+	}
+	if mask != 0xa00405fb || len(ociKeptCaps) != 12 {
+		t.Errorf("CapBnd would be %#x, measured 0xa00405fb", mask)
+	}
+	if ociMaxUserNamespaces != "0" {
+		t.Errorf("max_user_namespaces %q", ociMaxUserNamespaces)
+	}
+	golden, err := os.ReadFile("testdata/raw_seccomp.golden")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := ociRawSeccomp(); got != string(golden) {
+		t.Errorf("raw.seccomp differs from testdata/raw_seccomp.golden:\n%s", got)
+	}
+	lines := strings.Split(strings.TrimSuffix(string(golden), "\n"), "\n")
+	if len(lines) != 3+len(ociSeccompRules())+1 || lines[0] != "2" || lines[1] != "denylist" || lines[2] != "[all]" ||
+		lines[len(lines)-1] != "reject_force_umount  # Incus-Standard" {
+		t.Errorf("shape of the profile: %d lines, %q", len(lines), lines[:3])
 	}
 }
 
-// BC-05 / BC-12: the syscall list is pinned literally as well; every rule has an explicit action.
+// BC-05: the syscall list is pinned literally as well; every rule has an explicit action; Incus' own default denials are in it.
 func TestSyscallDenyListIsPinned(t *testing.T) {
 	want := strings.Fields(`_sysctl acct add_key bpf clock_adjtime clock_settime create_module delete_module finit_module fsconfig fsmount
 		fsopen fspick get_kernel_syms init_module io_uring_enter io_uring_register io_uring_setup ioperm iopl kcmp kexec_file_load kexec_load
@@ -58,10 +63,7 @@ func TestSyscallDenyListIsPinned(t *testing.T) {
 	}
 	rules := ociSeccompRules()
 	have := map[string]bool{}
-	if rules[0] != "[all]" { // BC-21: the list must apply to every ABI, not to the section Incus left open (deny_compat)
-		t.Errorf("the raw value must start with the [all] section, it starts with %q", rules[0])
-	}
-	for _, r := range rules[1:] {
+	for _, r := range rules {
 		have[r] = true
 		if !strings.Contains(r, " errno ") {
 			t.Errorf("rule without an explicit action: %q", r)
@@ -70,6 +72,11 @@ func TestSyscallDenyListIsPinned(t *testing.T) {
 	for _, n := range want {
 		if !have[n+" errno 1"] {
 			t.Errorf("no rule for %s", n)
+		}
+	}
+	for _, n := range []string{"kexec_load", "open_by_handle_at", "init_module", "finit_module", "delete_module"} { // the Incus defaults
+		if !have[n+" errno 1"] {
+			t.Errorf("Incus' default denial %s is missing", n)
 		}
 	}
 	for _, r := range []string{
@@ -95,52 +102,58 @@ func TestSyscallDenyListIsPinned(t *testing.T) {
 	}(); clones != 7 {
 		t.Errorf("one clone rule per CLONE_NEW* flag, have %d", clones)
 	}
-	// the instance carries exactly these rules, and the allowlist accepts nothing else
+	// the instance carries exactly these three values and none of the old keys; the allowlist accepts nothing else
 	m, b, _ := ociEnv(t)
 	deployOK(t, b, imgDeploy())
 	_, cfg := onlyService(t, m)
-	if cfg["security.syscalls.deny"] != strings.Join(rules, "\n") {
-		t.Error("the instance does not carry the rule list")
+	if cfg["raw.seccomp"] != ociRawSeccomp() || cfg["raw.lxc"] != ociRawLXC() || cfg["linux.sysctl.user.max_user_namespaces"] != "0" {
+		t.Error("the instance does not carry the fixed reduction values")
 	}
-	bad := map[string]string{"security.syscalls.deny": strings.Join(want, "\n")}
-	if err := b.checkServiceInstance(bad, nil); err == nil {
-		t.Error("a shortened list (no actions) must be refused by the allowlist")
+	for _, k := range []string{"security.syscalls.deny", "security.syscalls.deny_default", "security.syscalls.deny_compat"} {
+		if _, ok := cfg[k]; ok {
+			t.Errorf("%s must not be set (measured: Incus rejects [all], with its deny action the OCI init dies)", k)
+		}
+	}
+	for _, bad := range []map[string]string{
+		{"raw.seccomp": strings.Join(want, "\n")},
+		{"security.syscalls.deny": strings.Join(want, "\n")},
+		{"raw.seccomp": "2\ndenylist\n[all]\nptrace errno 1\n"},
+	} {
+		if err := b.checkServiceInstance(bad, nil); err == nil {
+			t.Errorf("%v must be refused by the allowlist", bad)
+		}
 	}
 }
 
-// BC-12: a kernel with more capabilities than the lists know refuses container services (deploy and start).
-func TestUnknownKernelCapabilitiesRefuseServices(t *testing.T) {
-	m, b, _ := ociEnv(t)
+// BC-12 (relaxed): lxc.cap.keep is an allowlist, so a kernel with more capabilities than the lists know is only a warning: the
+// services still deploy and start, nothing is refused.
+func TestUnknownKernelCapabilitiesOnlyWarn(t *testing.T) {
+	_, b, _ := ociEnv(t)
 	deployOK(t, b, imgDeploy())
-	name, _ := onlyService(t, m)
 	if err := os.WriteFile(b.KernelCapPath, []byte("41\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := b.KernelCapsCheck(); code(err) != ops.CodeOCIUnsupported {
-		t.Fatalf("check: %v", err)
+	if b.kernelCapsNotice() == "" {
+		t.Error("a kernel with 42 capabilities must give a notice")
 	}
-	if _, err := b.WorkloadDeploy(context.Background(), imgDeploy()); code(err) != ops.CodeOCIUnsupported {
-		t.Errorf("deploy: %v", err)
+	if _, err := b.WorkloadRestart(context.Background(), ops.RestartArgs{Cell: cellA, Service: svcImg}); err != nil {
+		t.Errorf("restart is no longer refused: %v", err)
 	}
-	if _, err := b.WorkloadRestart(context.Background(), ops.RestartArgs{Cell: cellA, Service: svcImg}); code(err) != ops.CodeOCIUnsupported {
-		t.Errorf("restart: %v", err)
-	}
-	// unreadable or garbage: fail closed
 	for _, v := range []string{"", "x", "-1"} {
 		os.WriteFile(b.KernelCapPath, []byte(v), 0o600)
-		if err := b.KernelCapsCheck(); err == nil {
-			t.Errorf("%q must fail closed", v)
+		if b.kernelCapsNotice() == "" {
+			t.Errorf("%q must give a notice", v)
 		}
 	}
 	os.Remove(b.KernelCapPath)
-	if err := b.KernelCapsCheck(); err == nil {
-		t.Error("a missing file must fail closed")
+	if b.kernelCapsNotice() == "" {
+		t.Error("a missing file must give a notice")
 	}
 	os.WriteFile(b.KernelCapPath, []byte("40\n"), 0o600)
-	if err := b.KernelCapsCheck(); err != nil {
-		t.Errorf("40 is the known kernel: %v", err)
+	if n := b.kernelCapsNotice(); n != "" {
+		t.Errorf("40 is the known kernel: %s", n)
 	}
-	_ = name
+	b.KernelCapsNote()
 }
 
 // BC-07: snapshot.restore of a cell with container services is refused (like export); nothing is restored.
@@ -279,7 +292,13 @@ func TestDriftChecksTheWholeAllowlist(t *testing.T) {
 	for name, mutate := range map[string]func(cfg map[string]string){
 		"limit changed":        func(c map[string]string) { c["limits.memory"] = "1MiB" },
 		"limit removed":        func(c map[string]string) { delete(c, "limits.processes") },
-		"changed deny list":    func(c map[string]string) { c["security.syscalls.deny"] = "ptrace errno 1" },
+		"changed seccomp":      func(c map[string]string) { c["raw.seccomp"] = "2\ndenylist\n[all]\nptrace errno 1\n" },
+		"old deny list":        func(c map[string]string) { c["security.syscalls.deny"] = "ptrace" },
+		"old deny_default":     func(c map[string]string) { c["security.syscalls.deny_default"] = "true" },
+		"cap bound widened":    func(c map[string]string) { c["raw.lxc"] += " sys_admin" },
+		"userns limit lifted":  func(c map[string]string) { c["linux.sysctl.user.max_user_namespaces"] = "1000" },
+		"other sysctl":         func(c map[string]string) { c["linux.sysctl.net.ipv4.ip_forward"] = "1" },
+		"other raw key":        func(c map[string]string) { c["raw.idmap"] = "both 1000 1000" },
 		"digest of a stranger": func(c map[string]string) { c[keyDigest] = "x" },
 	} {
 		m, b, _ := ociEnv(t)
