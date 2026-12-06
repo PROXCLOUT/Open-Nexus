@@ -260,6 +260,8 @@ type instance struct {
 	Type            string                       `json:"type"`
 	CreatedAt       time.Time                    `json:"created_at"`
 	Config          map[string]string            `json:"config"`
+	ExpandedConfig  map[string]string            `json:"expanded_config"` // own config merged over the profiles' (BC-34)
+	Profiles        []string                     `json:"profiles"`
 	ExpandedDevices map[string]map[string]string `json:"expanded_devices"`
 }
 

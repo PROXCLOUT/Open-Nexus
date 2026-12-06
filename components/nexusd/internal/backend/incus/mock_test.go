@@ -116,6 +116,28 @@ func newMock(t *testing.T) (*mockIncus, *Backend) {
 	return m, b
 }
 
+// withExpanded is what Incus adds on GET: expanded_config (own keys over the profiles'; the mock has no profile keys unless a test
+// sets "expanded_config" itself) and the profile list (nexusd's instances carry none; a test may set "profiles").
+func withExpanded(in map[string]any) map[string]any {
+	out := map[string]any{}
+	for k, v := range in {
+		out[k] = v
+	}
+	if _, ok := out["expanded_config"]; !ok {
+		exp := map[string]string{}
+		if c, ok := in["config"].(map[string]string); ok {
+			for k, v := range c {
+				exp[k] = v
+			}
+		}
+		out["expanded_config"] = exp
+	}
+	if _, ok := out["profiles"]; !ok {
+		out["profiles"] = []string{}
+	}
+	return out
+}
+
 func sync_(w http.ResponseWriter, meta any) {
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]any{"type": "sync", "status": "Success", "status_code": 200, "metadata": meta})
@@ -273,7 +295,7 @@ func (m *mockIncus) serve(w http.ResponseWriter, r *http.Request) {
 	case p == "/1.0/instances" && r.Method == "GET":
 		list := []any{}
 		for _, in := range m.instances {
-			list = append(list, in)
+			list = append(list, withExpanded(in))
 		}
 		sync_(w, list)
 	case strings.HasPrefix(p, "/1.0/instances/"):
@@ -292,7 +314,7 @@ func (m *mockIncus) instancePath(w http.ResponseWriter, r *http.Request, rest st
 	}
 	switch {
 	case sub == "" && r.Method == "GET":
-		sync_(w, in)
+		sync_(w, withExpanded(in))
 	case sub == "" && r.Method == "PATCH":
 		var body map[string]map[string]any
 		json.NewDecoder(r.Body).Decode(&body)

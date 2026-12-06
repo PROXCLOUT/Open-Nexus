@@ -56,7 +56,7 @@ func TestSyscallDenyListIsPinned(t *testing.T) {
 		fsopen fspick get_kernel_syms init_module io_uring_enter io_uring_register io_uring_setup ioperm iopl kcmp kexec_file_load kexec_load
 		keyctl lookup_dcookie mbind migrate_pages mount mount_setattr move_mount move_pages name_to_handle_at nfsservctl open_by_handle_at
 		open_tree perf_event_open personality pidfd_getfd pivot_root process_madvise process_vm_readv process_vm_writev ptrace query_module
-		quotactl quotactl_fd reboot request_key set_mempolicy setns settimeofday swapoff swapon sysfs syslog umount2 unshare uselib userfaultfd
+		quotactl quotactl_fd reboot request_key set_mempolicy set_mempolicy_home_node setns settimeofday swapoff swapon sysfs syslog umount2 unshare uselib userfaultfd
 		ustat vhangup`)
 	if strings.Join(ociSyscallsDeny, " ") != strings.Join(want, " ") {
 		t.Errorf("the denied syscalls changed:\n%v", ociSyscallsDeny)
@@ -85,8 +85,8 @@ func TestSyscallDenyListIsPinned(t *testing.T) {
 		"clone errno 1 [0,1073741824,SCMP_CMP_MASKED_EQ,1073741824]", // CLONE_NEWNET
 		"clone errno 1 [0,536870912,SCMP_CMP_MASKED_EQ,536870912]",   // CLONE_NEWPID
 		"clone errno 1 [0,131072,SCMP_CMP_MASKED_EQ,131072]",         // CLONE_NEWNS
-		"socket errno 97 [0,38,SCMP_CMP_EQ]",                         // AF_ALG
-		"socket errno 97 [0,40,SCMP_CMP_EQ]",                         // AF_VSOCK
+		"socket errno 97 [0,17,SCMP_CMP_GE]",                         // AF_PACKET and every family above (BC-33)
+		"socket errno 97 [0,3,SCMP_CMP_MASKED_EQ,4294967295]",        // AF_AX25
 	} {
 		if !have[r] {
 			t.Errorf("rule %q is missing", r)

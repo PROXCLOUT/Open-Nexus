@@ -13,8 +13,8 @@ import (
 
 // Container services (runtime: image, ADR-0028, contracts/nexusd-ops.md "Container-Dienste").
 //
-// The reduction values below were measured on a real host (Incus 7.0.2 LTS from Zabbly, Crafty 4.11.1, ADR-0028 "Reduktionsprobe",
-// variant V7): the capability bound, the seccomp profile and the user-namespace limit take effect and Crafty runs. Everything else
+// The reduction values below were measured one by one on a real host (Incus 7.0.2 LTS from Zabbly, Crafty 4.11.1, ADR-0028 "Reduktionsprobe", variants V2, V4, V5);
+// the capability bound, the seccomp profile and the user-namespace limit take effect and Crafty runs. The combination as nexusd sets it (target V7) is NOT yet measured. Everything else
 // here follows the Incus documentation and is checked against the mock.
 //
 // The instance of a service is built ONLY from the allowlists of this file (serviceConfig, serviceDevice). Nothing a caller
@@ -65,21 +65,29 @@ var (
 		"io_uring_setup", "ioperm", "iopl", "kcmp", "kexec_file_load", "kexec_load", "keyctl", "lookup_dcookie", "mbind", "migrate_pages",
 		"mount", "mount_setattr", "move_mount", "move_pages", "name_to_handle_at", "nfsservctl", "open_by_handle_at", "open_tree",
 		"perf_event_open", "personality", "pidfd_getfd", "pivot_root", "process_madvise", "process_vm_readv", "process_vm_writev", "ptrace",
-		"query_module", "quotactl", "quotactl_fd", "reboot", "request_key", "set_mempolicy", "setns", "settimeofday", "swapoff", "swapon",
+		"query_module", "quotactl", "quotactl_fd", "reboot", "request_key", "set_mempolicy", "set_mempolicy_home_node", "setns", "settimeofday", "swapoff", "swapon",
 		"sysfs", "syslog", "umount2", "unshare", "uselib", "userfaultfd", "ustat", "vhangup"}
 	// clone with a namespace flag in argument 0 (x86-64/arm64 order: flags first); one rule per flag, the rules are OR-ed. The
 	// flags: NEWNS, NEWCGROUP, NEWUTS, NEWIPC, NEWUSER, NEWPID, NEWNET
 	ociCloneNSFlags = []uint64{0x00020000, 0x02000000, 0x04000000, 0x08000000, 0x10000000, 0x20000000, 0x40000000}
-	// socket families nobody in a service container needs and that load kernel modules or open rarely used attack surface:
-	// AX25, IPX, APPLETALK, X25, DECnet, KEY, RDS, LLC, CAN, TIPC, BLUETOOTH, IUCV, RXRPC, ISDN, PHONET, IEEE802154, CAIF, ALG, NFC,
-	// VSOCK, KCM, QIPCRTR, SMC, XDP
-	ociDeniedSocketFamilies = []int{3, 4, 5, 9, 12, 15, 21, 26, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44}
+	// socket families, ALLOWLIST form (BC-33). Kept: AF_UNIX (1), AF_INET (2), AF_INET6 (10), AF_NETLINK (16) and AF_UNSPEC (0, which
+	// the kernel rejects itself). Everything else answers EAFNOSUPPORT: the low numbers that are not kept are listed one by one
+	// (3-9, 11-15), and every number from ociSocketDenyFrom up is denied with ONE rule (>=), so a family the kernel adds later is
+	// closed from the start. AF_PACKET (17) is denied on purpose: it needs CAP_NET_RAW, which is not kept. Protocols inside
+	// AF_INET/AF_INET6 (SCTP, DCCP, L2TP) are not covered by a family rule: that is the job of the module block of host-setup.sh.
+	// Family numbers are the x86-64 ones; on arm64 the numbers of the generic Linux socket families are the same.
+	ociDeniedLowFamilies = []int{3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15}
+	ociSocketDenyFrom    = 17
 )
 
 // ociSeccompRules are the rule lines of the profile in the syntax of the LXC seccomp profile (version 2, list "denylist"):
-// "<syscall> <action> [<arg index>,<value>,<op>,<mask>]", all under the section "[all]" (BC-21: every ABI, also int 0x80 / x32).
+// "<syscall> <action> [<arg index>,<value>,<op>,<mask>]", all under the section "[all]" (BC-21: every ABI the host runs).
+// Limit (BC-30, BC-36): liblxc skips a rule whose name it cannot resolve on a compat ABI ("not supported on compat arch"): on i386
+// the socket rules do not exist, neither do umount (22) or socketcall. 32-bit programs stay allowed; the socket families they could
+// open are closed on the host by the module block of scripts/host-setup.sh (modprobe.d, install <module> /bin/false).
 // clone3 cannot be filtered by flags (they are in a struct): it answers ENOSYS, glibc then falls back to clone, which is filtered
-// above. Measured on Incus 7.0.2: unshare -U/-m and mount fail, Crafty runs. security.syscalls.deny cannot be used: Incus accepts
+// above. Names the installed libseccomp does not know are skipped by liblxc with a warning (BC-35: open_tree_attr of kernel 6.15
+// is not resolvable with libseccomp 2.6.0 and therefore missing; set_mempolicy_home_node is). Measured on Incus 7.0.2: unshare -U/-m and mount fail, Crafty runs. security.syscalls.deny cannot be used: Incus accepts
 // only plain names there and with its deny action the OCI init dies.
 func ociSeccompRules() []string {
 	var out []string
@@ -90,9 +98,13 @@ func ociSeccompRules() []string {
 	for _, f := range ociCloneNSFlags {
 		out = append(out, fmt.Sprintf("clone errno 1 [0,%d,SCMP_CMP_MASKED_EQ,%d]", f, f))
 	}
-	for _, fam := range ociDeniedSocketFamilies {
-		out = append(out, fmt.Sprintf("socket errno 97 [0,%d,SCMP_CMP_EQ]", fam))
+	// the kernel reads the family as an int (the low 32 bits of the register): the single numbers are compared MASKED to 32 bits so
+	// that a value with junk in the upper half cannot slip past; the ">=" rule compares the whole register and only errs on the
+	// strict side (a value with upper bits set is above any family number)
+	for _, fam := range ociDeniedLowFamilies {
+		out = append(out, fmt.Sprintf("socket errno 97 [0,%d,SCMP_CMP_MASKED_EQ,4294967295]", fam))
 	}
+	out = append(out, fmt.Sprintf("socket errno 97 [0,%d,SCMP_CMP_GE]", ociSocketDenyFrom))
 	sort.Strings(out)
 	return out
 }
@@ -202,7 +214,7 @@ func (b *Backend) checkServiceInstance(cfg map[string]string, devices map[string
 	}
 	for k, v := range cfg {
 		if fix, ok := serviceConfigFixed[k]; ok {
-			if v != fix() {
+			if !fixedValueMatches(k, v, fix()) {
 				if k == "security.privileged" || k == "security.nesting" {
 					bad(ops.RuleNoNesting, k, "compose.no_privileged")
 				} else {

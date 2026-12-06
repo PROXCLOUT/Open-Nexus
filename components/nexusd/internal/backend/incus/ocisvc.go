@@ -123,30 +123,57 @@ func (b *Backend) patchService(ctx context.Context, name string, cfg map[string]
 // have appeared and every device must be one nexusd would set. A service somebody edited by hand does not start.
 func (b *Backend) checkDrift(in instance) error {
 	rules, detail := map[string]bool{}, ""
-	for k, fix := range serviceConfigFixed { // every hardening key must be there with its fixed value (a removed key is a change as well)
-		if v, ok := in.Config[k]; !ok || v != fix() {
-			rules[ops.RuleConfigForbidden], detail = true, k
+	flag := func(what string) { rules[ops.RuleConfigForbidden], detail = true, what }
+	// BC-34: what counts is the EXPANDED config (own keys over those of the attached profiles) and the profile list itself. nexusd
+	// creates the instance with an explicit empty profile list; a profile somebody attached by hand (raw.apparmor, raw.idmap,
+	// security.syscalls.intercept.*, limits.kernel.*, security.idmap.base, ...) is drift. Incus always sends expanded_config: a
+	// missing one is not trusted.
+	if in.ExpandedConfig == nil {
+		flag("expanded_config")
+	}
+	for _, p := range in.Profiles {
+		if !serviceProfiles[p] {
+			flag("profile " + p)
 		}
 	}
-	for k := range in.Config {
+	cfg := in.ExpandedConfig
+	for k, fix := range serviceConfigFixed { // every hardening key must be there with its fixed value (a removed key is a change as well)
+		if v, ok := cfg[k]; !ok || !fixedValueMatches(k, v, fix()) {
+			flag(k)
+		}
+	}
+	for k := range cfg {
 		if _, fixed := serviceConfigFixed[k]; fixed {
 			continue
 		}
 		for _, p := range []string{"raw.", "linux.", "nvidia.", "security.syscalls."} {
 			if strings.HasPrefix(k, p) {
-				rules[ops.RuleConfigForbidden], detail = true, k
+				flag(k)
 			}
 		}
 	}
-	if in.Config[keyNonRoot] == "true" {
+	if cfg[keyNonRoot] == "true" {
 		if uid, ok := instanceUID(in); !ok || uid == 0 {
-			rules[ops.RuleConfigForbidden], detail = true, "oci.uid"
+			flag("oci.uid")
 		}
 	}
 	if len(rules) > 0 {
 		return serviceViolation(rules, detail)
 	}
-	return b.checkServiceInstance(allowlistedConfig(in.Config), in.ExpandedDevices)
+	return b.checkServiceInstance(allowlistedConfig(cfg), in.ExpandedDevices)
+}
+
+// serviceProfiles are the profiles a service instance may carry: none. nexusd sets everything on the instance itself.
+var serviceProfiles = map[string]bool{}
+
+// fixedValueMatches compares a fixed key with the value nexusd would set. Byte-exact, with ONE exception (BC-37): raw.seccomp may
+// come back from Incus with or without exactly one trailing newline (the probe set it through `incus init -c`, nexusd through the
+// API); one "\n" is cut from both sides, any other difference (two newlines, other whitespace) still fails.
+func fixedValueMatches(key, got, want string) bool {
+	if key == "raw.seccomp" {
+		return strings.TrimSuffix(got, "\n") == strings.TrimSuffix(want, "\n")
+	}
+	return got == want
 }
 
 // allowlistedConfig is the config of an instance without the keys Incus manages itself (volatile.*, image.*, oci.*) and without
