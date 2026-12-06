@@ -5,8 +5,13 @@
 # Capabilities (CapEff 000001ffffffffff). Diese Probe startet Crafty nacheinander in drei Varianten und misst jeweils
 # /proc/1/status, die erzeugte LXC-Konfiguration, Seccomp-Wirkung (unshare, mount), user.max_user_namespaces und Port 8443:
 #   V0  ohne Reduktion (Vergleich)
-#   V1  exakt die Werte von nexusd (ocicfg.go: raw.lxc lxc.cap.drop, security.syscalls.deny*, linux.sysctl.user.max_user_namespaces)
-#   V2  wie V1, aber Capabilities als Allowlist (raw.lxc lxc.cap.keep = die Liste ociKeptCaps)
+#   V1  nur raw.lxc lxc.cap.drop (Sperrliste von nexusd)
+#   V2  nur raw.lxc lxc.cap.keep (Allowlist ociKeptCaps)
+#   V3  nur security.syscalls.deny (reine Syscall-Namen; Incus lehnt "[all]" und Argumentregeln ab) + deny_default + deny_compat
+#   V4  nur linux.sysctl.user.max_user_namespaces=0
+#   V5  nur raw.seccomp (vollstaendiges nexusd-Profil mit [all], clone-Flags und socket-Familien)
+#   V6  Kombination cap.keep + V3 + V4 (laeuft Crafty damit?)
+# Zweiter Lauf: der erste zeigte "Invalid syscall name [all]" fuer security.syscalls.deny.
 # Ausserdem: welches Feld des Incus-Images den OCI-Digest traegt (fuer die Digest-Nachpruefung in nexusd, BC-09).
 #
 # WEGWERF-VM oder Test-Host mit VM-Snapshot. Angelegt und geloescht werden nur probe-*-Instanzen und eine Remote; je Variante
@@ -138,6 +143,9 @@ userfaultfd errno 1
 ustat errno 1
 vhangup errno 1
 SECCOMP_END
+# reine Namen fuer security.syscalls.deny (Incus prueft jeden Eintrag als Syscall-Namen)
+DENY_NAMES="$(grep -E '^[a-z0-9_]+ errno 1$' <<<"$SECCOMP" | awk '{print $1}' | sort -u)"
+RAW_SECCOMP="$(printf '2\ndenylist\n%s\n' "$SECCOMP")"
 
 cleanup() {
   local rc=$?
@@ -150,7 +158,7 @@ cleanup() {
   printf 'Incus: %s | Image: %s\n' "${R[version]:-?}" "${R[image]:-?}"
   printf 'Digest-Feld des Images: %s\n' "${R[digestfield]:-?}"
   printf 'Instanz-Schluessel image.*/volatile.base_image: %s\n' "${R[instkeys]:-?}"
-  for v in V0 V1 V2; do printf '\n--- %s ---\n%s\n' "$v" "${R[$v]:-nicht gelaufen}"; done
+  for v in V0 V1 V2 V3 V4 V5 V6; do printf '\n--- %s ---\n%s\n' "$v" "${R[$v]:-nicht gelaufen}"; done
   printf '======================================================================\n'
   exit "$rc"
 }
@@ -221,7 +229,11 @@ run_variant() {
   out+=$'\n'"mount tmpfs: $(incus exec "$name" -- /bin/sh -c 'mkdir -p /tmp/m && mount -t tmpfs x /tmp/m 2>&1 && echo GEHT' 2>&1 | tail -n1)"
   out+=$'\n'"mknod: $(incus exec "$name" -- /bin/sh -c 'mknod /tmp/n c 1 3 2>&1 && echo GEHT' 2>&1 | tail -n1)"
   out+=$'\n'"chown (muss gehen): $(incus exec "$name" -- /bin/sh -c 'touch /tmp/c && chown 1:1 /tmp/c 2>&1 && echo GEHT' 2>&1 | tail -n1)"
-  out+=$'\n'"lxc.conf (cap/seccomp): $(grep -hE '^lxc\.(cap|seccomp)' /var/log/incus/$name/lxc.conf /var/lib/incus/containers/$name/lxc.conf 2>/dev/null | sort -u | tr '\n' ' ' | cut -c1-600)"
+  local conf prof
+  conf="$(find /run/incus /var/log/incus /var/lib/incus/containers -maxdepth 3 -name lxc.conf -path "*$name*" 2>/dev/null | head -n1)"
+  out+=$'\n'"lxc.conf ($conf): $(grep -hE '^lxc\.(cap|seccomp)' "$conf" 2>/dev/null | sort -u | tr '\n' ' ' | cut -c1-600)"
+  prof="$(find /var/lib/incus/security/seccomp /run/incus -maxdepth 2 -name "*$name*" -type f 2>/dev/null | head -n1)"
+  out+=$'\n'"Seccomp-Profil ($prof): $(wc -l <"$prof" 2>/dev/null) Zeilen; Abschnitte: $(grep -E '^\[' "$prof" 2>/dev/null | sort -u | tr '\n' ' '); Beispiele: $(grep -E '^(unshare|mount|io_uring_setup|clone|socket)' "$prof" 2>/dev/null | head -n 4 | tr '\n' ';')"
   [ -n "$ip" ] || ip="$(incus list "$name" -c 4 -f csv | sed -n 's/^\([0-9.]*\) .*/\1/p' | head -n1)"
   code=000
   for _ in $(seq 1 24); do
@@ -240,5 +252,9 @@ run_variant() {
 }
 
 run_variant V0
-run_variant V1 -c raw.lxc="$RAW_DROP" -c security.syscalls.deny_default=true -c security.syscalls.deny_compat=true -c security.syscalls.deny="$SECCOMP" -c linux.sysctl.user.max_user_namespaces=$MAXUSERNS
-run_variant V2 -c raw.lxc="$RAW_KEEP" -c security.syscalls.deny_default=true -c security.syscalls.deny_compat=true -c security.syscalls.deny="$SECCOMP" -c linux.sysctl.user.max_user_namespaces=$MAXUSERNS
+run_variant V1 -c raw.lxc="$RAW_DROP"
+run_variant V2 -c raw.lxc="$RAW_KEEP"
+run_variant V3 -c security.syscalls.deny_default=true -c security.syscalls.deny_compat=true -c security.syscalls.deny="$DENY_NAMES"
+run_variant V4 -c linux.sysctl.user.max_user_namespaces=$MAXUSERNS
+run_variant V5 -c raw.seccomp="$RAW_SECCOMP"
+run_variant V6 -c raw.lxc="$RAW_KEEP" -c security.syscalls.deny_default=true -c security.syscalls.deny_compat=true -c security.syscalls.deny="$DENY_NAMES" -c linux.sysctl.user.max_user_namespaces=$MAXUSERNS
