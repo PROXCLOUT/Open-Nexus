@@ -41,7 +41,7 @@ Bei lokalen Modellen bleiben sie auf dem Server des Betreibers. Bei externen Mod
 ## Betreiber
 
 **Brauche ich SSH, um einen Server aufzunehmen?**
-Nein. Der Server tritt mit einem einmaligen Token bei. Es gibt keinen SSH-Zugang als Orchestrierungsweg. Siehe [Server verbinden](admin/server-verbinden.md).
+Nein. Der Server tritt mit einer einmaligen Beitrittsdatei bei und wird erst mit Ihrer zweiten Signatur (Passkey) aufgenommen. Es gibt keinen SSH-Zugang als Orchestrierungsweg. Siehe [Server verbinden](admin/server-verbinden.md).
 
 **Warum ist kein Plesk-Import dabei?**
 Der Importer ist für Stufe 4 geplant. Siehe [Roadmap](../roadmap/stages.md).

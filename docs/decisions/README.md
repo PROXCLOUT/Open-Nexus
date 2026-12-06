@@ -33,5 +33,7 @@ Kurz und verbindlich: Kontext → Entscheidung → Konsequenzen. Status: vorgesc
 | [0025](adr-0025-dns-management-cloudflare.md) | DNS-Management mit Cloudflare-Anbieter, Vorlagen und Tunnel-Hostnamen | angenommen (Phasen 1–4 umgesetzt) |
 | [0026](adr-0026-lokale-ki-plattformzelle-p-ai.md) | Lokale KI in der Plattformzelle `p-ai` (Ollama nie auf dem Host) | angenommen, auf echtem Host nicht erprobt |
 | [0027](adr-0027-break-glass-system-terminal.md) | Break-glass System-Terminal: Root-Shell auf dem Host nur mit zweiter Signatur, aufgezeichnet und befristet | angenommen, auf echtem Host nicht erprobt |
+| [0028](adr-0028-container-workloads.md) | Container-Workloads (OCI-Images als Dienste) und Terminal in den Container | angenommen, auf echtem Host nicht erprobt |
+| [0029](adr-0029-multi-node-sicher.md) | Mehrknoten sicher: kein WireGuard, Worker nur über mTLS 1.3 mit `X25519MLKEM768` und gepinnten Schlüsseln, Beitritt per Datei mit Fingerabdruck-Vergleich, Aufnahme nur mit zweiter Signatur | angenommen, Phasen 0 bis 2 umgesetzt (gesperrt bis zur Abnahme) |
 
 Offene Produktfragen (noch keine ADR): [open-decisions.md](open-decisions.md).

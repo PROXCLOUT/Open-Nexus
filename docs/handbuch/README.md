@@ -119,6 +119,7 @@ Die Produktbeschreibung stützt sich auf verbindliche Verträge. Wenn Sie ein De
 - [Freigaben einrichten](admin/freigaben-einrichten.md)
 - [System-Terminal (Root-Shell auf dem Server)](admin/system-terminal.md)
 - [Server verbinden](admin/server-verbinden.md)
+- [Server sperren](admin/server-sperren.md)
 - [Domain mit dem Server verbinden](admin/server-domains.md)
 - [DNS und Cloudflare verwalten](admin/dns-cloudflare.md)
 - [Mail-Betrieb](admin/mail-betrieb.md)

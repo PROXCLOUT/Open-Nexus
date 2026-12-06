@@ -7,6 +7,10 @@ Versionierung geplant nach [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+### Multi-Node sicher: Phase 2 (ADR-0029, MN-20 bis MN-25, 2026-12-06)
+
+- `node.admit|revoke|admitted.list|join.expect`, `nexus-relay` als einziger Node-Verbinder, Control Plane und Oberfläche für Beitritt/Aufnahme/Sperren (**gesperrt** hinter `NEXUS_MULTI_NODE_ENABLED=0` bis zur Abnahme), `install.sh --join`, `host-setup.sh --worker`, Zwei-VM-Skript `scripts/tests/multi-node-2vm.sh`, Handbuch und Risiken R-49 bis R-52. Siehe ADR-0029 „Phase 2“.
+
 ### Multi-Node sicher: Phase 0 und nexusd-Teil von Phase 1 (ADR-0029, MN-00 bis MN-15, 2026-12-06)
 
 - WireGuard entfernt, Selbstregistrierung (`/nodes/register`) abgeschafft, Worker nur noch über mTLS 1.3 mit X25519MLKEM768 und gepinnten Schlüsseln; Beitritt per Datei (`nexusd join --file`) ohne Netzverbindung. Details und offene Punkte: [ADR-0029](docs/decisions/adr-0029-multi-node-sicher.md).

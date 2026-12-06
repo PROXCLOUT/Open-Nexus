@@ -52,7 +52,7 @@ Die Begriffe in einfachen Worten. Wo ein Begriff technisch genauer festgelegt is
 
 **Control Plane**: Die Verwaltungsschicht: Oberfläche, API, Aufgaben (Jobs), Rechte, Protokoll. Wenn sie ausfällt, laufen Websites und Mail auf den Servern weiter.
 
-**Join-Token (Einmal-Token)**: Ein Schlüssel, mit dem ein neuer Server einmalig dem Verbund beitritt. Er läuft nach kurzer Zeit ab. Siehe [Server verbinden](admin/server-verbinden.md).
+**Beitrittsdatei (Join-Datei)**: Eine einmalige, ablaufende Datei (`nxjoin1.…`), mit der ein neuer Server dem Verbund beitritt; sie enthält das Token und die Schlüssel des Hauptservers. Er läuft nach kurzer Zeit ab. Siehe [Server verbinden](admin/server-verbinden.md).
 
 **Drain (Leeren)**: Alle Abonnements eines Servers werden auf andere Server umgezogen, bevor der Server gewartet wird.
 
