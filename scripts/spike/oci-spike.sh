@@ -97,6 +97,7 @@ summary() {
   printf 'Paketquelle            : %s\n' "${R[source]:-?}"
   printf 'OCI-API-Erweiterungen  : %s\n' "${R[oci_ext]:-?}"
   printf 'Image (Digest)         : %s\n' "${R[digest]:-?}"
+  printf 'Digest-API-Erweiterung : %s\n' "${R[digest_ext]:-?}"
   printf 'Launch-Form, die ging  : %s\n' "${R[launchform]:-keine}"
   printf 'Instanz gestartet      : %s\n' "${R[running]:-nein}"
   printf 'Idmap isoliert         : base=%s size=%s (current=%s)\n' "${R[idmap_base]:-?}" "${R[idmap_size]:-?}" "${R[idmap_current]:-?}"
@@ -160,7 +161,8 @@ incus admin waitready --timeout 60 || die "Incus-Daemon antwortet nicht"
 API_EXT="$(incus query /1.0 2>/dev/null | grep -o '"[a-z0-9_]*"' | tr -d '"')"
 R[oci_ext]="$(grep -E 'oci|digest' <<<"$API_EXT" | tr '\n' ' ')"
 grep -qx instance_oci <<<"$API_EXT" || die "Incus meldet die API-Erweiterung instance_oci nicht (incus query /1.0): kein OCI. Abbruch."
-grep -q digest <<<"$API_EXT" || die "Incus meldet keine Digest-Erweiterung (incus query /1.0 | grep digest): Images per @sha256 nicht zuverlaessig. Abbruch."
+# Eine eigene Digest-Erweiterung gibt es (Stand 7.0 LTS) nicht; ob @sha256 geht, zeigt der Start unten ("Launch-Form").
+if grep -q digest <<<"$API_EXT"; then R[digest_ext]="ja"; else R[digest_ext]="keine eigene API-Erweiterung, Probe per Start"; note "keine Digest-API-Erweiterung: @sha256 wird beim Start ausprobiert"; fi
 note "Incus ${R[version]} (${R[source]}); OCI-Erweiterungen: ${R[oci_ext]}"
 # Zweitpruefung: Versionsuntergrenze
 dpkg --compare-versions "${R[version]:-0}" ge 6.17 || die "incus --version = '${R[version]:-?}' ist kleiner als 6.17 (Zweitpruefung). Abbruch."
@@ -226,7 +228,23 @@ for v in "${VOLUMES[@]}"; do
 done
 R[volumes]="${#CREATED_VOLS[@]} angelegt (${VOLUMES[*]})"
 
-COMMON=(-c security.idmap.isolated=true -c security.privileged=false -c limits.cpu=2 -c limits.memory=1GiB -c limits.processes=512)
+COMMON=(-c security.idmap.isolated=true -c security.privileged=false -c limits.cpu=2 -c limits.memory=1GiB -c limits.processes=512 -s "$POOL")
+# Netz: das default-Profil eines OpenNexus-Hosts hat weder Root-Disk noch NIC (nexusd nutzt eigene Profile). Dann die
+# Bruecke nexusbr0 mit einer festen, freien Adresse vom oberen Ende des Bereichs (die Zellen werden nicht angefasst).
+SPIKE_NET=""; SPIKE_IP=""; SPIKE_IPS=()
+if [ -z "$(incus profile device get default eth0 network 2>/dev/null || true)" ]; then
+  SPIKE_NET="$(incus network list -f csv -c n 2>/dev/null | grep -x nexusbr0 || incus network list -f csv -c n,t,m 2>/dev/null | awk -F, '$2=="bridge" && $3=="YES"{print $1; exit}')"
+  [ -n "$SPIKE_NET" ] || die "kein Netz fuer die Spike-Instanz (default-Profil ohne eth0, keine verwaltete Bruecke)"
+  NET_CIDR="$(incus network get "$SPIKE_NET" ipv4.address 2>/dev/null)"
+  USED="$(incus list --all-projects -c 4 -f csv 2>/dev/null; incus network list-leases "$SPIKE_NET" -f csv 2>/dev/null)"
+  for last in $(seq 250 -1 200); do
+    cand="${NET_CIDR%.*}.$last"
+    grep -qw "$cand" <<<"$USED" || { SPIKE_IP="$cand"; break; }
+  done
+  [ -n "$SPIKE_IP" ] || die "keine freie Adresse fuer die Spike-Instanz in $NET_CIDR"
+  COMMON+=(-n "$SPIKE_NET")
+  note "Netz $SPIKE_NET, feste Adresse fuer die Spike-Instanz ab $SPIKE_IP"
+fi
 # create_inst <name>: Instanz aus dem Digest anlegen (unprivilegiert, idmap isoliert, Grenzen) und die Volumes einhaengen
 create_inst() {
   local name="$1" form i
@@ -237,6 +255,16 @@ create_inst() {
     sed 's/^/      | /' "$WORK/init.err"; form=""
   done
   [ -n "$form" ] || return 1
+  if [ -n "$SPIKE_NET" ]; then # feste Adresse je Spike-Instanz (vom oberen Ende abwaerts, nicht belegt)
+    local used cand last ip=""
+    used="$(incus list --all-projects -c 4 -f csv 2>/dev/null; incus network list-leases "$SPIKE_NET" -f csv 2>/dev/null; printf '%s\n' "${SPIKE_IPS[@]}")"
+    for last in $(seq 250 -1 200); do cand="${NET_CIDR%.*}.$last"; grep -qw "$cand" <<<"$used" || { ip="$cand"; break; }; done
+    [ -n "$ip" ] || return 1
+    SPIKE_IPS+=("$ip")
+    incus config device set "$name" eth0 ipv4.address="$ip" >/dev/null 2>&1 \
+      || incus config device override "$name" eth0 ipv4.address="$ip" >/dev/null || return 1
+    note "$name: Adresse $ip auf $SPIKE_NET"
+  fi
   for i in "${!VOLUMES[@]}"; do
     incus config device add "$name" "v-${VOLUMES[$i]}" disk pool="$POOL" source="${CREATED_VOLS[$i]}" path="/crafty/${VOLUMES[$i]}" >/dev/null || return 1
   done

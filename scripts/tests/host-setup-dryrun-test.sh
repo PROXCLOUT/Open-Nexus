@@ -200,6 +200,10 @@ if unshare -Ur true 2>/dev/null && [ "$(. /etc/os-release; echo "${ID}${VERSION_
   if [ ! -e /var/lib/opennexus/real-data ] && [ ! -e /etc/opennexus/production ]; then
     Z="$(dry --incus-source zabbly)"
     if grep -q 'FEHLER' <<<"$Z"; then ok "Opt-in-Lauf: bricht auf diesem Host planmaessig ab ($(grep FEHLER <<<"$Z" | head -1 | cut -c1-80))"
+    elif grep -q "Incus $V aus Zabbly ist schon installiert: nichts zu tun" <<<"$Z"; then
+      # Host ist schon umgestellt: Quelle/Pin bleiben unveraendert, nichts wird neu installiert
+      grep -q 'unveraendert: /etc/apt/preferences.d/zabbly-incus' <<<"$Z" && grep -q 'unveraendert: /etc/apt/sources.list.d/zabbly-incus.sources' <<<"$Z" && ok "Opt-in-Lauf (schon Zabbly): Quelle und Pin unveraendert" || fail "Opt-in-Lauf (schon Zabbly): Quelle/Pin"
+      grep -q 'Fingerabdruck wird erneut geprueft' <<<"$Z" && ok "Opt-in-Lauf (schon Zabbly): Fingerabdruck erneut geprueft" || fail "Opt-in-Lauf (schon Zabbly): keine erneute Pruefung des Fingerabdrucks"
     else
       grep -q 'wuerde schreiben: /etc/apt/preferences.d/zabbly-incus' <<<"$Z" && grep -q 'wuerde schreiben: /etc/apt/sources.list.d/zabbly-incus.sources' <<<"$Z" && ok "Opt-in-Lauf: Quelle und Pin werden geschrieben" || fail "Opt-in-Lauf: Quelle/Pin fehlen"
       grep -q "apt-get install -y -q --no-install-recommends incus=$V incus-base=$V incus-client=$V" <<<"$Z" && ok "Opt-in-Lauf: exakte Versionen" || fail "Opt-in-Lauf: Installationszeile"
