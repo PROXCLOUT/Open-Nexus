@@ -7,6 +7,10 @@ Versionierung geplant nach [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+### Multi-Node sicher: Phase 0 und nexusd-Teil von Phase 1 (ADR-0029, MN-00 bis MN-15, 2026-12-06)
+
+- WireGuard entfernt, Selbstregistrierung (`/nodes/register`) abgeschafft, Worker nur noch über mTLS 1.3 mit X25519MLKEM768 und gepinnten Schlüsseln; Beitritt per Datei (`nexusd join --file`) ohne Netzverbindung. Details und offene Punkte: [ADR-0029](docs/decisions/adr-0029-multi-node-sicher.md).
+
 ### Transport: signierter Edge-Caddy, TLS 1.3 mit PQ-Hybrid, Eingang direkt, nexusd nur Socket, SSH gehärtet (HP-01, HP-02, HP-05, HP-06, 2026-12-06)
 
 - Entscheidungen des Betreibers aus dem Prüfbericht [HP-01 bis HP-23](docs/security/reviews/2026-12-haertung-pqc-minimierung.md). Details: Abschnitt „Umsetzung Transport“ dort und [installation.md](docs/betrieb/installation.md). Risikoliste: R-39, R-40, R-43, R-44 (nach der Nummerierung des Prüfberichts).

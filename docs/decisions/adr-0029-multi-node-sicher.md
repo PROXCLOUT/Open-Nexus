@@ -376,3 +376,7 @@ Der Betreiber hat am 2026-12-06 **alle Empfehlungen übernommen** und die vollst
 | O-10 | Sperren eines Nodes ohne zweite Signatur? | **Ja.** Sperren ist die sichere Richtung und muss im Notfall sofort gehen; Aufnehmen bleibt an die zweite Signatur gebunden |
 | O-11 | Automatischer Schlüsseltausch der Worker? | **Nein.** Auf Anforderung, mit erneuter Aufnahme; Empfehlung jährlich |
 | O-12 | Bis zur Abnahme: heutigen Beitrittsweg sofort stilllegen (MN-00)? | **Ja**, als erster Schritt; entspricht HP-03 und kostet nichts, weil der Weg heute nicht benutzbar ist |
+
+## Stand der Umsetzung (2026-12-06)
+
+Phase 0 (MN-00 bis MN-02) und die nexusd-Seite von Phase 1 (MN-10 bis MN-15) sind umgesetzt: eine strenge Schlüsselprüfung (`internal/pubkey`), `internal/tlspolicy` mit mTLS und gepinnten Schlüsseln, Go 1.27, Schlüsselsatz und Zertifikat des Nodes, mTLS-Listener des Workers mit Zustands- und Rollen-Gate und `node.activate`, `nexusd join --file` mit Beitrittsnachweis, Basisprüfung `transport.hybrid_only`, `keys.pinned` mit Relay-Schlüsseln, `wireguard` auf der Sperrliste. **Offen (Phase 2 ff.):** `node.admit|revoke|admitted.list`, `admitted-nodes.json`, das Relay als Node-Anschluss, Beitritts-Oberfläche im Panel (MN-24), `install.sh --join`, `kind: transport` bei `host.keys.rotate`. Die Endpunkte `/system/nodes/{id}/approve|revoke` und die Token-Erzeugung antworten bis dahin mit `node.multi_disabled` (409).
