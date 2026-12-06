@@ -97,13 +97,17 @@ func (e *Error) Status() int {
 		return 401
 	case CodeNodeRoleForbidden:
 		return 403
+	case CodeNodeAddressInvalid:
+		return 422
+	case CodeNodeUnreachable:
+		return 502
 	case CodeApprovalRequired, CodeApprovalInvalid, CodeApprovalUnknownCred, CodeHostShellDisabled:
 		return 403
 	case CodeRateLimited:
 		return 429
 	case CodeCellExists, CodeRequestConflict, CodeWorkloadBusy, CodeDatabaseExists, CodeNodeNotJoined, CodeNodeNotActive,
 		CodeCellQuarantined, CodeCellNotQuarantined, CodeCellPendingDeletion, CodeCellNotPending,
-		CodeGracePeriodActive, CodeBuildQueueFull, CodeNodeBaselineFailed, CodeNodeIsolated, CodeEvidenceProtected,
+		CodeGracePeriodActive, CodeBuildQueueFull, CodeNodeBaselineFailed, CodeNodeNotAdmitted, CodeNodePinMismatch, CodeNodeJoinProofFailed, CodeNodeIsolated, CodeEvidenceProtected,
 		CodePlatformCellProtected, CodeFilesConflict, CodeFilesExists, CodeSshLoginExists,
 		CodeBackupRepoExists, CodeBackupHostKeyMismatch, CodeBackupObjectLocked, CodeHostShellBusy, CodeStoreRunConflict:
 		return 409

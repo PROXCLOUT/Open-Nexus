@@ -315,7 +315,7 @@ func TestWorkerJoinProofIsBoundToTheConnection(t *testing.T) {
 			t.Fatalf("answer %d: %d", i, st)
 		}
 	}
-	if _, _, st := ask(); st != 403 {
+	if _, _, st := ask(); st != 409 {
 		t.Fatalf("the sixth answer: %d", st)
 	}
 }
