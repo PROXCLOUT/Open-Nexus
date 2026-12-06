@@ -1501,6 +1501,7 @@
 "plan.store_publish_image": "Container-Dienst: Image {image} (fest verankert auf {digest}…) wird für Kunden installierbar."
 "plan.store_publish_image_community": "Das Image {image} ist nicht offiziell oder verifiziert (Vertrauensstufe community). Prüfen Sie Herkunft und Inhalt, bevor Sie veröffentlichen."
 "image.not_approved": "Dieses Image ist auf dem Server nicht freigegeben. Der Betreiber gibt es einmal auf dem Server frei (siehe Store, Vorlage, „Auf Server freigeben“)."
+"host.modules_not_blocked": "Dieser Server ist nicht ausreichend gehärtet: die Basisprüfung „Kernelmodule gesperrt“ ist rot (ein gesperrtes Modul ist geladen oder eingebaut, oder die Sperrdatei fehlt). Image-Dienste starten erst wieder, wenn der Betreiber den Host nach der Anleitung (host-setup.sh, Neustart) in Ordnung gebracht hat."
 "plan.store_publish_image_approval": "Jeder Server startet nur Images von seiner eigenen Freigabeliste. Geben Sie {image} (Digest {digest}…) auf den Servern frei, sonst scheitert die Installation mit „nicht freigegeben“."
 "plan.image_install": "Das Image {image} {tag} wird als eigener, eingeschränkter Container-Dienst gestartet (feste Prüfsumme {digest}…)."
 "plan.image_community": "Das Image {image} ist nicht offiziell oder verifiziert (community). Es läuft mit eingeschränkten Rechten, Ausgaben und Inhalte sind nicht vertrauenswürdig."

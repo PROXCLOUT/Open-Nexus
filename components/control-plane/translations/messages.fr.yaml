@@ -1495,6 +1495,7 @@
 "plan.store_publish_image": "Service de conteneur : l'image {image} (fixée sur {digest}…) devient installable pour les clients."
 "plan.store_publish_image_community": "L'image {image} n'est ni officielle ni vérifiée (niveau de confiance community). Vérifiez son origine et son contenu avant de publier."
 "image.not_approved": "Cette image n'est pas approuvée sur le serveur. L'opérateur l'approuve une fois sur le serveur (voir Boutique, modèle, « Approuver sur le serveur »)."
+"host.modules_not_blocked": "Ce serveur n'est pas assez durci : le contrôle de base « modules du noyau bloqués » est rouge (un module bloqué est chargé ou intégré, ou le fichier de blocage manque). Les services d'image ne redémarrent qu'après la remise en état de l'hôte par l'opérateur, comme documenté (host-setup.sh, redémarrage)."
 "plan.store_publish_image_approval": "Chaque serveur ne démarre que les images de sa propre liste d'approbation. Approuvez {image} (digest {digest}…) sur les serveurs, sinon l'installation échoue avec « non approuvée »."
 "plan.image_install": "L'image {image} {tag} est démarrée comme service de conteneur restreint (condensé fixé {digest}…)."
 "plan.image_community": "L'image {image} n'est ni officielle ni vérifiée (community). Elle s'exécute avec des droits restreints ; sa sortie et son contenu ne sont pas fiables."

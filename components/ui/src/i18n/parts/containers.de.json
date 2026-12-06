@@ -172,6 +172,7 @@
   "plan.quota_bar.of_gb": "{used} von {max} GB",
   "service.image.no_backup": "Sicherung, Klon und Export einer Umgebung mit Container-Diensten sind noch nicht möglich; der Server lehnt sie ab. Datenträger sichern Sie bis dahin selbst.",
   "image.not_approved": "Dieses Image ist auf dem Server nicht freigegeben. Der Betreiber gibt es einmal auf dem Server frei (siehe Store, Vorlage, „Auf Server freigeben“).",
+  "host.modules_not_blocked": "Dieser Server ist nicht ausreichend gehärtet: die Basisprüfung „Kernelmodule gesperrt“ ist rot (ein gesperrtes Modul ist geladen oder eingebaut, oder die Sperrdatei fehlt). Image-Dienste starten erst wieder, wenn der Betreiber den Host nach der Anleitung (host-setup.sh, Neustart) in Ordnung gebracht hat.",
   "plan.store_publish_image_approval": "Jeder Server startet nur Images von seiner eigenen Freigabeliste. Geben Sie {image} (Digest {digest}…) auf den Servern frei, sonst scheitert die Installation mit „nicht freigegeben“.",
   "storeadmin.approval.title": "Auf Server freigeben",
   "storeadmin.approval.intro": "Jeder Server hat eine eigene Liste freigegebener Images. Er startet nur, was Sie dort ausdrücklich freigegeben haben, auch wenn das Panel es verlangt. So kann ein gehacktes Panel keine fremden Images auf Ihre Server bringen.",

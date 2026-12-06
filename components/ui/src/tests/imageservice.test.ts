@@ -151,7 +151,7 @@ describe('quota bars of the install plan', () => {
 
 describe('texts', () => {
   const need = [
-    'image.operator_only', 'image.registry_forbidden', 'image.unsupported_platform', 'image.too_large', 'image.pull_failed', 'image.digest_mismatch', 'platform.image_unpinned',
+    'image.operator_only', 'image.registry_forbidden', 'image.unsupported_platform', 'image.too_large', 'image.pull_failed', 'image.digest_mismatch', 'host.modules_not_blocked', 'platform.image_unpinned',
     'incus.oci_unsupported', 'terminal.no_shell', 'container.volume_invalid', 'container.runtime_unsupported_tier', 'ports.forbidden',
     'plan.image_install', 'plan.image_community', 'plan.image_limits', 'plan.image_volume', 'plan.image_quota', 'plan.image_public_port', 'plan.image_egress', 'plan.image_panel_route',
     'plan.image_tls_internal', 'plan.store_publish_image', 'plan.store_publish_image_community', 'terminal.target.cell', 'terminal.target.service', 'terminal.no_shell.hint',

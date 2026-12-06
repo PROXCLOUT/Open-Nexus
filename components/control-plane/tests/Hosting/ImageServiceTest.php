@@ -744,4 +744,14 @@ final class ImageServiceTest extends HostingTestCase
     {
         self::assertSame(409, \App\Hosting\HostingErrors::map(new NexusdException('image.not_approved', 403))?->status);
     }
+
+    /** BC-39: nexusd refuses image services while the host baseline is red; the API answers 409 and every language has a text. */
+    public function testRefusalBecauseOfOpenKernelModulesIsAConflictWithTexts(): void
+    {
+        self::assertSame(409, \App\Hosting\HostingErrors::map(new NexusdException('host.modules_not_blocked', 409))?->status);
+        foreach (['de', 'en', 'fr', 'es'] as $lang) {
+            $yaml = (string) file_get_contents(dirname(__DIR__, 2).'/translations/messages.'.$lang.'.yaml');
+            self::assertStringContainsString('"host.modules_not_blocked":', $yaml, $lang);
+        }
+    }
 }
