@@ -8,15 +8,21 @@ LDFLAGS := -X main.version=$(VERSION)
 FUZZTIME ?= 2s
 FUZZ_TARGETS = $(shell grep -ho 'func FuzzArgs_[A-Za-z0-9_]*' internal/ops/fuzz_ops_test.go | sed 's/func //')
 
-.PHONY: build test fuzz fuzz-gen run-dev run-dev-node2 run-dev-relay
+.PHONY: check-go build test fuzz fuzz-gen run-dev run-dev-node2 run-dev-relay
 
-build:
+# go.mod says `go 1.27` (ML-DSA, ADR-0029): an older toolchain must not build nexusd. GOTOOLCHAIN=local forbids a silent download.
+check-go:
+	@v=$$(GOTOOLCHAIN=local go env GOVERSION 2>/dev/null | sed 's/^go//'); \
+	maj=$${v%%.*}; rest=$${v#*.}; min=$${rest%%.*}; \
+	if [ -z "$$v" ] || [ "$$maj" -lt 1 ] || { [ "$$maj" -eq 1 ] && [ "$${min:-0}" -lt 27 ]; }; then echo "nexusd needs Go 1.27 or newer (found: $${v:-none})"; exit 1; fi
+
+build: check-go
 	go build -trimpath -ldflags "$(LDFLAGS)" -o $(BIN) ./cmd/nexusd
 	go build -trimpath -ldflags "$(LDFLAGS)" -o bin/nexus-relay ./cmd/nexus-relay
 
 # vet and all tests, including the seed corpora of the fuzz targets, the
 # "no shell" source scan and the hash-chain tests. Fuzzing itself: make fuzz.
-test:
+test: check-go
 	go vet ./...
 	go test ./...
 	@if command -v node >/dev/null; then node --test internal/approvepage/ >/dev/null && echo "ok approvepage (node)"; else echo "skip approvepage JS test: node missing"; fi

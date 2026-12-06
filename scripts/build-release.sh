@@ -141,6 +141,12 @@ fi
 echo "==> Go-Binaries (nexusd, nexus-relay, nexus)"
 IFS=, read -r -a arch_list <<<"$ARCHES"
 [ "$SKIP_HOST" = 0 ] || [ "$MODE" = sign ] || arch_list=()
+if [ "${#arch_list[@]}" -gt 0 ]; then
+  # go.mod verlangt Go 1.27 (ADR-0029); ein aelteres Werkzeug darf nexusd nicht bauen (kein stilles Nachladen)
+  gv="$(GOTOOLCHAIN=local go env GOVERSION 2>/dev/null | sed 's/^go//')"
+  gmin="${gv#*.}"; gmin="${gmin%%.*}"
+  { [ "${gv%%.*}" = 1 ] && [ "${gmin:-0}" -ge 27 ] 2>/dev/null; } || die "nexusd braucht Go 1.27 oder neuer (gefunden: ${gv:-keins})"
+fi
 for arch in "${arch_list[@]}"; do
   case "$arch" in amd64|arm64) ;; *) die "--arch: amd64 oder arm64" ;; esac
   stage="$(mktemp -d)"; top="opennexus-host-$VERSION-linux-$arch"
