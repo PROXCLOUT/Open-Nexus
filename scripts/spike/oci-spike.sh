@@ -272,7 +272,7 @@ create_inst() {
 wait_port() { # wait_port <ip> -> HTTP-Code oder 000 (bis 2 Minuten)
   local code=000
   for _ in $(seq 1 24); do
-    code="$(curl -k -sS -o /dev/null -w '%{http_code}' --max-time 5 "https://$1:8443/" 2>/dev/null || echo 000)"
+    code="$(curl -k -sS -o /dev/null -w '%{http_code}' --max-time 5 "https://$1:8443/" 2>/dev/null)"; [ -n "$code" ] || code=000
     [ "$code" != 000 ] && break; sleep 5
   done
   printf '%s' "$code"

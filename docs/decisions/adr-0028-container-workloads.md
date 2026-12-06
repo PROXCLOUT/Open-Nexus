@@ -262,3 +262,17 @@ Sicherheitsprüfung (Prüfpunkt A, Entwurfsstand 2026-12-04). „Gelöst“ = no
 | 3 | Control Plane + Store: `source.type image`, Vorlagen-Art, Eingaben, Kontingent, UI, Crafty-Vorlage, Scan in Wegwerf-Zelle, UDP-Ratenbegrenzung. Freie Mandanten-Images erst nach bestandenen Tests und eigener Freigabe. | M (1–1,5 Wochen) |
 | 4 | Update per Digest, Rückfall, Sicherung/Wiederherstellung/Export mit Volumes, Snapshot vor Purge, Software-Update-Center. | S–M (3–5 Tage) |
 | 5 | Compose-Übersetzung. **Prüfpunkt D.** | L (2–3 Wochen) |
+
+## Phase-0-Ergebnisse (2026-12-06, Test-Host OpenNexusReal mit VM-Snapshot)
+
+Lauf auf der Entwicklungs-VM (VirtualBox ohne verschachtelte Virtualisierung, daher `--on-this-host-with-vm-snapshot`).
+
+- **Umstieg Debian 6.0.4 → Zabbly 7.0.2 LTS** (`incus-migration-rehearsal.sh`): alle 7 laufenden Instanzen (`p-edge`, `p-mail`, `p-ssh`, `p-ai`, `p-scan`, zwei Projektzellen) liefen während und nach dem Paketwechsel weiter; Einheiten und OpenNexus-Drop-ins in Ordnung; nexusd arbeitet weiter. Neu: `incus-lxcfs.service` (Debians `lxcfs.service` läuft noch parallel, Aufräumen nach dem nächsten Neustart aller Zellen). Nicht geprüft: Neustart neuer Instanzen jedes Typs (das default-Profil eines OpenNexus-Hosts hat keine Root-Disk). VM-Stufe: keine `/dev/kvm`.
+- **OCI** (`oci-spike.sh`): 7.0.2 hat `instance_oci`, `instance_oci_entrypoint`, `oci_network_config`, aber **keine Digest-API-Erweiterung**. Der Start per `remote:repo@sha256:…` **funktioniert** trotzdem. Folge: die Erkennung in nexusd (bisher „Erweiterung mit *digest*“) wird auf `instance_oci` umgestellt; die Digest-Nachprüfung nach dem Pull bleibt Pflicht (Feld: Ergebnis von `oci-reduction-probe.sh`).
+- Crafty startet unprivilegiert mit isolierter Idmap (eigener Bereich), AppArmor im Enforce-Modus, kein Nesting, `Seccomp: 2`; `/bin/sh` und `/bin/bash` vorhanden; Panel auf 8443 antwortet (HTTP 302).
+- **Befund (hoch, offen): die Capability-Reduktion greift nicht.** Mit `raw.lxc = lxc.cap.drop …` blieb `CapEff`/`CapBnd` = `000001ffffffffff` (alle 41 Capabilities im eigenen Benutzer-Namespace, auch `sys_admin`, `sys_module`, `net_admin`). Ohne Reduktion setzt Incus für OCI-Instanzen ebenfalls keine Capability-Grenze. Klärung mit `scripts/spike/oci-reduction-probe.sh` (exakte nexusd-Werte, Variante `lxc.cap.keep` als Allowlist, Wirkung von Seccomp und `user.max_user_namespaces`). Bis dahin gelten Container-Dienste als **nicht freigegeben**.
+- Netz: auf `nexusbr0` ohne nexusd-Regeln für die Instanz war alles gesperrt (Host-SSH, Metadaten 169.254.169.254, Internet) → Standard „alles zu“ hält auch für unbekannte Instanzen. Instanz-zu-Instanz nicht geprüft.
+- Volume-Idmap über Neuanlegen stabil (Besitz 0:0 innen, Bereich unverändert außen).
+- Konsolenlog begrenzt (128 MiB auf stdout → Datei 4 KiB, `--show-log` 128 KiB): Ringpuffer, kein Plattenrisiko.
+- `exec --user 65534` läuft mit Gruppe 0 (root), wenn keine Gruppe angegeben wird → nexusd setzt Benutzer **und** Gruppe immer ausdrücklich (so umgesetzt).
+- Feindliche-Image-Tests: übersprungen (kein `skopeo`/`umoci`/lokale Registry). Incus 7.0.2 zieht OCI-Images ohne diese Pakete (eingebauter Abruf); R-33-Hinweis auf mitgelieferte `skopeo`/`umoci` entfällt für Zabbly 7.0.2. Feindliche Images bleiben Bedingung vor freien Mandanten-Images.
