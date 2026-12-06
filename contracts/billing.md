@@ -75,15 +75,11 @@ Abbildung von Stripe: `trialing` → `trial`; `active`, `paused` → `active`; `
 
 Der Anbieter berechnet Steuern (Stripe Tax; `taxMode: provider_automatic`); das Panel zeigt Beträge, Steuer und Rechnungen nur an und rechnet nichts selbst. Kein eigenes Steuerregister im Kern. `pricesIncludeTax` beschreibt nur, wie Preise angezeigt werden.
 
-## Selbstregistrierung und Kauf
+## Kauf (Selbstregistrierung entfernt)
 
-Nur wenn `customerDefaults.selfServiceSignup` an ist (setzt aktiven Connector voraus: `409 settings.signup_requires_billing`):
+Die öffentliche Selbstregistrierung (`/signup*`, `customerDefaults.selfServiceSignup`) wurde am 2026-12-06 **entfernt** (Betreiberentscheidung; die Routen antworten `404`). Kommt sie später, dann nur **hinter dem Modul `billing`** (`/system/modules`). Kunden legt der Betreiber an oder lädt sie ein.
 
-1. `GET /signup/plans` (Pläne aus `selfServicePlanIds` mit `ok`-Preis) → `POST /signup` (E-Mail, Kundenname, Plan, Intervall, Sprache, Bedingungen) → immer `202`, E-Mail mit Einmal-Token (keine Benutzer-Aufzählung; Begrenzung je IP/E-Mail).
-2. `POST /signup/verify` → gehostete Bezahlseite (`checkoutUrl`) + Status-Token. Bis hier existiert **kein** Kunde und **kein** Benutzer.
-3. Anbieter meldet per Webhook `checkout.session.completed` + Abonnement `active|trial` → die Control Plane prüft Plan/Preis gegen die vorläufige Anmeldung, legt **Kunde**, Inhaber-Einladung (Passwort und MFA setzt der Inhaber selbst über `accept-invitation`) und **Abonnement** (`subscription.provision`) an. Fehlt der Webhook, holt der Abgleich es nach. Der Status-Aufruf (`GET /signup/{token}`) zeigt nur Fortschritt.
-4. Bezahlseite abgebrochen/abgelaufen: nichts angelegt; vorläufige Anmeldungen verfallen nach 7 Tagen und werden gelöscht.
-5. Bestehende Kunden kaufen/wechseln über `POST /customers/{id}/billing/checkout` (Planwechsel eines bezahlten Abonnements: gehostete Plan-Änderung; die Limits wechseln erst, wenn der Webhook den neuen Preis bestätigt: `subscription.change_plan`).
+Bestehende Kunden kaufen/wechseln über `POST /customers/{id}/billing/checkout` (Planwechsel eines bezahlten Abonnements: gehostete Plan-Änderung; die Limits wechseln erst, wenn der Webhook den neuen Preis bestätigt: `subscription.change_plan`).
 
 ## Fähigkeiten
 
@@ -107,7 +103,7 @@ Anbieter nicht erreichbar → Lesen aus Zwischenspeicher mit `stale: true`, Akti
 
 Stand der Control Plane (`components/control-plane/src/Billing`), nur gegen simulierte Stripe-Antworten getestet:
 
-- **Umgesetzt:** alle Operationen des Tags `Billing` außer Selbstregistrierung (`/signup*` bleibt 501, Beta, Backlog B1). Der Webhook verarbeitet **synchron** in der Anfrage (statt über den Messenger): ein Fehler beim Nachlesen beim Anbieter liefert `503`, das Ereignis bleibt `failed` und wird bei der Wiederholung des Anbieters erneut verarbeitet (Deduplizierung greift nur bei nicht fehlgeschlagenen Ereignissen). Unbekannte Abonnements werden mit `ignored` quittiert; der Abgleich oder das Ereignis `checkout.session.completed` verknüpft sie.
+- **Umgesetzt:** alle Operationen des Tags `Billing` (die Selbstregistrierung `/signup*` ist entfernt). Der Webhook verarbeitet **synchron** in der Anfrage (statt über den Messenger): ein Fehler beim Nachlesen beim Anbieter liefert `503`, das Ereignis bleibt `failed` und wird bei der Wiederholung des Anbieters erneut verarbeitet (Deduplizierung greift nur bei nicht fehlgeschlagenen Ereignissen). Unbekannte Abonnements werden mit `ignored` quittiert; der Abgleich oder das Ereignis `checkout.session.completed` verknüpft sie.
 - **Additive Vertragsfelder:** `BillingOverview.subscriptions` (Zahlungsstand je verknüpftem Abonnement für die Betreiber-Sicht), `BillingPriceMappingInput.prices[].amount` (Produkt und Preis beim Anbieter anlegen, wenn `providerPriceId` fehlt), `BillingSettings(Input).invoicePrefix` (Stripe `invoice_prefix` je neuem Kunden, ergänzt um vier Zeichen der Kunden-ID), `Me.billingEnabled` (damit die Oberfläche ohne Connector `…/billing` nicht abfragt), `suspendedBy: billing` auch am Projekt.
 - **Betreiber-Endpunkte** (`/system/billing*`, `/billing/overview`) verlangen `billing.manage`, auch wenn der Vertrag `billing.read` nennt: Inhaber und Admins halten `billing.read` nur für ihren Kunden.
 - **Nicht umgesetzt:** nutzungsabhängige Positionen (der Vertrag definiert keine), Invoice Ninja (`422 billing.provider_unsupported`), Befund „fehlende Ereignisse über 1 h“, Rechnungsversand/Mahnschreiben (bleiben beim Anbieter). `nextInvoice` ist eine Näherung aus Periodenende und Preis (ohne Steuer).

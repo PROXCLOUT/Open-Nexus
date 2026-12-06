@@ -5940,64 +5940,6 @@ paths:
         '413': { $ref: '#/components/responses/Problem' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
 
-  # ───────────── Selbstregistrierung (nur wenn eingeschaltet, braucht Abrechnungs-Connector) ─────────────
-  /signup/plans:
-    get:
-      tags: [Billing]
-      summary: 'Pläne zur Selbstregistrierung (öffentlich)'
-      description: 'Nur Pläne aus `customerDefaults.selfServicePlanIds` mit `ok`-Preis. Ausgeschaltet: `404 signup.disabled`. Begrenzt je IP.'
-      operationId: listSignupPlans
-      security: []
-      x-capability: public
-      responses:
-        '200': { description: Pläne, content: { application/json: { schema: { $ref: '#/components/schemas/SignupPlanList' } } } }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '429': { $ref: '#/components/responses/TooManyRequests' }
-  /signup:
-    post:
-      tags: [Billing]
-      summary: 'Selbstregistrierung beginnen'
-      description: >
-        Legt eine **vorläufige** Anmeldung an (kein Kunde, kein Benutzer) und sendet eine Bestätigungs-E-Mail. Antwort immer `202` mit gleichem Inhalt, auch bei bekannter E-Mail-Adresse (keine
-        Benutzer-Aufzählung; bekannte Adressen erhalten stattdessen einen Hinweis auf die Anmeldung). Begrenzung: 5 je Stunde je IP und 3 je Tag je E-Mail. `acceptTerms` ist Pflicht, sobald `termsUrl`
-        gesetzt ist (`422 signup.terms_required`). Plan außerhalb der Auswahl: `422 signup.plan_not_allowed`.
-      operationId: startSignup
-      security: []
-      x-capability: public
-      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/SignupRequest' } } } }
-      responses:
-        '202': { description: 'Bestätigungs-E-Mail unterwegs', content: { application/json: { schema: { type: object, required: [status], properties: { status: { type: string, enum: [pending_verification] } } } } } }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '422': { $ref: '#/components/responses/Unprocessable' }
-        '429': { $ref: '#/components/responses/TooManyRequests' }
-  /signup/verify:
-    post:
-      tags: [Billing]
-      summary: 'E-Mail bestätigen und zur Bezahlseite weiterleiten'
-      description: 'Tauscht das Einmal-Token aus der E-Mail gegen die gehostete Bezahlseite (`checkoutUrl`) und ein Status-Token. Erst der bestätigte **Webhook** legt Kunde, Inhaber-Einladung und Abonnement an (Job `subscription.provision`); die Rückkehr vom Bezahlen bestätigt nichts.'
-      operationId: verifySignup
-      security: []
-      x-capability: public
-      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [token], properties: { token: { type: string } } } } } }
-      responses:
-        '200': { description: Weiter zur Bezahlseite, content: { application/json: { schema: { $ref: '#/components/schemas/SignupVerified' } } } }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '429': { $ref: '#/components/responses/TooManyRequests' }
-  /signup/{signupToken}:
-    parameters: [ { $ref: '#/components/parameters/signupToken' } ]
-    get:
-      tags: [Billing]
-      summary: 'Status der Selbstregistrierung (Rückkehrseite)'
-      description: 'Zeigt, wo die Anmeldung steht. `completed` erst nach bestätigtem Webhook und fertiger Bereitstellung; dann erhält der Inhaber die Einladungs-E-Mail (Passwort und MFA setzt er selbst). Unbekannt oder abgelaufen (24 h nach Bezahlseite, 7 Tage insgesamt): `404 signup.invalid_token`.'
-      operationId: getSignupStatus
-      security: []
-      x-capability: public
-      responses:
-        '200': { description: Status, content: { application/json: { schema: { $ref: '#/components/schemas/SignupStatus' } } } }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '429': { $ref: '#/components/responses/TooManyRequests' }
-
-  # ───────────── Integrationen und Dienstkonten (ADR-0013) ─────────────
   /system/integrations:
     get:
       tags: [Integrations]
@@ -11951,7 +11893,6 @@ components:
     webhookId: { name: webhookId, in: path, required: true, schema: { type: string } }
     settingsSection: { name: section, in: path, required: true, schema: { $ref: '#/components/schemas/SettingsSectionId' } }
     bulkId: { name: bulkId, in: path, required: true, description: 'ID des Eltern-Jobs der Sammelaktion', schema: { type: string } }
-    signupToken: { name: signupToken, in: path, required: true, description: 'Status-Token aus `POST /signup/verify` (geheim, 256 Bit)', schema: { type: string } }
 
     integrationId: { name: integrationId, in: path, required: true, description: 'ULID der Integration (bei `/external-refs/…` auch der `key`)', schema: { type: string } }
     integrationSecretName: { name: secretName, in: path, required: true, schema: { type: string, pattern: '^[a-z][a-z0-9_]{0,31}$' } }
@@ -15532,7 +15473,7 @@ components:
     WebmailAddress: { type: string, maxLength: 253, pattern: '^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+(<[dD][oO][mM][aA][iI][nN]>|[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*)$', description: 'Hostname oder Muster mit dem einzigen Platzhalter `<DOMAIN>` (Maildomain) als letztem Teil; der Server löst auf und speichert klein geschrieben' }
     PublicBranding:
       type: object
-      required: [productName, defaultLocale, selfServiceSignup]
+      required: [productName, defaultLocale]
       properties:
         productName: { type: string }
         logoUrl: { type: [string, 'null'] }
@@ -15542,7 +15483,6 @@ components:
         privacyUrl: { type: [string, 'null'] }
         termsUrl: { type: [string, 'null'] }
         defaultLocale: { $ref: '#/components/schemas/Locale' }
-        selfServiceSignup: { type: boolean }
     SupportContact:
       type: object
       properties:
@@ -15574,8 +15514,6 @@ components:
       properties:
         version: { type: integer, readOnly: true }
         defaultPlanId: { type: [string, 'null'] }
-        selfServiceSignup: { type: boolean, default: false, description: 'Öffentliche Registrierung; braucht aktiven Abrechnungs-Connector (`409 settings.signup_requires_billing`)' }
-        selfServicePlanIds: { type: array, items: { type: string }, description: 'Pläne der Selbstregistrierung; nur Pläne mit `ok`-Preis' }
         defaultIsolation: { $ref: '#/components/schemas/Isolation' }
         defaultSecurityTier: { $ref: '#/components/schemas/SecurityTier' }
     SettingsRuntime:
@@ -16375,44 +16313,6 @@ components:
           properties:
             items: { type: array, items: { $ref: '#/components/schemas/Invoice' } }
             stale: { type: boolean }
-    SignupPlan:
-      type: object
-      required: [planId, name, limits, prices]
-      properties:
-        planId: { type: string }
-        name: { type: string }
-        description: { type: [string, 'null'] }
-        limits: { $ref: '#/components/schemas/Limits' }
-        prices: { type: array, items: { type: object, required: [interval, amount, currency], properties: { interval: { $ref: '#/components/schemas/BillingInterval' }, amount: { type: integer }, currency: { type: string }, trialDays: { type: integer }, taxIncluded: { type: boolean } } } }
-    SignupPlanList:
-      type: object
-      required: [items]
-      properties:
-        items: { type: array, items: { $ref: '#/components/schemas/SignupPlan' } }
-        termsUrl: { type: [string, 'null'] }
-        privacyUrl: { type: [string, 'null'] }
-    SignupRequest:
-      type: object
-      required: [email, customerName, planId, interval, locale]
-      properties:
-        email: { type: string, format: email }
-        customerName: { type: string, minLength: 2, maxLength: 120 }
-        contactName: { type: [string, 'null'] }
-        planId: { type: string }
-        interval: { $ref: '#/components/schemas/BillingInterval' }
-        locale: { $ref: '#/components/schemas/Locale' }
-        acceptTerms: { type: boolean }
-    SignupVerified:
-      type: object
-      required: [checkoutUrl, statusToken, expiresAt]
-      properties: { checkoutUrl: { type: string }, statusToken: { type: string }, expiresAt: { type: string, format: date-time } }
-    SignupStatus:
-      type: object
-      required: [status]
-      properties:
-        status: { type: string, enum: [pending_verification, awaiting_payment, awaiting_confirmation, provisioning, completed, expired, payment_failed] }
-        updatedAt: { type: string, format: date-time }
-
     # ───────── Integrationen (ADR-0013, contracts/integrations.md) ─────────
     LocalizedText:
       type: object

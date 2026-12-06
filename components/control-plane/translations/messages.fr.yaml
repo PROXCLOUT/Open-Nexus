@@ -270,8 +270,6 @@
 "notification.billing.subscription_canceled.body": "L'abonnement {subscription} prend fin le {endsAt}."
 "notification.billing.reconciliation_mismatch.subject": "Écart de rapprochement de facturation"
 "notification.billing.reconciliation_mismatch.body": "Le prestataire et la plateforme ne concordent pas pour {subscription} ({customer}) : {reason}."
-"notification.signup.completed.subject": "Nouvelle inscription en libre-service"
-"notification.signup.completed.body": "Le client {customer} s'est inscrit avec l'offre {plan}."
 "notification.capacity.warning.subject": "Serveur presque plein"
 "notification.capacity.warning.body": "{pct} % de {resource} sur {node} sont alloués ({allocated} sur {allocatable})."
 "notification.capacity.critical.subject": "Serveur plein"

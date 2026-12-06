@@ -270,8 +270,6 @@
 "notification.billing.subscription_canceled.body": "La suscripción {subscription} finaliza el {endsAt}."
 "notification.billing.reconciliation_mismatch.subject": "Discrepancia en la conciliación de facturación"
 "notification.billing.reconciliation_mismatch.body": "El proveedor y la plataforma no coinciden en {subscription} ({customer}): {reason}."
-"notification.signup.completed.subject": "Nuevo registro de autoservicio"
-"notification.signup.completed.body": "El cliente {customer} se ha registrado con el plan {plan}."
 "notification.capacity.warning.subject": "Servidor casi lleno"
 "notification.capacity.warning.body": "Están asignados el {pct} % de {resource} en {node} ({allocated} de {allocatable})."
 "notification.capacity.critical.subject": "Servidor lleno"

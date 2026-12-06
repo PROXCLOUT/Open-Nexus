@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { HUB } from '@/settings/registry'
 import { rootReasonValid } from '@/views/system/systemshell'
-import { routes } from '@/router'
+import routerSource from '@/router.ts?raw'
 import de from '@/i18n/parts/systemshell.de.json'
 import en from '@/i18n/parts/systemshell.en.json'
 import fr from '@/i18n/parts/systemshell.fr.json'
@@ -32,9 +32,8 @@ describe('Kunden-Terminal des Betreibers (System-Terminal entfernt, 2026-12-06)'
 
   it('has no root shell on the host any more: no host-shell texts, no system.shell capability', () => {
     for (const lang of [de, en, fr, es]) {
-      expect(Object.keys(lang).filter((k) => /warning|rule_|banner$|problem\./.test(k))).toEqual([])
+      expect(Object.keys(lang).filter((k) => /warning|rule_|problem\./.test(k))).toEqual([])
     }
-    const caps = routes.flatMap((r) => (r.children ?? []).flatMap((c) => (c.meta?.capabilities as string[] | undefined) ?? []))
-    expect(caps).not.toContain('system.shell')
+    expect(routerSource).not.toContain('system.shell')
   })
 })

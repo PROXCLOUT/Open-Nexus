@@ -5,7 +5,6 @@
   "nav.settings": "Ajustes",
   "nav.billing": "Facturación",
   "nav.bulk": "Acciones masivas",
-  "nav.signup": "Crear cuenta",
   "impact.loses": "Esto se perderá",
   "impact.loses_hint": "Todo lo que se cambió o creó desde {since}.",
   "impact.loses_hint.simple": "Todo lo que cambió o añadió desde {since}.",

@@ -125,9 +125,9 @@ final class PlatformTest extends ApiTestCase
         $owner = $this->user('owner@example.test');
         $customer = $this->customer('Demo', $owner);
 
-        foreach ([['POST', '/signup'], ['GET', '/signup/plans'], ['POST', '/signup/verify']] as [$method, $path]) {
+        foreach ([['POST', '/signup'], ['GET', '/signup/plans'], ['POST', '/signup/verify'], ['GET', '/signup/abc']] as [$method, $path]) { // public signup was removed (2026-12-06)
             $this->api($method, $path);
-            $this->assertProblem(501, 'feature.not_available', "public {$method} {$path}");
+            self::assertSame(404, $this->statusCode(), "removed {$method} {$path}");
         }
         foreach ([['GET', '/system/settings'], ['GET', '/system/software'], ['PUT', '/system/billing'], ['GET', '/system/audit/verify'], ['GET', '/system/policy-exceptions']] as [$method, $path]) {
             $this->api($method, $path, $owner);

@@ -110,17 +110,6 @@ final class SectionDefinitions
                     'nullable' => true,
                 ],
                 [
-                    'path' => 'selfServiceSignup',
-                    'type' => 'boolean',
-                    'default' => false,
-                    'reauth' => true,
-                ],
-                [
-                    'path' => 'selfServicePlanIds',
-                    'type' => 'list',
-                    'default' => null,
-                ],
-                [
                     'path' => 'defaultIsolation',
                     'type' => 'enum',
                     'options' => ['standard', 'hardened', 'dedicated'],

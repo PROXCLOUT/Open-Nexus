@@ -5,7 +5,6 @@
   "nav.settings": "Paramètres",
   "nav.billing": "Facturation",
   "nav.bulk": "Actions groupées",
-  "nav.signup": "Créer un compte",
   "impact.loses": "Cela sera perdu",
   "impact.loses_hint": "Tout ce qui a été modifié ou créé depuis {since}.",
   "impact.loses_hint.simple": "Tout ce que vous avez modifié ou ajouté depuis {since}.",

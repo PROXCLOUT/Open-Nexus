@@ -328,13 +328,13 @@ final class SituationTest extends SecurityOpsTestCase
         self::assertSame(200, $this->statusCode(), json_encode($branding));
         self::assertSame('OpenNexus', $branding['productName']);
         self::assertSame('de', $branding['defaultLocale']);
-        self::assertFalse($branding['selfServiceSignup'], 'signup is not offered while its operations answer 501');
+        self::assertArrayNotHasKey('selfServiceSignup', $branding, 'public signup was removed (2026-12-06)');
         self::assertNull($branding['logoUrl']);
         $this->api('PATCH', '/system/settings/general', $this->operator, ['version' => 0, 'changes' => ['branding' => ['productName' => 'Nordhost', 'accentColor' => '#336699', 'logoUrl' => 'https://cdn.example.org/logo.svg', 'supportContact' => ['email' => 'hilfe@nordhost.example']], 'panelHostname' => 'panel.nordhost.example']]);
         $after = $this->rawApi('GET', '/branding');
         self::assertSame(['Nordhost', '#336699', 'https://cdn.example.org/logo.svg', 'hilfe@nordhost.example'], [$after['productName'], $after['accentColor'], $after['logoUrl'], $after['supportContact']['email']]);
         self::assertStringNotContainsString('panel.nordhost.example', json_encode($after), 'no internal value');
-        self::assertSame(['productName', 'logoUrl', 'accentColor', 'supportContact', 'imprintUrl', 'privacyUrl', 'termsUrl', 'defaultLocale', 'selfServiceSignup'], array_keys($after));
+        self::assertSame(['productName', 'logoUrl', 'accentColor', 'supportContact', 'imprintUrl', 'privacyUrl', 'termsUrl', 'defaultLocale'], array_keys($after));
     }
 
     // ---- downloads ----

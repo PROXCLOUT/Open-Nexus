@@ -11,13 +11,10 @@ use Symfony\Component\HttpFoundation\JsonResponse;
 
 /**
  * `GET /branding`: what the sign-in page may show without a session. Only the public fields of the settings section `general` (product name, logo,
- * accent colour, support contact, legal links, default language) and whether self-registration is offered. Never an internal value.
+ * accent colour, support contact, legal links, default language). Never an internal value.
  */
 final class BrandingController extends ApiController
 {
-    /** Self-registration (`/signup*`) is a Beta feature (backlog B1): the flag stays false while the operations answer 501 */
-    private const SIGNUP_AVAILABLE = false;
-
     public function __construct(private readonly SettingsEngine $settings)
     {
     }
@@ -43,7 +40,6 @@ final class BrandingController extends ApiController
             'privacyUrl' => self::https($branding['privacyUrl'] ?? null),
             'termsUrl' => self::https($branding['termsUrl'] ?? null),
             'defaultLocale' => in_array($locale, ['de', 'en', 'fr', 'es'], true) ? $locale : 'de',
-            'selfServiceSignup' => self::SIGNUP_AVAILABLE && $this->settings->value('customerDefaults', 'selfServiceSignup') === true,
         ]);
     }
 

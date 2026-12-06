@@ -175,7 +175,6 @@ Quelle: [billing.md](billing.md). Nur mit aktivem Abrechnungs-Connector. Kundent
 | `billing.resumed` | `subscription`, `customer` | `info` | customer, operator | Job `subscription.resume` nach bestätigter Zahlung | `/subscriptions/{id}` |
 | `billing.subscription_canceled` | `subscription`, `customer`, `endsAt` | `info` | customer, operator | Webhook/Abgleich `canceled` | `/customers/{id}/billing` |
 | `billing.reconciliation_mismatch` | `subscription`, `customer`, `reason` (`status`, `plan_price`, `missing_event`, `unknown_object`), `expected`, `actual`, `provider` | `warning` | operator | Job `billing.reconcile`; erzeugt Befund (`source: billing`), **keine** automatische Sperre | `/security/findings/{id}` |
-| `signup.completed` | `customer`, `plan` | `info` | operator | Selbstregistrierung: Webhook bestätigt, `subscription.provision` fertig | `/customers/{id}` |
 
 ## Einstellungen und Sammelaktionen
 

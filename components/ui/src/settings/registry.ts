@@ -64,8 +64,7 @@ export const HUB: HubEntry[] = [
     status: (s, t) => (s.general ? t('hub.status.region', { locale: String(get(s.general, 'defaultLocale') ?? ''), tz: String(get(s.general, 'timezone') ?? 'UTC') }) : null),
   }),
   E('customers', 'general', 'system-settings-section', UserCog, ['settings.read'], {
-    ...generic('customerDefaults'), singleOwnerHidden: true, keywords: ['registrierung', 'signup', 'standard', 'kunden', 'isolation'],
-    status: (s, t) => (s.customerDefaults ? t(get(s.customerDefaults, 'selfServiceSignup') ? 'hub.status.signup_on' : 'hub.status.signup_off') : null),
+    ...generic('customerDefaults'), singleOwnerHidden: true, keywords: ['standard', 'kunden', 'isolation'],
   }),
   E('legal', 'general', 'system-settings-section', ListChecks, ['settings.read'], {
     ...generic('legal'), keywords: ['aufbewahrung', 'retention', 'audit', 'löschung', 'frist'],

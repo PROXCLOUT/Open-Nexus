@@ -5,7 +5,6 @@
   "nav.settings": "Einstellungen",
   "nav.billing": "Abrechnung",
   "nav.bulk": "Sammelaktionen",
-  "nav.signup": "Konto anlegen",
   "impact.loses": "Das geht verloren",
   "impact.loses_hint": "Alles, was seit {since} geändert oder neu angelegt wurde.",
   "impact.loses_hint.simple": "Alles, was Sie seit {since} geändert oder neu hinzugefügt haben.",

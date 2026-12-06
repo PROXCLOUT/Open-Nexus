@@ -270,8 +270,6 @@
 "notification.billing.subscription_canceled.body": "Subscription {subscription} ends on {endsAt}."
 "notification.billing.reconciliation_mismatch.subject": "Billing reconciliation mismatch"
 "notification.billing.reconciliation_mismatch.body": "Provider and platform differ for {subscription} ({customer}): {reason}."
-"notification.signup.completed.subject": "New self-service signup"
-"notification.signup.completed.body": "Customer {customer} signed up with plan {plan}."
 "notification.capacity.warning.subject": "Server almost full"
 "notification.capacity.warning.body": "{pct} % of {resource} on {node} are allocated ({allocated} of {allocatable})."
 "notification.capacity.critical.subject": "Server full"

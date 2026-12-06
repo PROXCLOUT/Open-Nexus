@@ -270,8 +270,6 @@
 "notification.billing.subscription_canceled.body": "Das Abonnement {subscription} endet am {endsAt}."
 "notification.billing.reconciliation_mismatch.subject": "Abweichung beim Abrechnungsabgleich"
 "notification.billing.reconciliation_mismatch.body": "Beim Abgleich von {subscription} ({customer}) weichen Anbieter und Plattform ab: {reason}."
-"notification.signup.completed.subject": "Neue Selbstregistrierung"
-"notification.signup.completed.body": "Der Kunde {customer} hat sich mit dem Plan {plan} registriert."
 "notification.capacity.warning.subject": "Server fast voll"
 "notification.capacity.warning.body": "Auf {node} sind {pct} % von {resource} zugeteilt ({allocated} von {allocatable})."
 "notification.capacity.critical.subject": "Server voll"

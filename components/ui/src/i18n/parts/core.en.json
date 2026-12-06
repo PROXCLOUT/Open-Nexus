@@ -5,7 +5,6 @@
   "nav.settings": "Settings",
   "nav.billing": "Billing",
   "nav.bulk": "Bulk actions",
-  "nav.signup": "Create account",
   "impact.loses": "This will be lost",
   "impact.loses_hint": "Everything changed or created since {since}.",
   "impact.loses_hint.simple": "Everything you changed or added since {since}.",

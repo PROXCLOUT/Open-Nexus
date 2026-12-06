@@ -5917,89 +5917,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/signup/plans": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Pläne zur Selbstregistrierung (öffentlich)
-         * @description Nur Pläne aus `customerDefaults.selfServicePlanIds` mit `ok`-Preis. Ausgeschaltet: `404 signup.disabled`. Begrenzt je IP.
-         */
-        get: operations["listSignupPlans"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/signup": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Selbstregistrierung beginnen
-         * @description Legt eine **vorläufige** Anmeldung an (kein Kunde, kein Benutzer) und sendet eine Bestätigungs-E-Mail. Antwort immer `202` mit gleichem Inhalt, auch bei bekannter E-Mail-Adresse (keine Benutzer-Aufzählung; bekannte Adressen erhalten stattdessen einen Hinweis auf die Anmeldung). Begrenzung: 5 je Stunde je IP und 3 je Tag je E-Mail. `acceptTerms` ist Pflicht, sobald `termsUrl` gesetzt ist (`422 signup.terms_required`). Plan außerhalb der Auswahl: `422 signup.plan_not_allowed`.
-         */
-        post: operations["startSignup"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/signup/verify": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * E-Mail bestätigen und zur Bezahlseite weiterleiten
-         * @description Tauscht das Einmal-Token aus der E-Mail gegen die gehostete Bezahlseite (`checkoutUrl`) und ein Status-Token. Erst der bestätigte **Webhook** legt Kunde, Inhaber-Einladung und Abonnement an (Job `subscription.provision`); die Rückkehr vom Bezahlen bestätigt nichts.
-         */
-        post: operations["verifySignup"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/signup/{signupToken}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Status-Token aus `POST /signup/verify` (geheim, 256 Bit) */
-                signupToken: components["parameters"]["signupToken"];
-            };
-            cookie?: never;
-        };
-        /**
-         * Status der Selbstregistrierung (Rückkehrseite)
-         * @description Zeigt, wo die Anmeldung steht. `completed` erst nach bestätigtem Webhook und fertiger Bereitstellung; dann erhält der Inhaber die Einladungs-E-Mail (Passwort und MFA setzt er selbst). Unbekannt oder abgelaufen (24 h nach Bezahlseite, 7 Tage insgesamt): `404 signup.invalid_token`.
-         */
-        get: operations["getSignupStatus"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/system/integrations": {
         parameters: {
             query?: never;
@@ -16150,7 +16067,6 @@ export interface components {
             privacyUrl?: string | null;
             termsUrl?: string | null;
             defaultLocale: components["schemas"]["Locale"];
-            selfServiceSignup: boolean;
         };
         SupportContact: {
             /** Format: email */
@@ -16197,13 +16113,6 @@ export interface components {
         SettingsCustomerDefaults: {
             readonly version?: number;
             defaultPlanId?: string | null;
-            /**
-             * @description Öffentliche Registrierung; braucht aktiven Abrechnungs-Connector (`409 settings.signup_requires_billing`)
-             * @default false
-             */
-            selfServiceSignup: boolean;
-            /** @description Pläne der Selbstregistrierung; nur Pläne mit `ok`-Preis */
-            selfServicePlanIds?: string[];
             defaultIsolation?: components["schemas"]["Isolation"];
             defaultSecurityTier?: components["schemas"]["SecurityTier"];
         };
@@ -17351,46 +17260,6 @@ export interface components {
         InvoiceList: components["schemas"]["PageMeta"] & {
             items: components["schemas"]["Invoice"][];
             stale?: boolean;
-        };
-        SignupPlan: {
-            planId: string;
-            name: string;
-            description?: string | null;
-            limits: components["schemas"]["Limits"];
-            prices: {
-                interval: components["schemas"]["BillingInterval"];
-                amount: number;
-                currency: string;
-                trialDays?: number;
-                taxIncluded?: boolean;
-            }[];
-        };
-        SignupPlanList: {
-            items: components["schemas"]["SignupPlan"][];
-            termsUrl?: string | null;
-            privacyUrl?: string | null;
-        };
-        SignupRequest: {
-            /** Format: email */
-            email: string;
-            customerName: string;
-            contactName?: string | null;
-            planId: string;
-            interval: components["schemas"]["BillingInterval"];
-            locale: components["schemas"]["Locale"];
-            acceptTerms?: boolean;
-        };
-        SignupVerified: {
-            checkoutUrl: string;
-            statusToken: string;
-            /** Format: date-time */
-            expiresAt: string;
-        };
-        SignupStatus: {
-            /** @enum {string} */
-            status: "pending_verification" | "awaiting_payment" | "awaiting_confirmation" | "provisioning" | "completed" | "expired" | "payment_failed";
-            /** Format: date-time */
-            updatedAt?: string;
         };
         /** @description Vom Betreiber geschriebener Text je Sprache; `de` ist Pflicht und Rückfall (anders als i18n-Schlüssel wird er nicht übersetzt). */
         LocalizedText: {
@@ -24327,8 +24196,6 @@ export interface components {
         settingsSection: components["schemas"]["SettingsSectionId"];
         /** @description ID des Eltern-Jobs der Sammelaktion */
         bulkId: string;
-        /** @description Status-Token aus `POST /signup/verify` (geheim, 256 Bit) */
-        signupToken: string;
         /** @description ULID der Integration (bei `/external-refs/…` auch der `key`) */
         integrationId: string;
         integrationSecretName: string;
@@ -34043,111 +33910,6 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
             413: components["responses"]["Problem"];
-            429: components["responses"]["TooManyRequests"];
-        };
-    };
-    listSignupPlans: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Pläne */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SignupPlanList"];
-                };
-            };
-            404: components["responses"]["NotFound"];
-            429: components["responses"]["TooManyRequests"];
-        };
-    };
-    startSignup: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SignupRequest"];
-            };
-        };
-        responses: {
-            /** @description Bestätigungs-E-Mail unterwegs */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @enum {string} */
-                        status: "pending_verification";
-                    };
-                };
-            };
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-            429: components["responses"]["TooManyRequests"];
-        };
-    };
-    verifySignup: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    token: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Weiter zur Bezahlseite */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SignupVerified"];
-                };
-            };
-            404: components["responses"]["NotFound"];
-            429: components["responses"]["TooManyRequests"];
-        };
-    };
-    getSignupStatus: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Status-Token aus `POST /signup/verify` (geheim, 256 Bit) */
-                signupToken: components["parameters"]["signupToken"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Status */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SignupStatus"];
-                };
-            };
-            404: components["responses"]["NotFound"];
             429: components["responses"]["TooManyRequests"];
         };
     };

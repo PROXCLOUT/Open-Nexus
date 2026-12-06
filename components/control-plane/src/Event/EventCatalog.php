@@ -134,7 +134,6 @@ final class EventCatalog
         'billing.resumed' => ['info', ['customer', 'operator'], '/subscriptions/{subscriptionId}'],
         'billing.subscription_canceled' => ['info', ['customer', 'operator'], '/customers/{customerId}/billing'],
         'billing.reconciliation_mismatch' => ['warning', self::OP, '/customers/{customerId}/billing'],
-        'signup.completed' => ['info', self::OP, '/customers/{customerId}'],
         'settings.changed' => ['info', [], '/system/settings'],
         'bulk.finished' => ['info', [], '/bulk/operations/{bulkId}'],
         'bulk.partially_failed' => ['warning', [], '/bulk/operations/{bulkId}'],
