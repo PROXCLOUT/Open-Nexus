@@ -216,6 +216,10 @@ for f in oci-spike.sh incus-migration-rehearsal.sh; do
   grep -q '/etc/opennexus' "$SP" && ok "$f: verweigert bei /etc/opennexus" || fail "$f: Schutz /etc/opennexus fehlt"
   head -n 3 "$SP" | grep -q 'OpenNexus OS' && grep -q 'WEGWERF-VM' "$SP" && ok "$f: deutscher Kopf mit Wegwerf-VM-Hinweis" || fail "$f: Kopf"
   o="$(bash "$SP" 2>&1 || true)"; grep -q -- '--throwaway-vm' <<<"$o" && ok "$f: ohne --throwaway-vm Abbruch" || fail "$f: ohne --throwaway-vm: $o"
+  # Ausnahme Test-Host mit VM-Snapshot: Echtdaten-Marke bleibt immer verweigert, Bestaetigung per Hostname im Terminal
+  grep -q -- '--on-this-host-with-vm-snapshot) CONFIRMED=1; ONHOST=1' "$SP" && ok "$f: Schalter --on-this-host-with-vm-snapshot" || fail "$f: Schalter fehlt"
+  grep -q 'for p in /var/lib/opennexus/real-data /etc/opennexus/production; do' "$SP" && ok "$f: Echtdaten-Marke immer verweigert" || fail "$f: Echtdaten-Schutz fehlt"
+  grep -q '\[ -t 0 \] || die' "$SP" && grep -q 'hostname' "$SP" && ok "$f: Bestaetigung per Hostname im Terminal" || fail "$f: Hostname-Bestaetigung fehlt"
 done
 grep -q 'EXPECTED_CHANNEL=lts-7\.0' "$HERE/../spike/oci-spike.sh" && ok "oci-spike: Kanal lts-7.0" || fail "oci-spike: Kanal"
 grep -q "instance_oci" "$HERE/../spike/oci-spike.sh" && ok "oci-spike: OCI ueber API-Erweiterungen" || fail "oci-spike: API-Erweiterungen"

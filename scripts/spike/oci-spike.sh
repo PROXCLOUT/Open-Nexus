@@ -23,15 +23,20 @@
 #   sudo bash scripts/spike/oci-spike.sh --throwaway-vm
 #
 # Optionen: --throwaway-vm (Pflicht, Bestaetigung), --keep (nichts aufraeumen, zum Nachsehen), --tag <tag> (Standard: latest)
+# Ausnahme Test-Host: --on-this-host-with-vm-snapshot (statt --throwaway-vm) erlaubt den Lauf auf einem OpenNexus-Test-Host,
+#   nur mit vorher angelegtem Snapshot der ganzen VM. Bestehende Instanzen werden nicht angefasst; angelegt und am Ende
+#   geloescht werden nur die eigenen spike-*-Instanzen, -Volumes und Remotes. Verlangt die Eingabe des Hostnamens.
+#   Hosts mit Echtdaten-Marke (/var/lib/opennexus/real-data, /etc/opennexus/production) werden IMMER verweigert.
 set -uo pipefail
 
-CONFIRMED=0; KEEP=0; TAG=latest
+CONFIRMED=0; KEEP=0; TAG=latest; ONHOST=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --throwaway-vm) CONFIRMED=1 ;;
+    --on-this-host-with-vm-snapshot) CONFIRMED=1; ONHOST=1 ;;
     --keep) KEEP=1 ;;
     --tag) TAG="${2:?--tag braucht einen Wert}"; shift ;;
-    -h|--help) sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,30p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "Unbekannte Option: $1" >&2; exit 2 ;;
   esac
   shift
@@ -120,9 +125,22 @@ step "Voraussetzungen"
 [ "$CONFIRMED" = 1 ] || die "Bitte --throwaway-vm angeben: dieses Skript gehoert nur auf eine Wegwerf-VM, nicht auf den Produktions-VPS."
 [ "$(id -u)" = 0 ] || die "als root ausfuehren: sudo bash $0 --throwaway-vm"
 # Schutz: Produktionsmerkmale -> verweigern
-for p in /etc/opennexus /var/lib/opennexus /var/lib/opennexus/real-data /etc/opennexus/production; do
-  [ ! -e "$p" ] || die "$p existiert: das sieht nach einem OpenNexus-Host aus. Dieser Spike laeuft nur auf einer Wegwerf-VM."
+for p in /var/lib/opennexus/real-data /etc/opennexus/production; do
+  [ ! -e "$p" ] || die "$p existiert: Host mit Echtdaten. Hier laeuft dieser Spike nie, auch nicht mit --on-this-host-with-vm-snapshot."
 done
+if [ "$ONHOST" = 1 ]; then
+  H_NAME="$(hostname)"
+  printf '\n!!! ACHTUNG: Lauf auf DIESEM Host (%s), nicht auf einer Wegwerf-VM. Nur mit Snapshot der ganzen VM.\n' "$H_NAME"
+  printf '    Bestehende Instanzen werden nicht angefasst; angelegt und geloescht werden nur spike-*-Instanzen, -Volumes, Remotes.\n'
+  [ -t 0 ] || die "--on-this-host-with-vm-snapshot braucht ein Terminal fuer die Bestaetigung."
+  printf '    Zum Fortfahren den Hostnamen eingeben: '
+  read -r ANSWER
+  [ "$ANSWER" = "$H_NAME" ] || die "Bestaetigung nicht erhalten, nichts veraendert."
+else
+  for p in /etc/opennexus /var/lib/opennexus; do
+    [ ! -e "$p" ] || die "$p existiert: das sieht nach einem OpenNexus-Host aus. Dieser Spike laeuft nur auf einer Wegwerf-VM (Ausnahme: --on-this-host-with-vm-snapshot, nur mit VM-Snapshot)."
+  done
+fi
 have incus || die "incus fehlt. Installation aus Zabbly: siehe docs/betrieb/installation.md (Abschnitt Incus aus Zabbly)."
 have curl || die "curl fehlt (apt-get install curl)"
 . /etc/os-release
@@ -148,7 +166,7 @@ note "Incus ${R[version]} (${R[source]}); OCI-Erweiterungen: ${R[oci_ext]}"
 dpkg --compare-versions "${R[version]:-0}" ge 6.17 || die "incus --version = '${R[version]:-?}' ist kleiner als 6.17 (Zweitpruefung). Abbruch."
 
 # Wegwerf-VM: keine fremden Instanzen
-if [ -n "$(incus list --format csv -c n 2>/dev/null)" ]; then
+if [ "$ONHOST" = 0 ] && [ -n "$(incus list --format csv -c n 2>/dev/null)" ]; then
   die "Incus hat schon Instanzen: das ist keine frische Wegwerf-VM. Abbruch (nichts veraendert)."
 fi
 # Pool/Netz: auf einer frischen Wegwerf-VM initialisieren, sonst vorhandenes nutzen

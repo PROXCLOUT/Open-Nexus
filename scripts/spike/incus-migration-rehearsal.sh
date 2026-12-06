@@ -17,16 +17,24 @@
 #
 #   sudo bash scripts/spike/incus-migration-rehearsal.sh --throwaway-vm
 #
-# Optionen: --throwaway-vm (Pflicht), --keep (Instanzen nicht loeschen), --no-vm (keine VM-Instanz anlegen)
+# AUSNAHME Test-Host mit VM-Snapshot: --on-this-host-with-vm-snapshot erlaubt den Lauf auf einem OpenNexus-Test-Host
+# (z. B. der Entwicklungs-VM), WENN vorher ein Snapshot der ganzen VM im Hypervisor angelegt wurde. Dann ist es der echte
+# Umstieg dieses Hosts (kein Rueckweg ausser Snapshot zuruecksetzen). Bestehende Instanzen werden nicht angefasst, nur
+# vorher/nachher erfasst; verlangt wird die Eingabe des Hostnamens. Hosts mit Echtdaten-Marke
+# (/var/lib/opennexus/real-data, /etc/opennexus/production) werden IMMER verweigert.
+#
+# Optionen: --throwaway-vm (Pflicht, oder --on-this-host-with-vm-snapshot), --keep (Instanzen nicht loeschen),
+#           --no-vm (keine VM-Instanz anlegen)
 set -uo pipefail
 
-CONFIRMED=0; KEEP=0; WITH_VM=1
+CONFIRMED=0; KEEP=0; WITH_VM=1; ONHOST=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --throwaway-vm) CONFIRMED=1 ;;
+    --on-this-host-with-vm-snapshot) CONFIRMED=1; ONHOST=1; WITH_VM=0 ;;
     --keep) KEEP=1 ;;
     --no-vm) WITH_VM=0 ;;
-    -h|--help) sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,31p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "Unbekannte Option: $1" >&2; exit 2 ;;
   esac
   shift
@@ -45,6 +53,19 @@ die() { printf 'FEHLER: %s\n' "$*" >&2; exit 1; }
 step() { printf '\n==> %s\n' "$*"; }
 note() { printf '    %s\n' "$*"; }
 have() { command -v "$1" >/dev/null 2>&1; }
+
+# Ausnahme Test-Host: ausdrueckliche Bestaetigung mit dem Hostnamen (nicht per Pipe/Skript)
+confirm_onhost() {
+  local h answer
+  h="$(hostname)"
+  printf '\n!!! ACHTUNG: Lauf auf DIESEM Host (%s), nicht auf einer Wegwerf-VM.\n' "$h"
+  printf '    Das ist der echte Umstieg von Incus auf Zabbly %s. Zurueck geht es NUR ueber den VM-Snapshot im Hypervisor.\n' "${ZABBLY_CHANNEL:-lts}"
+  printf '    Bestehende Instanzen werden nicht geloescht oder neu gestartet; Panel und Websites koennen kurz ausfallen.\n'
+  [ -t 0 ] || die "--on-this-host-with-vm-snapshot braucht ein Terminal fuer die Bestaetigung."
+  printf '    Snapshot der ganzen VM angelegt? Zum Fortfahren den Hostnamen eingeben: '
+  read -r answer
+  [ "$answer" = "$h" ] || die "Bestaetigung nicht erhalten, nichts veraendert."
+}
 
 cleanup() {
   local rc=$?
@@ -100,6 +121,10 @@ summary() {
   done
   printf '  Neustart (stop/start) nachher: %s\n' "${R[restart]:-?}"
   printf '  Instanzen liefen waehrend des Paketwechsels weiter: %s\n' "${R[kept_running]:-?}"
+  if [ "$ONHOST" = 1 ]; then
+    printf '\n--- Bestehende Instanzen dieses Hosts (nicht angefasst) ---\n  vorher : %s\n  nachher: %s\n  Ergebnis: %s\n' "${R[existing_before]:-?}" "${R[existing_after]:-?}" "${R[existing_ok]:-?}"
+    printf '  Hinweis: kuenftige host-setup.sh-Laeufe brauchen --incus-source zabbly (kein Rueckweg zu Debians Incus).\n'
+  fi
   printf '\n--- OCI-Faehigkeit nachher ---\n  API-Erweiterungen: %s\n' "${R[oci_ext]:-?}"
   [ -n "${R[problem]:-}" ] && printf '\nPROBLEM: %s\n' "${R[problem]}"
   printf '======================================================================\n'
@@ -110,9 +135,16 @@ trap cleanup EXIT INT TERM
 step "Voraussetzungen"
 [ "$CONFIRMED" = 1 ] || die "Bitte --throwaway-vm angeben: dieses Skript gehoert nur auf eine Wegwerf-VM."
 [ "$(id -u)" = 0 ] || die "als root ausfuehren: sudo bash $0 --throwaway-vm"
-for p in /etc/opennexus /var/lib/opennexus /var/lib/opennexus/real-data /etc/opennexus/production; do
-  [ ! -e "$p" ] || die "$p existiert: das sieht nach einem OpenNexus-Host aus. Diese Probe laeuft nur auf einer Wegwerf-VM."
+for p in /var/lib/opennexus/real-data /etc/opennexus/production; do
+  [ ! -e "$p" ] || die "$p existiert: Host mit Echtdaten. Hier laeuft diese Probe nie, auch nicht mit --on-this-host-with-vm-snapshot."
 done
+if [ "$ONHOST" = 1 ]; then
+  confirm_onhost
+else
+  for p in /etc/opennexus /var/lib/opennexus; do
+    [ ! -e "$p" ] || die "$p existiert: das sieht nach einem OpenNexus-Host aus. Diese Probe laeuft nur auf einer Wegwerf-VM (Ausnahme: --on-this-host-with-vm-snapshot, nur mit VM-Snapshot)."
+  done
+fi
 . /etc/os-release
 [ "${ID:-}" = debian ] && [ "${VERSION_ID:-}" = 13 ] || die "nur Debian 13 (gefunden: ${PRETTY_NAME:-?})"
 [ -r "$HS" ] || die "$HS nicht lesbar (aus dem Repo starten)"
@@ -142,7 +174,13 @@ note "Debians Incus $CUR ($(incus --version))"
 case "$CUR" in 6.0.4*) ;; *) note "Hinweis: erwartet wird 6.0.4, gefunden $CUR" ;; esac
 systemctl enable --now incus.socket incus.service >/dev/null 2>&1
 incus admin waitready --timeout 60 || die "Incus-Daemon antwortet nicht"
-[ -z "$(incus list --format csv -c n 2>/dev/null)" ] || die "Incus hat schon Instanzen: keine frische VM."
+if [ "$ONHOST" = 1 ]; then
+  EXISTING_BEFORE="$(incus list --all-projects --format csv -c n,s 2>/dev/null | sort | tr '\n' ' ')"
+  R[existing_before]="$EXISTING_BEFORE"
+  note "bestehende Instanzen (werden nicht angefasst): $EXISTING_BEFORE"
+else
+  [ -z "$(incus list --format csv -c n 2>/dev/null)" ] || die "Incus hat schon Instanzen: keine frische VM."
+fi
 incus storage list -f csv 2>/dev/null | grep -q . || incus admin init --minimal || die "incus admin init --minimal schlug fehl"
 POOL="$(incus storage list -f csv -c n | head -n1)"
 [ -n "$POOL" ] || die "kein Speicherpool"
@@ -209,4 +247,15 @@ done
 R[restart]="$RESTART_OK von $RESTART_ALL"
 sleep 10
 for i in "${INSTANCES[@]}"; do AFTER[restart_$i]="$(incus exec "$i" -- cat /root/marker 2>&1 | head -n1)"; done
+if [ "$ONHOST" = 1 ]; then
+  # Bestehende Instanzen: jede, die vorher lief, muss nachher laufen (eigene Probe-Instanzen ausgenommen)
+  sleep 20
+  R[existing_after]="$(incus list --all-projects --format csv -c n,s 2>/dev/null | sort | tr '\n' ' ')"
+  MISSING=""
+  for e in ${R[existing_before]}; do
+    case "$e" in *,RUNNING) n="${e%,RUNNING}"; tr ' ' '\n' <<<"${R[existing_after]}" | grep -qxF "$n,RUNNING" || MISSING+="$n " ;; esac
+  done
+  if [ -n "$MISSING" ]; then R[existing_ok]="NEIN, laufen nicht mehr: $MISSING"; R[problem]="${R[problem]:+${R[problem]}; }bestehende Instanzen laufen nicht mehr: $MISSING"
+  else R[existing_ok]="ja, alle vorher laufenden Instanzen laufen"; fi
+fi
 note "fertig; Zusammenfassung folgt"
