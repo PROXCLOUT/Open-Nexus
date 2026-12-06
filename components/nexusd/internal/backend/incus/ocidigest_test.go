@@ -47,6 +47,37 @@ func TestPulledDigestIsVerifiedFromTheImageID(t *testing.T) {
 	}
 }
 
+// Measured on Incus 7.0.2 (M5): a pull of a TAG yields id = "<repo>@sha256:<digest of the resolved manifest>"; the id is computed by
+// Incus, has no registry host (repository path only) and docker.io official images carry "library/". The check compares exactly
+// that form: the short name "nginx" must be stored as library/nginx, a third-party registry as its bare path, and an id that
+// still carries the registry host is NOT accepted.
+func TestPulledIDHasNoRegistryHostAndOfficialImagesCarryLibrary(t *testing.T) {
+	const lab = "registry.gitlab.com/crafty-controller/crafty-4"
+	for name, tc := range map[string]struct {
+		image, id string
+		ok        bool
+	}{
+		"official short name":      {"nginx", "library/nginx@" + imgDigest, true},
+		"official without library": {"nginx", "nginx@" + imgDigest, false},
+		"official with docker.io":  {"nginx", "docker.io/library/nginx@" + imgDigest, false},
+		"third party bare path":    {lab, "crafty-controller/crafty-4@" + imgDigest, true},
+		"third party with host":    {lab, lab + "@" + imgDigest, false},
+	} {
+		m, b, _ := ociEnv(t)
+		m.ociID = tc.id
+		setApproved(t, b, tc.image+"@"+imgDigest)
+		a := imgDeploy()
+		a.Image.Name = tc.image
+		_, err := b.WorkloadDeploy(context.Background(), a)
+		if tc.ok && err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+		if !tc.ok && code(err) != ops.CodeImageDigestMismatch {
+			t.Errorf("%s: want image.digest_mismatch, got %v", name, err)
+		}
+	}
+}
+
 // Incus 7.0.2 announces instance_oci but no digest extension: that alone is enough (detection by extension, never by version).
 func TestOCIDetectionNeedsOnlyInstanceOCI(t *testing.T) {
 	m, b, _ := ociEnv(t)

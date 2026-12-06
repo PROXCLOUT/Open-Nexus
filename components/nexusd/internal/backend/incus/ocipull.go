@@ -107,10 +107,12 @@ type incusImage struct {
 
 var pinnedID = regexp.MustCompile(`^([a-z0-9][a-z0-9._/-]*)@(sha256:[0-9a-f]{64})$`)
 
-// verifyPulledDigest checks the digest Incus recorded for a pulled image (measured on Incus 7.0.2): Incus stores the pinned
-// reference in the image property "id" (and in the instance key image.id) as "<repo>@sha256:<64 hex>". Both parts must equal
-// what nexusd asked for. A missing or different value is a mismatch (fail closed). There is NO fallback to update_source.alias:
-// that is the text nexusd sent itself, comparing it would always be true (BC-09).
+// verifyPulledDigest checks the digest Incus recorded for a pulled image. Measured on Incus 7.0.2 (M5): Incus computes the image
+// property "id" (and the instance key image.id) from the manifest it resolved, as "<repo>@sha256:<64 hex>" - also for a pull by
+// TAG, so it is not an echo of the requested reference. The repo has no registry host (docker.io official images: "library/<name>",
+// which ops.ParseImage puts in ImageRef.Repo). The id is not the image fingerprint (that is Incus' hash of the unpacked image).
+// Both parts must equal what nexusd asked for. A missing or different value is a mismatch (fail closed). There is NO fallback to
+// update_source.alias: that is the text nexusd sent itself, comparing it would always be true (BC-09, BC-32).
 func (i incusImage) verifyPulledDigest(repo, digest string) bool {
 	m := pinnedID.FindStringSubmatch(i.Properties["id"])
 	return m != nil && m[1] == repo && m[2] == digest

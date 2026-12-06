@@ -82,9 +82,13 @@ var (
 
 // ociSeccompRules are the rule lines of the profile in the syntax of the LXC seccomp profile (version 2, list "denylist"):
 // "<syscall> <action> [<arg index>,<value>,<op>,<mask>]", all under the section "[all]" (BC-21: every ABI the host runs).
-// Limit (BC-30, BC-36): liblxc skips a rule whose name it cannot resolve on a compat ABI ("not supported on compat arch"): on i386
-// the socket rules do not exist, neither do umount (22) or socketcall. 32-bit programs stay allowed; the socket families they could
-// open are closed on the host by the module block of scripts/host-setup.sh (modprobe.d, install <module> /bin/false).
+// Limit (BC-30, BC-33, BC-36), root cause confirmed in the sources (liblxc seccomp.c do_resolve_add_rule + libseccomp 2.6.0):
+// for a compat ABI liblxc resolves the name with seccomp_syscall_resolve_name_arch(); on x86 libseccomp answers a negative pseudo
+// number for "socket" (-101, multiplexed by socketcall), so liblxc skips the rule ("not supported on compat arch", DEBUG level).
+// "socketcall" is not a name on the x86-64 host arch and is skipped as well; liblxc takes names only and applies an arch section
+// like "[x86]" to every context, so no raw.seccomp form can reach i386 socket(2) (direct 359) or socketcall. The arguments of
+// socketcall are a pointer; a family filter there is impossible in any case. 32-bit programs stay allowed; the socket families
+// they could open are closed on the host by the module block of scripts/host-setup.sh (modprobe.d, install <module> /bin/false).
 // clone3 cannot be filtered by flags (they are in a struct): it answers ENOSYS, glibc then falls back to clone, which is filtered
 // above. Names the installed libseccomp does not know are skipped by liblxc with a warning (BC-35: open_tree_attr of kernel 6.15
 // is not resolvable with libseccomp 2.6.0 and therefore missing; set_mempolicy_home_node is). Measured on Incus 7.0.2: unshare -U/-m and mount fail, Crafty runs. security.syscalls.deny cannot be used: Incus accepts
