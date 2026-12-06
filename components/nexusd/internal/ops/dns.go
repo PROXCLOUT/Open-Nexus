@@ -33,7 +33,6 @@ const (
 )
 
 var (
-	zoneLabel    = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$`)
 	dnsNameLabel = regexp.MustCompile(`^_?[a-z0-9]([a-z0-9_-]{0,61}[a-z0-9])?$`)
 	dnsKeyName   = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,62}$`)
 	dnsTXTPart   = regexp.MustCompile(`^"(?:[^"\\\x00-\x1f\x7f]|\\["\\])*"$`)
@@ -59,7 +58,7 @@ func dnsHost(s string) bool {
 		return false
 	}
 	for _, l := range strings.Split(s, ".") {
-		if !zoneLabel.MatchString(l) {
+		if !dnsLabel.MatchString(l) {
 			return false
 		}
 	}

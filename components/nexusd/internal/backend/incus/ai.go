@@ -424,9 +424,7 @@ func (b *Backend) aiStatus(ctx context.Context) (ops.AiRuntimeStatus, error) {
 			st.DiskUsedGB = float64(s.Disk["root"].Usage>>20) / 1024
 		}
 		if st.State == "ready" {
-			for _, m := range b.aiLoaded(ctx, st.Address) {
-				st.LoadedModels = append(st.LoadedModels, m)
-			}
+			st.LoadedModels = append(st.LoadedModels, b.aiLoaded(ctx, st.Address)...)
 		}
 	}
 	return st, nil

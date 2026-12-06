@@ -19,7 +19,6 @@ const (
 
 var (
 	sshUsernameRe = regexp.MustCompile(`^[a-z][a-z0-9_-]{2,31}$`)
-	sshSlugRe     = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,62}[a-z0-9])?$`)
 	sshLoginRe    = regexp.MustCompile(`^[a-z][a-z0-9_-]{2,31}@([a-z0-9]([a-z0-9-]{0,62}[a-z0-9])?)$`)
 	sshPasswordRe = regexp.MustCompile(`^\$(6|y)\$[A-Za-z0-9./$,=_-]{8,500}$`)
 
