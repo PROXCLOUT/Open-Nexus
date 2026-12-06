@@ -586,6 +586,62 @@ run modprobe br_netfilter
 # ihre Geraete ausdruecklich mit (feste Adresse, Port-Isolation, Groessenlimit).
 
 # --------------------------------------------------------------------------
+# 4b. Kernelmodule sperren: seltene Protokolle (BC-30, Betreiberentscheidung 2026-12-06)
+# --------------------------------------------------------------------------
+# Der Kernel laedt das Modul einer Socket-Familie oder eines Protokolls beim ersten socket()-Aufruf selbst nach (Alias net-pf-N,
+# net-pf-2-proto-M), ohne Capability. Die Seccomp-Sperre von nexusd gilt nicht fuer 32-Bit-Programme (liblxc legt die socket-Regeln
+# auf i386 nicht an) und nicht fuer Protokolle INNERHALB von AF_INET/AF_INET6 (SCTP, DCCP, L2TP). Darum hier auf dem Host: ein
+# Modul, das ein Hosting-Host nie braucht, laesst sich nicht mehr laden, fuer jede ABI und fuer jede Zelle.
+# `install <modul> /bin/false` statt nur `blacklist`: blacklist haelt nur Alias-Ladevorgaenge auf, ein ausdrueckliches
+# `modprobe <modul>` ginge durch; mit `install` scheitern beide (der Aufruf liefert dem Programm EAFNOSUPPORT/ENOPROTOOPT).
+# Jedes Modul steht einzeln, auch Abhaengige (kmod wendet install nur auf den genannten Namen an).
+# NICHT gesperrt, weil Incus/Netz/Mail/DNS sie brauchen: bridge, llc und stp (die Bruecke haengt an llc; gesperrt wird nur llc2 =
+# AF_LLC), veth, tun, overlay, btrfs, zfs, nf_*/nft_*/xt_*, nfnetlink, br_netfilter, wireguard, vxlan, ppp_generic, af_packet,
+# af_unix, af_key/xfrm (IPsec-Gateways), fuse, loop. Bluetooth, vsock-Transporte u. a. sind nur auf Hosts ohne diese Hardware/Nutzung
+# gesperrt: OpenNexus-Zellen sind Container, Incus-VMs (vhost_vsock, Agent ueber vsock) werden nicht verwendet.
+# Bereits geladene Module bleiben geladen (Neustart oder rmmod); nur das Nachladen ist gesperrt. 32-Bit-Programme bleiben erlaubt.
+KMOD_BLOCK=(
+  # AF_ALG (38): Kernel-Krypto-API fuer Anwendungen, mehrfach Quelle von Rechteausweitung
+  af_alg algif_hash algif_skcipher algif_aead algif_rng
+  # AF_RDS (21), AF_TIPC (30), AF_RXRPC (33), AF_KCM (41), AF_SMC (43), AF_QIPCRTR (42), AF_MCTP (45)
+  rds rds_rdma rds_tcp tipc rxrpc kcm smc smc_diag qrtr qrtr_tun qrtr_mhi mctp mctp_i2c mctp_i3c mctp_serial
+  # Protokolle in AF_INET/AF_INET6, die kein Hosting-Dienst braucht (SCTP, DCCP bis Kernel 6.15, L2TP)
+  sctp sctp_diag dccp dccp_ipv4 dccp_ipv6 dccp_diag l2tp_core l2tp_ip l2tp_ip6 l2tp_ppp l2tp_eth l2tp_netlink
+  # Amateurfunk, X.25, AppleTalk, IPX, AF_LLC (llc2, nicht llc), PPPoE/PPTP, ATM
+  ax25 netrom rose x25 appletalk ipx llc2 pppoe pppox pptp atm clip br2684 pppoatm lec mpoa
+  # AF_CAN (29), AF_PHONET (35), AF_IEEE802154 (36), AF_CAIF (37), AF_NFC (39), AF_BLUETOOTH (31)
+  can can_raw can_bcm can_gw can_isotp can_j1939 phonet pn_pep ieee802154 ieee802154_socket mac802154 ieee802154_6lowpan
+  caif caif_socket chnl_net nfc nci nfc_digital bluetooth bnep rfcomm hidp btusb
+)
+# AF_VSOCK (40): gesperrt, ausser der Host selbst nutzt vsock (ein Gast mit virtio-vsock-Geraet, VMware VMCI, Hyper-V): dann haengt der
+# Verwaltungskanal des Hypervisors daran, und `install ... /bin/false` wuerde auch den Modul-Autoload des Geraets nach dem Neustart treffen.
+KMOD_BLOCK_VSOCK=(vsock vsock_diag vsock_loopback vmw_vsock_vmci_transport vmw_vsock_virtio_transport vmw_vsock_virtio_transport_common hv_sock vhost_vsock)
+PROC_MODULES=/proc/modules; SYS_BUS=/sys/bus
+vsock_in_use() {
+  local d
+  grep -qE '^(vsock|vmw_vsock_[a-z_]+|hv_sock|vhost_vsock) ' "$PROC_MODULES" 2>/dev/null && return 0
+  for d in "$SYS_BUS"/virtio/devices/*; do [ "$(cat "$d/device" 2>/dev/null)" = 0x0013 ] && return 0; done # virtio-Geraet 19 = vsock
+  [ -d "$SYS_BUS/vmbus/devices" ] || [ -d "$SYS_BUS/vmci" ] && return 0
+  return 1
+}
+kmod_block_list() { printf '%s\n' "${KMOD_BLOCK[@]}"; vsock_in_use || printf '%s\n' "${KMOD_BLOCK_VSOCK[@]}"; }
+kmod_block_conf() {
+  printf '%s\n' '# Von scripts/host-setup.sh erzeugt (BC-30, ADR-0028): seltene Socket-Familien/Protokolle koennen nicht nachgeladen werden.' \
+    '# `install ... /bin/false` gilt fuer Alias-Ladevorgaenge (socket()) UND fuer ausdrueckliches modprobe. Bereits geladene Module bleiben.' \
+    '# Einzeln aufheben: Zeile hier entfernen UND die Zeile in KMOD_BLOCK von host-setup.sh (sonst schreibt der naechste Lauf sie zurueck).'
+  local m; for m in $(kmod_block_list); do printf 'install %s /bin/false\n' "$m"; done
+}
+step "Kernelmodule: $(kmod_block_list | wc -l) seltene Protokollmodule gesperrt (/etc/modprobe.d/opennexus-blocklist.conf)"
+if vsock_in_use; then note "vsock wird auf diesem Host genutzt (Modul geladen oder Geraet da): vsock bleibt erlaubt, der Rest ist gesperrt"; fi
+kmod_block_conf | write_file /etc/modprobe.d/opennexus-blocklist.conf 0644 root:root
+_loaded=""
+for _m in $(kmod_block_list); do grep -q "^$_m " /proc/modules 2>/dev/null && _loaded="$_loaded $_m"; done
+[ -z "$_loaded" ] || note "Hinweis: schon geladen (bleibt bis zum Neustart oder rmmod):$_loaded"
+if [ "$DRY_RUN" != 1 ] && have modprobe && ! modprobe -n -v af_alg 2>&1 | grep -q '/bin/false'; then
+  note "WARNUNG: modprobe -n -v af_alg zeigt die Sperre nicht: /etc/modprobe.d/opennexus-blocklist.conf wirkt nicht"
+fi
+
+# --------------------------------------------------------------------------
 # 5. Firewall des Hosts (nftables): eingehend alles zu ausser Erlaubtem
 # --------------------------------------------------------------------------
 step "Firewall: Tabelle inet opennexus_host (eingehend gesperrt, Ausgang des Tunnel-Benutzers begrenzt)"

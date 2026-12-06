@@ -213,6 +213,45 @@ if unshare -Ur true 2>/dev/null && [ "$(. /etc/os-release; echo "${ID}${VERSION_
   fi
 else ok "(keine User-Namespace/kein Debian 13: Trockenlauf des ganzen Skripts uebersprungen)"; fi
 
+echo "== BC-30: Kernelmodule sperren (modprobe.d, install <modul> /bin/false)"
+has   "Datei /etc/modprobe.d/opennexus-blocklist.conf"  'write_file /etc/modprobe\.d/opennexus-blocklist\.conf 0644 root:root'
+has   "install statt nur blacklist"                    "printf 'install %s /bin/false"
+hasnt "kein blacklist-Eintrag (haelt nur Aliase auf)"  "printf '[^']*blacklist"
+if grep -q 'modprobe.d/opennexus-blocklist.conf' "$HERE/../host-uninstall.sh"; then ok "host-uninstall.sh entfernt die Sperrdatei"; else fail "host-uninstall.sh entfernt die Sperrdatei nicht"; fi
+kload() {
+  eval "$(sed -n '/^KMOD_BLOCK=(/,/^)/p;/^KMOD_BLOCK_VSOCK=(/p;/^PROC_MODULES=/p' "$HS")"
+  for f in vsock_in_use kmod_block_list kmod_block_conf; do eval "$(fn "$f")"; done
+}
+KC="$( (kload; PROC_MODULES=/dev/null SYS_BUS="$T/nosys"; kmod_block_conf) )"
+mods="$(sed -n 's/^install \([a-z0-9_]*\) \/bin\/false$/\1/p' <<<"$KC")"
+bad="$(grep -vE '^(#.*|install [a-z0-9_]+ /bin/false)$' <<<"$KC" || true)"
+[ -z "$bad" ] && ok "jede Zeile ist Kommentar oder 'install <modul> /bin/false'" || fail "unerwartete Zeilen: $bad"
+[ -z "$(sort <<<"$mods" | uniq -d)" ] && ok "kein Modul doppelt" || fail "doppelt: $(sort <<<"$mods" | uniq -d)"
+for m in af_alg algif_hash algif_skcipher algif_aead algif_rng vsock vhost_vsock vmw_vsock_virtio_transport vmw_vsock_vmci_transport rds rds_tcp tipc sctp dccp x25 appletalk ax25 netrom rose ipx llc2 can can_raw atm phonet ieee802154 caif nfc kcm smc rxrpc qrtr mctp pppoe l2tp_core bluetooth; do
+  grep -qx "$m" <<<"$mods" && ok "gesperrt: $m" || fail "nicht gesperrt: $m"
+done
+# was Incus, nftables, WireGuard, Bruecke, overlay, btrfs/zfs, veth, tun, Mail und DNS brauchen, darf NIE auf der Liste stehen
+for m in llc stp bridge br_netfilter veth tun tap overlay btrfs zfs wireguard vxlan ip_tables ip6_tables nf_tables nf_conntrack nf_nat nfnetlink nft_ct nft_nat nft_masq nft_counter xt_conntrack xt_MASQUERADE xt_tcpudp xt_nat \
+  macvlan ipvlan dummy bonding 8021q af_packet af_unix af_key xfrm_user fuse loop dm_mod ppp_generic ext4 xfs vfat nfs nfsd cifs 9p virtio_net vhost_net kvm udp_diag tcp_diag inet_diag unix_diag netlink_diag raw_diag packet_diag; do
+  grep -qx "$m" <<<"$mods" && fail "darf nicht gesperrt sein: $m" || ok "bleibt erlaubt: $m"
+done
+# vsock: gesperrt auf einem Host ohne vsock, erlaubt auf einem Host, der es nutzt (Gast mit virtio-vsock-Geraet, Modul geladen)
+mkdir -p "$T/vs/virtio/devices/virtio0"; printf '0x0013\n' >"$T/vs/virtio/devices/virtio0/device"
+mkdir -p "$T/novs/virtio/devices/virtio0"; printf '0x0001\n' >"$T/novs/virtio/devices/virtio0/device"
+printf 'vsock 69632 2 - Live 0x0\n' >"$T/procmods"
+k1="$( (kload; PROC_MODULES=/dev/null SYS_BUS="$T/novs"; kmod_block_conf) )"; grep -qx 'install vsock /bin/false' <<<"$k1" && ok "vsock gesperrt, wenn der Host es nicht nutzt" || fail "vsock nicht gesperrt (kein Nutzer)"
+k2="$( (kload; PROC_MODULES=/dev/null SYS_BUS="$T/vs"; kmod_block_conf) )"; grep -q 'vsock' <<<"$k2" && fail "vsock gesperrt trotz virtio-vsock-Geraet" || ok "vsock bleibt, wenn ein virtio-vsock-Geraet da ist"
+k3="$( (kload; PROC_MODULES="$T/procmods" SYS_BUS="$T/novs"; kmod_block_conf) )"; grep -q 'vsock' <<<"$k3" && fail "vsock gesperrt trotz geladenem Modul" || ok "vsock bleibt, wenn das Modul geladen ist"
+grep -qx 'install af_alg /bin/false' <<<"$k2" && ok "AF_ALG bleibt auch dann gesperrt" || fail "AF_ALG nicht gesperrt (vsock-Host)"
+# idempotent: zweimal erzeugt = gleicher Inhalt
+[ "$KC" = "$( (kload; PROC_MODULES=/dev/null SYS_BUS="$T/nosys"; kmod_block_conf) )" ] && ok "Inhalt deterministisch (idempotent)" || fail "Inhalt nicht deterministisch"
+if [ -n "${D:-}" ] && grep -q 'Incus aus Debian' <<<"$D"; then
+  grep -q 'wuerde schreiben: /etc/modprobe.d/opennexus-blocklist.conf\|unveraendert: /etc/modprobe.d/opennexus-blocklist.conf' <<<"$D" && ok "Trockenlauf zeigt die Sperrdatei" || fail "Trockenlauf zeigt die Sperrdatei nicht"
+fi
+if [ -n "${Z:-}" ] && ! grep -q FEHLER <<<"$Z"; then
+  grep -q 'wuerde schreiben: /etc/modprobe.d/opennexus-blocklist.conf\|unveraendert: /etc/modprobe.d/opennexus-blocklist.conf' <<<"$Z" && ok "Opt-in-Trockenlauf zeigt die Sperrdatei" || fail "Opt-in-Trockenlauf zeigt die Sperrdatei nicht"
+fi
+
 echo "== Spike-Skripte (Wegwerf-VM): Schutz und Aufbau"
 for f in oci-spike.sh incus-migration-rehearsal.sh oci-reduction-probe.sh oci-hostile-images.sh; do
   SP="$HERE/../spike/$f"
