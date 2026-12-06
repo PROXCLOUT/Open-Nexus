@@ -208,6 +208,9 @@ func recentStarts(raw string, now time.Time) []int64 {
 // preStartChecks are the three checks every way to a running service instance goes through (start, restart, start with the
 // cell, boot pass, release of a quarantine): drift, approval (BC-04), capabilities of the kernel (BC-12).
 func (b *Backend) preStartChecks(in instance) error {
+	if err := b.requireModulesBlocked(); err != nil { // BC-39: the module block is red, no image service starts
+		return err
+	}
 	if err := b.checkDrift(in); err != nil {
 		return err
 	}
@@ -337,6 +340,9 @@ func (b *Backend) deployImage(ctx context.Context, parent instance, a ops.Deploy
 	}
 	if !ops.RegistryAllowed(ref.Registry, b.registries()) {
 		return ops.DeployResult{}, ops.Errorf(ops.CodeImageRegistryForbidden, "registry %q is not on the allowlist", ref.Registry)
+	}
+	if err := b.requireModulesBlocked(); err != nil { // BC-39: before anything is resolved, pulled or created
+		return ops.DeployResult{}, err
 	}
 	if err := b.approvals().Check(ref.Registry+"/"+ref.Repo, ref.Digest); err != nil { // BC-04: before anything is resolved, pulled or created
 		return ops.DeployResult{}, err

@@ -19,7 +19,8 @@ const (
 	CodeImageUnsupportedPlatform = "image.unsupported_platform"
 	CodeImageTooLarge            = "image.too_large"
 	CodeImageOperatorOnly        = "image.operator_only"
-	CodeImageNotApproved         = "image.not_approved" // BC-04: the image is not on the node's own approved-images list
+	CodeImageNotApproved         = "image.not_approved"       // BC-04: the image is not on the node's own approved-images list
+	CodeHostModulesOpen          = "host.modules_not_blocked" // BC-39: kernel.modules_blocked is red, image services are refused
 	CodeOCIUnsupported           = "incus.oci_unsupported"
 	CodeTerminalNoShell          = "terminal.no_shell"
 	CodeVolumeInvalid            = "container.volume_invalid"
@@ -30,7 +31,7 @@ func init() {
 	for _, c := range []string{CodeImageUnpinned, CodeImageRegistryForbidden, CodeImageUnsupportedPlatform, CodeImageTooLarge, CodeVolumeInvalid} {
 		securityStatus[c] = 400
 	}
-	for _, c := range []string{CodeImagePullFailed, CodeImageDigestMismatch, CodeOCIUnsupported, CodeTerminalNoShell, CodeRuntimeUnsupportedTier} {
+	for _, c := range []string{CodeImagePullFailed, CodeImageDigestMismatch, CodeOCIUnsupported, CodeHostModulesOpen, CodeTerminalNoShell, CodeRuntimeUnsupportedTier} {
 		securityStatus[c] = 409
 	}
 	securityStatus[CodeImageOperatorOnly] = 403

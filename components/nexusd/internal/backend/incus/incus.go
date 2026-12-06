@@ -100,6 +100,9 @@ type Backend struct {
 	ProcNetDir     string
 	// ModprobeBlockPath is the modprobe.d file of the module block (default modprobeBlockFile; tests inject one).
 	ModprobeBlockPath string
+	// ProcModulesPath, ModulesBuiltinPath and KmodExceptionsPath are what kernel.modules_blocked reads besides that file
+	// (defaults /proc/modules, /lib/modules/<release>/modules.builtin, modblock.ExceptionsFile; tests inject fixtures).
+	ProcModulesPath, ModulesBuiltinPath, KmodExceptionsPath string
 	// ProcDir is the proc root metrics.sample reads (default /proc; tests inject fixtures).
 	ProcDir string
 	// ImageFingerprint, if set, is the expected fingerprint of images:debian/13

@@ -1,0 +1,102 @@
+# Sperrliste der Kernelmodule (BC-30, BC-39, BC-40, ADR-0028): EINE Quelle.
+# Gelesen von scripts/host-setup.sh (schreibt daraus /etc/modprobe.d/opennexus-blocklist.conf) und von nexusd (eingebettet,
+# Basispruefung kernel.modules_blocked). Format: ein Modulname je Zeile, `[abschnitt]` beginnt eine Gruppe, `#` Kommentar.
+#   [core]    wird auf jedem Host gesperrt, keine Ausnahme.
+#   [af_alg]  Kernel-Krypto-API (AF_ALG). Wird NICHT gesperrt, wenn der Host sie selbst nutzt (LUKS/dm-crypt, BC-43),
+#             ausser mit --force-af-alg. Die Ausnahme steht in /etc/opennexus/kmod-exceptions und in der Basispruefung.
+#   [vsock]   AF_VSOCK (BC-40). IMMER gesperrt, ausser der Betreiber setzt ausdruecklich --allow-vsock (Eintrag in
+#             /etc/opennexus/kmod-exceptions, in der Basispruefung sichtbar).
+# NICHT hierher gehoeren Module, die Incus/Netz/Mail/DNS brauchen: bridge, llc, stp, veth, tun, overlay, btrfs, zfs, nf_*/nft_*/xt_*,
+# nfnetlink, br_netfilter, wireguard, vxlan, ppp_generic, af_packet, af_unix, af_key/xfrm, fuse, loop (siehe Test in
+# scripts/tests/host-setup-dryrun-test.sh). Namen nur mit [a-z0-9_].
+
+[core]
+# AF_RDS (21), AF_TIPC (30), AF_RXRPC (33), AF_KCM (41), AF_SMC (43), AF_QIPCRTR (42), AF_MCTP (45)
+rds
+rds_rdma
+rds_tcp
+tipc
+rxrpc
+kcm
+smc
+smc_diag
+qrtr
+qrtr_tun
+qrtr_mhi
+mctp
+mctp_i2c
+mctp_i3c
+mctp_serial
+# Protokolle in AF_INET/AF_INET6, die kein Hosting-Dienst braucht (SCTP, DCCP bis Kernel 6.15, L2TP)
+sctp
+sctp_diag
+dccp
+dccp_ipv4
+dccp_ipv6
+dccp_diag
+l2tp_core
+l2tp_ip
+l2tp_ip6
+l2tp_ppp
+l2tp_eth
+l2tp_netlink
+# Amateurfunk, X.25, AppleTalk, IPX, AF_LLC (llc2, nicht llc), PPPoE/PPTP, ATM
+ax25
+netrom
+rose
+x25
+appletalk
+ipx
+llc2
+pppoe
+pppox
+pptp
+atm
+clip
+br2684
+pppoatm
+lec
+mpoa
+# AF_CAN (29), AF_PHONET (35), AF_IEEE802154 (36), AF_CAIF (37), AF_NFC (39), AF_BLUETOOTH (31)
+can
+can_raw
+can_bcm
+can_gw
+can_isotp
+can_j1939
+phonet
+pn_pep
+ieee802154
+ieee802154_socket
+mac802154
+ieee802154_6lowpan
+caif
+caif_socket
+chnl_net
+nfc
+nci
+nfc_digital
+bluetooth
+bnep
+rfcomm
+hidp
+btusb
+
+[af_alg]
+# AF_ALG (38): Kernel-Krypto-API fuer Anwendungen, mehrfach Quelle von Rechteausweitung
+af_alg
+algif_hash
+algif_skcipher
+algif_aead
+algif_rng
+
+[vsock]
+# AF_VSOCK (40): Hypervisor-Kanal ausserhalb von nftables und Netz-Namespaces
+vsock
+vsock_diag
+vsock_loopback
+vmw_vsock_vmci_transport
+vmw_vsock_virtio_transport
+vmw_vsock_virtio_transport_common
+hv_sock
+vhost_vsock

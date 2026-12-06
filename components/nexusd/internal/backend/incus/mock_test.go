@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/hostexec"
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/modblock"
 )
 
 // mockIncus is a small stateful imitation of the Incus REST API over a unix
@@ -103,6 +104,20 @@ func newMock(t *testing.T) (*mockIncus, *Backend) {
 	m.sock, m.caddySock = sock, "unix:"+filepath.Join(dir, "caddy.sock")
 	b := New(sock, "unix:"+filepath.Join(dir, "caddy.sock"))
 	b.NodeDir = dir
+	// a sound host for kernel.modules_blocked (BC-39): block file complete, nothing loaded, nothing built in, no exception
+	var conf strings.Builder
+	for _, mod := range modblock.Required(nil) {
+		conf.WriteString("install " + mod + " /bin/false\n")
+	}
+	b.ModprobeBlockPath = filepath.Join(dir, "blocklist.conf")
+	b.ProcModulesPath = filepath.Join(dir, "proc-modules")
+	b.ModulesBuiltinPath = filepath.Join(dir, "modules.builtin")
+	b.KmodExceptionsPath = filepath.Join(dir, "kmod-exceptions")
+	for p, c := range map[string]string{b.ModprobeBlockPath: conf.String(), b.ProcModulesPath: "veth 28672 0 - Live 0x0\n", b.ModulesBuiltinPath: "kernel/net/ipv4/tcp.ko\n"} {
+		if err := os.WriteFile(p, []byte(c), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
 	b.CloudflaredDir = filepath.Join(dir, "cloudflared")
 	b.Exec = &hostexec.Fake{}
 	b.lookup = func(_ context.Context, host string) ([]netip.Addr, error) {

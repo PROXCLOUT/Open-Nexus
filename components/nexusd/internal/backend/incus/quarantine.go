@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/modblock"
 	"net/http"
 	"net/netip"
 	"net/url"
@@ -167,10 +168,6 @@ const (
 // modprobeBlockFile is what host-setup.sh writes (BC-30): install <module> /bin/false for rare socket families and protocols.
 const modprobeBlockFile = "/etc/modprobe.d/opennexus-blocklist.conf"
 
-// blockedModulesAlways are the modules that host-setup.sh blocks on every host (the vsock group is left out: it stays allowed on
-// a host that uses vsock itself). The baseline needs every one of these lines.
-var blockedModulesAlways = []string{"af_alg", "algif_hash", "rds", "tipc", "sctp", "dccp", "l2tp_core", "x25", "ax25", "appletalk", "llc2", "can", "atm", "kcm", "smc", "rxrpc", "bluetooth"}
-
 // devRedeploySudoers is the sudoers file host-setup.sh --dev-redeploy writes.
 const devRedeploySudoers = "/etc/sudoers.d/opennexus-dev-redeploy"
 
@@ -200,33 +197,106 @@ func (b *Backend) NodeBaseline(ctx context.Context, _ ops.NoArgs) (ops.BaselineR
 	} else {
 		add(checkDev, nil, "no passwordless redeploy")
 	}
-	add(checkModules, b.checkModulesBlocked(), "rare socket families and protocols cannot be loaded (modprobe.d install /bin/false)")
+	detail, merr := b.modulesState()
+	add(checkModules, merr, detail)
 	return res, nil
 }
 
-// checkModulesBlocked reads the modprobe.d file of host-setup.sh (BC-30): every module of blockedModulesAlways must have its
-// "install <module> /bin/false" line. It does not look at what is loaded now (a module loaded before the file stays until reboot).
+// checkModulesBlocked is kernel.modules_blocked (BC-30, BC-39, BC-40, BC-43). It looks at the EFFECT, not only at the intent:
+// every module of the shared list (internal/modblock, the file host-setup.sh writes from) must have its "install <m> /bin/false"
+// line AND must be neither loaded now (/proc/modules) nor built into the running kernel (modules.builtin). The vsock group is
+// always required, the af_alg group too, unless the operator recorded an exception in /etc/opennexus/kmod-exceptions (host-setup.sh
+// --allow-vsock, or a host that uses AF_ALG itself); an exception is reported in the detail, never silently. Anything that cannot
+// be read fails the check (fail closed).
 func (b *Backend) checkModulesBlocked() error {
+	_, err := b.modulesState()
+	return err
+}
+
+// modulesState returns the detail text of a green check (names the exceptions) or the reason it is red.
+func (b *Backend) modulesState() (string, error) {
 	path := b.ModprobeBlockPath
 	if path == "" {
 		path = modprobeBlockFile
 	}
+	exc, err := modblock.ReadExceptions(pick(b.KmodExceptionsPath, modblock.ExceptionsFile))
+	if err != nil {
+		return "", fmt.Errorf("kernel module exceptions cannot be read: %v", err)
+	}
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return fmt.Errorf("%s cannot be read: rerun scripts/host-setup.sh (BC-30)", path)
+		return "", fmt.Errorf("%s cannot be read: rerun scripts/host-setup.sh (BC-30)", path)
 	}
 	have := map[string]bool{}
 	for _, l := range strings.Split(string(data), "\n") {
 		have[strings.Join(strings.Fields(l), " ")] = true
 	}
-	var missing []string
-	for _, m := range blockedModulesAlways {
+	loaded, err := modblock.Loaded(pick(b.ProcModulesPath, "/proc/modules"))
+	if err != nil {
+		return "", fmt.Errorf("/proc/modules cannot be read: %v", err)
+	}
+	builtin, err := modblock.BuiltIn(b.modulesBuiltinPath())
+	if err != nil {
+		return "", fmt.Errorf("modules.builtin of the running kernel cannot be read: %v", err)
+	}
+	var missing, live, built []string
+	for _, m := range modblock.Required(exc) {
 		if !have["install "+m+" /bin/false"] {
 			missing = append(missing, m)
 		}
+		if loaded[m] {
+			live = append(live, m)
+		}
+		if builtin[m] {
+			built = append(built, m)
+		}
 	}
+	var bad []string
 	if len(missing) > 0 {
-		return fmt.Errorf("modules not blocked in %s: %s", path, strings.Join(missing, ", "))
+		bad = append(bad, "not blocked in "+path+": "+strings.Join(missing, ", "))
+	}
+	if len(live) > 0 {
+		bad = append(bad, "blocked but loaded now (reboot or rmmod): "+strings.Join(live, ", "))
+	}
+	if len(built) > 0 {
+		bad = append(bad, "built into the kernel, cannot be blocked: "+strings.Join(built, ", "))
+	}
+	if len(bad) > 0 {
+		return "", fmt.Errorf("kernel modules: %s", strings.Join(bad, "; "))
+	}
+	detail := "rare socket families and protocols are blocked (modprobe.d) and none is loaded or built in"
+	if len(exc) > 0 {
+		var names []string
+		for _, g := range []string{modblock.AFAlg, modblock.VSock} {
+			if exc[g] {
+				names = append(names, g)
+			}
+		}
+		detail += "; EXCEPTION recorded by the operator, group not blocked: " + strings.Join(names, ", ")
+	}
+	return detail, nil
+}
+
+func pick(v, def string) string {
+	if v != "" {
+		return v
+	}
+	return def
+}
+
+func (b *Backend) modulesBuiltinPath() string {
+	if b.ModulesBuiltinPath != "" {
+		return b.ModulesBuiltinPath
+	}
+	rel, _ := os.ReadFile("/proc/sys/kernel/osrelease")
+	return "/lib/modules/" + strings.TrimSpace(string(rel)) + "/modules.builtin"
+}
+
+// requireModulesBlocked is the gate of container services (decision 2026-12-06): while kernel.modules_blocked is red, nexusd refuses
+// to deploy or start a service from an image, because for 32-bit programs the module block is the only barrier (BC-30).
+func (b *Backend) requireModulesBlocked() error {
+	if err := b.checkModulesBlocked(); err != nil {
+		return ops.Errorf(ops.CodeHostModulesOpen, "image services are refused: the host baseline check %s is red (%v)", checkModules, err)
 	}
 	return nil
 }

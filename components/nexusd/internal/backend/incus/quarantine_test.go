@@ -148,12 +148,6 @@ func baselineBackend(t *testing.T) (*mockIncus, *Backend, *hostexec.Fake) {
 	b.ProcNetDir = dir
 	os.WriteFile(filepath.Join(dir, "tcp"), []byte("  sl  local_address rem_address   st\n   0: 00000000:0016 00000000:0000 0A\n   1: 0100007F:1E0E 00000000:0000 0A\n"), 0o600)
 	b.DevSudoersPath = filepath.Join(dir, "absent")
-	var conf strings.Builder
-	for _, m := range blockedModulesAlways {
-		conf.WriteString("install " + m + " /bin/false\n")
-	}
-	b.ModprobeBlockPath = filepath.Join(dir, "blocklist.conf")
-	os.WriteFile(b.ModprobeBlockPath, []byte(conf.String()), 0o600)
 	b.ImageFingerprint = "fp-debian13-0123456789abcdef"
 	b.Listen = []string{"unix:/run/nexusd/nexusd.sock", "127.0.0.1:7710"}
 	return m, b, f

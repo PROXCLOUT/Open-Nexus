@@ -219,15 +219,26 @@ has   "install statt nur blacklist"                    "printf 'install %s /bin/
 hasnt "kein blacklist-Eintrag (haelt nur Aliase auf)"  "printf '[^']*blacklist"
 if grep -q 'modprobe.d/opennexus-blocklist.conf' "$HERE/../host-uninstall.sh"; then ok "host-uninstall.sh entfernt die Sperrdatei"; else fail "host-uninstall.sh entfernt die Sperrdatei nicht"; fi
 kload() {
-  eval "$(sed -n '/^KMOD_BLOCK=(/,/^)/p;/^KMOD_BLOCK_VSOCK=(/p;/^PROC_MODULES=/p' "$HS")"
-  for f in vsock_in_use kmod_block_list kmod_block_conf; do eval "$(fn "$f")"; done
+  eval "$(sed -n '/^KMOD_LIST=/p;/^KMOD_EXC_FILE=/p;/^CRYPTTAB=/p' "$HS" | sed 's#\$REPO_DIR#'"$REPO_DIR_T"'#')"
+  have() { command -v "$1" >/dev/null 2>&1; }
+  for f in kmod_group af_alg_in_use kmod_exceptions kmod_block_list kmod_block_conf kmod_exceptions_conf; do eval "$(fn "$f")"; done
+  ALLOW_VSOCK=${ALLOW_VSOCK:-0}; FORCE_AF_ALG=${FORCE_AF_ALG:-0}
+  CRYPTTAB="$T/crypttab-none"; LSBLK="$T/no-lsblk"; DMSETUP="$T/no-dmsetup"
 }
-KC="$( (kload; PROC_MODULES=/dev/null SYS_BUS="$T/nosys"; kmod_block_conf) )"
+REPO_DIR_T="$(cd "$HERE/../.." && pwd)"
+LIST="$REPO_DIR_T/components/nexusd/internal/modblock/blocklist.txt"
+[ -r "$LIST" ] && ok "Sperrliste: eine Datei (modblock/blocklist.txt)" || fail "Sperrliste fehlt: $LIST"
+hasnt "host-setup.sh fuehrt keine eigene Modulliste mehr" '^KMOD_BLOCK[A-Z_]*=\('
+has   "host-setup.sh liest die gemeinsame Liste"        'internal/modblock/blocklist\.txt'
+KC="$( (kload; kmod_block_conf) )"
 mods="$(sed -n 's/^install \([a-z0-9_]*\) \/bin\/false$/\1/p' <<<"$KC")"
 bad="$(grep -vE '^(#.*|install [a-z0-9_]+ /bin/false)$' <<<"$KC" || true)"
 [ -z "$bad" ] && ok "jede Zeile ist Kommentar oder 'install <modul> /bin/false'" || fail "unerwartete Zeilen: $bad"
 [ -z "$(sort <<<"$mods" | uniq -d)" ] && ok "kein Modul doppelt" || fail "doppelt: $(sort <<<"$mods" | uniq -d)"
-for m in af_alg algif_hash algif_skcipher algif_aead algif_rng vsock vhost_vsock vmw_vsock_virtio_transport vmw_vsock_vmci_transport rds rds_tcp tipc sctp dccp x25 appletalk ax25 netrom rose ipx llc2 can can_raw atm phonet ieee802154 caif nfc kcm smc rxrpc qrtr mctp pppoe l2tp_core bluetooth; do
+# die Datei und die Liste in der Sperrdatei stimmen ueberein (Standardlauf: ohne Ausnahme sind es ALLE Module der Liste)
+listed="$(grep -vE '^\s*(#|$|\[)' "$LIST" | sort)"
+[ "$listed" = "$(sort <<<"$mods")" ] && ok "Standardlauf: die Sperrdatei enthaelt genau alle Module der Liste ($(wc -l <<<"$listed"))" || fail "Sperrdatei weicht von blocklist.txt ab"
+for m in af_alg algif_hash algif_skcipher algif_aead algif_rng vsock vsock_diag vsock_loopback hv_sock vhost_vsock vmw_vsock_virtio_transport vmw_vsock_vmci_transport vmw_vsock_virtio_transport_common rds rds_tcp tipc sctp dccp x25 appletalk ax25 netrom rose ipx llc2 can can_raw atm phonet ieee802154 caif nfc kcm smc rxrpc qrtr mctp pppoe l2tp_core bluetooth; do
   grep -qx "$m" <<<"$mods" && ok "gesperrt: $m" || fail "nicht gesperrt: $m"
 done
 # was Incus, nftables, WireGuard, Bruecke, overlay, btrfs/zfs, veth, tun, Mail und DNS brauchen, darf NIE auf der Liste stehen
@@ -235,24 +246,44 @@ for m in llc stp bridge br_netfilter veth tun tap overlay btrfs zfs wireguard vx
   macvlan ipvlan dummy bonding 8021q af_packet af_unix af_key xfrm_user fuse loop dm_mod ppp_generic ext4 xfs vfat nfs nfsd cifs 9p virtio_net vhost_net kvm udp_diag tcp_diag inet_diag unix_diag netlink_diag raw_diag packet_diag; do
   grep -qx "$m" <<<"$mods" && fail "darf nicht gesperrt sein: $m" || ok "bleibt erlaubt: $m"
 done
-# die Basisprüfung von nexusd (kernel.modules_blocked) verlangt nur Module, die host-setup.sh auf JEDEM Host sperrt
-QG="$HERE/../../components/nexusd/internal/backend/incus/quarantine.go"
-if [ -f "$QG" ]; then
-  for m in $(sed -n 's/^var blockedModulesAlways = \[\]string{\(.*\)}$/\1/p' "$QG" | tr -d '",'); do
-    k2m="$( (kload; PROC_MODULES="$T/procmods" SYS_BUS="$T/vs"; kmod_block_conf) )"
-    grep -qx "install $m /bin/false" <<<"$k2m" && ok "nexusd-Basispruefung verlangt $m: steht auch auf vsock-Hosts in der Datei" || fail "nexusd verlangt $m, host-setup.sh sperrt es nicht immer"
-  done
-fi
-# vsock: gesperrt auf einem Host ohne vsock, erlaubt auf einem Host, der es nutzt (Gast mit virtio-vsock-Geraet, Modul geladen)
+# BC-40: vsock wird IMMER gesperrt, auch auf einem Host, der es nutzt (geladenes Modul, virtio-vsock-Geraet): keine Erkennung, keine Ausnahme ohne Flag
 mkdir -p "$T/vs/virtio/devices/virtio0"; printf '0x0013\n' >"$T/vs/virtio/devices/virtio0/device"
-mkdir -p "$T/novs/virtio/devices/virtio0"; printf '0x0001\n' >"$T/novs/virtio/devices/virtio0/device"
 printf 'vsock 69632 2 - Live 0x0\n' >"$T/procmods"
-k1="$( (kload; PROC_MODULES=/dev/null SYS_BUS="$T/novs"; kmod_block_conf) )"; grep -qx 'install vsock /bin/false' <<<"$k1" && ok "vsock gesperrt, wenn der Host es nicht nutzt" || fail "vsock nicht gesperrt (kein Nutzer)"
-k2="$( (kload; PROC_MODULES=/dev/null SYS_BUS="$T/vs"; kmod_block_conf) )"; grep -q 'vsock' <<<"$k2" && fail "vsock gesperrt trotz virtio-vsock-Geraet" || ok "vsock bleibt, wenn ein virtio-vsock-Geraet da ist"
-k3="$( (kload; PROC_MODULES="$T/procmods" SYS_BUS="$T/novs"; kmod_block_conf) )"; grep -q 'vsock' <<<"$k3" && fail "vsock gesperrt trotz geladenem Modul" || ok "vsock bleibt, wenn das Modul geladen ist"
-grep -qx 'install af_alg /bin/false' <<<"$k2" && ok "AF_ALG bleibt auch dann gesperrt" || fail "AF_ALG nicht gesperrt (vsock-Host)"
+hasnt "keine Erkennung 'vsock wird genutzt' mehr (BC-40)" 'vsock_in_use'
+[ "$( (kload; PROC_MODULES="$T/procmods" SYS_BUS="$T/vs"; kmod_block_conf) )" = "$KC" ] && ok "vsock-Host (Modul geladen, Geraet da): Sperrdatei unveraendert, vsock gesperrt" || fail "vsock-Host: Sperrdatei weicht ab"
+grep -qx 'install vsock /bin/false' <<<"$KC" && ok "vsock gesperrt (Standard)" || fail "vsock nicht gesperrt"
+# --allow-vsock: nur die vsock-Gruppe fehlt, alles andere bleibt; Ausnahme wird eingetragen
+has   "Option --allow-vsock"                           '--allow-vsock\) ALLOW_VSOCK=1'
+has   "Option --force-af-alg"                          '--force-af-alg\) FORCE_AF_ALG=1'
+KA="$( (kload; ALLOW_VSOCK=1; kmod_block_conf) )"
+grep -q 'vsock' <<<"$(grep '^install' <<<"$KA")" && fail "--allow-vsock: vsock-Modul trotzdem gesperrt" || ok "--allow-vsock: keine vsock-Module in der Sperrdatei"
+grep -qx 'install af_alg /bin/false' <<<"$KA" && grep -qx 'install sctp /bin/false' <<<"$KA" && ok "--allow-vsock: der Rest bleibt gesperrt" || fail "--allow-vsock: der Rest fehlt"
+EA="$( (kload; ALLOW_VSOCK=1; kmod_exceptions_conf) )"
+[ "$(grep -vE '^\s*(#|$)' <<<"$EA")" = "vsock" ] && ok "--allow-vsock: Ausnahme 'vsock' steht in kmod-exceptions" || fail "--allow-vsock: Ausnahmedatei: $EA"
+E0="$( (kload; kmod_exceptions_conf) )"
+[ -z "$(grep -vE '^\s*(#|$)' <<<"$E0")" ] && ok "Standard: keine Ausnahme eingetragen" || fail "Standard: unerwartete Ausnahme: $E0"
+has   "Ausnahmedatei wird geschrieben"                 'write_file "\$KMOD_EXC_FILE" 0644 root:root'
+# BC-43: Host mit verschluesselter Platte (crypttab / lsblk crypt / dmsetup) -> af_alg wird NICHT gesperrt, ausser --force-af-alg
+printf '# nichts\n' >"$T/ct-empty"; printf 'cryptroot UUID=abc none luks\n' >"$T/ct-luks"
+printf '#!/bin/sh\necho disk\necho crypt\n' >"$T/lsblk-crypt"; printf '#!/bin/sh\necho disk\n' >"$T/lsblk-plain"
+printf '#!/bin/sh\necho "cryptroot (254, 0)"\n' >"$T/dm-crypt"; printf '#!/bin/sh\necho "No devices found"\n' >"$T/dm-none"
+chmod +x "$T"/lsblk-* "$T"/dm-*
+used() { (kload; CRYPTTAB="$1"; LSBLK="$2"; DMSETUP="$3"; af_alg_in_use) && echo ja || echo nein; }
+[ "$(used "$T/ct-luks" "$T/lsblk-plain" "$T/dm-none")" = ja ]  && ok "BC-43: crypttab-Eintrag wird erkannt"    || fail "BC-43: crypttab nicht erkannt"
+[ "$(used "$T/ct-empty" "$T/lsblk-crypt" "$T/dm-none")" = ja ] && ok "BC-43: lsblk TYPE crypt wird erkannt"    || fail "BC-43: lsblk nicht erkannt"
+[ "$(used "$T/ct-empty" "$T/lsblk-plain" "$T/dm-crypt")" = ja ] && ok "BC-43: dmsetup crypt wird erkannt"     || fail "BC-43: dmsetup nicht erkannt"
+[ "$(used "$T/ct-empty" "$T/lsblk-plain" "$T/dm-none")" = nein ] && ok "BC-43: Host ohne Verschluesselung: nicht erkannt" || fail "BC-43: Fehlalarm"
+KL="$( (kload; CRYPTTAB="$T/ct-luks"; kmod_block_conf) )"
+grep -q 'af_alg\|algif_' <<<"$(grep '^install' <<<"$KL")" && fail "BC-43: LUKS-Host: af_alg trotzdem gesperrt" || ok "BC-43: LUKS-Host: af_alg/algif_* nicht gesperrt (Warnung statt Sperre)"
+grep -qx 'install vsock /bin/false' <<<"$KL" && grep -qx 'install sctp /bin/false' <<<"$KL" && ok "BC-43: LUKS-Host: vsock und der Rest bleiben gesperrt" || fail "BC-43: LUKS-Host: vsock/Rest fehlt"
+[ "$(grep -vE '^\s*(#|$)' <<<"$( (kload; CRYPTTAB="$T/ct-luks"; kmod_exceptions_conf) )")" = af_alg ] && ok "BC-43: LUKS-Host: Ausnahme 'af_alg' eingetragen" || fail "BC-43: Ausnahme fehlt"
+KF="$( (kload; CRYPTTAB="$T/ct-luks"; FORCE_AF_ALG=1; kmod_block_conf) )"
+[ "$KF" = "$KC" ] && ok "BC-43: --force-af-alg sperrt trotzdem (gleiche Datei wie Standard)" || fail "BC-43: --force-af-alg wirkt nicht"
+grep -q 'update-initramfs' "$HS" && ok "update-initramfs wird nach einer Aenderung ausgefuehrt" || fail "update-initramfs fehlt"
+hasnt "update-initramfs nicht im Trockenlauf ausgefuehrt (nur 'run' im echten Lauf)" '^\s*update-initramfs'
+has   "Neustart als Pflichtschritt genannt"            'NEUSTART des Hosts \(Pflichtschritt\)'
 # idempotent: zweimal erzeugt = gleicher Inhalt
-[ "$KC" = "$( (kload; PROC_MODULES=/dev/null SYS_BUS="$T/nosys"; kmod_block_conf) )" ] && ok "Inhalt deterministisch (idempotent)" || fail "Inhalt nicht deterministisch"
+[ "$KC" = "$( (kload; kmod_block_conf) )" ] && ok "Inhalt deterministisch (idempotent)" || fail "Inhalt nicht deterministisch"
 if [ -n "${D:-}" ] && grep -q 'Incus aus Debian' <<<"$D"; then
   grep -q 'wuerde schreiben: /etc/modprobe.d/opennexus-blocklist.conf\|unveraendert: /etc/modprobe.d/opennexus-blocklist.conf' <<<"$D" && ok "Trockenlauf zeigt die Sperrdatei" || fail "Trockenlauf zeigt die Sperrdatei nicht"
 fi

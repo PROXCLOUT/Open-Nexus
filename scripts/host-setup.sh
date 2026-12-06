@@ -22,6 +22,8 @@ set -euo pipefail
 # Standardwerte (alle per Option aenderbar)
 # --------------------------------------------------------------------------
 DRY_RUN=0
+ALLOW_VSOCK=0             # Betreiber-Ausnahme: vsock nicht sperren (BC-40)
+FORCE_AF_ALG=0            # af_alg auch auf einem Host sperren, der es nutzt (BC-43)
 TRUST_KEY=""              # Pflicht: oeffentlicher Schluessel der Control Plane (PEM, Ed25519)
 POOL_SIZE_GB=auto         # Groesse des btrfs-Loop-Pools: auto = freier Platz minus POOL_RESERVE_GB (mind. 20)
 POOL_RESERVE_GB=20        # auto: so viel bleibt auf der Platte frei (System, Logs, Releases)
@@ -133,6 +135,11 @@ Optionen:
   --allow-incus-upgrade   erlaubt den Umstieg/Versionswechsel eines vorhandenen Incus MIT Instanzen (nur mit --incus-source zabbly).
                           Vorher Sicherung von /var/lib/incus und `incus admin sql global .dump`; das Skript legt den SQL-Auszug an.
                           Auf Hosts mit Echtdaten-Marke (/var/lib/opennexus/real-data, /etc/opennexus/production) IMMER verweigert
+  --allow-vsock           Betreiber-Ausnahme (BC-40): vsock NICHT sperren (nur fuer einen Host, der den Hypervisor-Kanal wirklich braucht;
+                          vorher `ss --vsock -ln` und `systemctl list-sockets` ansehen). Eintrag in /etc/opennexus/kmod-exceptions, in der
+                          Basispruefung (kernel.modules_blocked) sichtbar. Ohne die Option sperrt jeder Lauf vsock.
+  --force-af-alg          af_alg/algif_* auch dann sperren, wenn der Host sie selbst nutzt (verschluesselte Platte, BC-43). Sonst werden
+                          sie dann NICHT gesperrt (Warnung, Ausnahme eingetragen). Vorher Neustart planen (Konsole/Rettung bereit)
   --dev-redeploy          Dev-Komfort: Neuaufspielen von nexusd ohne Passwort (gibt dem aufrufenden
                           Benutzer faktisch root). NUR auf einem Wegwerf-Host: wird verweigert, wenn
                           /var/lib/opennexus/real-data oder /etc/opennexus/production existiert, und
@@ -171,6 +178,8 @@ while [ $# -gt 0 ]; do
     --swap-gb) SWAP_GB="${2:?--swap-gb braucht eine Zahl}"; shift ;;
     --incus-source) INCUS_SOURCE="${2:?--incus-source braucht debian oder zabbly}"; shift ;;
     --allow-incus-upgrade) ALLOW_INCUS_UPGRADE=1 ;;
+    --allow-vsock) ALLOW_VSOCK=1 ;;
+    --force-af-alg) FORCE_AF_ALG=1 ;;
     --dev-redeploy) DEV_REDEPLOY=1 ;;
     -h|--help) usage; exit 0 ;;
     *) echo "Unbekannte Option: $1" >&2; usage >&2; exit 2 ;;
@@ -600,46 +609,76 @@ run modprobe br_netfilter
 # af_unix, af_key/xfrm (IPsec-Gateways), fuse, loop. Bluetooth, vsock-Transporte u. a. sind nur auf Hosts ohne diese Hardware/Nutzung
 # gesperrt: OpenNexus-Zellen sind Container, Incus-VMs (vhost_vsock, Agent ueber vsock) werden nicht verwendet.
 # Bereits geladene Module bleiben geladen (Neustart oder rmmod); nur das Nachladen ist gesperrt. 32-Bit-Programme bleiben erlaubt.
-KMOD_BLOCK=(
-  # AF_ALG (38): Kernel-Krypto-API fuer Anwendungen, mehrfach Quelle von Rechteausweitung
-  af_alg algif_hash algif_skcipher algif_aead algif_rng
-  # AF_RDS (21), AF_TIPC (30), AF_RXRPC (33), AF_KCM (41), AF_SMC (43), AF_QIPCRTR (42), AF_MCTP (45)
-  rds rds_rdma rds_tcp tipc rxrpc kcm smc smc_diag qrtr qrtr_tun qrtr_mhi mctp mctp_i2c mctp_i3c mctp_serial
-  # Protokolle in AF_INET/AF_INET6, die kein Hosting-Dienst braucht (SCTP, DCCP bis Kernel 6.15, L2TP)
-  sctp sctp_diag dccp dccp_ipv4 dccp_ipv6 dccp_diag l2tp_core l2tp_ip l2tp_ip6 l2tp_ppp l2tp_eth l2tp_netlink
-  # Amateurfunk, X.25, AppleTalk, IPX, AF_LLC (llc2, nicht llc), PPPoE/PPTP, ATM
-  ax25 netrom rose x25 appletalk ipx llc2 pppoe pppox pptp atm clip br2684 pppoatm lec mpoa
-  # AF_CAN (29), AF_PHONET (35), AF_IEEE802154 (36), AF_CAIF (37), AF_NFC (39), AF_BLUETOOTH (31)
-  can can_raw can_bcm can_gw can_isotp can_j1939 phonet pn_pep ieee802154 ieee802154_socket mac802154 ieee802154_6lowpan
-  caif caif_socket chnl_net nfc nci nfc_digital bluetooth bnep rfcomm hidp btusb
-)
-# AF_VSOCK (40): gesperrt, ausser der Host selbst nutzt vsock (ein Gast mit virtio-vsock-Geraet, VMware VMCI, Hyper-V): dann haengt der
-# Verwaltungskanal des Hypervisors daran, und `install ... /bin/false` wuerde auch den Modul-Autoload des Geraets nach dem Neustart treffen.
-KMOD_BLOCK_VSOCK=(vsock vsock_diag vsock_loopback vmw_vsock_vmci_transport vmw_vsock_virtio_transport vmw_vsock_virtio_transport_common hv_sock vhost_vsock)
-PROC_MODULES=/proc/modules; SYS_BUS=/sys/bus
-vsock_in_use() {
-  local d
-  grep -qE '^(vsock|vmw_vsock_[a-z_]+|hv_sock|vhost_vsock) ' "$PROC_MODULES" 2>/dev/null && return 0
-  for d in "$SYS_BUS"/virtio/devices/*; do [ "$(cat "$d/device" 2>/dev/null)" = 0x0013 ] && return 0; done # virtio-Geraet 19 = vsock
-  [ -d "$SYS_BUS/vmbus/devices" ] || [ -d "$SYS_BUS/vmci" ] && return 0
+# DIE LISTE steht in EINER Datei (components/nexusd/internal/modblock/blocklist.txt, Gruppen core / af_alg / vsock): dieses Skript
+# schreibt daraus die modprobe.d-Datei, nexusd prueft aus derselben (eingebetteten) Datei die Basispruefung kernel.modules_blocked.
+# Ausnahmen (nur zwei Gruppen, jede sichtbar): /etc/opennexus/kmod-exceptions, gelesen von nexusd und in der Basispruefung gemeldet.
+#   vsock   (BC-40): IMMER gesperrt, ausser mit --allow-vsock (Host, der vsock wirklich braucht: Hypervisor-Verwaltungskanal).
+#   af_alg  (BC-43): nicht gesperrt, wenn der Host sie selbst nutzt (LUKS/dm-crypt: lsblk/dmsetup/crypttab), ausser mit --force-af-alg.
+KMOD_LIST="$REPO_DIR/components/nexusd/internal/modblock/blocklist.txt"
+KMOD_EXC_FILE=/etc/opennexus/kmod-exceptions
+CRYPTTAB=/etc/crypttab; LSBLK=lsblk; DMSETUP=dmsetup
+[ -r "$KMOD_LIST" ] || die "Sperrliste fehlt: $KMOD_LIST"
+# kmod_group <gruppe>: die Module einer Gruppe der Liste
+kmod_group() { awk -v g="$1" '/^[[:space:]]*#/ || /^[[:space:]]*$/ {next} /^\[/ {cur=substr($0,2,length($0)-2); next} cur==g {print $1}' "$KMOD_LIST"; }
+# af_alg_in_use: nutzt der Host die Kernel-Krypto-API selbst (verschluesselte Platte)? Ja, wenn crypttab Eintraege hat oder ein crypt-Geraet laeuft.
+af_alg_in_use() {
+  grep -qvE '^[[:space:]]*(#|$)' "$CRYPTTAB" 2>/dev/null && return 0
+  have "$LSBLK" && "$LSBLK" -rno TYPE 2>/dev/null | grep -qx crypt && return 0
+  have "$DMSETUP" && "$DMSETUP" ls --target crypt 2>/dev/null | grep -qvE '^(No devices found)?$' && return 0
   return 1
 }
-kmod_block_list() { printf '%s\n' "${KMOD_BLOCK[@]}"; vsock_in_use || printf '%s\n' "${KMOD_BLOCK_VSOCK[@]}"; }
+# kmod_exceptions: die Gruppen, die dieser Lauf NICHT sperrt (eine je Zeile)
+kmod_exceptions() {
+  [ "$ALLOW_VSOCK" != 1 ] || echo vsock
+  if [ "$FORCE_AF_ALG" != 1 ] && af_alg_in_use; then echo af_alg; fi
+}
+kmod_block_list() {
+  local exc g; exc="$(kmod_exceptions)"
+  kmod_group core
+  for g in af_alg vsock; do grep -qx "$g" <<<"$exc" || kmod_group "$g"; done
+}
 kmod_block_conf() {
-  printf '%s\n' '# Von scripts/host-setup.sh erzeugt (BC-30, ADR-0028): seltene Socket-Familien/Protokolle koennen nicht nachgeladen werden.' \
+  printf '%s\n' '# Von scripts/host-setup.sh erzeugt (BC-30, ADR-0028) aus components/nexusd/internal/modblock/blocklist.txt: seltene Socket-Familien/Protokolle koennen nicht nachgeladen werden.' \
     '# `install ... /bin/false` gilt fuer Alias-Ladevorgaenge (socket()) UND fuer ausdrueckliches modprobe. Bereits geladene Module bleiben.' \
-    '# Einzeln aufheben: Zeile hier entfernen UND die Zeile in KMOD_BLOCK von host-setup.sh (sonst schreibt der naechste Lauf sie zurueck).'
+    '# Nicht von Hand kuerzen: nexusd prueft die ganze Liste (Basispruefung kernel.modules_blocked). Ausnahmen nur ueber host-setup.sh (--allow-vsock, --force-af-alg).' \
+    '# update-initramfs uebernimmt modprobe.d: nach jeder Aenderung `update-initramfs -u` (host-setup.sh tut das, wenn vorhanden).'
   local m; for m in $(kmod_block_list); do printf 'install %s /bin/false\n' "$m"; done
 }
+kmod_exceptions_conf() {
+  printf '%s\n' '# Von scripts/host-setup.sh erzeugt: Gruppen der Modulsperre, die dieser Betreiber BEWUSST nicht sperrt (BC-40, BC-43).' \
+    '# nexusd liest diese Datei und meldet die Ausnahme sichtbar in node.baseline (kernel.modules_blocked). Keine Gruppe = nichts ausgenommen.'
+  local g; for g in $(kmod_exceptions); do
+    case "$g" in
+      vsock) printf '%s\n' '# --allow-vsock: vsock (AF_VSOCK) bleibt fuer Container offen (Hypervisor-Kanal, an nftables vorbei)' ;;
+      af_alg) printf '%s\n' '# Host nutzt AF_ALG (verschluesselte Platte, BC-43); mit --force-af-alg wird trotzdem gesperrt' ;;
+    esac
+    printf '%s\n' "$g"
+  done
+}
 step "Kernelmodule: $(kmod_block_list | wc -l) seltene Protokollmodule gesperrt (/etc/modprobe.d/opennexus-blocklist.conf)"
-if vsock_in_use; then note "vsock wird auf diesem Host genutzt (Modul geladen oder Geraet da): vsock bleibt erlaubt, der Rest ist gesperrt"; fi
-kmod_block_conf | write_file /etc/modprobe.d/opennexus-blocklist.conf 0644 root:root
-_loaded=""
-for _m in $(kmod_block_list); do grep -q "^$_m " /proc/modules 2>/dev/null && _loaded="$_loaded $_m"; done
-[ -z "$_loaded" ] || note "Hinweis: schon geladen (bleibt bis zum Neustart oder rmmod):$_loaded"
-if [ "$DRY_RUN" != 1 ] && have modprobe && ! modprobe -n -v af_alg 2>&1 | grep -q '/bin/false'; then
-  note "WARNUNG: modprobe -n -v af_alg zeigt die Sperre nicht: /etc/modprobe.d/opennexus-blocklist.conf wirkt nicht"
+if [ "$ALLOW_VSOCK" = 1 ]; then
+  note "ACHTUNG --allow-vsock: vsock bleibt OFFEN (Betreiber-Ausnahme, BC-40), in $KMOD_EXC_FILE eingetragen und in der Basispruefung sichtbar"
 fi
+if [ "$FORCE_AF_ALG" != 1 ] && af_alg_in_use; then
+  note "WARNUNG: dieser Host nutzt die Kernel-Krypto-API (verschluesselte Platte: dm-crypt/LUKS/crypttab): af_alg/algif_* werden NICHT gesperrt (BC-43)."
+  note "         Folge: fuer 32-Bit-Programme in Containern bleibt AF_ALG erreichbar. Trotzdem sperren: --force-af-alg (vorher Test-Neustart planen, siehe docs/betrieb/installation.md)."
+fi
+_old_conf="$(cksum /etc/modprobe.d/opennexus-blocklist.conf 2>/dev/null || true)"
+kmod_block_conf | write_file /etc/modprobe.d/opennexus-blocklist.conf 0644 root:root
+kmod_exceptions_conf | write_file "$KMOD_EXC_FILE" 0644 root:root
+# update-initramfs kopiert modprobe.d in die Initramfs: nach einer Aenderung neu bauen (nur im echten Lauf, nur wenn vorhanden)
+if [ "$DRY_RUN" = 1 ]; then
+  if have update-initramfs; then note "wuerde nach einer Aenderung der Sperrdatei ausfuehren: update-initramfs -u"; fi
+elif have update-initramfs && [ "$_old_conf" != "$(cksum /etc/modprobe.d/opennexus-blocklist.conf 2>/dev/null || true)" ]; then
+  run update-initramfs -u
+fi
+_loaded=""
+for _m in $(kmod_block_list); do grep -q "^${_m} " /proc/modules 2>/dev/null && _loaded="$_loaded $_m"; done
+[ -z "$_loaded" ] || note "PFLICHT: gesperrte Module sind geladen ($_loaded ): die Sperre wirkt erst nach NEUSTART (oder rmmod). Bis dahin ist die Basispruefung kernel.modules_blocked rot und nexusd verweigert Image-Dienste."
+if [ "$DRY_RUN" != 1 ] && have modprobe && ! modprobe -n -v af_alg 2>&1 | grep -q '/bin/false'; then
+  grep -qx af_alg <<<"$(kmod_exceptions)" || note "WARNUNG: modprobe -n -v af_alg zeigt die Sperre nicht: /etc/modprobe.d/opennexus-blocklist.conf wirkt nicht"
+fi
+note "Nach dem Lauf: NEUSTART des Hosts (Pflichtschritt), dann Pruefung: node.baseline (kernel.modules_blocked gruen), modprobe -n -v af_alg, grep -E 'vsock|af_alg' /proc/modules"
 
 # --------------------------------------------------------------------------
 # 5. Firewall des Hosts (nftables): eingehend alles zu ausser Erlaubtem
