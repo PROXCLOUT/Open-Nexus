@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"syscall"
 	"testing"
 
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/modblock"
@@ -153,4 +154,9 @@ func TestBlocklistFileIsTheOnlySource(t *testing.T) {
 	if !strings.Contains(string(hs), "internal/modblock/blocklist.txt") {
 		t.Error("host-setup.sh does not name blocklist.txt")
 	}
+}
+
+// The tests do not run as root: accept the test user's own exceptions file (the uid-0 rule is tested in package modblock).
+func init() {
+	modblock.OwnerOK = func(fi os.FileInfo) bool { return fi.Sys().(*syscall.Stat_t).Uid == uint32(os.Getuid()) }
 }

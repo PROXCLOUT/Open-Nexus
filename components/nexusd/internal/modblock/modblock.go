@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"syscall"
 )
 
 //go:embed blocklist.txt
@@ -74,10 +75,19 @@ func Required(excepted map[string]bool) []string {
 // ReadExceptions reads the exceptions file. A missing file means no exception; any other read error is returned (fail closed:
 // the caller treats it as a failure). Unknown names are an error too, so a typo never reads as "no exception".
 func ReadExceptions(path string) (map[string]bool, error) {
-	data, err := os.ReadFile(path)
+	fi, err := os.Lstat(path)
 	if os.IsNotExist(err) {
 		return map[string]bool{}, nil
 	}
+	if err != nil {
+		return nil, err
+	}
+	// An exception weakens the block, so the file must be one only root could have written: a regular file (no link),
+	// owned by root, not writable by group or others. Anything else fails closed.
+	if !fi.Mode().IsRegular() || fi.Mode().Perm()&0o022 != 0 || !OwnerOK(fi) {
+		return nil, fmt.Errorf("%s: must be a regular file owned by root and not writable by group or others", path)
+	}
+	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err
 	}
@@ -95,6 +105,13 @@ func ReadExceptions(path string) (map[string]bool, error) {
 		}
 	}
 	return out, nil
+}
+
+// OwnerOK reports whether the exceptions file is owned by root. A variable only so tests (not running as root) can accept
+// their own uid.
+var OwnerOK = func(fi os.FileInfo) bool {
+	st, ok := fi.Sys().(*syscall.Stat_t)
+	return ok && st.Uid == 0
 }
 
 // Norm normalizes a module name (the kernel treats - and _ alike).

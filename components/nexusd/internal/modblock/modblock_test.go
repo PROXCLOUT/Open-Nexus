@@ -3,6 +3,7 @@ package modblock
 import (
 	"os"
 	"path/filepath"
+	"syscall"
 	"testing"
 )
 
@@ -57,5 +58,32 @@ func TestExceptionsAndKernelFiles(t *testing.T) {
 	os.WriteFile(p, []byte("kernel/net/vmw_vsock/vsock.ko\nkernel/a/b-c.ko.zst\n"), 0o600)
 	if l, err := BuiltIn(p); err != nil || !l["vsock"] || !l["b_c"] {
 		t.Errorf("%v %v", l, err)
+	}
+}
+
+// The tests do not run as root: accept the test user's own files, the production rule (uid 0) is tested below.
+func init() {
+	OwnerOK = func(fi os.FileInfo) bool { return fi.Sys().(*syscall.Stat_t).Uid == uint32(os.Getuid()) }
+}
+
+func TestExceptionsFileMustBeRootOnly(t *testing.T) {
+	d := t.TempDir()
+	p := filepath.Join(d, "kmod-exceptions")
+	os.WriteFile(p, []byte("vsock\n"), 0o600)
+	os.Chmod(p, 0o620)
+	if _, err := ReadExceptions(p); err == nil {
+		t.Fatal("a group-writable exceptions file must fail closed")
+	}
+	os.Chmod(p, 0o644)
+	link := filepath.Join(d, "link")
+	os.Symlink(p, link)
+	if _, err := ReadExceptions(link); err == nil {
+		t.Fatal("a symlinked exceptions file must fail closed")
+	}
+	saved := OwnerOK
+	OwnerOK = func(fi os.FileInfo) bool { return false }
+	defer func() { OwnerOK = saved }()
+	if _, err := ReadExceptions(p); err == nil {
+		t.Fatal("an exceptions file not owned by root must fail closed")
 	}
 }
