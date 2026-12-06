@@ -149,7 +149,7 @@ final class BulkDeleteTest extends ApiTestCase
         self::assertSame(['type' => 'environment', 'id' => 'a-node-000'], $batches[0]['targets'][0]);
 
         // through the API: cells on two servers give one batch (= one signature) each
-        $worker = new Node('worker', ['web'], 'http://10.77.0.2:7701', false, null, null, '10.77.0.2', 'online');
+        $worker = new Node('worker', ['web'], 'http://10.77.0.2:7701', false, null, 'online');
         $this->em->persist($worker);
         $this->em->flush();
         $this->fleet->for($worker);

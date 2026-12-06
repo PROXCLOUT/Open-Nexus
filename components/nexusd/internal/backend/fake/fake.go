@@ -912,7 +912,30 @@ func (b *Backend) NodeBaseline(context.Context, ops.NoArgs) (ops.BaselineResult,
 		if d, bad := b.BaselineFail[id]; bad {
 			c.OK, c.Detail, res.OK = false, d, false
 		}
+		if id == "keys.pinned" && b.Mode == "worker" && c.OK { // a worker also pins the transport keys of the relay
+			if d, err := node.CheckKeysPinned("", b.dir, "", true); err != nil {
+				c.OK, c.Detail, res.OK = false, err.Error(), false
+			} else {
+				c.Detail = d
+			}
+		}
 		res.Checks = append(res.Checks, c)
+	}
+	if b.Mode == "worker" {
+		for _, id := range ops.BaselineWorkerIDs {
+			c := ops.BaselineCheck{ID: id, OK: true}
+			if d, bad := b.BaselineFail[id]; bad {
+				c.Detail, c.OK = d, false
+			} else if d, err := node.CheckTransport(b.dir, ""); err != nil {
+				c.Detail, c.OK = err.Error(), false
+			} else {
+				c.Detail = d
+			}
+			if !c.OK {
+				res.OK = false
+			}
+			res.Checks = append(res.Checks, c)
+		}
 	}
 	b.st.Baseline, b.st.BaselineAt = &res, b.now().UTC().Format(time.RFC3339Nano)
 	return res, b.save()

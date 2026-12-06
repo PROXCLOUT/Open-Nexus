@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/hostexec"
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/node"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/ops"
 )
 
@@ -163,6 +164,8 @@ const (
 	checkImage      = "image.verified"
 	checkDev        = "dev.no_redeploy"
 	checkModules    = "kernel.modules_blocked"
+	checkTransport  = "transport.hybrid_only"
+	checkKeys       = "keys.pinned"
 )
 
 // modprobeBlockFile is what host-setup.sh writes (BC-30): install <module> /bin/false for rare socket families and protocols.
@@ -199,6 +202,12 @@ func (b *Backend) NodeBaseline(ctx context.Context, _ ops.NoArgs) (ops.BaselineR
 	}
 	detail, merr := b.modulesState()
 	add(checkModules, merr, detail)
+	if b.Mode == "worker" { // ADR-0029: the transport policy and the pinned keys of a worker
+		d, err := node.CheckTransport(b.NodeDir, b.PeerTLSPath)
+		add(checkTransport, err, d)
+		d, err = node.CheckKeysPinned(b.TrustedKeysPath, b.NodeDir, b.PeerTLSPath, true)
+		add(checkKeys, err, d)
+	}
 	return res, nil
 }
 
@@ -340,17 +349,19 @@ func (b *Backend) checkManagementIsolated(ctx context.Context) error {
 		if strings.HasPrefix(l, "unix:") {
 			continue
 		}
-		host, _, err := splitHostPort(l)
+		host, port, err := splitHostPort(l)
 		if err != nil {
 			return fmt.Errorf("listener %q unreadable", l)
 		}
-		if ip, err := netip.ParseAddr(host); err == nil && ip.IsLoopback() {
+		ip, perr := netip.ParseAddr(host)
+		if perr == nil && ip.IsLoopback() {
 			continue
 		}
-		if b.Mode == "worker" { // reachable over the WireGuard address the control plane assigned
+		// a worker listens on exactly one more address: its own, port 7701 (mTLS 1.3, ADR-0029); never a wildcard, never the cell bridge
+		if b.Mode == "worker" && perr == nil && port == strconv.Itoa(node.WorkerPort) && !ip.IsUnspecified() && !ip.IsLinkLocalUnicast() && !b.Subnet.Contains(ip) {
 			continue
 		}
-		return fmt.Errorf("nexusd listens on %s: management must be a unix socket or loopback", l)
+		return fmt.Errorf("nexusd listens on %s: management must be a unix socket or loopback (a worker: its own address, port %d)", l, node.WorkerPort)
 	}
 	out, err := b.Exec.Run(ctx, hostexec.Nft, []string{"list", "ruleset"}, nil)
 	if err != nil {
@@ -360,6 +371,13 @@ func (b *Backend) checkManagementIsolated(ctx context.Context) error {
 	i := strings.Index(rs, "table inet opennexus_host")
 	if i < 0 || !strings.Contains(rs[i:], "policy drop") {
 		return fmt.Errorf("the host firewall (table inet opennexus_host, policy drop) is not loaded")
+	}
+	if b.Mode == "worker" { // port 7701 only from named addresses
+		for _, line := range strings.Split(rs[i:], "\n") {
+			if strings.Contains(line, strconv.Itoa(node.WorkerPort)) && strings.Contains(line, "dport") && !strings.Contains(line, "saddr") {
+				return fmt.Errorf("the host firewall opens port %d to everybody (only the main server may reach it, host-setup.sh --worker-from)", node.WorkerPort)
+			}
+		}
 	}
 	return nil
 }

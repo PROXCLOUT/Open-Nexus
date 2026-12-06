@@ -221,6 +221,7 @@ func FuzzArgs_malware_signatures_update(f *testing.F) { fuzzOp(f, "malware.signa
 func FuzzArgs_metrics_sample(f *testing.F) { fuzzOp(f, "metrics.sample") }
 
 func FuzzArgs_node_baseline(f *testing.F) { fuzzOp(f, "node.baseline") }
+func FuzzArgs_node_activate(f *testing.F) { fuzzOp(f, "node.activate") }
 
 func FuzzArgs_node_decommission(f *testing.F) { fuzzOp(f, "node.decommission") }
 

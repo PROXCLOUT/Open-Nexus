@@ -6,7 +6,7 @@
   "security.rule.node.image_verified.title": "Imagen verificada",
   "security.rule.node.image_verified.description": "La firma y la raíz de solo lectura del sistema están verificadas.",
   "security.rule.node.management_isolated.title": "Gestión aislada",
-  "security.rule.node.management_isolated.description": "La interfaz de gestión solo es accesible por socket o WireGuard.",
+  "security.rule.node.management_isolated.description": "La interfaz de gestión solo es accesible por socket y, en los workers, por la interfaz protegida (mTLS).",
   "security.rule.node.identity_pinned.title": "Identidad del nodo fijada",
   "security.rule.node.identity_pinned.description": "La clave del nodo coincide con la registrada.",
   "security.rule.egress.port25_blocked.title": "Puerto 25 bloqueado",

@@ -41,6 +41,13 @@ Regeln:
 | `egress.blocked_connection` | Der Service wollte nach außen verbinden, das ist gesperrt. | Ziel `host:port`, Regel | Ziel freigeben → `setEnvironmentEgress` (Port 25 nie) |
 | `node.offline` | Der Server antwortet nicht. | letzte Antwort, Zeit | Betreiber: Netz/Strom prüfen; Dienste laufen auf diesem Node nicht |
 | `node.baseline_failed` | Die Grundprüfung des Servers ist durchgefallen. | `checks[]` | Befund ansehen; `node.baseline` wiederholen |
+| `node.multi_disabled` | Der Mehrknotenbetrieb ist bis zur Abnahme (ADR-0029, Phase 2) stillgelegt. | – | keine; Server lassen sich noch nicht verbinden |
+| `node.not_active` | Der Worker ist beigetreten, aber noch nicht aktiviert. | Zustand `joined` | Aufnahme abschließen (`node.admit`, `node.activate`) |
+| `node.not_admitted` | Der Server steht nicht in der Liste aufgenommener Nodes oder wurde gesperrt; es gab keinen Verbindungsversuch. | Kennung | Server aufnehmen; bei Sperre: neu aufsetzen und neu aufnehmen |
+| `node.pin_mismatch` | Der Schlüssel des Servers weicht vom aufgenommenen ab (Neuinstallation oder Angriff). | erwartet/gefunden (Fingerabdrücke) | Server prüfen; nur erneute Aufnahme, nie stilles Übernehmen |
+| `node.role_forbidden` | Die Aktion ist für die Rolle dieses Servers nicht erlaubt (z. B. Mail auf einem Web-Worker). | Operation, Rolle | Aktion auf dem Hauptserver ausführen |
+| `node.address_invalid` | Die Adresse ist für einen Server nicht zulässig (Loopback, Link-Local, Zellennetz, Name statt IP). | Adresse | gültige IP-Adresse mit Port 7701 eintragen |
+| `node.join_proof_failed` | Der neue Server konnte sich nicht ausweisen (falscher Server unter der Adresse, Datei abgelaufen, zu viele Versuche). | Versuch | Adresse prüfen; neue Beitrittsdatei erzeugen |
 | `cell.drift` | Soll und Ist der Zelle weichen ab. | Soll/Ist | Reconciler korrigiert; sonst `listCells` prüfen |
 | `subscription.quota_exceeded` | Ein Kontingent ist ausgeschöpft. | Ressource, Wert, Limit | Plan wechseln → `changeSubscriptionPlan` |
 | `quarantine.awaiting_approval` | Die Wiederherstellung wartet auf Freigabe. | Vergleich (Zahlen) | `decideQuarantineRelease` |

@@ -23,7 +23,7 @@ export interface SftpForm {
 
 export interface SftpSettings { allowPasswordAuth: boolean; passwordMinLength: number; allowedKeyTypes: string[] }
 
-export const DEFAULT_SFTP_SETTINGS: SftpSettings = { allowPasswordAuth: true, passwordMinLength: 16, allowedKeyTypes: ['ed25519', 'ecdsa', 'rsa'] }
+export const DEFAULT_SFTP_SETTINGS: SftpSettings = { allowPasswordAuth: false, passwordMinLength: 16, allowedKeyTypes: ['ed25519', 'ecdsa', 'rsa'] }
 
 export const USERNAME_RE = /^[a-z][a-z0-9_-]{2,31}$/
 

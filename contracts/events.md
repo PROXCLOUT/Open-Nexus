@@ -29,7 +29,12 @@
 | `update.postponed` | `until` | `info` | operator | `POST /system/updates/postpone` | `/system/updates` |
 | `maintenance.scheduled` | `start` | `info` | customer (je Abonnement) | Wartungsplaner | `/subscriptions/{id}` |
 | `cell.drift` | `name`, `desired`, `actual` | `warning` | operator | Reconciler | `/system/cells` |
-| `node.joined` | `node` | `info` | operator | Node-Registrierung (Schritt 6, nexusd-ops.md) | `/system/nodes` |
+| `node.joined` | `node` | `info` | operator | `node.activate` (Schritt 7, nexusd-ops.md „Node verbinden“) | `/system/nodes` |
+| `node.admitted` | `node`, `fingerprint` | `info` | operator | `node.admit` (zweite Signatur) | `/system/nodes/{id}` |
+| `node.revoked` | `node` | `warning` | operator | `node.revoke` | `/system/nodes/{id}` |
+| `node.pin_mismatch` | `node`, `expected`, `found` (Fingerabdrücke) | `critical` | operator | Relay: Schlüssel eines aufgenommenen Nodes weicht ab; Node wird `offline`, nie stilles Übernehmen | `/system/nodes/{id}` |
+| `node.join_proof_failed` | `node`, `attempt` | `warning` | operator | Erstkontakt: Beitrittsnachweis falsch (fremder Server unter der Adresse, abgelaufen, Versuche erschöpft) | `/system/nodes/{id}` |
+| `node.rekeyed` | `node`, `fingerprint` | `warning` | operator | Worker hat seine Identität getauscht (`opennexus node rekey`); gilt als unbekannt bis zur erneuten Aufnahme (Phase 3, MN-31) | `/system/nodes/{id}` |
 | `capacity.warning` | `node`, `resource`, `pct`, `allocated`, `allocatable` | `warning` | operator | Zuteilung eines Nodes erreicht `warnAtPct` ([capacity.md](capacity.md)); höchstens einmal je Node und Ressource und Tag | `/system/nodes/{id}` |
 | `capacity.critical` | `node`, `resource`, `pct`, `allocated`, `allocatable` | `critical` | operator | Zuteilung erreicht 100 % der zuteilbaren Kapazität (nur mit Ausnahme möglich oder durch geänderte Einstellungen) | `/system/nodes/{id}` |
 | `node.offline` | `node`, `reason` (`unreachable`, `key_mismatch`) | `critical` | operator | Node-Überwachung | `/system/nodes` |

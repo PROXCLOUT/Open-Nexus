@@ -26,10 +26,6 @@ parameters:
     env(NEXUS_PUBLIC_IPV4): ''
     env(NEXUS_PUBLIC_IPV6): ''
     env(NEXUS_EDGE_HOSTNAME): ''
-    # WireGuard network of the nodes (control plane = .1) and what a joining worker is told
-    env(NEXUS_WG_NETWORK): '10.77.0'
-    env(NEXUS_WG_PUBLIC_KEY): ''
-    env(NEXUS_WG_ENDPOINT): ''
     # GET /metrics/live: 0 = no pause between ticks (tests), ticks to stop after (0 = never), longest stream in seconds (the client reconnects)
     # Store scripts run detached in the cell; the job asks nexusd every N seconds (tests: 0)
     env(NEXUS_STORE_POLL_SECONDS): '4'

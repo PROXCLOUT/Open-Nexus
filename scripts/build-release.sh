@@ -2,7 +2,7 @@
 # OpenNexus OS - komplettes, signiertes Release bauen (Host-Bundle + Panel + Installer) -> dist/
 #
 #   OPENNEXUS_RELEASE_SIGNING_KEY=<ssh-privater-schluessel>  NEXUS_STORE_SIGNING_KEY=<ed25519.pem> \
-#     bash scripts/build-release.sh [--version X.Y.Z] [--out dist] [--skip-ui-build] [--no-smoke] [--skip-panel] [--arch amd64,arm64]
+#     bash scripts/build-release.sh [--version X.Y.Z] [--out dist] [--skip-ui-build] [--no-smoke] [--skip-panel] [--skip-edge] [--arch amd64,arm64]
 #
 # CI trennt Bauen und Signieren (release.yml): Das Bauen laeuft ohne jedes Geheimnis, nur das Signieren sieht die Schluessel.
 #   bash scripts/build-release.sh --unsigned [--panel-only] [...]   nur bauen: ohne Schluessel; dist/ enthaelt KEINE Signatur, keinen
@@ -19,6 +19,9 @@
 #   install.sh, install.sh.sha256              der Bootstrap (scripts/install.sh) mit eingebettetem oeffentlichem Schluessel
 #   opennexus-host-<version>-linux-<arch>.tar.gz   scripts/, nexusd, nexus-relay, nexus (CLI)  (je Architektur)
 #   opennexus-panel-<version>.tar.gz/.entry.json/.entry.json.sig   Control Plane + UI (scripts/build-panel-release.sh, Ed25519)
+#   opennexus-edge-caddy-<version>-linux-amd64 (+ .entry.json/.entry.json.sig)   signierter Edge-Caddy fuer p-edge (components/edge-caddy,
+#                                              Caddy 2.11.x + Coraza + Cloudflare-DNS; Pflicht fuer die Installation, HP-01; nur amd64).
+#                                              Bauen braucht Go laut components/edge-caddy/pins.json und mehrere GB RAM; --skip-edge nur zum Testen
 #   store-pubkey.pem                           oeffentlicher Schluessel zum .entry.json.sig
 #   update-feed-pubkey.pem                     oeffentlicher Feed-Schluessel (optional: OPENNEXUS_UPDATE_FEED_PUBKEY_FILE oder ..._SIGNING_KEY)
 #   VERSION
@@ -37,6 +40,7 @@ OUT="$ROOT/dist"
 VERSION_ARG=""
 SKIP_PANEL=0
 SKIP_HOST=0
+SKIP_EDGE=0
 FROM_DIR=""
 MODE=all   # all | build (--unsigned) | sign (--sign-only)
 PANEL_ARGS=()
@@ -53,6 +57,7 @@ while [ $# -gt 0 ]; do
     --arch) ARCHES="${2:?--arch braucht amd64 und/oder arm64}"; shift ;;
     --skip-panel) SKIP_PANEL=1 ;;
     --panel-only) SKIP_HOST=1 ;;
+    --skip-edge) SKIP_EDGE=1 ;;
     --from) FROM_DIR="${2:?--from braucht ein Verzeichnis}"; shift ;;
     --unsigned) MODE=build ;;
     --sign-only) MODE=sign ;;
@@ -68,8 +73,8 @@ for t in tar gzip sha256sum jq; do need "$t"; done
 [ "$SKIP_HOST" = 1 ] && [ "$MODE" != sign ] || need go
 [ "$MODE" = build ] || need ssh-keygen
 [ "$MODE" = build ] || { [ -n "${OPENNEXUS_RELEASE_SIGNING_KEY:-}" ] && [ -f "$OPENNEXUS_RELEASE_SIGNING_KEY" ] || die "OPENNEXUS_RELEASE_SIGNING_KEY (Datei mit dem privaten OpenSSH-Schluessel) fehlt: docs/betrieb/release-signieren.md"; }
-if [ "$SKIP_PANEL" = 0 ] && [ "$MODE" != build ]; then
-  [ -n "${NEXUS_STORE_SIGNING_KEY:-}" ] && [ -f "$NEXUS_STORE_SIGNING_KEY" ] || die "NEXUS_STORE_SIGNING_KEY (Ed25519-PEM) fehlt (oder --skip-panel)"
+if { [ "$SKIP_PANEL" = 0 ] || [ "$SKIP_EDGE" = 0 ]; } && [ "$MODE" != build ]; then
+  [ -n "${NEXUS_STORE_SIGNING_KEY:-}" ] && [ -f "$NEXUS_STORE_SIGNING_KEY" ] || die "NEXUS_STORE_SIGNING_KEY (Ed25519-PEM) fehlt (oder --skip-panel --skip-edge)"
   need openssl
 fi
 
@@ -104,6 +109,7 @@ if [ "$MODE" = sign ]; then
   [ -d "$SRC" ] || die "--sign-only: $SRC fehlt (dist/ aus --unsigned?)"
   allow=" install.sh install.sh.sha256 VERSION opennexus-host-$VERSION-linux-amd64.tar.gz opennexus-host-$VERSION-linux-arm64.tar.gz"
   [ "$SKIP_PANEL" = 1 ] || allow="$allow opennexus-panel-$VERSION.tar.gz opennexus-panel-$VERSION.entry.json"
+  [ "$SKIP_EDGE" = 1 ] || allow="$allow opennexus-edge-caddy-$VERSION-linux-amd64"
   while IFS= read -r -d '' ent; do
     typ="${ent%% *}"; name="${ent#* }"
     [ "$typ" = f ] || die "--sign-only: '$name' im Artefakt ist keine regulaere Datei (Typ $typ)"
@@ -116,8 +122,18 @@ if [ "$MODE" = sign ]; then
     [ -f "$SRC/opennexus-panel-$VERSION.tar.gz" ] || die "--sign-only: opennexus-panel-$VERSION.tar.gz fehlt im Artefakt"
     PANEL_STASH="$(mktemp -d)"; cp "$SRC/opennexus-panel-$VERSION.tar.gz" "$PANEL_STASH/"
   fi
+  EDGE_NAME="opennexus-edge-caddy-$VERSION-linux-amd64"
+  if [ "$SKIP_EDGE" = 0 ]; then
+    [ -f "$SRC/$EDGE_NAME" ] || die "--sign-only: $EDGE_NAME fehlt im Artefakt (Edge-Caddy ist Pflicht; --skip-edge nur zum Testen)"
+    [ -z "$PANEL_STASH" ] && PANEL_STASH="$(mktemp -d)"
+    cp "$SRC/$EDGE_NAME" "$PANEL_STASH/"
+  fi
   rm -rf "$OUT"; mkdir -p "$OUT"
-  [ -z "$PANEL_STASH" ] || { mv "$PANEL_STASH/opennexus-panel-$VERSION.tar.gz" "$OUT/"; rmdir "$PANEL_STASH"; }
+  if [ -n "$PANEL_STASH" ]; then
+    [ "$SKIP_PANEL" = 1 ] || mv "$PANEL_STASH/opennexus-panel-$VERSION.tar.gz" "$OUT/"
+    [ "$SKIP_EDGE" = 1 ] || mv "$PANEL_STASH/$EDGE_NAME" "$OUT/"
+    rmdir "$PANEL_STASH"
+  fi
 fi
 
 # 1. Host-Bundle je Architektur (Skripte + Go-Binaries). Der Aufbau spiegelt das Repository: host-setup.sh findet
@@ -125,6 +141,12 @@ fi
 echo "==> Go-Binaries (nexusd, nexus-relay, nexus)"
 IFS=, read -r -a arch_list <<<"$ARCHES"
 [ "$SKIP_HOST" = 0 ] || [ "$MODE" = sign ] || arch_list=()
+if [ "${#arch_list[@]}" -gt 0 ]; then
+  # go.mod verlangt Go 1.27 (ADR-0029); ein aelteres Werkzeug darf nexusd nicht bauen (kein stilles Nachladen)
+  gv="$(GOTOOLCHAIN=local go env GOVERSION 2>/dev/null | sed 's/^go//')"
+  gmin="${gv#*.}"; gmin="${gmin%%.*}"
+  { [ "${gv%%.*}" = 1 ] && [ "${gmin:-0}" -ge 27 ] 2>/dev/null; } || die "nexusd braucht Go 1.27 oder neuer (gefunden: ${gv:-keins})"
+fi
 for arch in "${arch_list[@]}"; do
   case "$arch" in amd64|arm64) ;; *) die "--arch: amd64 oder arm64" ;; esac
   stage="$(mktemp -d)"; top="opennexus-host-$VERSION-linux-$arch"
@@ -173,6 +195,39 @@ if [ "$SKIP_PANEL" = 0 ] && [ "$MODE" != build ]; then
   NEXUS_STORE_PUBKEY="$OUT/store-pubkey.pem" bash "$ROOT/scripts/build-panel-release.sh" verify "$OUT/opennexus-panel-$VERSION.tar.gz"
 elif [ "$SKIP_PANEL" = 1 ]; then
   echo "==> Panel uebersprungen (--skip-panel): das Release ist NICHT installierbar, nur zum Testen"
+fi
+
+# 2a. Edge-Caddy (HP-01): Pflicht-Bestandteil des Releases, nur linux/amd64 (components/edge-caddy/pins.json).
+# Bauen (Build-Phase, ohne Geheimnis): reproduzierbar mit festgenagelter Go-Version; nur das Binary kommt ins dist/.
+# Signieren (Sign-Phase/Handbau): der Eintrag entsteht NEU aus pins.json + Hash des Binaries (nie ein Eintrag aus dem Artefakt), wird
+# mit dem Store-Schluessel signiert und mit dessen oeffentlichem Teil samt Hash des Binaries gegengeprueft (build.sh verify).
+EDGE_NAME="opennexus-edge-caddy-$VERSION-linux-amd64"
+EDGE_SH="$ROOT/components/edge-caddy/build.sh"
+if [ "$SKIP_EDGE" = 1 ]; then
+  echo "==> Edge-Caddy uebersprungen (--skip-edge): das Release ist NICHT installierbar, nur zum Testen"
+else
+  if [ "$MODE" != sign ]; then
+    echo "==> Edge-Caddy bauen (components/edge-caddy/build.sh; mehrere GB RAM, Go laut pins.json)"
+    edge_stage="$(mktemp -d)"
+    bash "$EDGE_SH" build "$edge_stage" || die "Edge-Caddy-Bau fehlgeschlagen (Go-Version laut components/edge-caddy/pins.json, Netz fuer die gepinnten Module; --skip-edge nur zum Testen)"
+    cp "$edge_stage/caddy" "$OUT/$EDGE_NAME"; rm -rf "$edge_stage"
+  fi
+  if [ "$MODE" != build ]; then
+    echo "==> Edge-Caddy-Eintrag neu erzeugen, gegen pins.json pruefen und signieren"
+    bash "$EDGE_SH" check
+    edge_stage="$(mktemp -d)"; cp "$OUT/$EDGE_NAME" "$edge_stage/caddy"
+    bash "$EDGE_SH" entry "$edge_stage" >/dev/null
+    EP="$ROOT/components/edge-caddy/pins.json"
+    for kv in "name:.artifact.name" "role:.artifact.role" "installPath:.artifact.installPath" "goos:.artifact.goos" "goarch:.artifact.goarch" "caddy:.modules.caddy.version"; do
+      [ "$(jq -er ".${kv%%:*}" "$edge_stage/caddy.entry.json")" = "$(jq -er "${kv#*:}" "$EP")" ] || die "Edge-Caddy-Eintrag: Feld ${kv%%:*} passt nicht zu pins.json"
+    done
+    [ "$(jq -er .sha256 "$edge_stage/caddy.entry.json")" = "$(sha256sum "$OUT/$EDGE_NAME" | cut -d' ' -f1)" ] || die "Edge-Caddy-Eintrag: Hash des Binaries stimmt nicht"
+    NEXUS_STORE_SIGNING_KEY="$NEXUS_STORE_SIGNING_KEY" bash "$EDGE_SH" sign "$edge_stage" >/dev/null
+    openssl pkey -in "$NEXUS_STORE_SIGNING_KEY" -pubout -out "$OUT/store-pubkey.pem"
+    NEXUS_STORE_PUBKEY="$OUT/store-pubkey.pem" bash "$EDGE_SH" verify "$edge_stage"
+    cp "$edge_stage/caddy.entry.json" "$OUT/$EDGE_NAME.entry.json"; cp "$edge_stage/caddy.entry.json.sig" "$OUT/$EDGE_NAME.entry.json.sig"
+    rm -rf "$edge_stage"
+  fi
 fi
 
 # 2b. Oeffentlicher Feed-Schluessel (signiert stable.json/vulnerabilities.json, scripts/build-update-feeds.mjs): als Release-Datei,

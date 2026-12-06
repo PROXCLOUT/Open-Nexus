@@ -40,8 +40,8 @@ final class AiAdminTest extends AiTestCase
         $post('https://llm.example.com/v1/');
         self::assertSame(201, $this->statusCode());
         self::assertSame('https://llm.example.com/v1', $this->lastProblem()['baseUrl']);
-        $post('http://10.77.0.4:11434'); // WireGuard network of the nodes
-        self::assertSame(201, $this->statusCode());
+        $post('http://10.77.0.4:11434'); // an internal address that nobody allowed (WireGuard is gone, ADR-0029)
+        $this->assertProblem(422, 'ai.provider_url_forbidden');
         $post('http://10.77.0.8:11434'); // the AI cell p-ai (address from nexusd)
         self::assertSame(201, $this->statusCode());
 

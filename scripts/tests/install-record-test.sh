@@ -20,22 +20,22 @@ mkrel() { # root version org -> release dir with a minimal scripts/install.sh
 ROOT="$T/opt"; REL="$(mkrel "$ROOT" 0.1.3 PROXCLOUT)"; ln -s "$REL" "$ROOT/current"
 
 echo "== install_record_render"
-out="$(install_record_render "$ROOT/current" https://panel.example.com:4200 "" "" 0 "$ROOT")" && ok "installer host (ueber den current-Link)" || fail "installer host"
-for want in '^DOMAIN=example\.com$' '^INGRESS=direct$' '^PANEL_PORT=4200$' '^ALLOW_HOST_SHELL=0$' '^RELEASE_BASE=https://github\.com/PROXCLOUT/Open-Nexus/releases/download$'; do
+out="$(install_record_render "$ROOT/current" https://panel.example.com:4200 "" "" "$ROOT")" && ok "installer host (ueber den current-Link)" || fail "installer host"
+for want in '^DOMAIN=example\.com$' '^INGRESS=direct$' '^PANEL_PORT=4200$' '^RELEASE_BASE=https://github\.com/PROXCLOUT/Open-Nexus/releases/download$'; do
   grep -qE "$want" <<<"$out" && ok "enthaelt $want" || fail "fehlt $want"
 done
 grep -v "^#" <<<"$out" | grep -qiE "token|email|secret|password" && fail "Geheimnis-Verdacht" || ok "keine Geheimnisse"
-out="$(install_record_render "$REL" https://panel.example.com "127.0.0.1:18730" https://freigabe.example.com 1 "$ROOT")" && ok "tunnel + Freigabe" || fail "tunnel"
-grep -q '^INGRESS=tunnel$' <<<"$out" && ! grep -q '^PANEL_PORT' <<<"$out" && grep -q '^APPROVAL_LISTEN=127.0.0.1:18730$' <<<"$out" && grep -q '^ALLOW_HOST_SHELL=1$' <<<"$out" && ok "tunnel ohne Port, mit Freigabe" || fail "tunnel-Inhalt"
+out="$(install_record_render "$REL" https://panel.example.com "127.0.0.1:18730" https://freigabe.example.com "$ROOT")" && ok "tunnel + Freigabe" || fail "tunnel"
+grep -q '^INGRESS=tunnel$' <<<"$out" && ! grep -q '^PANEL_PORT' <<<"$out" && grep -q '^APPROVAL_LISTEN=127.0.0.1:18730$' <<<"$out" && ok "tunnel ohne Port, mit Freigabe" || fail "tunnel-Inhalt"
 bad() { if install_record_render "$@" >/dev/null 2>&1; then fail "muss abgelehnt werden: $*"; else ok "abgelehnt: ${1##*/} $2"; fi; }
-bad "$T" https://panel.example.com 0 0 0 "$ROOT"                                    # kein Release unter ROOT/releases
-bad "$REL" https://panel.example.com "" "" 0 "$T/other"                              # falsche Installationswurzel
-bad "$REL" http://panel.example.com "" "" 0 "$ROOT"                                  # kein https
-bad "$REL" https://example.com "" "" 0 "$ROOT"                                       # nicht panel.<domain>
-bad "$REL" 'https://panel.example.com;id' "" "" 0 "$ROOT"
-bad "$REL" https://panel.example.com "" "" 2 "$ROOT"
-REL2="$(mkrel "$ROOT" 0.1.4 TODO-ORG)"; bad "$REL2" https://panel.example.com "" "" 0 "$ROOT"   # Platzhalter
-REL3="$(mkrel "$ROOT" 0.1.5 '../evil')"; bad "$REL3" https://panel.example.com "" "" 0 "$ROOT"
+bad "$T" https://panel.example.com 0 0 "$ROOT"                                    # kein Release unter ROOT/releases
+bad "$REL" https://panel.example.com "" "" "$T/other"                              # falsche Installationswurzel
+bad "$REL" http://panel.example.com "" "" "$ROOT"                                  # kein https
+bad "$REL" https://example.com "" "" "$ROOT"                                       # nicht panel.<domain>
+bad "$REL" 'https://panel.example.com;id' "" "" "$ROOT"
+! grep -q ALLOW_HOST_SHELL <<<"$out" && ok "kein ALLOW_HOST_SHELL mehr im Install-Record" || fail "ALLOW_HOST_SHELL noch im Record"
+REL2="$(mkrel "$ROOT" 0.1.4 TODO-ORG)"; bad "$REL2" https://panel.example.com "" "" "$ROOT"   # Platzhalter
+REL3="$(mkrel "$ROOT" 0.1.5 '../evil')"; bad "$REL3" https://panel.example.com "" "" "$ROOT"
 echo "== install_record_pubkey"
 [ "$(install_record_pubkey "$REL")" = "$PUB" ] && ok "Schluessel aus install.sh" || fail "Schluessel"
 REL4="$(mkrel "$ROOT" 0.1.6 PROXCLOUT 'ssh-rsa AAAA')"; install_record_pubkey "$REL4" >/dev/null 2>&1 && fail "kein ed25519" || ok "nur ed25519"

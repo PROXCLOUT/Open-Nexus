@@ -220,7 +220,7 @@ final class ServerDomainTest extends HostingTestCase
         self::assertSame(201, $this->statusCode());
 
         // a domain of another node is not available, even when released
-        $worker = new Node('worker', ['web'], 'http://10.77.0.2:7701', false, null, null, '10.77.0.2', 'online');
+        $worker = new Node('worker', ['web'], 'http://10.77.0.2:7701', false, null, 'online');
         $this->em->persist($worker);
         $this->em->flush();
         $this->fleet->for($worker);
@@ -312,7 +312,7 @@ final class ServerDomainTest extends HostingTestCase
         $this->em->persist(new Domain($own->getEnvironment(), 'shop.customer.test', $own));
         $this->em->flush();
 
-        $worker = new Node('worker', ['web'], 'http://10.77.0.2:7701', false, null, null, '10.77.0.2', 'online');
+        $worker = new Node('worker', ['web'], 'http://10.77.0.2:7701', false, null, 'online');
         $this->em->persist($worker);
         $this->em->flush();
         $this->fleet->for($worker);

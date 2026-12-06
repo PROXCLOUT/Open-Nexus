@@ -4,7 +4,7 @@ Quelle: Gesamtkonzept Kapitel 7.1.
 
 ## Entscheidungen
 
-- **Caddy** als einziger öffentlicher HTTP-Einstieg: HTTP/3, automatische Zertifikate, Konfiguration per API. `[Wahrscheinlich]`
+- **Caddy** als einziger öffentlicher HTTP-Einstieg: automatische Zertifikate, Konfiguration per API. TLS 1.3 Pflicht mit hybridem Schlüsselaustausch (`x25519mlkem768`, `x25519`); **HTTP/3 ab Werk aus** (Entscheidung 2026-12-06, HP-01; E-8 des Prüfberichts). `[Wahrscheinlich]`
 - **Coraza** als WAF mit OWASP Core Rule Set, pro Projekt schaltbar. `[Wahrscheinlich]` (ModSecurity nach Trustwave-Rückzug kein sicherer Kandidat)
 - Edge-Cache, Kompression, Rate-Limiting und Bot-Abwehr **ab Werk** — Details: [cache-bot-protection.md](cache-bot-protection.md)
 - Wartungs- und Fehlerseiten in Kundensprache
@@ -30,7 +30,9 @@ Abweichung vom Auftrag, bewusst: statt `xcaddy` (löst Versionen beim Bauen auf)
 
 **Ergebnis ist ein signierter Eintrag** für Store und Feed: `caddy.entry.json` (Art `platform-binary`, Rolle `edge`, SHA-256 und Größe des Binaries, alle Versionen, Hashes der Quelldateien, Go-Version, geforderte Module; ohne Zeitstempel, gleiche Eingabe gibt gleiche Bytes) und `caddy.entry.json.sig` (Base64 einer Ed25519-Signatur über die rohen Bytes, wie beim Update-Feed, siehe [contracts/update-feed.md](../../contracts/update-feed.md)). Signiert wird mit dem Store-Schlüssel (`NEXUS_STORE_SIGNING_KEY`, PEM) auf der Build-Maschine, nie auf dem Node. Das Bauen läuft **nur auf einer Build-Maschine oder in CI** (der Linker braucht mehrere GB RAM); auf der Test-VM läuft nur `./build.sh check`.
 
-nexusd nimmt das Binary nur über seinen Eintrag an: `--edge-caddy-binary <Pfad>` mit `--edge-caddy-pubkey <PEM>` (und `--edge-caddy-entry`, Standard `<Pfad>.entry.json`). Beim Start prüft nexusd die Signatur und den Hash des Binaries, vor dem Hochladen in `p-edge` noch einmal. Ohne diese Optionen läuft `p-edge` mit Debians Caddy, dann gibt es weder WAF noch DNS-01 (`waf.config.set` → `waf.apply_failed`, `edge.acme.set`/DNS-01 → `backend.error` mit klarem Text). Der Test `components/nexusd/internal/edgebuild` liest `pins.json`, lehnt lose Eingaben ab (schwebende Version, zusätzliches Modul, ausgeschaltete Prüfsummendatenbank, cgo) und vergleicht die Hashes mit den Dateien.
+nexusd nimmt das Binary nur über seinen Eintrag an: `--edge-caddy-binary <Pfad>` mit `--edge-caddy-pubkey <PEM>` (und `--edge-caddy-entry`, Standard `<Pfad>.entry.json`). Beim Start prüft nexusd die Signatur und den Hash des Binaries, vor dem Hochladen in `p-edge` noch einmal. Ohne diese Optionen stellt nexusd die Edge-Zelle **nicht** bereit (`backend.error`, "signed edge Caddy required"): seit 2026-12-06 gibt es keinen Rückfall auf Debians Caddy (HP-01); `scripts/install.sh` übergibt den signierten Build immer. Eine schon vorhandene, früher mit Debians Caddy angelegte Edge-Zelle bleibt unberührt.
+
+**TLS-Richtlinie:** beide öffentlichen Listener (`:443`, Panel-Listener) tragen `protocol_min: tls1.3`, `curves: [x25519mlkem768, x25519]`, `protocols: [h1, h2]`; die Antwort enthält keinen `Server`-Kopf; HSTS (`max-age=63072000; includeSubDomains`) sendet nur der Panel-Listener. Eine TLS-1.2-Ausnahme je Domain gibt es nicht (Betreiberentscheidung: Kunden mit sehr alten Clients kommen nicht durch). HTTP/3 lässt sich im Code über `TLSConfig.HTTP3` einschalten, hat aber noch keinen Schalter in der API. Der Test `components/nexusd/internal/edgebuild` liest `pins.json`, lehnt lose Eingaben ab (schwebende Version, zusätzliches Modul, ausgeschaltete Prüfsummendatenbank, cgo) und vergleicht die Hashes mit den Dateien.
 
 Die Caddy-Instanz in `p-edge` läuft als Benutzer `caddy` (nur `CAP_NET_BIND_SERVICE`), Einheit ohne `--environ` (die Umgebungsdatei enthält Geheimnisse und käme sonst ins Journal). Die Admin-API bleibt in der Zelle auf Loopback und erscheint auf dem Host nur als Unix-Socket.
 

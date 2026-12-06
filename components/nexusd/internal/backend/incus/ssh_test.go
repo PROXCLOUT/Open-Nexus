@@ -110,9 +110,12 @@ func TestSSHGatewayAndUser(t *testing.T) {
 		t.Fatalf("gateway: %+v %v", gw, err)
 	}
 	hash := testSSHHash
+	if err := (ops.SSHUserSetArgs{Cell: cellA, Login: "deploy@myshop", Username: "deploy", PublicKeys: []string{testSSHKey}, PasswordHash: &hash, Enabled: true}).Validate(); err == nil || !strings.Contains(err.Error(), "password login is not offered") {
+		t.Fatalf("a password hash must be refused: %v", err)
+	}
 	set, err := b.SSHUserSet(ctx, ops.SSHUserSetArgs{
 		Cell: cellA, Login: "deploy@myshop", Username: "deploy", PublicKeys: []string{testSSHKey},
-		PasswordHash: &hash, Shell: false, Enabled: true,
+		Shell: false, Enabled: true,
 	})
 	if err != nil || set.State != "active" || len(set.Fingerprints) != 1 {
 		t.Fatalf("user set: %+v %v", set, err)
@@ -121,7 +124,7 @@ func TestSSHGatewayAndUser(t *testing.T) {
 	if got := string(m.files[sshMockFileKey(sshCellName, sshExtraDir+"/passwd")]); !strings.HasPrefix(got, "deploy@myshop:x:20001:20000:") {
 		t.Fatalf("passwd: %q", got)
 	}
-	if got := string(m.files[sshMockFileKey(sshCellName, sshExtraDir+"/shadow")]); !strings.HasPrefix(got, "deploy@myshop:"+hash+":") {
+	if got := string(m.files[sshMockFileKey(sshCellName, sshExtraDir+"/shadow")]); !strings.HasPrefix(got, "deploy@myshop:*:") {
 		t.Fatalf("shadow: %q", got)
 	}
 	ak := string(m.files[sshMockFileKey(sshCellName, sshUsersDir+"/deploy@myshop/authorized_keys")])
@@ -134,13 +137,14 @@ func TestSSHGatewayAndUser(t *testing.T) {
 		"Port 2222", "AllowGroups nexuslogin", "Match User deploy@myshop",
 		"ForceCommand " + ops.SSHForwardScript + " sftp " + cellIP + " /srv/project",
 		"AuthorizedKeysFile " + sshLib + "/users/%u/authorized_keys", "AllowTcpForwarding no",
+		"PasswordAuthentication no", "AuthenticationMethods publickey", "KexAlgorithms mlkem768x25519-sha256,", "RequiredRSASize 3072",
 	} {
 		if !strings.Contains(cfg, want) {
 			t.Errorf("sshd_config of p-ssh lacks %q:\n%s", want, cfg)
 		}
 	}
-	if strings.Contains(cfg, "ChrootDirectory") || strings.Contains(cfg, "PasswordAuthentication no\n  ForceCommand") {
-		t.Errorf("a login with a hash keeps password auth and there is no chroot:\n%s", cfg)
+	if strings.Contains(cfg, "ChrootDirectory") || strings.Contains(cfg, "PasswordAuthentication yes") {
+		t.Errorf("no password auth and no chroot:\n%s", cfg)
 	}
 	// checked before it replaced the running one, then reloaded with the fixed argv
 	for _, want := range []string{"p-ssh /usr/sbin/sshd -t -f " + sshdConfig + ".new", "p-ssh /usr/bin/mv -f -T " + sshdConfig + ".new " + sshdConfig, "p-ssh /usr/bin/systemctl reload ssh"} {
@@ -244,8 +248,8 @@ func TestSSHUserServiceRootAndSftpOnly(t *testing.T) {
 	if !strings.Contains(cfg, " sftp "+mustCellIP(t, b, ctx, cellA)+" /srv/project/www\n") {
 		t.Fatalf("service root: %s", cfg)
 	}
-	if !strings.Contains(cfg, "Match User deploy@myshop\n  PasswordAuthentication no\n  ForceCommand") {
-		t.Fatalf("a login without hash must not accept passwords: %s", cfg)
+	if !strings.Contains(cfg, "Match User deploy@myshop\n  ForceCommand") || strings.Contains(cfg, "PasswordAuthentication yes") {
+		t.Fatalf("no password login: %s", cfg)
 	}
 }
 

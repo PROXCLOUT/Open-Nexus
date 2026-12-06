@@ -17,7 +17,8 @@ ssh_cell() {
 	exec /usr/bin/ssh -F /dev/null -i "$lib/gateway_key" -o IdentitiesOnly=yes -o BatchMode=yes \
 		-o StrictHostKeyChecking=yes -o UserKnownHostsFile="$lib/known_hosts" -o GlobalKnownHostsFile=/dev/null \
 		-o ClearAllForwardings=yes -o ForwardAgent=no -o ForwardX11=no -o EscapeChar=none -o LogLevel=ERROR \
-		-o ConnectTimeout=10 -o ServerAliveInterval=30 -o ServerAliveCountMax=3 "$@"
+		-o KexAlgorithms=mlkem768x25519-sha256,sntrup761x25519-sha512,sntrup761x25519-sha512@openssh.com \
+		-o Ciphers=chacha20-poly1305@openssh.com,aes256-gcm@openssh.com -o PasswordAuthentication=no -o ConnectTimeout=10 -o ServerAliveInterval=30 -o ServerAliveCountMax=3 "$@"
 }
 
 case $orig in

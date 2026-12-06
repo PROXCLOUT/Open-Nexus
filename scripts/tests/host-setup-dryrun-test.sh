@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Statische Pruefungen von scripts/host-setup.sh (kein root, kein Debian noetig): die Einheiten, die es schreibt, und die
-# Zusagen von ADR-0027 (nexusd bleibt gehaertet, die Host-Shell laeuft in einer eigenen Einheit).
+# Zusagen (nexusd bleibt gehaertet; das System-Terminal wurde 2026-12-06 entfernt, nur Altlasten werden weggeraeumt).
 #   bash scripts/tests/host-setup-dryrun-test.sh
 set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -12,18 +12,13 @@ has()  { if grep -qE -- "$2" "$HS"; then ok "$1"; else fail "$1 (Muster fehlt: $
 hasnt(){ if grep -qE -- "$2" "$HS"; then fail "$1 (Muster darf nicht vorkommen: $2)"; else ok "$1"; fi; }
 
 bash -n "$HS" && ok "bash -n" || fail "bash -n"
-echo "== ADR-0027: nexusd bleibt gehaertet"
+echo "== nexusd bleibt gehaertet, kein System-Terminal mehr"
 hasnt "kein Abschalten der Haertung mehr"      'KEINE systemd-Haertung'
-hasnt "keine Bedingung um die Haertung"        'if \[ "\$ALLOW_HOST_SHELL" = 1 \]; then\s*$.*NEXUSD_HARDENING'
+hasnt "kein ALLOW_HOST_SHELL mehr"                'ALLOW_HOST_SHELL='
+hasnt "keine Einheit wird geschrieben"        '^ExecStart=.*hostshell-helper'
 has   "ProtectSystem=strict immer"             '^ProtectSystem=strict'
-has   "Socket-Einheit"                         'opennexus-hostshell\.socket'
-has   "Vorlagen-Einheit"                       'opennexus-hostshell@\.service'
-has   "Socket nur fuer root (0600)"            '^SocketMode=0600'
-has   "genau eine Sitzung"                     '^MaxConnections=1'
-has   "Helfer-Aufruf"                          'nexusd hostshell-helper'
-has   "Rueckfall RuntimeMaxSec"                '^RuntimeMaxSec='
 has   "altes Drop-in wird entfernt"            'nexusd\.service\.d/host-shell\.conf'
-has   "ausgeschaltet: Einheiten entfernen"     'disable --now opennexus-hostshell\.socket'
+has   "Altlast: Einheiten werden entfernt"     'disable --now opennexus-hostshell\.socket'
 echo "== Betrieb"
 has   "nexusd OOMScoreAdjust=-900"             '^OOMScoreAdjust=-900'
 has   "nexusd StartLimitIntervalSec=0"         '^StartLimitIntervalSec=0'
@@ -213,6 +208,51 @@ if unshare -Ur true 2>/dev/null && [ "$(. /etc/os-release; echo "${ID}${VERSION_
   fi
 else ok "(keine User-Namespace/kein Debian 13: Trockenlauf des ganzen Skripts uebersprungen)"; fi
 
+echo "== HP-02/HP-05/HP-06: Standardwerte (Direktbetrieb, nur Socket, sshd-Drop-in)"
+has   "NEXUSD_TCP Standard 0"                   '^NEXUSD_TCP=0 '
+has   "--nexusd-tcp Schalter"                   '--nexusd-tcp\) NEXUSD_TCP=1'
+has   "INGRESS Standard direct"                 '^INGRESS=direct '
+has   "--ingress Schalter"                      '--ingress\) INGRESS='
+has   "cloudflared-Abschnitt nur im Tunnel"     'if \[ "\$INGRESS" = direct \]; then'
+has   "Benutzer cloudflared nur im Tunnel"      'if \[ "\$INGRESS" = tunnel \]; then$'
+has   "nft-Regeln nur im Tunnel"                '\[ "\$INGRESS" = tunnel \] && \[ -n "\$CF_RESOLVERS" \]'
+has   "Host mit Tunnel ohne --ingress tunnel: Abbruch" 'Mit --ingress tunnel erneut ausfuehren'
+has   "sshd-Drop-in 00-opennexus-hardening.conf" 'sshd_config\.d/00-opennexus-hardening\.conf'
+has   "Kex nur PQ-Hybride"                      'ssh_supported kex mlkem768x25519-sha256 sntrup761x25519-sha512 sntrup761x25519-sha512@openssh\.com'
+hasnt "kein klassischer Kex in der Liste"       'ssh_supported kex [^)]*(curve25519-sha256|ecdh|diffie)'
+has   "Chiffren AEAD"                           'ssh_supported cipher chacha20-poly1305@openssh\.com aes256-gcm@openssh\.com'
+has   "MACs Etm"                                'ssh_supported mac hmac-sha2-512-etm@openssh\.com'
+has   "sshd -t vor dem Neuladen"                '/usr/sbin/sshd -t'
+has   "Drop-in wird bei sshd -t-Fehler entfernt" 'rm -f "\$SSH_DROPIN"'
+has   "Passwort nur mit Schluessel abschalten"  'elif \[ -n "\$SSH_KEY_USERS" \]'
+has   "Option --no-ssh-hardening"               '--no-ssh-hardening\) SSH_HARDEN=0'
+has   "Option --ssh-keep-password"              '--ssh-keep-password\) SSH_KEEP_PASSWORD=1'
+hasnt "kein Debian-Caddy-Rueckfall im Hinweis"  'p-edge laeuft mit Debians Caddy'
+# sshd-Abschnitt als Funktionsprobe: Drop-in-Inhalt mit/ohne authorized_keys (ssh -Q wird gegen den echten OpenSSH gelesen)
+if command -v ssh >/dev/null 2>&1 && command -v ssh-keygen >/dev/null 2>&1; then
+  SH="$T/ssh-home"; mkdir -p "$SH/.ssh"
+  ssh-keygen -q -t ed25519 -N '' -f "$SH/id" && cp "$SH/id.pub" "$SH/.ssh/authorized_keys"
+  sshsec() { # <HOME> -> Drop-in-Text; getent/Benutzer werden durch eine Funktion ersetzt
+    (
+      DRY_RUN=1; SSH_HARDEN=1; SSH_KEEP_PASSWORD=0; SSH_DROPIN="$T/dropin.conf"; SUDO_USER_NAME=""
+      step() { :; }; note() { :; }; have() { command -v "$1" >/dev/null 2>&1; }
+      getent() { echo "root:x:0:0::$1:/bin/sh"; }
+      write_file() { cat; }
+      eval "$(sed -n '/^SSH_STATE="nicht angefasst/,/^fi$/p' "$HS" | sed 's#"\$_h/.ssh/authorized_keys"#"'"$1"'/.ssh/authorized_keys"#; s#_h="\$(getent passwd "\$_u" | cut -d: -f6 || true)"#_h="'"$1"'"#')"
+    )
+  }
+  OUTK="$(sshsec "$SH" 2>&1)"
+  if grep -q '^KexAlgorithms mlkem768x25519-sha256' <<<"$OUTK" && ! grep -qE 'KexAlgorithms.*curve25519|ecdh|diffie' <<<"$OUTK"; then ok "Drop-in: nur PQ-Hybrid-Kex"; else fail "Drop-in Kex: $OUTK"; fi
+  grep -q '^PasswordAuthentication no' <<<"$OUTK" && ok "mit authorized_keys: PasswordAuthentication no" || fail "mit authorized_keys fehlt PasswordAuthentication no: $OUTK"
+  mkdir -p "$T/nohome"
+  OUTN="$(sshsec "$T/nohome" 2>&1)"
+  grep -q 'PasswordAuthentication' <<<"$OUTN" && fail "ohne authorized_keys darf PasswordAuthentication nicht stehen: $OUTN" || ok "ohne authorized_keys: Passwort-Anmeldung bleibt (kein Aussperren)"
+else ok "(ssh/ssh-keygen fehlt: Funktionsprobe des Drop-ins uebersprungen)"; fi
+if [ -n "${D:-}" ] && grep -q 'Incus aus Debian' <<<"$D"; then
+  grep -q 'cloudflared: entfaellt' <<<"$D" && ok "Standard-Trockenlauf: kein cloudflared" || fail "Standard-Trockenlauf: cloudflared nicht uebersprungen"
+  grep -qE 'pkg\.cloudflare\.com|apt-get install .*cloudflared|useradd .*cloudflared' <<<"$D" && fail "Standard-Trockenlauf beruehrt cloudflared" || ok "Standard-Trockenlauf: keine Cloudflare-Quelle, kein Paket, kein Benutzer"
+fi
+
 echo "== BC-30: Kernelmodule sperren (modprobe.d, install <modul> /bin/false)"
 has   "Datei /etc/modprobe.d/opennexus-blocklist.conf"  'write_file /etc/modprobe\.d/opennexus-blocklist\.conf 0644 root:root'
 has   "install statt nur blacklist"                    "printf 'install %s /bin/false"
@@ -238,11 +278,11 @@ bad="$(grep -vE '^(#.*|install [a-z0-9_]+ /bin/false)$' <<<"$KC" || true)"
 # die Datei und die Liste in der Sperrdatei stimmen ueberein (Standardlauf: ohne Ausnahme sind es ALLE Module der Liste)
 listed="$(grep -vE '^\s*(#|$|\[)' "$LIST" | sort)"
 [ "$listed" = "$(sort <<<"$mods")" ] && ok "Standardlauf: die Sperrdatei enthaelt genau alle Module der Liste ($(wc -l <<<"$listed"))" || fail "Sperrdatei weicht von blocklist.txt ab"
-for m in af_alg algif_hash algif_skcipher algif_aead algif_rng vsock vsock_diag vsock_loopback hv_sock vhost_vsock vmw_vsock_virtio_transport vmw_vsock_vmci_transport vmw_vsock_virtio_transport_common rds rds_tcp tipc sctp dccp x25 appletalk ax25 netrom rose ipx llc2 can can_raw atm phonet ieee802154 caif nfc kcm smc rxrpc qrtr mctp pppoe l2tp_core bluetooth; do
+for m in af_alg algif_hash algif_skcipher algif_aead algif_rng vsock vsock_diag vsock_loopback hv_sock vhost_vsock vmw_vsock_virtio_transport vmw_vsock_vmci_transport vmw_vsock_virtio_transport_common rds rds_tcp tipc sctp dccp x25 appletalk ax25 netrom rose ipx llc2 can can_raw atm phonet ieee802154 caif nfc kcm smc rxrpc qrtr mctp pppoe l2tp_core bluetooth wireguard; do
   grep -qx "$m" <<<"$mods" && ok "gesperrt: $m" || fail "nicht gesperrt: $m"
 done
-# was Incus, nftables, WireGuard, Bruecke, overlay, btrfs/zfs, veth, tun, Mail und DNS brauchen, darf NIE auf der Liste stehen
-for m in llc stp bridge br_netfilter veth tun tap overlay btrfs zfs wireguard vxlan ip_tables ip6_tables nf_tables nf_conntrack nf_nat nfnetlink nft_ct nft_nat nft_masq nft_counter xt_conntrack xt_MASQUERADE xt_tcpudp xt_nat \
+# was Incus, nftables, Bruecke, overlay, btrfs/zfs, veth, tun, Mail und DNS brauchen, darf NIE auf der Liste stehen
+for m in llc stp bridge br_netfilter veth tun tap overlay btrfs zfs vxlan ip_tables ip6_tables nf_tables nf_conntrack nf_nat nfnetlink nft_ct nft_nat nft_masq nft_counter xt_conntrack xt_MASQUERADE xt_tcpudp xt_nat \
   macvlan ipvlan dummy bonding 8021q af_packet af_unix af_key xfrm_user fuse loop dm_mod ppp_generic ext4 xfs vfat nfs nfsd cifs 9p virtio_net vhost_net kvm udp_diag tcp_diag inet_diag unix_diag netlink_diag raw_diag packet_diag; do
   grep -qx "$m" <<<"$mods" && fail "darf nicht gesperrt sein: $m" || ok "bleibt erlaubt: $m"
 done

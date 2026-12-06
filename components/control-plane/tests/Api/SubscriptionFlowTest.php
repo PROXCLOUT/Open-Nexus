@@ -20,7 +20,7 @@ final class SubscriptionFlowTest extends ApiTestCase
 {
     private function worker(string $name = 'worker', string $status = 'online', array $roles = ['web']): Node
     {
-        $node = new Node($name, $roles, 'http://10.77.0.2:7701', false, null, null, '10.77.0.2', $status);
+        $node = new Node($name, $roles, 'http://10.77.0.2:7701', false, null, $status);
         $this->em->persist($node);
         $this->em->flush();
 

@@ -29,6 +29,17 @@ func TestEmbeddedListParses(t *testing.T) {
 	}
 }
 
+// ADR-0029: WireGuard is removed from the system, so the module is blocked on every host and no exception can lift it.
+func TestWireGuardIsBlockedInCore(t *testing.T) {
+	found := false
+	for _, m := range Required(map[string]bool{AFAlg: true, VSock: true, Core: true}) {
+		found = found || m == "wireguard"
+	}
+	if !found {
+		t.Fatal("wireguard is not in the core group of the blocklist")
+	}
+}
+
 func TestParseRejectsGarbage(t *testing.T) {
 	for _, in := range []string{"af_alg\n", "[core]\nAF_ALG\n", "[core]\nfoo bar\n", "[core]\nfoo-bar\n"} {
 		if _, err := Parse(in); err == nil {

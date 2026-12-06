@@ -32,7 +32,7 @@ func TestInstallerModeAllowlist(t *testing.T) {
 		{SystemdRun, []string{"--unit=opennexus-update", "--collect", "--property=RuntimeDirectory=opennexus-update", "--property=RuntimeDirectoryMode=0700", "--property=StateDirectory=opennexus-update", "--property=StateDirectoryMode=0755", "--property=RuntimeMaxSec=2700", "--description=OpenNexus update 1.3.0", installer.NexusdBin, "update-run", "1.3.0"}},
 		{RunRoot + "/install.sh", []string{"--domain", "example.com", "--ingress", "tunnel", "--version", "1.3.0", "--yes", "--lang", "en"}},
 		{SSHKeygen, []string{"-Y", "verify", "-f", RunRoot + "/allowed_signers", "-I", "release@opennexus", "-n", "opennexus-release", "-s", RunRoot + "/SHA256SUMS.sig"}},
-		{RunRoot + "/install.sh", []string{"--domain", "example.com", "--ingress", "direct", "--panel-port", "4200", "--approval-listen", "127.0.0.1:18730", "--approval-origin", "https://freigabe.example.com", "--allow-host-shell", "--version", "1.3.0", "--yes", "--lang", "en"}},
+		{RunRoot + "/install.sh", []string{"--domain", "example.com", "--ingress", "direct", "--panel-port", "4200", "--approval-listen", "127.0.0.1:18730", "--approval-origin", "https://freigabe.example.com", "--version", "1.3.0", "--yes", "--lang", "en"}},
 	}
 	for _, g := range good {
 		if err := Check(g.bin, g.args); err != nil {

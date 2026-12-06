@@ -667,7 +667,7 @@ final class ImageServiceTest extends HostingTestCase
     public function testApprovalStatusShowsEachNodeAndTheCommandToRunThere(): void
     {
         $item = $this->publish();
-        $worker = new \App\Entity\Node('worker', ['web'], 'http://10.77.0.2:7701', false, null, null, '10.77.0.2', 'online');
+        $worker = new \App\Entity\Node('worker', ['web'], 'http://10.77.0.2:7701', false, null, 'online');
         $this->em->persist($worker);
         $this->em->flush();
         $local = $this->fleet->for(static::getContainer()->get(\App\Node\Nodes::class)->local());

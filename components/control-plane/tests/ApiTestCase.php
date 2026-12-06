@@ -69,7 +69,7 @@ abstract class ApiTestCase extends WebTestCase
         // The control plane's own signing identity (handed to joining nodes)
         openssl_pkey_export(openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_ED25519]), $pem);
         file_put_contents($this->feedDir.'/nexusd.key', $pem);
-        foreach (['NEXUS_UPDATE_FEED' => $this->feedDir, 'NEXUS_UPDATE_PUBKEY' => openssl_pkey_get_details($this->feedKey)['key'], 'NEXUSD_KEY' => $this->feedDir.'/nexusd.key', 'NEXUS_WG_PUBLIC_KEY' => base64_encode(str_repeat('p', 32)), 'NEXUS_WG_ENDPOINT' => 'panel.example:51820'] as $name => $value) {
+        foreach (['NEXUS_UPDATE_FEED' => $this->feedDir, 'NEXUS_UPDATE_PUBKEY' => openssl_pkey_get_details($this->feedKey)['key'], 'NEXUSD_KEY' => $this->feedDir.'/nexusd.key'] as $name => $value) {
             $_ENV[$name] = $_SERVER[$name] = $value;
             putenv($name.'='.$value);
         }

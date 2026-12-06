@@ -54,7 +54,7 @@ Auf der Test-VM laufen Incus, nexusd als Dienst, die Edge-Zelle `p-edge` und die
 
 ## Schnellstart
 
-Voraussetzungen: Go 1.24+, PHP 8.4, Composer, Node.js 20, make. Ohne Root-Rechte lassen sich alle Werkzeuge nach `~/.local` installieren, siehe [docs/development.md](docs/development.md).
+Voraussetzungen: Go 1.27+ (nexusd; die CLI braucht 1.24), PHP 8.4, Composer, Node.js 20, make. Ohne Root-Rechte lassen sich alle Werkzeuge nach `~/.local` installieren, siehe [docs/development.md](docs/development.md).
 
 ```sh
 export PATH="$HOME/.local/bin:$PATH"

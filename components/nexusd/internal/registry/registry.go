@@ -10,10 +10,10 @@ package registry
 import (
 	"context"
 	"crypto/sha256"
-	"crypto/tls"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/tlspolicy"
 	"io"
 	"net"
 	"net/http"
@@ -88,7 +88,7 @@ type Client struct {
 func New(allow []string) *Client {
 	c := &Client{Allow: allow, Limits: DefaultLimits, arch: runtime.GOARCH}
 	d := &net.Dialer{Timeout: 10 * time.Second, Control: refuseInternal}
-	c.tr = &http.Transport{Proxy: nil, DialContext: d.DialContext, TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12},
+	c.tr = &http.Transport{Proxy: nil, DialContext: d.DialContext, TLSClientConfig: tlspolicy.Client(false),
 		ResponseHeaderTimeout: 20 * time.Second, TLSHandshakeTimeout: 10 * time.Second, MaxIdleConnsPerHost: 2, DisableKeepAlives: true}
 	return c
 }

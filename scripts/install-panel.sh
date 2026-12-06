@@ -221,7 +221,7 @@ if [ "$MODE" = keygen ]; then
 
 Weiter:
   sudo bash scripts/host-setup.sh --trust-key $CP_DIR/nexusd-client.pub --login-origin https://panel.<domain> \\
-    --approval-listen 0.0.0.0:18730 --approval-origin https://freigabe.<domain> --no-nexusd-tcp [--panel-egress smtp.example.com:587] ...
+    --approval-listen 0.0.0.0:18730 --approval-origin https://freigabe.<domain> --edge-caddy <caddy> --edge-caddy-pubkey <store-pubkey.pem> [--ingress tunnel] [--panel-egress smtp.example.com:587] ...
   sudo bash scripts/install-panel.sh --release <release.tar.gz> --pubkey <store-pubkey.pem> --domain <domain> --operator-email <e-mail>
 
 Sichere $CP_DIR/audit.key und nexusd-client.key ausserhalb dieses Servers (Passwortmanager): ohne sie ist die Kette der
@@ -492,7 +492,7 @@ else
     cur='[]'; [ -r "$PORTS_JSON" ] && cur="$(jq -c '.forwards // []' "$PORTS_JSON")"
     ports_args="$(jq -cn --argjson cur "$cur" --argjson pp "$PANEL_PORT" '{forwards: ([$cur[] | select((.role == "edge") | not)] + [
         {role: "edge", proto: "tcp", hostPort: 80, cellPort: 80}, {role: "edge", proto: "tcp", hostPort: 443, cellPort: 443},
-        {role: "edge", proto: "udp", hostPort: 443, cellPort: 443}, {role: "edge", proto: "tcp", hostPort: $pp, cellPort: 4200}])}')"
+        {role: "edge", proto: "tcp", hostPort: $pp, cellPort: 4200}])}')"   # kein udp 443: HTTP/3 ist am Edge ab Werk aus (E-8)
     printf '    + nexusd node.ports.set %s   # bestehende Weiterleitungen bleiben (aus %s)\n' "$ports_args" "$PORTS_JSON"
     [ "$DRY_RUN" = 1 ] || nexusd_call node.ports.set "$ports_args" >/dev/null || die "node.ports.set fehlgeschlagen"
     # Zustand der Control Plane: sonst baut sie die Liste bei der naechsten Aenderung (Mail, DNS, SSH) ohne die Edge-Eintraege

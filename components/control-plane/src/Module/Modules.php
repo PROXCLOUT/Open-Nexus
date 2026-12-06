@@ -14,7 +14,7 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
  * A disabled module answers its API routes with `404 module.disabled` (`ModuleGate`), its background jobs and tick commands do nothing, and
  * where an operation family belongs to exactly one module (`wp.*`, `ai.*`) the nexusd client refuses it. Switching a module off never deletes
  * data; switching it on again finds everything as it was. The state is one JSON object in `system_settings` (`modules`: id => bool); a module
- * without an entry has its default. Existing installations: the migration `Version20261231000400` stores `true` for a default-off module
+ * without an entry has its default. Existing installations: the migration `Version20270101000100` stores `true` for a default-off module
  * that already holds data, so nothing that is in use disappears on update.
  */
 final class Modules

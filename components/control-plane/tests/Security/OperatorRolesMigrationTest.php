@@ -7,7 +7,7 @@ namespace App\Tests\Security;
 use App\Security\OperatorRoles;
 use App\Tests\ApiTestCase;
 
-require_once dirname(__DIR__, 2).'/migrations/Version20261231000500.php';
+require_once dirname(__DIR__, 2).'/migrations/Version20270101000200.php';
 
 /** Fixed roles (HP-10): operators of a custom role move to the nearest fixed role with equal or fewer permissions; nobody gains anything, nothing is deleted. */
 final class OperatorRolesMigrationTest extends ApiTestCase
@@ -15,7 +15,7 @@ final class OperatorRolesMigrationTest extends ApiTestCase
     private function migrate(): void
     {
         $c = $this->em->getConnection();
-        $migration = new \DoctrineMigrations\Version20261231000500($c, new \Psr\Log\NullLogger());
+        $migration = new \DoctrineMigrations\Version20270101000200($c, new \Psr\Log\NullLogger());
         $migration->postUp(new \Doctrine\DBAL\Schema\Schema());
         $this->em->clear();
     }

@@ -111,6 +111,7 @@ func init() {
 	def[NoArgs]("host.health", Spec{Resource: resNode})
 	def[NoArgs]("node.baseline", Spec{Resource: resNode})
 	def[NoArgs]("node.info", Spec{Resource: resNode})
+	def[NoArgs]("node.activate", Spec{Resource: resNode})
 	def[MetricsSampleArgs]("metrics.sample", Spec{Resource: resNode})
 	def[NodeIsolateArgs]("node.isolate", Spec{Resource: resNode})
 	def[NoArgs]("node.release", Spec{Resource: resNode})

@@ -447,7 +447,7 @@ func TestFirstbootNeverEmitsPrivateKeys(t *testing.T) {
 	}
 }
 
-// Operations drift guard (same values as scripts/host-setup.sh): restart policy, OOM protection, relay, host shell as its own unit.
+// Operations drift guard (same values as scripts/host-setup.sh): restart policy, OOM protection, relay.
 func TestOperationsUnits(t *testing.T) {
 	const U = "rootfs/usr/lib/systemd/system/"
 	nx := parseINI(t, U+"nexusd.service")
@@ -455,7 +455,7 @@ func TestOperationsUnits(t *testing.T) {
 		t.Error("nexusd.service: Restart=always, OOMScoreAdjust=-900, StartLimitIntervalSec=0 (like host-setup.sh)")
 	}
 	if strings.Contains(readFile(t, U+"nexusd.service"), "allow-host-shell") {
-		t.Error("nexusd.service must not hard-wire --allow-host-shell (NEXUSD_ALLOW_HOST_SHELL in nexusd.env switches it on)")
+		t.Error("nexusd.service must not carry --allow-host-shell (the system terminal was removed)")
 	}
 	cf := parseINI(t, U+"cloudflared.service")
 	if cf["Service"].one("Restart") != "always" || cf["Service"].one("MemoryMax") == "" {
@@ -473,22 +473,11 @@ func TestOperationsUnits(t *testing.T) {
 	if !strings.Contains(readFile(t, "rootfs/usr/lib/sysusers.d/opennexus.conf"), "nexus-relay") {
 		t.Error("sysusers: user nexus-relay")
 	}
-	// ADR-0027: the host shell is a separate, unsandboxed unit pair that is shipped but NOT enabled by the preset
-	hs := readFile(t, U+"opennexus-hostshell@.service")
-	if !strings.Contains(hs, "nexusd hostshell-helper") || !strings.Contains(hs, "StandardInput=socket") {
-		t.Error("opennexus-hostshell@.service must run `nexusd hostshell-helper` on the accepted socket")
-	}
-	for _, sandbox := range []string{"ProtectSystem", "PrivateTmp", "NoNewPrivileges", "ProtectHome", "RestrictNamespaces"} {
-		if strings.Contains(hs, sandbox) {
-			t.Errorf("opennexus-hostshell@.service is the root shell: %s would make it a restricted shell", sandbox)
+	// the break-glass system terminal was removed (2026-12-06): no unit for it
+	for _, f := range []string{"opennexus-hostshell@.service", "opennexus-hostshell.socket"} {
+		if _, err := os.Stat(U + f); err == nil {
+			t.Errorf("%s must not exist any more", f)
 		}
-	}
-	so := readFile(t, U+"opennexus-hostshell.socket")
-	if !strings.Contains(so, "SocketMode=0600") || !strings.Contains(so, "MaxConnections=1") || !strings.Contains(so, "Accept=yes") {
-		t.Error("opennexus-hostshell.socket: 0600, one connection, Accept=yes")
-	}
-	if strings.Contains(readFile(t, "rootfs/usr/lib/systemd/system-preset/50-opennexus.preset"), "hostshell") {
-		t.Error("the host shell must stay off by default (not in the preset)")
 	}
 	for _, f := range []string{"rootfs/usr/lib/sysctl.d/90-opennexus.conf", "rootfs/usr/lib/systemd/journald.conf.d/10-opennexus.conf", U + "incus.service.d/20-opennexus-oom.conf", "rootfs/usr/lib/opennexus/opennexus.env"} {
 		if _, err := os.Stat(f); err != nil {

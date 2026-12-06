@@ -6,7 +6,7 @@
   "security.rule.node.image_verified.title": "Image verified",
   "security.rule.node.image_verified.description": "Signature and read-only root of the system are verified.",
   "security.rule.node.management_isolated.title": "Management isolated",
-  "security.rule.node.management_isolated.description": "The management interface is reachable only via socket or WireGuard.",
+  "security.rule.node.management_isolated.description": "The management interface is reachable only via the socket and, on workers, the secured interface (mTLS).",
   "security.rule.node.identity_pinned.title": "Node identity pinned",
   "security.rule.node.identity_pinned.description": "The node's key matches the registered one.",
   "security.rule.egress.port25_blocked.title": "Port 25 blocked",

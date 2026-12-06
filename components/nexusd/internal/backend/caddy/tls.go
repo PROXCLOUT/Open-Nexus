@@ -47,6 +47,7 @@ type TLSConfig struct {
 	// PanelHosts are the hostnames of the control plane (route to p-panel). In direct mode they are served ONLY on the
 	// separate TLS listener :PanelPort, never on :443 and never in clear text on :80 (except the ACME HTTP-01 path).
 	PanelHosts []string
+	HTTP3      bool // serve HTTP/3 (QUIC) on the public listeners; off by default (HP review E-8)
 }
 
 // PanelPort is the cell-side port of the control plane listener in direct mode; node.ports.set (role edge) forwards a
@@ -146,13 +147,37 @@ func (c TLSConfig) tlsServer() map[string]any {
 			"headers":   map[string]any{"request": map[string]any{"set": map[string]any{"X-Forwarded-Proto": []string{"https"}}}},
 		}},
 	})
+	// first route, not terminal: the Server header never leaves the edge (deferred: deleted when the response is written)
+	routes = append([]any{noServerHeader()}, routes...)
 	return map[string]any{
 		"listen":                  []string{":443"},
 		"automatic_https":         map[string]any{"disable": true},
-		"tls_connection_policies": []any{map[string]any{}},
+		"protocols":               c.protocols(),
+		"tls_connection_policies": []any{tlsPolicy()},
 		"routes":                  routes,
 	}
 }
+
+func noServerHeader() map[string]any {
+	return map[string]any{"handle": []any{map[string]any{"handler": "headers", "response": map[string]any{"deferred": true, "delete": []string{"Server"}}}}}
+}
+
+// tlsPolicy is the explicit TLS policy of every public listener (HP-01): TLS 1.3 only, hybrid post-quantum group first, X25519
+// as fallback for browsers without it. There is deliberately no per-domain TLS 1.2 opt-in: it does not exist in the API.
+func tlsPolicy() map[string]any {
+	return map[string]any{"protocol_min": "tls1.3", "curves": []string{"x25519mlkem768", "x25519"}}
+}
+
+// protocols lists the HTTP versions of the public listeners: HTTP/3 (QUIC, UDP) only on explicit request.
+func (c TLSConfig) protocols() []string {
+	if c.HTTP3 {
+		return []string{"h1", "h2", "h3"}
+	}
+	return []string{"h1", "h2"}
+}
+
+// hstsHeader is sent on the panel listener (the host name is the operator's own; includeSubDomains covers panel.<domain>'s subtree only).
+const hstsHeader = "max-age=63072000; includeSubDomains"
 
 // panelServer is the TLS listener of the control plane: same hop as tlsServer, but only for the panel hostnames.
 func (c TLSConfig) panelServer() map[string]any {
@@ -178,6 +203,8 @@ func (c TLSConfig) panelServer() map[string]any {
 			"headers":   map[string]any{"request": map[string]any{"set": map[string]any{"X-Forwarded-Proto": []string{"https"}}}},
 		}}},
 	)
+	hsts := map[string]any{"handle": []any{map[string]any{"handler": "headers", "response": map[string]any{"set": map[string]any{"Strict-Transport-Security": []string{hstsHeader}}}}}}
+	routes = append([]any{noServerHeader(), hsts}, routes...)
 	srv["listen"] = []string{fmt.Sprintf(":%d", PanelPort)}
 	srv["routes"] = routes
 	return srv

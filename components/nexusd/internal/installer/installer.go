@@ -67,7 +67,6 @@ type Conf struct {
 	PanelPort      string // direct only
 	ApprovalListen string
 	ApprovalOrigin string
-	AllowHostShell bool
 	ReleaseBase    string // https://github.com/<org>/<repo>/releases/download
 }
 
@@ -103,7 +102,7 @@ func ParseConf(data []byte) (Conf, error) {
 			switch v {
 			case "0":
 			case "1":
-				c.AllowHostShell = true
+				// accepted and ignored: older install records carry it, the system terminal is gone (2026-12-06)
 			default:
 				return Conf{}, errBadConf
 			}
@@ -131,8 +130,6 @@ func (c Conf) Validate() error {
 		return fmt.Errorf("%w: APPROVAL_*", errBadConf)
 	case c.ApprovalListen != "" && (!ReListen.MatchString(c.ApprovalListen) || !ReOrigin.MatchString(c.ApprovalOrigin)):
 		return fmt.Errorf("%w: APPROVAL_*", errBadConf)
-	case c.AllowHostShell && c.ApprovalListen == "":
-		return fmt.Errorf("%w: ALLOW_HOST_SHELL needs the approval page", errBadConf)
 	case !ReReleaseBase.MatchString(c.ReleaseBase) || strings.Contains(c.ReleaseBase, ".."):
 		return fmt.Errorf("%w: RELEASE_BASE", errBadConf)
 	}
@@ -156,9 +153,6 @@ func (c Conf) Args(version string) []string {
 	}
 	if c.ApprovalListen != "" {
 		a = append(a, "--approval-listen", c.ApprovalListen, "--approval-origin", c.ApprovalOrigin)
-	}
-	if c.AllowHostShell {
-		a = append(a, "--allow-host-shell")
 	}
 	return append(a, "--version", version, "--yes", "--lang", "en")
 }

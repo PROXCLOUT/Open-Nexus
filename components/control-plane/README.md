@@ -105,7 +105,7 @@ Schreibende Endpunkte legen eine `Job`-Zeile an (`202`, `Location`, `Job.resourc
 
 ### Server (Nodes)
 
-Der lokale Node wird beim ersten Zugriff (und durch `nexus:dev:seed`) aus `NEXUSD_URL` angelegt. Weitere Nodes: `POST /system/nodes/join-tokens`, `nexusd join` ruft `POST /nodes/register` (Token einmalig, Ed25519-Schlüssel gepinnt). `nexus:reconcile` (`NodeMonitor`) vervollständigt den Beitritt, pollt `host.health` und setzt Nodes nach 3 verpassten Abfragen auf `offline`. Platzierung: `web`-Node, online, mit den wenigsten Zellen. Leeren (`drain`) verschiebt Projekte.
+Der lokale Node wird beim ersten Zugriff (und durch `nexus:dev:seed`) aus `NEXUSD_URL` angelegt. Weitere Nodes: **stillgelegt** bis zur Abnahme von ADR-0029 Phase 2 (`POST /system/nodes/join-tokens` → `409 node.multi_disabled`, `POST /nodes/register` entfällt); der künftige Weg ist die Beitrittsdatei (die Control Plane wählt den Worker an, mTLS 1.3 hybrid über das Relay). `nexus:reconcile` (`NodeMonitor`) vervollständigt den Beitritt, pollt `host.health` und setzt Nodes nach 3 verpassten Abfragen auf `offline`. Platzierung: `web`-Node, online, mit den wenigsten Zellen. Leeren (`drain`) verschiebt Projekte.
 
 ## Lokal starten
 
@@ -138,7 +138,6 @@ Produktion ([ADR-0022](../../docs/decisions/adr-0022-control-plane-production.md
 | `NEXUSD_URL` | `http://127.0.0.1:7701` | lokaler Node (wird als Node angelegt), oder `unix:///run/nexusd/nexusd.sock` |
 | `NEXUSD_URL_2` | leer | nur Entwicklung: zweiter (Fake-)Node für den Seed |
 | `NEXUSD_KEY` | `../nexusd/.dev/nexusd-client.key` | PKCS#8-PEM (Ed25519); signiert für alle Nodes; der öffentliche Teil geht an beitretende Worker |
-| `NEXUS_WG_NETWORK` / `NEXUS_WG_PUBLIC_KEY` / `NEXUS_WG_ENDPOINT` | `10.77.0` / leer / leer | WireGuard-Netz (Control Plane = .1), Schlüssel und Endpunkt, die beitretende Worker erhalten |
 | `NEXUS_UPDATE_FEED` | `var/update-feed` | Verzeichnis oder `https://`-URL des Feeds (`http://` wird abgelehnt) |
 | `NEXUS_UPDATE_PUBKEY` | dev: `var/update-feed/dev-update.pub` | **In Produktion Pflicht**, kein Standardwert. PEM-Text oder Pfad |
 | `NEXUS_UPDATE_MAX_AGE_DAYS` | `14` | Feeds mit älterem `generatedAt` werden verworfen (und nie älter als der zuletzt gesehene) |
@@ -149,7 +148,7 @@ Produktion ([ADR-0022](../../docs/decisions/adr-0022-control-plane-production.md
 | `NEXUS_WEBHOOK_ALLOW_PRIVATE` | `0` | **Nur Entwicklung:** erlaubt Webhooks an `http`/private Adressen (in `prod` wirkungslos) |
 | `NEXUS_AI_OLLAMA_URL` | `http://127.0.0.1:11434` | Die KI-Zelle: ein Ollama-Anbieter ohne eigene Adresse spricht diese an; die Adresse ist ausdrücklich erlaubt (auch `http`, privat) |
 | `NEXUS_TRUSTED_PROXIES` | leer | Kommagetrennte Adressen der Proxys (in Produktion `127.0.0.1` und die Adresse von `p-edge`), deren `X-Forwarded-For`/`-Proto`/`-Host` geglaubt wird; ohne Wert wird kein Proxy geglaubt. Wirkt auf die Client-Adresse von Ratenbegrenzung, Audit und Einbruchsabwehr |
-| `NEXUS_AI_ALLOWED_HOSTS` | leer | Weitere `host:port`-Ziele (kommagetrennt), die KI-Anbieter trotz `http`/privater Adresse nutzen dürfen, z. B. ein Ollama im Büronetz. Alles andere: nur `https` mit öffentlicher Adresse oder das WireGuard-Netz |
+| `NEXUS_AI_ALLOWED_HOSTS` | leer | Weitere `host:port`-Ziele (kommagetrennt), die KI-Anbieter trotz `http`/privater Adresse nutzen dürfen, z. B. ein Ollama im Büronetz. Alles andere: nur `https` mit öffentlicher Adresse  |
 | `NEXUS_RP_ID` / `NEXUS_ORIGIN` | aus `DEFAULT_URI` | WebAuthn-Relying-Party (Passkeys, zweite Signatur); nexusd-Genehmiger tragen dieselbe Origin |
 | `NEXUS_OPENAPI` | `../../contracts/openapi.yaml` | Vertrag, aus dem die Schutzmarken `x-reauth`/`x-content`/`x-approval` gelesen werden |
 | `NEXUS_AUDIT_KEY` | dev/test: `var/audit.key` (wird erzeugt) | Ed25519-Schlüssel (PKCS#8-PEM) für die Prüfpunkte der Audit-Kette; in Produktion Pflicht |

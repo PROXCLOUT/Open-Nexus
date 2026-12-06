@@ -91,26 +91,25 @@ type Options struct {
 	LoginOrigins []string
 	// NodeID provides the node_id of events and of approval challenges.
 	NodeID func() string
+	// Worker switches on the worker rules of ADR-0029: node binding mandatory, state gate (joined/active), role allowlist, join proof.
+	Worker bool
 	// RequireNodeBinding makes X-Nexus-Node mandatory (except for node.info,
 	// the call that tells the client the id): a signed request is then valid
 	// on exactly this node (B-05, B-16). Set for the incus backend.
 	RequireNodeBinding bool
 	// Decommission, if set, removes the node's other join state
-	// (WireGuard configuration) on node.decommission.
+	// (join state, pinned relay key) on node.decommission.
 	Decommission func() error
 }
 
 // Handler serves /v1/ops, /v1/events and /v1/health.
 type Handler struct {
-	b backend.Backend
-	// Gate, if set, is consulted before every op except node.info; a non-nil
-	// error (node.not_joined) rejects the op. Used by worker mode.
-	Gate func() error
-	opt  Options
-	run  map[string]runFn
-	log  *slog.Logger
-	now  func() time.Time
-	mux  *http.ServeMux
+	b   backend.Backend
+	opt Options
+	run map[string]runFn
+	log *slog.Logger
+	now func() time.Time
+	mux *http.ServeMux
 
 	keysMu sync.RWMutex
 	keys   []ed25519.PublicKey
@@ -139,6 +138,9 @@ func New(b backend.Backend, keys []ed25519.PublicKey, log *slog.Logger, opt Opti
 	if opt.StateDir == "" {
 		return nil, errors.New("api: StateDir is required")
 	}
+	if opt.Worker { // a worker answers signed requests that name it, never anything else
+		opt.RequireNodeBinding = true
+	}
 	if opt.ApproversPath == "" {
 		opt.ApproversPath = filepath.Join(opt.StateDir, "approvers.json")
 	}
@@ -165,6 +167,7 @@ func New(b backend.Backend, keys []ed25519.PublicKey, log *slog.Logger, opt Opti
 		"host.health":         bind(b.HostHealth),
 		"node.baseline":       bind(b.NodeBaseline),
 		"node.info":           bind(b.NodeInfo),
+		"node.activate":       bind(h.activate),
 		"metrics.sample":      bind(b.MetricsSample),
 		"node.isolate":        bind(b.NodeIsolate),
 		"node.release":        bind(b.NodeRelease),
@@ -335,6 +338,9 @@ func New(b backend.Backend, keys []ed25519.PublicKey, log *slog.Logger, opt Opti
 	})
 	h.mux.HandleFunc("POST /v1/ops", h.handleOps)
 	h.mux.HandleFunc("GET /v1/events", h.handleEvents)
+	if opt.Worker {
+		h.mux.HandleFunc("POST /v1/join-proof", h.handleJoinProof)
+	}
 	h.mux.HandleFunc("GET /v1/exports/{id}", h.handleExport)
 	h.registerStreams()
 	return h, nil
@@ -494,11 +500,8 @@ func (h *Handler) execute(ctx context.Context, req request, act actor) (int, []b
 	}
 	call := &call{req: req, act: act, spec: spec, meta: map[string]any{}}
 	ctx = ops.WithMeta(ctx, call.meta) // backends add identifiers (image digest, effective uid) to the event
-	if h.Gate != nil && req.Op != "node.info" {
-		if err := h.Gate(); err != nil {
-			e := ops.Errorf(ops.CodeNodeNotJoined, "%v", err)
-			return e.Status(), marshal(response{Error: e})
-		}
+	if e := h.workerGate(req.Op); e != nil {
+		return e.Status(), marshal(response{Error: e})
 	}
 	args, derr := spec.Decode(req.Args)
 	if derr != nil {
@@ -768,12 +771,9 @@ func (h *Handler) handleEvents(w http.ResponseWriter, r *http.Request) {
 		h.reply(w, aerr.Status(), aerr)
 		return
 	}
-	if h.Gate != nil {
-		if err := h.Gate(); err != nil {
-			e := ops.Errorf(ops.CodeNodeNotJoined, "%v", err)
-			h.reply(w, e.Status(), e)
-			return
-		}
+	if e := h.workerActive(); e != nil {
+		h.reply(w, e.Status(), e)
+		return
 	}
 	q := r.URL.Query()
 	after, limit := uint64(0), 100

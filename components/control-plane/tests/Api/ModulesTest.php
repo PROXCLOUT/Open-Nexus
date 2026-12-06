@@ -15,7 +15,7 @@ use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Component\Console\Tester\CommandTester;
 
 /** Module switches (HP-10): one server-side mechanism, enforced as 404 on the routes, in jobs, tick commands and nexusd operations; audited. */
-require_once dirname(__DIR__, 2).'/migrations/Version20261231000400.php';
+require_once dirname(__DIR__, 2).'/migrations/Version20270101000100.php';
 
 final class ModulesTest extends ApiTestCase
 {
@@ -188,7 +188,7 @@ final class ModulesTest extends ApiTestCase
         $c = $this->em->getConnection();
         $run = function () use ($c): array {
             $c->executeStatement("DELETE FROM system_settings WHERE name = 'modules'");
-            $migration = new \DoctrineMigrations\Version20261231000400($c, new \Psr\Log\NullLogger());
+            $migration = new \DoctrineMigrations\Version20270101000100($c, new \Psr\Log\NullLogger());
             $migration->postUp(new \Doctrine\DBAL\Schema\Schema());
             $raw = $c->fetchOne("SELECT value FROM system_settings WHERE name = 'modules'");
 
@@ -204,7 +204,7 @@ final class ModulesTest extends ApiTestCase
         self::assertSame([], $run(), 'unused billing stays off');
 
         $c->executeStatement("INSERT INTO system_settings (name, value) VALUES ('modules', '{\"dns\":false}')");
-        $migration = new \DoctrineMigrations\Version20261231000400($c, new \Psr\Log\NullLogger());
+        $migration = new \DoctrineMigrations\Version20270101000100($c, new \Psr\Log\NullLogger());
         $migration->postUp(new \Doctrine\DBAL\Schema\Schema());
         self::assertSame('{"dns":false}', $c->fetchOne("SELECT value FROM system_settings WHERE name = 'modules'"), 'a stored decision is never overwritten');
     }

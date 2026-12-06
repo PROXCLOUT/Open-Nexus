@@ -21,23 +21,19 @@ use App\Entity\User;
 use App\Job\JobQueue;
 use App\Security\Access;
 use Doctrine\ORM\EntityManagerInterface;
-use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
 use App\Metrics\NodeUsage;
 use Symfony\Component\Security\Http\Attribute\CurrentUser;
-use Symfony\Component\DependencyInjection\Attribute\Target;
 
-/** Servers (Tag `Servers`): connect nodes, list them, drain and remove them, show cells with desired/actual state. */
+/** Servers (Tag `Servers`): connecting nodes is disabled until ADR-0029 phase 2 is accepted; list them, drain and remove them, show cells with desired/actual state. */
 final class NodeController extends ApiController
 {
     public function __construct(
         private readonly EntityManagerInterface $em,
         private readonly Access $access,
         private readonly Nodes $nodes,
-        private readonly NodeRegistration $registration,
         private readonly CellScanner $cells,
         private readonly NodeUsage $usage,
         private readonly JobQueue $jobs,
@@ -45,21 +41,7 @@ final class NodeController extends ApiController
         private readonly Audit $audit,
         private readonly Lookup $lookup,
         private readonly MailHostDns $mailHost,
-        #[Target('register')]
-        private readonly RateLimiterFactoryInterface $registerLimiter,
-        #[Autowire('%env(DEFAULT_URI)%')]
-        private readonly string $panelUrl,
     ) {
-    }
-
-    #[Op('POST', '/nodes/register', 'registerNode', 'public')]
-    public function register(Request $request): JsonResponse
-    {
-        if (!$this->registerLimiter->create((string) $request->getClientIp())->consume()->isAccepted()) {
-            throw new ProblemException(429, 'auth.too_many_attempts', ['retryAfter' => 60]);
-        }
-
-        return $this->json($this->registration->register(Body::from($request)), 201);
     }
 
     #[Op('GET', '/system/nodes', 'listNodes', 'system.read')]
@@ -95,26 +77,14 @@ final class NodeController extends ApiController
         return $this->json(Page::from($request)->query($qb, 't', ['t.name'], ['createdAt' => 't.createdAt', 'expiresAt' => 't.expiresAt'], '-createdAt', static fn (JoinToken $t) => $t->toArray()));
     }
 
+    /**
+     * Stilllegung (ADR-0029, MN-00): the old join path (token + `POST /nodes/register` + WireGuard) is gone and the new one (join file, relay,
+     * second signature) arrives with phase 2. Until it is accepted (MN-26) no server can be connected: nothing is created, no token exists.
+     */
     #[Op('POST', '/system/nodes/join-tokens', 'createJoinToken', 'node.manage')]
-    public function createToken(Request $request, #[CurrentUser] User $user): JsonResponse
+    public function createToken(): never
     {
-        $body = Body::from($request);
-        $name = $body->string('name', 2, 60);
-        $roles = $body->optionalList('roles', 1, count(Node::ROLES)) ?? ['web'];
-        foreach ($roles as $role) {
-            in_array($role, Node::ROLES, true) || throw ProblemException::invalid('roles', 'one of: '.implode(', ', Node::ROLES));
-        }
-        $minutes = $body->optionalInt('expiresInMinutes', 5, 1440) ?? 60;
-
-        $token = JoinToken::PREFIX.bin2hex(random_bytes(24));
-        $joinToken = new JoinToken($name, array_values(array_unique($roles)), JoinToken::hash($token), new \DateTimeImmutable("+{$minutes} minutes"), $user->getEmail());
-        $this->em->persist($joinToken);
-        $this->em->flush();
-
-        return $this->json($joinToken->toArray() + [
-            'token' => $token,
-            'installCommand' => sprintf('nexusd join --panel %s --token %s', rtrim($this->panelUrl, '/'), $token),
-        ], 201);
+        throw ProblemException::conflict('node.multi_disabled');
     }
 
     #[Op('DELETE', '/system/nodes/join-tokens/{joinTokenId}', 'revokeJoinToken', 'node.manage')]
@@ -219,6 +189,23 @@ final class NodeController extends ApiController
             new Plan('node.drain', [['plan.drain_node', ['name' => $node->getName()]], ['plan.move_cells', ['count' => $count]], 'plan.downtime_short']),
             fn () => $this->jobs->enqueue('node.drain', $user, $node->getName(), ['nodeId' => $node->getId()], null, ['type' => 'node', 'id' => $node->getId()]),
         );
+    }
+
+    /** Phase 2 (MN-22): admission with the second signature. Disabled until then (ADR-0029, MN-00). */
+    #[Op('POST', '/system/nodes/{nodeId}/approve', 'approveNode', 'node.manage')]
+    public function approve(string $nodeId): never
+    {
+        $this->access->load(Node::class, $nodeId);
+        throw ProblemException::conflict('node.multi_disabled');
+    }
+
+    /** Phase 2 (MN-22): immediate revocation. Disabled until then (ADR-0029, MN-00). */
+    #[Op('POST', '/system/nodes/{nodeId}/revoke', 'revokeNode', 'node.manage')]
+    public function revoke(string $nodeId): never
+    {
+        $node = $this->access->load(Node::class, $nodeId);
+        $node->isLocal() && throw ProblemException::conflict('node.local');
+        throw ProblemException::conflict('node.multi_disabled');
     }
 
     #[Op('GET', '/system/cells', 'listCells', 'system.read')]

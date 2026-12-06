@@ -6,7 +6,7 @@
   "security.rule.node.image_verified.title": "Image vérifiée",
   "security.rule.node.image_verified.description": "Signature et racine en lecture seule du système vérifiées.",
   "security.rule.node.management_isolated.title": "Gestion isolée",
-  "security.rule.node.management_isolated.description": "L'interface de gestion n'est joignable que par socket ou WireGuard.",
+  "security.rule.node.management_isolated.description": "L'interface de gestion n'est joignable que par socket et, sur les workers, par l'interface sécurisée (mTLS).",
   "security.rule.node.identity_pinned.title": "Identité du nœud épinglée",
   "security.rule.node.identity_pinned.description": "La clé du nœud correspond à celle enregistrée.",
   "security.rule.egress.port25_blocked.title": "Port 25 bloqué",

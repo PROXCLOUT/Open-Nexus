@@ -30,7 +30,7 @@ STATE_DIR="${OPENNEXUS_STATE_DIR:-/var/lib/opennexus/nexusd}"
 APPROVERS="${OPENNEXUS_APPROVERS:-/etc/opennexus/approvers.json}"
 APPROVED_IMAGES="${OPENNEXUS_APPROVED_IMAGES:-/etc/opennexus/approved-images}"
 LOGIN_ORIGIN="${OPENNEXUS_LOGIN_ORIGIN:-}"
-NEXUSD_PORT="${OPENNEXUS_NEXUSD_PORT:-7710}"
+NEXUSD_PORT="${OPENNEXUS_NEXUSD_PORT:-}"   # leer = nur Unix-Socket (HP-05); gesetzt nur mit host-setup.sh --nexusd-tcp
 INSTALL_ROOT="${OPENNEXUS_INSTALL_ROOT:-/opt/opennexus-os}"
 DIAG_DIR="${OPENNEXUS_DIAG_DIR:-/root}"
 # Anmelde-Herkunft: sonst aus nexusd.env (OS-Image: opennexus-firstboot schreibt sie dorthin)
@@ -112,7 +112,7 @@ cmd_logs() {
 cmd_restart() {
   local what="${1:-all}"
   case "$what" in
-    nexusd) note "Hinweis: ein Neustart von nexusd beendet laufende Host-Shell-Sitzungen."; run systemctl restart nexusd.service ;;
+    nexusd) run systemctl restart nexusd.service ;;
     relay) run systemctl restart nexus-relay.service ;;
     cloudflared) run systemctl restart cloudflared.service ;;
     panel) run incus exec p-panel -- systemctl restart php8.4-fpm opennexus-worker.service ;;
@@ -146,7 +146,7 @@ is_elf() { [ "$(head -c4 "$1" 2>/dev/null | od -An -tx1 | tr -d ' \n')" = 7f454c
 health_wait() {
   local i
   for i in $(seq 1 30); do
-    curl -fsS --max-time 2 "http://127.0.0.1:$NEXUSD_PORT/v1/health" >/dev/null 2>&1 && return 0
+    [ -z "$NEXUSD_PORT" ] || ! curl -fsS --max-time 2 "http://127.0.0.1:$NEXUSD_PORT/v1/health" >/dev/null 2>&1 || return 0
     [ -S /run/nexusd/nexusd.sock ] && curl -fsS --max-time 2 --unix-socket /run/nexusd/nexusd.sock http://localhost/v1/health >/dev/null 2>&1 && return 0
     sleep 1
   done
@@ -273,12 +273,12 @@ cmd_diag() {
   sec "$f" "uptime/load" uptime
   f="$d/units.txt"
   local u
-  for u in nexusd nexus-relay cloudflared incus incus-startup opennexus-host-firewall opennexus-cell-firewall opennexus-hostshell.socket opennexus-dev; do
+  for u in nexusd nexus-relay cloudflared incus incus-startup opennexus-host-firewall opennexus-cell-firewall opennexus-dev; do
     sec "$f" "$u" bash -c "echo is-active: \$(systemctl is-active $u.service 2>/dev/null || systemctl is-active $u 2>/dev/null); echo is-enabled: \$(systemctl is-enabled $u 2>/dev/null); systemctl show -p Restart,NRestarts,ActiveEnterTimestamp,MemoryCurrent,OOMScoreAdjust,ProtectSystem $u 2>/dev/null"
   done
   sec "$f" "failed units" systemctl --failed --no-legend --no-pager
   f="$d/journals.txt"
-  for u in nexusd nexus-relay cloudflared incus opennexus-dev opennexus-hostshell@; do
+  for u in nexusd nexus-relay cloudflared incus opennexus-dev; do
     sec "$f" "journal $u (letzte 300 Zeilen)" journalctl -u "$u*" -n 300 --no-pager -o short-iso
   done
   sec "$f" "Kernel: OOM/Fehler" bash -c "journalctl -k -p err -n 100 --no-pager -o short-iso; dmesg 2>/dev/null | grep -i 'out of memory\\|oom-kill' | tail -20"
@@ -313,7 +313,7 @@ cmd_diag() {
   sec "$f" "Journal-Groesse" journalctl --disk-usage
   sec "$f" "groesste Verzeichnisse unter /var/lib/opennexus" bash -c "du -xh --max-depth=2 /var/lib/opennexus 2>/dev/null | sort -rh | head -15"
   sec "$f" "Top-Prozesse (Speicher)" bash -c "ps -eo pid,user:12,rss,pmem,comm --sort=-rss | head -15"
-  sec "$f" "nexusd health" bash -c "curl -fsS --max-time 5 http://127.0.0.1:$NEXUSD_PORT/v1/health || curl -fsS --max-time 5 --unix-socket /run/nexusd/nexusd.sock http://localhost/v1/health"
+  sec "$f" "nexusd health" bash -c "curl -fsS --max-time 5 --unix-socket /run/nexusd/nexusd.sock http://localhost/v1/health"
   sec "$f" "opennexus status" bash -c "$(repo_dir 2>/dev/null)/scripts/opennexus-status.sh --no-color 2>&1 || /usr/local/sbin/opennexus-status --no-color 2>&1"
   # Sicherheitsnetz: bleibt trotz Redaktion etwas Geheimnisaehnliches, wird die Zeile entfernt und gezaehlt
   local leaks=0

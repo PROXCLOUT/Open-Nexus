@@ -15,7 +15,7 @@ use Doctrine\Migrations\AbstractMigration;
  * If no fixed role fits, the operator stays on the custom role, which is kept as a frozen legacy role (not editable, not assignable again).
  * Nothing is deleted: the `operator_roles` rows stay. Operators of the built-in roles are not touched.
  */
-final class Version20261231000500 extends AbstractMigration
+final class Version20270101000200 extends AbstractMigration
 {
     public function getDescription(): string
     {

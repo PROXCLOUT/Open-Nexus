@@ -80,16 +80,14 @@ mem_kb="$(awk '/^MemTotal:/ {print $2}' /proc/meminfo 2>/dev/null || echo 0)"
 if [ "${swap_kb:-0}" -gt 0 ]; then ok "Swap $((swap_kb / 1024)) MB, vm.swappiness=$(sysctl -n vm.swappiness 2>/dev/null)"
 elif [ "${mem_kb:-0}" -le 17000000 ]; then warn "$(tr_ "kein Swap bei $((mem_kb / 1024)) MB RAM (empfohlen: host-setup.sh --swap-gb 4)" "no swap with $((mem_kb / 1024)) MB RAM (recommended: host-setup.sh --swap-gb 4)")"
 else ok "$(tr_ 'kein Swap (genug RAM)' 'no swap (enough RAM)')"; fi
-# nexusd muss gehaertet bleiben und vor dem OOM-Killer geschuetzt sein (ADR-0027: die Host-Shell laeuft in einer eigenen Einheit)
+# nexusd muss gehaertet bleiben und vor dem OOM-Killer geschuetzt sein 
 if systemctl cat nexusd.service >/dev/null 2>&1; then
   if [ "$(systemctl show -p ProtectSystem --value nexusd.service 2>/dev/null)" = strict ]; then ok "nexusd systemd-Haertung (ProtectSystem=strict)"
   else bad "nexusd: $(tr_ 'systemd-Haertung fehlt (ProtectSystem != strict): host-setup.sh erneut ausfuehren, alte Drop-ins unter nexusd.service.d entfernen' 'systemd hardening missing (ProtectSystem != strict): re-run host-setup.sh, remove old drop-ins in nexusd.service.d')"; fi
   oom="$(systemctl show -p OOMScoreAdjust --value nexusd.service 2>/dev/null || true)"
   if [ "${oom:-0}" -le -500 ] 2>/dev/null; then ok "nexusd OOMScoreAdjust=$oom"; else warn "nexusd OOMScoreAdjust=${oom:-0} ($(tr_ 'erwartet <= -500: host-setup.sh erneut ausfuehren' 'expected <= -500: re-run host-setup.sh'))"; fi
-  if systemctl cat opennexus-hostshell.socket >/dev/null 2>&1; then
-    if [ "$(systemctl is-active opennexus-hostshell.socket 2>/dev/null)" = active ]; then warn "$(tr_ 'System-Terminal ist EINGESCHALTET (opennexus-hostshell.socket aktiv, Root-Shell nur mit zweiter Signatur) - nur fuer Notfaelle, danach wieder ausschalten: sudo systemctl disable --now opennexus-hostshell.socket' 'system terminal is ON (opennexus-hostshell.socket active, root shell only with second signature) - emergencies only, switch off afterwards: sudo systemctl disable --now opennexus-hostshell.socket')"
-    else bad "opennexus-hostshell.socket $(tr_ 'ist installiert, aber nicht aktiv' 'is installed but not active')"; fi
-  fi
+  # Altlast des entfernten System-Terminals: seine Einheit darf nicht mehr da sein
+  if systemctl cat opennexus-hostshell.socket >/dev/null 2>&1; then bad "$(tr_ 'veraltete Einheit opennexus-hostshell.socket (System-Terminal entfernt): host-setup.sh erneut ausfuehren' 'obsolete unit opennexus-hostshell.socket (system terminal removed): re-run host-setup.sh')"; fi
   [ ! -e /etc/systemd/system/nexusd.service.d/host-shell.conf ] || bad "$(tr_ 'veraltetes Drop-in nexusd.service.d/host-shell.conf schaltet die Haertung ab: entfernen (host-setup.sh erneut ausfuehren)' 'obsolete drop-in nexusd.service.d/host-shell.conf disables hardening: remove it (re-run host-setup.sh)')"
 fi
 # Platten: Wurzel, Incus-Pool-Datei und Journal duerfen nicht volllaufen
@@ -110,8 +108,9 @@ if have incus && incus storage show default >/dev/null 2>&1; then
 fi
 
 head_ "$(tr_ '== nexusd ==' '== nexusd ==')"
-if have curl && curl -fsS --max-time 5 http://127.0.0.1:7710/v1/health >/dev/null 2>&1; then ok "nexusd /v1/health (127.0.0.1:7710)"
-elif have curl && [ -S /run/nexusd/nexusd.sock ] && curl -fsS --max-time 5 --unix-socket /run/nexusd/nexusd.sock http://localhost/v1/health >/dev/null 2>&1; then ok "nexusd /v1/health (Unix-Socket)"
+# Unix-Socket ist der Weg (HP-05); TCP 127.0.0.1:7710 gibt es nur mit host-setup.sh --nexusd-tcp (Dev-Stack) und wird dann zusaetzlich gemeldet
+if have curl && [ -S /run/nexusd/nexusd.sock ] && curl -fsS --max-time 5 --unix-socket /run/nexusd/nexusd.sock http://localhost/v1/health >/dev/null 2>&1; then ok "nexusd /v1/health (Unix-Socket)"
+  if curl -fsS --max-time 2 http://127.0.0.1:7710/v1/health >/dev/null 2>&1; then warn "$(tr_ 'nexusd lauscht zusaetzlich auf TCP 127.0.0.1:7710 (--nexusd-tcp, nur fuer den Dev-Stack gedacht)' 'nexusd also listens on TCP 127.0.0.1:7710 (--nexusd-tcp, meant for the dev stack only)')"; fi
 else bad "nexusd /v1/health $(tr_ 'antwortet nicht' 'does not answer')"; fi
 
 head_ "$(tr_ '== Zellen (Incus) ==' '== Cells (Incus) ==')"

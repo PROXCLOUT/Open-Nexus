@@ -5,7 +5,9 @@ import (
 	"context"
 	"crypto/ed25519"
 	"crypto/rand"
+	"crypto/tls"
 	"crypto/x509"
+	"encoding/hex"
 	"encoding/pem"
 	"errors"
 	"flag"
@@ -34,6 +36,8 @@ import (
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/imageapproval"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/node"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/ops"
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/pubkey"
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/tlspolicy"
 )
 
 // shutdownGrace is how long SIGTERM waits for in-flight operations; it
@@ -102,7 +106,7 @@ func serve(args []string) error {
 	approvalCert := fs.String("approval-tls-cert", env("NEXUSD_APPROVAL_TLS_CERT", ""), "TLS certificate of the approval page (PEM); empty: plain HTTP behind a terminator YOU control")
 	approvalKey := fs.String("approval-tls-key", env("NEXUSD_APPROVAL_TLS_KEY", ""), "TLS key of the approval page (PEM)")
 	expectedPorts := fs.String("expected-ports", env("NEXUSD_EXPECTED_PORTS", ""), "TCP ports besides 22 and 53 that may listen on a non-loopback address (node.baseline ports.expected), comma separated")
-	edgeCaddy := fs.String("edge-caddy-binary", env("NEXUSD_EDGE_CADDY_BINARY", ""), "built edge Caddy (components/edge-caddy: Coraza WAF, Cloudflare DNS-01); empty: Debian's Caddy in p-edge without WAF and DNS-01")
+	edgeCaddy := fs.String("edge-caddy-binary", env("NEXUSD_EDGE_CADDY_BINARY", ""), "built edge Caddy (components/edge-caddy: Coraza WAF, Cloudflare DNS-01); REQUIRED to provision the edge cell p-edge (no Debian fallback); empty only keeps an already provisioned edge running (warning at start)")
 	edgeEntry := fs.String("edge-caddy-entry", env("NEXUSD_EDGE_CADDY_ENTRY", ""), "signed entry of the edge Caddy (caddy.entry.json, with caddy.entry.json.sig next to it); default: <binary>.entry.json")
 	edgePubkey := fs.String("edge-caddy-pubkey", env("NEXUSD_EDGE_CADDY_PUBKEY", ""), "Ed25519 public key (PEM) the entry is signed with; required with --edge-caddy-binary")
 	panelEgress := fs.String("panel-egress", env("NEXUSD_PANEL_EGRESS", ""), "extra egress destinations of p-panel (host:port, comma separated), e.g. the SMTP relay smtp.example.com:587; web and DNS are always allowed, port 25 never")
@@ -112,7 +116,8 @@ func serve(args []string) error {
 	destructiveLimit := fs.Int("destructive-limit", 10, "unsigned destructive operations per hour and node (default 10, max 200; operations signed by an approver do not count)")
 	_ = fs.Bool("allow-host-shell", false, "no effect: the break-glass system terminal was removed (2026-12-06); the flag is only accepted so that older unit files and install records keep starting")
 	approvedImages := fs.String("approved-images", env("NEXUSD_APPROVED_IMAGES", imageapproval.DefaultPath), "node-local list of approved container images (root-owned, 0644, written only by `nexusd images approve` on the host; BC-04). nexusd only reads it; without it no image service starts")
-	mode := fs.String("mode", env("NEXUSD_MODE", "standalone"), "standalone | worker (worker: ops are refused with node.not_joined until `nexusd join` ran)")
+	peerTLS := fs.String("peer-tls", env("NEXUSD_PEER_TLS", ""), "worker: PEM file with the transport keys (SPKI pins) of the relay allowed to connect (default <state-dir>/peer-tls.pem)")
+	mode := fs.String("mode", env("NEXUSD_MODE", "standalone"), "standalone | worker (worker: mTLS 1.3 listener on the address of the join file; needs `nexusd join` first)")
 	fs.Parse(args)
 	if *mode != "standalone" && *mode != "worker" {
 		return fmt.Errorf("unknown mode %q", *mode)
@@ -121,10 +126,15 @@ func serve(args []string) error {
 	if err != nil {
 		return err
 	}
-	listenSet := false
-	fs.Visit(func(f *flag.Flag) { listenSet = listenSet || f.Name == "listen" })
-	if joined != nil && !listenSet && os.Getenv("NEXUSD_LISTEN") == "" {
-		*listen = joined.NexusdListen // the address the control plane assigned (WireGuard IP)
+	var workerCfg *tls.Config
+	if *mode == "worker" { // ADR-0029: the only listener of a worker is mTLS 1.3, hybrid only, pinned keys; no plaintext fallback
+		if joined == nil {
+			return errors.New("--mode worker: this node has not joined; run `nexusd join --file <file>` first")
+		}
+		if workerCfg, err = workerTLS(*stateDir, *peerTLS, time.Now()); err != nil {
+			return fmt.Errorf("--mode worker: %w", err)
+		}
+		*listen = joined.Address // the baseline (management.isolated) sees the real listener
 	}
 
 	log := slog.New(slog.NewJSONHandler(os.Stderr, nil))
@@ -141,8 +151,6 @@ func serve(args []string) error {
 		if keys, err = api.ParseKeys(data); err != nil {
 			return fmt.Errorf("%s: %w", *keysPath, err)
 		}
-	case errors.Is(err, os.ErrNotExist) && *mode == "worker" && joined == nil:
-		log.Warn("worker not joined yet: no trusted keys; run `nexusd join`", "trustedKeys", *keysPath)
 	default:
 		return err
 	}
@@ -180,6 +188,7 @@ func serve(args []string) error {
 		}
 		ib.Pool, ib.Network, ib.Subnet, ib.CloudflaredDir, ib.ImageFingerprint = *pool, *network, sp, *cfDir, *imgFP
 		ib.Listen = splitList(*listen)
+		ib.TrustedKeysPath, ib.PeerTLSPath = *keysPath, *peerTLS
 		if pe := splitList(*panelEgress); len(pe) > 0 {
 			if err := ops.ValidateEgressAllow(pe); err != nil {
 				return fmt.Errorf("--panel-egress: %w", err)
@@ -214,6 +223,9 @@ func serve(args []string) error {
 				return eerr
 			}
 			ib.CaddyBinary, ib.CaddyEntry = *edgeCaddy, &entry
+		}
+		if *edgeCaddy == "" {
+			slog.Warn("no --edge-caddy-binary: a new edge cell (p-edge) cannot be provisioned; an existing edge keeps running (install with scripts/install.sh / host-setup.sh --edge-caddy)")
 		}
 		if err := ib.Validate(); err != nil {
 			return err
@@ -270,7 +282,17 @@ func serve(args []string) error {
 	}
 
 	var lns []net.Listener
+	if workerCfg != nil {
+		ln, err := net.Listen("tcp", joined.Address)
+		if err != nil {
+			return fmt.Errorf("worker listener %s: %w", joined.Address, err)
+		}
+		lns = append(lns, ln)
+	}
 	for _, addr := range strings.Split(*listen, ",") {
+		if workerCfg != nil {
+			break
+		}
 		ln, err := listenOn(strings.TrimSpace(addr), *socketGroup)
 		if err != nil {
 			return err
@@ -313,11 +335,12 @@ func serve(args []string) error {
 		log.Warn("no approval page configured (--approval-listen/--approval-origin): approvals cannot show the human what they sign (B-04)")
 	}
 	h, err := api.New(b, keys, log, api.Options{
-		RequireNodeBinding: *be == "incus",
+		RequireNodeBinding: *be == "incus" || *mode == "worker",
+		Worker:             *mode == "worker",
 		LoginOrigins:       loginOrigins,
 		StateDir:           *stateDir, ApproversPath: *approvers, TrustedKeysPath: *keysPath, DestructiveLimit: *destructiveLimit,
 		NodeID:       func() string { return node.ID(*stateDir) },
-		Decommission: func() error { return node.Decommission(*stateDir) },
+		Decommission: func() error { return node.Decommission(*stateDir, *peerTLS) },
 	})
 	if err != nil {
 		return err
@@ -328,17 +351,9 @@ func serve(args []string) error {
 	if _, err := h.Events().Append(eventlog.Event{
 		Severity: "info", Category: "system", Action: "nexusd.start", Result: "success",
 		Actor:    eventlog.Actor{Type: "system", ID: "nexusd"},
-		Metadata: map[string]any{"backend": *be, "mode": *mode, "trusted_keys": len(keys)},
+		Metadata: startMeta(*be, *mode, len(keys), workerCfg != nil),
 	}); err != nil {
 		return fmt.Errorf("event log: %w", err)
-	}
-	if *mode == "worker" {
-		h.Gate = func() error {
-			if j, err := node.LoadJoined(*stateDir); err != nil || j == nil {
-				return errors.New("node has not joined a control plane")
-			}
-			return nil
-		}
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -388,6 +403,7 @@ func serve(args []string) error {
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      150 * time.Second,
+		TLSConfig:         workerCfg,
 	}
 
 	go func() {
@@ -408,14 +424,21 @@ func serve(args []string) error {
 	servers := len(lns)
 	errc := make(chan error, len(lns)+1)
 	for _, ln := range lns {
-		go func(ln net.Listener) { errc <- srv.Serve(ln) }(ln)
+		go func(ln net.Listener) {
+			if workerCfg != nil {
+				errc <- srv.ServeTLS(ln, "", "")
+				return
+			}
+			errc <- srv.Serve(ln)
+		}(ln)
 	}
 	if pageCfg != nil { // the approval page: its own listener, its own origin, no operation behind it
 		pageLn, err := net.Listen("tcp", *approvalListen)
 		if err != nil {
 			return err
 		}
-		pageSrv := &http.Server{Handler: approvepage.Handler(*pageCfg), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 10 * time.Second}
+		pageSrv := &http.Server{Handler: approvepage.Handler(*pageCfg), TLSConfig: tlspolicy.Server(false), // TLS 1.3, hybrid first; browsers of the approver may still fall back to X25519
+			ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 10 * time.Second}
 		go func() {
 			<-ctx.Done()
 			pageSrv.Close()
@@ -438,36 +461,40 @@ func serve(args []string) error {
 	return nil
 }
 
-// join registers this (fresh worker) node at the control plane with a
-// one-time token. It is a local command, not a signed operation.
+// join applies a join file (ADR-0029): `nexusd join --file <file>`. It makes no network connection; it is a local command, not a signed operation.
 func join(args []string) error {
 	fs := flag.NewFlagSet("join", flag.ExitOnError)
-	cp := fs.String("control-plane", "", "control plane base URL (https://...)")
-	panel := fs.String("panel", "", "alias of --control-plane")
-	token := fs.String("token", os.Getenv("NEXUSD_JOIN_TOKEN"), "one-time join token (or NEXUSD_JOIN_TOKEN)")
+	file := fs.String("file", "", "join file created in the panel (one line, nxjoin1.…, mode 0600)")
 	stateDir := fs.String("state-dir", env("NEXUSD_STATE_DIR", "/var/lib/nexusd"), "state directory")
-	keysPath := fs.String("trusted-keys", env("NEXUSD_TRUSTED_KEYS", "/etc/nexusd/trusted-keys.pem"), "PEM file that receives the control plane public key")
-	hostname := fs.String("hostname", "", "node name suggestion")
-	endpoint := fs.String("endpoint", "", "public WireGuard endpoint host:port, if reachable")
-	insecure := fs.Bool("insecure-dev", false, "allow http:// control plane URLs (development only)")
+	keysPath := fs.String("trusted-keys", env("NEXUSD_TRUSTED_KEYS", "/etc/nexusd/trusted-keys.pem"), "PEM file that receives the signing keys of the control plane")
+	peerTLS := fs.String("peer-tls", env("NEXUSD_PEER_TLS", ""), "PEM file that receives the transport keys of the relay (default <state-dir>/peer-tls.pem)")
+	subnet := fs.String("subnet", env("NEXUSD_SUBNET", node.DefaultBridge.String()), "subnet of the cell bridge; the worker address must not be inside it")
 	fs.Parse(args)
-	if *cp == "" {
-		*cp = *panel
+	if *file == "" {
+		return errors.New("join: --file is required")
 	}
-	if *cp == "" {
-		return errors.New("join: --control-plane is required")
+	bridge, err := netip.ParsePrefix(*subnet)
+	if err != nil {
+		return fmt.Errorf("join: --subnet: %w", err)
 	}
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
-	res, err := node.Join(ctx, node.JoinOptions{
-		ControlPlane: *cp, Token: *token, StateDir: *stateDir, TrustedKeys: *keysPath,
-		Hostname: *hostname, Endpoint: *endpoint, InsecureDev: *insecure,
-	})
+	res, err := node.Apply(node.ApplyOptions{File: *file, StateDir: *stateDir, TrustedKeys: *keysPath, PeerTLS: *peerTLS, Bridge: bridge})
 	if err != nil {
 		return fmt.Errorf("join: %w", err)
 	}
-	fmt.Printf("joined as node %s (%s); control plane key written to %s\n", res.NodeID, res.Name, *keysPath)
-	fmt.Printf("start with: nexusd --mode worker --state-dir %s   (listens on %s)\n", *stateDir, res.NexusdListen)
+	disp := func(hexFP string) string {
+		var fp [32]byte
+		b, _ := hex.DecodeString(hexFP)
+		copy(fp[:], b)
+		return pubkey.Display(fp)
+	}
+	fmt.Printf("joined as node %s (%s), address %s\n", res.NodeID, res.Name, res.Address)
+	fmt.Printf("fingerprint of THIS server:   %s\n", disp(res.NodeFingerprint))
+	fmt.Printf("fingerprint of the panel:     %s\n", disp(res.ControlPlaneFingerprint))
+	fmt.Println("Compare the first line with the admission page in the panel before you approve.")
+	if !res.TokenRemoved {
+		fmt.Fprintf(os.Stderr, "WARNING: the token could not be removed from %s; delete the file\n", *file)
+	}
+	fmt.Printf("start with: nexusd --mode worker --state-dir %s\n", *stateDir)
 	return nil
 }
 

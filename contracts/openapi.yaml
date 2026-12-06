@@ -9,8 +9,8 @@ info:
     ## Konventionen
 
     - **Basis:** `/api/v1`, Bearer-Token aus `POST /auth/login`. Ausnahmen: das KI-Gateway lebt unter `/ai/v1`
-      (außerhalb von `/api/v1`, Bearer = KI-Schlüssel, siehe Tag `AiGateway`); `POST /hooks/{token}` und
-      `POST /nodes/register` sind ohne Bearer, aber durch Signatur bzw. Einmal-Token geschützt.
+      (außerhalb von `/api/v1`, Bearer = KI-Schlüssel, siehe Tag `AiGateway`); `POST /hooks/{token}` ist ohne Bearer, aber durch Signatur geschützt.
+      Es gibt **keinen** öffentlichen Endpunkt für Nodes mehr (ADR-0029): die Control Plane wählt Worker an.
     - **IDs** sind ULIDs (26 Zeichen, Großbuchstaben). Zeiten: RFC 3339, UTC.
     - **Fehler:** RFC 9457 `application/problem+json` mit stabilem `code` (Katalog: contracts/i18n.md).
       Nicht sichtbare Ressourcen liefern `404`, sichtbare, aber nicht erlaubte Aktionen `403 auth.forbidden`.
@@ -1441,7 +1441,7 @@ paths:
       tags: [Projects]
       summary: 'Projekt auf anderen Node verschieben (Plan, dann bestätigen)'
       description: >
-        Verschiebt alle Zellen des Projekts gemeinsam (Snapshot, Übertragung über WireGuard, Umschalten der Routen,
+        Verschiebt alle Zellen des Projekts gemeinsam (Snapshot, Übertragung über das Relay, ab Phase 3 von ADR-0029; bis dahin `409 node.move_unsupported` zwischen Nodes, Umschalten der Routen,
         Löschen der alten Zellen als Markierung). Kurze Unterbrechung beim Umschalten. Zielnode muss `online` sein
         und die Rolle `web` haben (`409 node.offline`, `422 node.role_missing`); gleicher Node: `409
         project.same_node`.
@@ -3179,8 +3179,7 @@ paths:
       tags: [Security]
       summary: 'Node isolieren (Plan, dann bestätigen)'
       description: >
-        Setzt alle Zellen des Nodes in Quarantäne (Beweissicherung je Zelle), trennt Nutzdatenverkehr, widerruft den
-        WireGuard-Peer für alles außer der Verwaltungsverbindung und markiert den Node `quarantined` (keine neuen
+        Setzt alle Zellen des Nodes in Quarantäne (Beweissicherung je Zelle), trennt Nutzdatenverkehr (die Verwaltungsverbindung zum Hauptserver bleibt) und markiert den Node `quarantined` (keine neuen
         Platzierungen). nexusd-Operation `node.isolate`.
       operationId: quarantineNode
       x-capability: security.quarantine
@@ -3458,25 +3457,6 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
 
   # ───────────── Servers (nodes, cells) ─────────────
-  /nodes/register:
-    post:
-      tags: [Servers]
-      summary: Worker-Node registrieren (Einmal-Token)
-      description: >
-        Wird von `nexusd join` auf dem neuen Server aufgerufen, nicht vom Panel. Ohne Bearer; das Einmal-Token aus
-        `POST /system/nodes/join-tokens` ist die Berechtigung. Der Node sendet seine öffentlichen Schlüssel
-        (Ed25519 für nexusd-Identität, WireGuard) und erhält die WireGuard-Konfiguration sowie den Ed25519-Schlüssel der
-        Control Plane für `trusted_keys`. Das Token wird atomar verbraucht (Wiederverwendung: `401 jointoken.used`,
-        abgelaufen: `401 jointoken.expired`, unbekannt: `401 jointoken.invalid`). Ablauf: contracts/nexusd-ops.md, Abschnitt „Node verbinden“.
-      operationId: registerNode
-      security: []
-      x-capability: public
-      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/NodeRegistration' } } } }
-      responses:
-        '201': { description: Registriert, content: { application/json: { schema: { $ref: '#/components/schemas/NodeRegistrationResult' } } } }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '422': { $ref: '#/components/responses/Unprocessable' }
-        '429': { $ref: '#/components/responses/TooManyRequests' }
   /system/nodes:
     get:
       tags: [Servers]
@@ -3513,13 +3493,21 @@ paths:
     post:
       tags: [Servers]
       summary: Join-Token erzeugen
-      description: 'Erzeugt ein Einmal-Token (Standard 60 Minuten gültig, höchstens 24 Stunden). Token und Installationsbefehl stehen nur in dieser Antwort; gespeichert wird nur der Hash.'
+      description: >
+        Legt den Node mit Status `joining` an und erzeugt die **Beitrittsdatei** (ADR-0029): Token (256 Bit, genau einmal,
+        nur für diesen Node und diese `address`, Standard 15 Minuten, 5 bis 60), Schlüsselsätze der Control Plane und des Relays
+        sowie die Adressen des Hauptservers. Die Datei steht nur in dieser Antwort; gespeichert wird nur der Prüfwert
+        `SHA-256("nxjoin-v1" ‖ token)`. Auf dem neuen Server: `install.sh --join <datei>`. Die Control Plane wählt die
+        eingetragene Adresse an; es gibt keinen Endpunkt, an dem sich ein Server von außen anmeldet. Adresse im Brückennetz,
+        Loopback oder Link-Local: `422 node.address_invalid`. **Bis zur Abnahme von Phase 2 (MN-26) stillgelegt:
+        `409 node.multi_disabled`.**
       operationId: createJoinToken
       x-capability: node.manage
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/JoinTokenInput' } } } }
       responses:
         '201': { description: Erzeugt, content: { application/json: { schema: { $ref: '#/components/schemas/JoinTokenCreated' } } } }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Unprocessable' }
   /system/nodes/join-tokens/{joinTokenId}:
     parameters: [ { $ref: '#/components/parameters/joinTokenId' } ]
@@ -3560,7 +3548,7 @@ paths:
     delete:
       tags: [Servers]
       summary: Node entfernen (Plan, dann bestätigen)
-      description: 'Entfernt den Node aus der Control Plane, widerruft Schlüssel und WireGuard-Peer (unumkehrbar: zweite Signatur). Nur ohne Zellen (`409 node.not_empty`, vorher drain); der lokale Node ist nicht entfernbar (`409 node.local`).'
+      description: 'Entfernt den Node aus der Control Plane, löscht auf dem Worker Vertrauensschlüssel und Relay-Schlüssel (`node.decommission`) und sperrt ihn danach am Hauptserver (`node.revoke`; unumkehrbar: zweite Signatur auf dem Worker). Nur ohne Zellen (`409 node.not_empty`, vorher drain); der lokale Node ist nicht entfernbar (`409 node.local`).'
       operationId: removeNode
       x-capability: node.manage
       x-reauth: true
@@ -3630,6 +3618,50 @@ paths:
       summary: Node leeren (Plan, dann bestätigen)
       description: 'Setzt den Node auf `draining` (keine neuen Platzierungen) und verschiebt alle Projekte auf andere Nodes (je Projekt ein `project.move`). Gibt es keinen geeigneten Zielnode: `409 node.no_target`.'
       operationId: drainNode
+      x-capability: node.manage
+      requestBody: { $ref: '#/components/requestBodies/Confirm' }
+      responses:
+        '200': { $ref: '#/components/responses/PlanResponse' }
+        '202': { $ref: '#/components/responses/JobAccepted' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /system/nodes/{nodeId}/approve:
+    parameters: [ { $ref: '#/components/parameters/nodeId' } ]
+    post:
+      tags: [Servers]
+      summary: Node aufnehmen (Plan, dann bestätigen; zweite Signatur)
+      description: >
+        Nimmt einen Node im Status `pending_approval` auf (ADR-0029, Schritt 6). Die Freigabeseite zeigt Name, Adresse, Rolle
+        und den **Fingerabdruck**, den der Betreiber mit der Ausgabe des Installers auf dem neuen Server vergleicht.
+        Ausgeführt wird `node.admit` auf dem nexusd des Hauptservers (Freigabe-Ziel `node/<nodeId>/<Fingerabdruck>/<Adresse>`),
+        danach `node.activate` am Worker. Basisprüfung nicht grün: `409 node.baseline_failed`; Status nicht `pending_approval`:
+        `409 node.not_pending`. **Bis zur Abnahme von Phase 2 (MN-26) stillgelegt: `409 node.multi_disabled`.**
+      operationId: approveNode
+      x-capability: node.manage
+      x-reauth: true
+      x-approval: true
+      parameters:
+        - { $ref: '#/components/parameters/reauth' }
+      requestBody: { $ref: '#/components/requestBodies/Confirm' }
+      responses:
+        '200': { $ref: '#/components/responses/PlanResponse' }
+        '202': { $ref: '#/components/responses/JobAccepted' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /system/nodes/{nodeId}/revoke:
+    parameters: [ { $ref: '#/components/parameters/nodeId' } ]
+    post:
+      tags: [Servers]
+      summary: Node sofort sperren (Plan, dann bestätigen)
+      description: >
+        Für einen verlorenen oder verdächtigen Worker (ADR-0029, Betrieb): `node.revoke` am Hauptserver **ohne** zweite Signatur
+        (Sperren muss schnell gehen, Aufnehmen ist schwer). Eintrag und Firewall-Ziel entfallen, Status `revoked`; jede weitere
+        Operation an diesen Node scheitert mit `node.not_admitted`. Danach Routen und DNS umstellen und die Geheimnisse seiner
+        Zellen tauschen (Checkliste im Handbuch). Der lokale Node ist nicht sperrbar (`409 node.local`).
+        **Bis zur Abnahme von Phase 2 (MN-26) stillgelegt: `409 node.multi_disabled`.**
+      operationId: revokeNode
       x-capability: node.manage
       requestBody: { $ref: '#/components/requestBodies/Confirm' }
       responses:
@@ -3954,7 +3986,7 @@ paths:
       tags: [AiAdmin]
       summary: KI-Anbieter anlegen
       description: >
-        `baseUrl`: nur `https` oder eine Adresse im WireGuard-Netz; SSRF-Schutz wie bei Webhooks (`422 ai.provider_url_forbidden`).
+        `baseUrl`: nur `https` (oder ausdrücklich erlaubte `host:port`-Ziele); SSRF-Schutz wie bei Webhooks (`422 ai.provider_url_forbidden`).
         `anthropic` und `openai` sind immer `external` (`422 ai.location_invalid`); `ollama` ohne `baseUrl` meint die KI-Zelle (`local`).
         `apiKey` ist write-only und wird verschlüsselt gespeichert. Neue Anbieter starten `enabled: false` bis zum ersten erfolgreichen `check`, sofern nicht `enabled: true` gesetzt ist.
       operationId: createAiProvider
@@ -5041,7 +5073,7 @@ paths:
         (Integrationen, Dienstkonten, Automatisierungen), `billing` (Abrechnung, Stripe-Webhook), `wordpress` (WordPress-Verwaltung), `dns` (eigener Namensserver, Zonen, Anbieter).
         **Standard bei Neuinstallation:** an sind `mail`, `containers`, `monitoring`, `ai`, `integrations`; aus sind `billing`, `wordpress`, `dns` bis der Betreiber sie einschaltet.
         **Bestehende Installationen:** ein Standard-aus-Modul, das bereits Daten enthält (Abrechnung mit Connector, Kunden oder Abonnements beim Anbieter; WordPress-Installationen;
-        DNS-Zonen, -Anbieter oder -Tunnel), bleibt an (Migration `Version20261231000400`); ein Standard-aus-Modul ohne Daten bleibt aus. Es werden nie Daten gelöscht.
+        DNS-Zonen, -Anbieter oder -Tunnel), bleibt an (Migration `Version20270101000100`); ein Standard-aus-Modul ohne Daten bleibt aus. Es werden nie Daten gelöscht.
         `default` ist der Standard einer Neuinstallation, `enabled` der wirksame Zustand.
       operationId: listModules
       x-capability: settings.read
@@ -8439,7 +8471,7 @@ paths:
     post:
       tags: [Runtimes]
       summary: 'SFTP-/SSH-Passwort neu setzen oder erzeugen'
-      description: 'Setzt `passwordAuth: true`. Ohne `password` im Body wird ein starkes Passwort erzeugt und **einmal** zurückgegeben. `403 ssh.password_auth_disabled`, wenn in den Einstellungen abgeschaltet.'
+      description: 'Seit 2026-12-06 (Härtung HP-06) wird am SSH-/SFTP-Gateway keine Passwort-Anmeldung mehr angeboten: immer `403 ssh.password_auth_disabled`. Anmelden geht nur mit Schlüssel (Ed25519, ECDSA oder RSA ab 3072 Bit). Die Operation bleibt aus Kompatibilitätsgründen im Vertrag.'
       operationId: setSshUserPassword
       x-content: true
       x-capability: ssh.manage
@@ -13042,8 +13074,9 @@ components:
         createdAt: { type: string, format: date-time }
 
     # ───────── Server (Nodes, Zellen) ─────────
-    NodeStatus: { type: string, enum: [joining, online, offline, draining, quarantined] }
+    NodeStatus: { type: string, enum: [joining, pending_approval, online, offline, draining, quarantined, revoked], description: '`joining`: Beitrittsdatei erzeugt, Worker noch nicht bestätigt; `pending_approval`: Nachweis und Basisprüfung grün, wartet auf die zweite Signatur; `revoked`: gesperrt (ADR-0029)' }
     NodeRole: { type: string, enum: [web, mail, db, backup, build, ai, scanner], description: '`scanner`: Node führt Schadsoftware-Scans aus (Plattformzelle `p-scan`, ClamAV ≈ 1 GB RAM, ADR-0016)' }
+    WorkerRole: { type: string, enum: [web], description: 'Rollen eines Workers in der ersten Ausbaustufe (ADR-0029, O-5): nur `web`; Mail, DNS und KI bleiben auf dem Hauptserver' }
     Node:
       type: object
       required: [id, name, status, roles, local]
@@ -13053,7 +13086,10 @@ components:
         status: { $ref: '#/components/schemas/NodeStatus' }
         roles: { type: array, uniqueItems: true, items: { $ref: '#/components/schemas/NodeRole' } }
         local: { type: boolean, description: 'Der Node, auf dem die Control Plane läuft' }
-        address: { type: [string, 'null'], description: 'WireGuard-Adresse und Port von nexusd, z. B. 10.77.0.5:7701; null beim lokalen Node (Unix-Socket)' }
+        address: { type: [string, 'null'], description: 'Adresse des Workers `<IP>:7701` (IP-Literal, kein Name), wie vom Betreiber beim Anlegen eingetragen; null beim lokalen Node (Unix-Socket)' }
+        fingerprint: { type: [string, 'null'], description: 'Fingerabdruck des Schlüsselsatzes des Nodes (64 Hex; angezeigt als 32 Zeichen in Viererblöcken); null, solange kein Kandidat bestätigt hat' }
+        apiLevel: { type: [integer, 'null'], description: 'Stand des Operationssatzes (`node.info`); bei Abstand größer 1 zum Hauptserver nur noch `node.info`, `node.baseline`, `host.health`, `system.update.*`' }
+        baseline: { type: [object, 'null'], description: 'Letzte Basisprüfung; die Control Plane platziert nur auf Nodes mit `ok: true`', required: [ok, checkedAt, failed], properties: { ok: { type: boolean }, checkedAt: { type: string, format: date-time }, failed: { type: array, items: { type: string }, description: 'Kennungen der roten Prüfungen' } } }
         publicIPv4: { type: [string, 'null'], format: ipv4, description: 'Öffentliche IPv4-Adresse des Servers (für Mail und DNS; Web läuft über den Tunnel). Nie ein privater oder reservierter Bereich.' }
         publicIPv6: { type: [string, 'null'], format: ipv6, description: 'Öffentliche IPv6-Adresse des Servers (global, 2000::/3)' }
         publicHostname: { type: [string, 'null'], description: 'Öffentlicher Hostname des Servers, z. B. `mail.example.org`; Vorgabe für den Mail-Hostnamen und Ziel der MX-Einträge' }
@@ -13086,42 +13122,15 @@ components:
               status: { type: string, enum: [ok, missing, mismatch, skipped] }
               expected: { type: string, description: 'Bei `hostname_*` die Adresse, bei `ptr_*` der Hostname' }
               found: { type: array, items: { type: string } }
-    NodeRegistration:
-      type: object
-      required: [token, nexusdPublicKey, wireguardPublicKey]
-      properties:
-        token: { type: string, description: 'Einmal-Token (`nxjt_…`)' }
-        hostname: { type: string, description: 'Vorschlag für den Namen, falls das Token keinen festlegt' }
-        nexusdPublicKey: { type: string, description: 'Ed25519, SPKI-PEM; der Node erzeugt das Paar lokal' }
-        wireguardPublicKey: { type: string, description: Base64 }
-        endpoint: { type: [string, 'null'], description: 'Öffentliche WireGuard-Adresse host:port, falls erreichbar' }
-        hostInfo: { type: object, properties: { version: { type: string }, cpuCount: { type: integer }, memoryTotalMB: { type: integer } } }
-    NodeRegistrationResult:
-      type: object
-      required: [nodeId, name, roles, wireguard, controlPlanePublicKey, nexusdListen]
-      properties:
-        nodeId: { type: string }
-        name: { type: string }
-        roles: { type: array, items: { $ref: '#/components/schemas/NodeRole' } }
-        wireguard:
-          type: object
-          required: [address, peerPublicKey, endpoint, allowedIps]
-          properties:
-            address: { type: string, description: 'Adresse des Nodes im WireGuard-Netz, CIDR' }
-            peerPublicKey: { type: string, description: 'Schlüssel der Control Plane' }
-            endpoint: { type: string, description: 'host:port der Control Plane' }
-            allowedIps: { type: array, items: { type: string } }
-            keepaliveSeconds: { type: integer, default: 25 }
-        controlPlanePublicKey: { type: string, description: 'Ed25519, SPKI-PEM; kommt in `trusted_keys` des Nodes' }
-        nexusdListen: { type: string, description: 'Adresse, auf der nexusd lauschen soll (WireGuard-IP:7701)' }
     JoinTokenStatus: { type: string, enum: [pending, used, expired, revoked] }
     JoinTokenInput:
       type: object
-      required: [name]
+      required: [name, address]
       properties:
         name: { type: string, minLength: 2, maxLength: 60, description: 'Name des künftigen Nodes' }
-        roles: { type: array, minItems: 1, uniqueItems: true, items: { $ref: '#/components/schemas/NodeRole' }, default: [web] }
-        expiresInMinutes: { type: integer, minimum: 5, maximum: 1440, default: 60 }
+        address: { type: string, maxLength: 53, description: 'Adresse des neuen Servers `<IP>:7701` (IP-Literal; kein Loopback, Link-Local oder Brückennetz `10.77.0.0/24`: `422 node.address_invalid`). Die Control Plane wählt genau diese Adresse an' }
+        roles: { type: array, minItems: 1, maxItems: 1, uniqueItems: true, items: { $ref: '#/components/schemas/WorkerRole' }, default: [web] }
+        expiresInMinutes: { type: integer, minimum: 5, maximum: 60, default: 15 }
     JoinToken:
       type: object
       required: [id, name, roles, status, expiresAt, createdAt]
@@ -13139,10 +13148,11 @@ components:
       allOf:
         - $ref: '#/components/schemas/JoinToken'
         - type: object
-          required: [token, installCommand]
+          required: [joinFile, nodeId, fingerprint]
           properties:
-            token: { type: string, description: 'Nur in dieser Antwort sichtbar' }
-            installCommand: { type: string, description: 'Auf dem neuen Server auszuführen, z. B. `nexusd join --panel https://panel.example --token nxjt_…`; nur in dieser Antwort' }
+            joinFile: { type: string, description: 'Beitrittsdatei, eine Zeile `nxjoin1.<base64url>`; nur in dieser Antwort sichtbar. Auf dem neuen Server ablegen (`0600`) und mit `install.sh --join <datei>` anwenden' }
+            nodeId: { type: string }
+            fingerprint: { type: string, description: 'Fingerabdruck des Schlüsselsatzes der Control Plane (Vergleich auf dem neuen Server)' }
     CellStatus:
       type: object
       required: [name, desired, drift]
@@ -13416,7 +13426,7 @@ components:
       properties:
         type: { $ref: '#/components/schemas/AiProviderType' }
         name: { type: string, minLength: 2, maxLength: 60 }
-        baseUrl: { type: [string, 'null'], description: 'https-URL oder WireGuard-Adresse; null = Standard des Typs (anthropic, openai) bzw. KI-Zelle (ollama)' }
+        baseUrl: { type: [string, 'null'], description: 'https-URL; null = Standard des Typs (anthropic, openai) bzw. KI-Zelle (ollama)' }
         apiKey: { type: string, writeOnly: true, description: 'Write-only, verschlüsselt gespeichert' }
         location: { $ref: '#/components/schemas/AiLocation' }
         enabled: { type: boolean }
@@ -18697,7 +18707,7 @@ components:
     SshUserInput:
       type: object
       required: [username]
-      description: 'Mindestens eines: `publicKeys` (nicht leer) oder `passwordAuth: true` (wenn `ssh.allowPasswordAuth` in den Einstellungen an ist). Ohne `password` erzeugt der Server ein starkes Passwort und gibt es **einmal** in `SshUserCreated.generatedPassword` zurück.'
+      description: '`publicKeys` (nicht leer) ist Pflicht. Passwort-Anmeldung wird seit 2026-12-06 nicht mehr angeboten (Härtung HP-06): `passwordAuth: true` oder `password` ergeben `403 ssh.password_auth_disabled`; `generatedPassword` ist immer `null`.'
       properties:
         username: { type: string, pattern: '^[a-z][a-z0-9_-]{2,31}$' }
         publicKeys: { type: array, maxItems: 10, items: { $ref: '#/components/schemas/SshPublicKey' } }
@@ -18871,7 +18881,7 @@ components:
         ftp: { type: object, required: [status], properties: { status: { type: string, enum: [off, ftps] }, host: { type: [string, 'null'] }, port: { type: [integer, 'null'] } }, description: 'Standard `off`; FTPS nur bei `settings.ssh.ftpLegacy` (Altlast)' }
         exampleCommand: { type: string, example: 'sftp -P 2222 deploy@mein-projekt-produktion@ssh.panel.example' }
         loginSuffix: { type: string, example: 'mein-projekt-produktion', description: 'Teil nach dem `@` im Anmeldenamen dieser Umgebung (Anmeldebezeichnung, keine Adresse – N14)' }
-        allowPasswordAuth: { type: boolean, description: 'Wirksame Einstellung `ssh.allowPasswordAuth` (für Kunden lesbar)' }
+        allowPasswordAuth: { type: boolean, description: 'Immer `false`: das Gateway nimmt nur Schlüssel (seit 2026-12-06, HP-06)' }
         passwordMinLength: { type: integer, description: 'Wirksame Mindestlänge für eigene Passwörter' }
     FileEntryType: { type: string, enum: [file, dir, symlink] }
     FileEntry:
@@ -19046,7 +19056,7 @@ components:
         allowedKeyTypes: { type: array, items: { $ref: '#/components/schemas/SshKeyType' }, default: [ed25519, ecdsa, rsa] }
         rsaMinBits: { type: integer, enum: [3072, 4096], default: 3072 }
         ftpLegacy: { type: boolean, default: false, description: 'FTPS als Altlast anbieten (nie unverschlüsseltes FTP); Einschalten verlangt erneute Bestätigung' }
-        allowPasswordAuth: { type: boolean, default: true, description: 'SFTP-/SSH-Anmeldung mit Passwort erlauben (Kundenwunsch: FTP-Programme). Fehlversuche sperrt die Einbruchsabwehr.' }
+        allowPasswordAuth: { type: boolean, default: false, description: 'Wird nicht mehr ausgewertet: Passwort-Anmeldung am SSH-/SFTP-Gateway gibt es seit 2026-12-06 nicht mehr (HP-06, nur Schlüssel).' }
         passwordMinLength: { type: integer, minimum: 12, maximum: 64, default: 16 }
 
     # ───────── Erweiterungsbibliothek (ADR-0015) ─────────

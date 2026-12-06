@@ -16,7 +16,7 @@ func TestConfAndArgs(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := strings.Join(c.Args("1.3.0"), " ")
-	want := "--domain example.com --ingress direct --panel-port 4200 --approval-listen 127.0.0.1:18730 --approval-origin https://freigabe.example.com --allow-host-shell --version 1.3.0 --yes --lang en"
+	want := "--domain example.com --ingress direct --panel-port 4200 --approval-listen 127.0.0.1:18730 --approval-origin https://freigabe.example.com --version 1.3.0 --yes --lang en"
 	if got != want {
 		t.Errorf("%s", got)
 	}
@@ -39,7 +39,6 @@ func TestConfRefusesBadRecords(t *testing.T) {
 		"tunnel with port": strings.Replace(goodConf, "INGRESS=direct", "INGRESS=tunnel", 1),
 		"half approval":    strings.Replace(goodConf, "APPROVAL_ORIGIN=https://freigabe.example.com\n", "", 1),
 		"http origin":      strings.Replace(goodConf, "https://freigabe", "http://freigabe", 1),
-		"shell no page":    "DOMAIN=example.com\nINGRESS=tunnel\nALLOW_HOST_SHELL=1\nRELEASE_BASE=https://github.com/o/r/releases/download\n",
 		"base host":        strings.Replace(goodConf, "github.com", "github.com.evil.example", 1),
 		"base dotdot":      strings.Replace(goodConf, "PROXCLOUT/Open-Nexus", "../x", 1),
 		"base missing":     strings.Replace(goodConf, "RELEASE_BASE=https://github.com/PROXCLOUT/Open-Nexus/releases/download\n", "", 1),

@@ -186,14 +186,14 @@ func TestPlatformEdgeEnsure(t *testing.T) {
 	if body["config"].(map[string]any)[keyRole] != "edge" || body["config"].(map[string]any)[keyIsol] != nil {
 		t.Errorf("edge is a platform cell (role, no isolation marker): %v", body["config"])
 	}
-	if !m.saw("/usr/bin/apt-get -o DPkg::Lock::Timeout=300 install -y -q --no-install-recommends caddy ca-certificates") {
-		t.Errorf("caddy must be installed from Debian packages: %v", m.execLog())
+	if m.saw("--no-install-recommends caddy") {
+		t.Errorf("Debian's Caddy must never be installed: %v", m.execLog())
 	}
 	if got := string(m.files["p-edge\x00"+edgeCaddyCfg]); !strings.Contains(got, `"listen": "127.0.0.1:2019"`) || !strings.Contains(got, `"nexus"`) {
 		t.Errorf("caddy config: %s", got)
 	}
-	if got := string(m.files["p-edge\x00"+edgeDropIn]); !strings.Contains(got, "--resume") {
-		t.Errorf("drop-in: %s", got)
+	if got := string(m.files["p-edge\x00"+edgeUnit]); !strings.Contains(got, "--resume") {
+		t.Errorf("unit: %s", got)
 	}
 	// platform cells are not project cells
 	if l, _ := b.CellList(ctx, ops.NoArgs{}); len(l.Cells) != 0 {
@@ -592,9 +592,12 @@ func TestParseAllowDropsPrivateDestinations(t *testing.T) {
 // Real VPS 2026-12-03: Debian's Caddy in p-edge did not read the environment file, the TLS app failed with
 // "{env.NEXUS_ACME_ACCOUNT_KEY} is empty", and --environ would have printed the key into the journal. An edge provisioned
 // by an older nexusd gets the new drop-in at the next ensure, and Caddy restarts with it.
-func TestPlatformEdgeRefreshesAnOldDropIn(t *testing.T) {
+// Without a signed edge Caddy a new edge is refused (no Debian fallback); an edge provisioned earlier keeps running and its old
+// drop-in is still brought up to date.
+func TestPlatformEdgeRefusesWithoutSignedCaddyAndKeepsOldEdges(t *testing.T) {
 	m, b := newMock(t)
 	ctx := context.Background()
+	b.CaddyBinary, b.CaddyEntry = "", nil
 	ready := false
 	m.exec = func(argv []string) (int, string) {
 		if len(argv) == 3 && argv[0] == "/usr/bin/test" && argv[2] == edgeReadyMk && !ready {
@@ -603,12 +606,8 @@ func TestPlatformEdgeRefreshesAnOldDropIn(t *testing.T) {
 		return 0, ""
 	}
 	startCaddy(t, b, nil)
-	if _, err := b.PlatformCellEnsure(ctx, edgeArgs); err != nil {
-		t.Fatal(err)
-	}
-	got := string(m.files["p-edge\x00"+edgeDropIn])
-	if !strings.Contains(got, "EnvironmentFile=-/etc/opennexus/caddy.env") || strings.Contains(got, "--environ") {
-		t.Fatalf("drop-in must read the environment file and not print it: %s", got)
+	if _, err := b.PlatformCellEnsure(ctx, edgeArgs); err == nil || !strings.Contains(err.Error(), "signed edge Caddy required") {
+		t.Fatalf("a new edge without the signed Caddy must be refused: %v", err)
 	}
 	ready = true
 	m.files["p-edge\x00"+edgeDropIn] = []byte("[Service]\nExecStart=\nExecStart=/usr/bin/caddy run --environ --resume --config /etc/caddy/nexus.json\nExecReload=\n")

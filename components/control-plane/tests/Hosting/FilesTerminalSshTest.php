@@ -185,7 +185,7 @@ final class FilesTerminalSshTest extends HostingTestCase
         self::assertSame(1, $this->nexusd->count('ssh.gateway.set'));
         $conn = $this->api('GET', $this->base().'/ssh', $this->owner);
         self::assertSame(['<user>@alpha', 2222], [$conn['usernamePattern'], $conn['port']]);
-        self::assertSame(['alpha', true, 16], [$conn['loginSuffix'], $conn['allowPasswordAuth'], $conn['passwordMinLength']]);
+        self::assertSame(['alpha', false, 16], [$conn['loginSuffix'], $conn['allowPasswordAuth'], $conn['passwordMinLength']]); // keys only since 2026-12-06 (HP-06)
 
         foreach ([['command="rm -rf /" '.$key, 'options'], ['ssh-dss AAAA', 'type'], ['ssh-ed25519 notbase64!!', 'format']] as [$line, $reason]) {
             $r = $this->api('POST', $this->base().'/ssh-users', $this->owner, ['username' => 'x'.substr(md5($line), 0, 4), 'publicKeys' => [$line]]);

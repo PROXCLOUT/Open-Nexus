@@ -10,17 +10,17 @@ import (
 	"bytes"
 	"crypto/ed25519"
 	"crypto/sha256"
-	"crypto/x509"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
-	"encoding/pem"
 	"errors"
 	"fmt"
 	"io"
 	"os"
 	"regexp"
 	"strings"
+
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/pubkey"
 )
 
 var (
@@ -206,18 +206,11 @@ func LoadEntry(path, pubkeyPEM string) (Entry, error) {
 }
 
 func verify(msg, sigB64, pubPEM []byte) error {
-	block, _ := pem.Decode(pubPEM)
-	if block == nil {
-		return errors.New("edge entry: public key is not PEM")
-	}
-	pk, err := x509.ParsePKIXPublicKey(block.Bytes)
+	k, err := pubkey.ParseOne(pubPEM, pubkey.Ed25519) // exactly one Ed25519 key, nothing else in the file (HP-23)
 	if err != nil {
 		return fmt.Errorf("edge entry: public key: %w", err)
 	}
-	ed, ok := pk.(ed25519.PublicKey)
-	if !ok {
-		return errors.New("edge entry: the public key is not Ed25519")
-	}
+	ed, _ := k.Ed25519()
 	sig, err := base64.StdEncoding.DecodeString(strings.TrimSpace(string(sigB64)))
 	if err != nil || len(sig) != ed25519.SignatureSize {
 		return errors.New("edge entry: malformed signature")

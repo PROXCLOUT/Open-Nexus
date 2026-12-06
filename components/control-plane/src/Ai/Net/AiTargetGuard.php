@@ -11,7 +11,6 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 /**
  * SSRF guard for KI provider URLs (ADR-0009 no. 7). A target is allowed when
  *  - it is `https` and every address it resolves to is public, or
- *  - it is an address of the WireGuard network of the nodes (http or https), or
  *  - the operator allowed it explicitly: the AI cell (the address nexusd reports for `p-ai`, ADR-0026; `NEXUS_AI_OLLAMA_URL` overrides it) or an entry of `NEXUS_AI_ALLOWED_HOSTS` (`host:port`, comma separated).
  * Never allowed: userinfo in the URL, query or fragment, a host that resolves to a private/loopback/link-local address without being allowed above.
  * The caller connects to the vetted address (`connect()`), so DNS rebinding cannot swap it afterwards.
@@ -27,8 +26,6 @@ final class AiTargetGuard
         private readonly string $cellUrl,
         #[Autowire('%env(NEXUS_AI_ALLOWED_HOSTS)%')]
         string $allowedHosts,
-        #[Autowire('%env(NEXUS_WG_NETWORK)%')]
-        private readonly string $wireguardNetwork,
         private readonly Settings $store,
     ) {
         $this->allowed = array_values(array_filter(array_map(static fn (string $h) => strtolower(trim($h)), explode(',', $allowedHosts))));
@@ -65,7 +62,7 @@ final class AiTargetGuard
 
         $explicit = $this->explicitlyAllowed($scheme, $host, $port);
         foreach ($ips as $ip) {
-            if ($explicit || $this->inWireguard($ip)) {
+            if ($explicit) {
                 continue;
             }
             $scheme === 'https' || throw new UnsafeTarget('scheme');
@@ -84,10 +81,5 @@ final class AiTargetGuard
         }
 
         return in_array($host.':'.$port, $this->allowed, true);
-    }
-
-    private function inWireguard(string $ip): bool
-    {
-        return $this->wireguardNetwork !== '' && str_starts_with($ip, rtrim($this->wireguardNetwork, '.').'.');
     }
 }

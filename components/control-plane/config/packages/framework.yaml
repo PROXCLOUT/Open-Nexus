@@ -9,6 +9,12 @@ framework:
     trusted_proxies: '%env(default::NEXUS_TRUSTED_PROXIES)%'
     trusted_headers: ['x-forwarded-for', 'x-forwarded-proto', 'x-forwarded-host', 'x-forwarded-port']
 
+    # Every HTTP client without its own setting: TLS 1.2 as minimum (external peers: GitHub feed, Cloudflare, Stripe, AI providers,
+    # customer webhooks; they are not ours and must not break). Our own endpoints ask for TLS 1.3 per client (App\Nexusd\TlsFloor).
+    http_client:
+        default_options:
+            crypto_method: !php/const STREAM_CRYPTO_METHOD_TLSv1_2_CLIENT
+
     rate_limiter:
         # per client IP + email; state in cache.app (filesystem), no Redis needed
         login:
@@ -19,11 +25,6 @@ framework:
         challenge:
             policy: sliding_window
             limit: 30
-            interval: '1 minute'
-        # POST /nodes/register (public, one-time token) per client IP
-        register:
-            policy: sliding_window
-            limit: 10
             interval: '1 minute'
         # POST /hooks/{token} (public, signed): requests per token and client IP
         hooks:

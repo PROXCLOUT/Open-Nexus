@@ -6,7 +6,7 @@
   "security.rule.node.image_verified.title": "Image verifiziert",
   "security.rule.node.image_verified.description": "Signatur und Nur-Lese-Root des Systems sind geprüft.",
   "security.rule.node.management_isolated.title": "Verwaltung abgeschottet",
-  "security.rule.node.management_isolated.description": "Die Verwaltungsschnittstelle ist nur über Socket oder WireGuard erreichbar.",
+  "security.rule.node.management_isolated.description": "Die Verwaltungsschnittstelle ist nur über den Socket und, auf Workern, über die gesicherte Schnittstelle (mTLS) erreichbar.",
   "security.rule.node.identity_pinned.title": "Node-Identität festgelegt",
   "security.rule.node.identity_pinned.description": "Der Schlüssel des Nodes entspricht dem registrierten.",
   "security.rule.egress.port25_blocked.title": "Port 25 gesperrt",

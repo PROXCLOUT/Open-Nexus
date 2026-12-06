@@ -124,8 +124,5 @@ func checkInstallerArgs(a []string, version string) bool {
 			return false
 		}
 	}
-	if len(a) >= 1 && a[0] == "--allow-host-shell" {
-		a = a[1:]
-	}
 	return strings.Join(a, " ") == "--version "+version+" --yes --lang en" && len(a) == 5
 }

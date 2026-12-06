@@ -76,7 +76,7 @@ final class EnvironmentAccessAuthzTest extends HostingTestCase
         $patched = $this->api('PATCH', $env.'/ssh-users/'.$user['id'], $this->owner, ['publicKeys' => [$this->key()]]);
         self::assertSame(200, $this->statusCode(), json_encode($patched));
         $pw = $this->api('POST', $env.'/ssh-users/'.$user['id'].'/password', $this->owner, ['passwordAuth' => true]);
-        self::assertContains($this->statusCode(), [200, 201, 202], json_encode($pw));
+        self::assertSame(403, $this->statusCode(), json_encode($pw)); // keys only since 2026-12-06 (HP-06)
 
         // SSH belongs to owners, admins and developers
         $calls = [['GET', '/ssh'], ['GET', '/ssh-users'], ['POST', '/ssh-users'], ['GET', '/ssh-users/'.$user['id']], ['PATCH', '/ssh-users/'.$user['id']], ['POST', '/ssh-users/'.$user['id'].'/password'], ['DELETE', '/ssh-users/'.$user['id']]];

@@ -127,7 +127,7 @@ final class FakeNexusd implements NexusdClientInterface
             throw $this->failures[$op];
         }
         if (!$this->joined && $op !== 'node.info') {
-            throw new NexusdException('node.not_joined', 409);
+            throw new NexusdException('node.not_active', 409);
         }
 
         if ($op === 'database.create' && $requestId !== null && isset($this->replays[$requestId])) {
@@ -135,7 +135,7 @@ final class FakeNexusd implements NexusdClientInterface
         }
         $result = match ($op) {
             'host.info' => ['hostname' => 'fake', 'version' => $this->version, 'channel' => 'stable', 'uptimeSeconds' => 1, 'cpuCount' => 16, 'memoryTotalMB' => 65536, 'memoryUsedMB' => 100, 'backend' => 'fake'] + ($this->installer ? ['update' => $this->update] : []),
-            'node.info' => ['nodeId' => 'node_'.substr(hash('sha256', $this->address), 0, 16), 'hostname' => 'fake', 'version' => $this->version, 'channel' => 'stable', 'backend' => 'fake', 'publicKey' => $this->publicKey, 'wireguardPublicKey' => '', 'mode' => 'standalone', 'joined' => $this->joined, 'cpuCount' => 16, 'memoryTotalMB' => 65536, 'uptimeSeconds' => 1],
+            'node.info' => ['nodeId' => 'node_'.substr(hash('sha256', $this->address), 0, 16), 'hostname' => 'fake', 'version' => $this->version, 'channel' => 'stable', 'backend' => 'fake', 'publicKey' => $this->publicKey, 'keys' => [$this->publicKey], 'fingerprint' => str_repeat('0', 64), 'apiLevel' => 1, 'mode' => 'standalone', 'joined' => $this->joined, 'active' => $this->joined, 'cpuCount' => 16, 'memoryTotalMB' => 65536, 'uptimeSeconds' => 1],
             'host.health' => ['ok' => true, 'checks' => [['name' => 'fake', 'ok' => true, 'detail' => '']]],
             'cell.create' => $this->createCell($args),
             'cell.clone' => $this->cloneCell($args),
@@ -169,7 +169,7 @@ final class FakeNexusd implements NexusdClientInterface
             'database.delete' => $this->deleteDatabase($args),
             'database.rotate_password' => $this->rotate($args),
             'metrics.sample' => $this->sampleMetrics($args),
-            'node.decommission' => [], // trust keys and WireGuard configuration go, the data stays until the hand-over
+            'node.decommission' => [], // trust keys, relay key and join state go, the data stays until the hand-over
             'system.update.apply' => $this->startUpdate($args['version']),
                         'cell.quarantine' => $this->quarantine($args),
             'cell.release' => $this->releaseCell($args),
@@ -444,7 +444,7 @@ final class FakeNexusd implements NexusdClientInterface
         return ['exportId' => $id, 'sizeBytes' => 2048, 'sha256' => str_repeat('a', 64), 'transferToken' => 'tt-'.$id, 'expiresAt' => '2026-01-01T01:00:00Z'];
     }
 
-    /** Pulls from the exporting node (found by its address) like nexusd does over WireGuard */
+    /** Pulls from the exporting node (found by its address) like nexusd does through the relay */
     private function import(array $args): array
     {
         isset($this->cells[$args['name']]) && throw new NexusdException('cell.exists', 409);

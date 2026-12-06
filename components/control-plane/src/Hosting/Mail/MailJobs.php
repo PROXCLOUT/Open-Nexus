@@ -111,7 +111,7 @@ final readonly class MailJobs implements JobAction
         return null;
     }
 
-    /** Primary → standby over WireGuard (`dsync`); `null` switches it off */
+    /** Primary → standby (`dsync`; transport between nodes: ADR-0029 phase 3); `null` switches it off */
     private function replication(MailServer $primary, ?string $standbyId, Job $job): ?array
     {
         $domains = $this->em->getRepository(MailDomain::class)->findBy(['server' => $primary]);

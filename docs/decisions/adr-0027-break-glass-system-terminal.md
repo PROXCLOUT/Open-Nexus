@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | angenommen (Nachtrag 2026-11-28: Shell in eigener Einheit statt abgeschalteter Härtung von nexusd); **auf einem echten Host nicht erprobt** (gegen Fakes und einen echten PTY im Test getestet); **für den nächsten Fable-Sicherheitsprüfpunkt vorgemerkt** |
+| Status | **überholt (2026-12-06, HP-10): das Break-glass System-Terminal ist ersatzlos entfernt** (Endpunkt, nexusd-Operation `host.shell.open`, Hilfsdienst, Skript-Optionen und Systemd-Einheiten; Wartung am Host läuft über SSH des Betreibers, nicht über das Panel). Das Kunden-Terminal (`terminal.open`, auch `asRoot` in der Zelle) bleibt. Der Rest dieses Dokuments ist nur noch Geschichte. Früher: angenommen (Nachtrag 2026-11-28: Shell in eigener Einheit statt abgeschalteter Härtung von nexusd); **auf einem echten Host nicht erprobt** (gegen Fakes und einen echten PTY im Test getestet); **für den nächsten Fable-Sicherheitsprüfpunkt vorgemerkt** |
 | Datum | 2026-11-28 |
 | Konfidenz | `[Wahrscheinlich]` (Aufbau und Schutzmechanismen stehen; Verhalten der Shell unter systemd, Zusammenspiel mit Tunnel/Relay und das Restrisiko eines kompromittierten Administrators beweist erst die VM) |
 | Baut auf | [ADR-0003](adr-0003-agent-not-ssh.md) (Agent, nicht SSH), [ADR-0004](adr-0004-tech-stack.md) (nur nexusd ist privilegiert), [ADR-0017](adr-0017-pruefpunkt-1-entscheidungen.md) (zweite Signatur, Freigabeseite, Nachträge: Zugangsticket, Sammelfreigabe), [ADR-0021](adr-0021-operator-roles-content-access.md) (Betreiberrollen, `content.access`) |

@@ -1,122 +1,181 @@
-// Package node holds the identity of a nexusd host (Ed25519 key, WireGuard
-// key, join state) and the local "join" flow. No SSH, no shell: a worker
-// registers itself at the control plane with a one-time token.
+// Package node holds the identity of a nexusd host (a key set, today one Ed25519 key, plus its self-signed TLS certificate), the join state
+// and the local "join --file" flow (ADR-0029). No SSH, no shell, no network: a worker applies a join file that the operator carried to it.
 package node
 
 import (
-	"crypto/ecdh"
 	"crypto/ed25519"
 	"crypto/rand"
 	"crypto/sha256"
+	"crypto/tls"
 	"crypto/x509"
-	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"encoding/pem"
 	"errors"
 	"fmt"
-	"github.com/opennexus/opennexus-os/components/nexusd/internal/fsutil"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
+	"time"
 
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/fsutil"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/ops"
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/pubkey"
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/tlspolicy"
 )
 
 // File names inside the state directory.
 const (
-	KeyFile       = "node.key"       // Ed25519, PKCS#8 PEM, 0600
-	PubFile       = "node.pub"       // Ed25519, SPKI PEM
-	WGKeyFile     = "wireguard.key"  // X25519 private key, base64, 0600
-	JoinedFile    = "node.json"      // join state; its existence means "joined"
-	WireguardFile = "wireguard.json" // WireGuard parameters from the control plane (no private key)
+	KeyFile       = "node.key"        // Ed25519, PKCS#8 PEM, 0600; never leaves the node
+	PubFile       = "node.pub"        // Ed25519, SPKI PEM
+	CertFile      = "node.crt"        // self-signed TLS certificate of the identity key (renewed by nexusd, same key)
+	JoinedFile    = "node.json"       // join state; its existence means "joined"
+	JoinProofFile = "join-proof.json" // check value and counters of the join proof (0600); removed with the activation
+	PeerTLSFile   = "peer-tls.pem"    // pinned transport keys of the relay: the only TLS clients the worker listener lets in
+
+	legacyWGKey  = "wireguard.key" // WireGuard is gone (ADR-0029); old files are removed
+	legacyWGJSON = "wireguard.json"
 )
 
-// Identity is the public part of the node identity.
+// Identity is the public part of the node identity, as a key set (today exactly the Ed25519 key).
 type Identity struct {
-	PublicKeyPEM       string
-	WireguardPublicKey string // base64
+	Keys         []pubkey.Key
+	PublicKeyPEM string // first key, SPKI PEM
+	SetFP        [32]byte
 }
 
-// Joined is the state written by a successful join.
+// Fingerprint is the SHA-256 fingerprint of the key set as 64 hex characters.
+func (i Identity) Fingerprint() string { return pubkey.Hex(i.SetFP) }
+
+// Joined is the state written by `nexusd join --file` and completed by node.activate.
 type Joined struct {
-	NodeID       string   `json:"nodeId"`
-	Name         string   `json:"name"`
-	Roles        []string `json:"roles"`
-	NexusdListen string   `json:"nexusdListen"`
-	ControlPlane string   `json:"controlPlane"`
-	JoinedAt     string   `json:"joinedAt"`
+	NodeID         string   `json:"nodeId"`
+	Name           string   `json:"name"`
+	Roles          []string `json:"roles"`
+	Address        string   `json:"address"` // <IP>:7701 the worker listener binds to (the address the operator entered in the panel)
+	PanelAddresses []string `json:"panelAddresses"`
+	ControlPlaneFP string   `json:"controlPlaneFingerprint"` // 64 hex, shown at join so the operator can compare
+	JoinedAt       string   `json:"joinedAt"`
+	Active         bool     `json:"active"`
+	ActivatedAt    string   `json:"activatedAt,omitempty"`
 }
 
-// EnsureIdentity loads or creates the Ed25519 and WireGuard key pairs in dir.
-// Private keys never leave the node.
+// WorkerRoles are the roles a worker can have in this release (ADR-0029, O-5): only `web`.
+var WorkerRoles = []string{"web"}
+
+// HasRole reports whether the node has the role.
+func (j *Joined) HasRole(role string) bool {
+	for _, r := range j.Roles {
+		if r == role {
+			return true
+		}
+	}
+	return false
+}
+
+// EnsureIdentity loads or creates the Ed25519 key pair in dir. The private key never leaves the node. Legacy WireGuard files are removed.
 func EnsureIdentity(dir string) (Identity, error) {
 	if err := os.MkdirAll(dir, 0o750); err != nil {
 		return Identity{}, err
 	}
-	var id Identity
+	for _, f := range []string{legacyWGKey, legacyWGJSON} { // ADR-0029: WireGuard is gone
+		if err := os.Remove(filepath.Join(dir, f)); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return Identity{}, err
+		}
+	}
 	keyPath, pubPath := filepath.Join(dir, KeyFile), filepath.Join(dir, PubFile)
 	if _, err := os.Stat(keyPath); errors.Is(err, os.ErrNotExist) {
 		pub, priv, err := ed25519.GenerateKey(rand.Reader)
 		if err != nil {
-			return id, err
+			return Identity{}, err
 		}
 		privDER, err := x509.MarshalPKCS8PrivateKey(priv)
 		if err != nil {
-			return id, err
+			return Identity{}, err
 		}
 		pubDER, err := x509.MarshalPKIXPublicKey(pub)
 		if err != nil {
-			return id, err
+			return Identity{}, err
 		}
 		if err := writePEM(keyPath, "PRIVATE KEY", privDER, 0o600); err != nil {
-			return id, err
+			return Identity{}, err
 		}
 		if err := writePEMReplace(pubPath, "PUBLIC KEY", pubDER, 0o644); err != nil {
-			return id, err
+			return Identity{}, err
 		}
 	} else if err != nil {
-		return id, err
+		return Identity{}, err
 	}
-	pubPEM, err := os.ReadFile(pubPath)
+	raw, err := os.ReadFile(pubPath)
 	if err != nil {
-		return id, err
+		return Identity{}, err
 	}
-	id.PublicKeyPEM = string(pubPEM)
+	key, err := pubkey.ParseOne(raw, pubkey.Ed25519)
+	if err != nil {
+		return Identity{}, fmt.Errorf("%s: %w", pubPath, err)
+	}
+	// node.pub must belong to node.key: the identity others pin is the one that signs
+	priv, err := loadPrivate(keyPath)
+	if err != nil {
+		return Identity{}, err
+	}
+	if p, _ := key.Ed25519(); !p.Equal(priv.Public()) {
+		return Identity{}, fmt.Errorf("%s does not belong to %s", PubFile, KeyFile)
+	}
+	keys := []pubkey.Key{key}
+	return Identity{Keys: keys, PublicKeyPEM: string(key.PEM()), SetFP: pubkey.SetFingerprint(keys)}, nil
+}
 
-	wgPath := filepath.Join(dir, WGKeyFile)
-	raw, err := os.ReadFile(wgPath)
-	if errors.Is(err, os.ErrNotExist) {
-		k, err := ecdh.X25519().GenerateKey(rand.Reader)
-		if err != nil {
-			return id, err
-		}
-		raw = []byte(base64.StdEncoding.EncodeToString(k.Bytes()) + "\n")
-		f, err := os.OpenFile(wgPath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
-		if err != nil {
-			return id, err
-		}
-		if _, err := f.Write(raw); err != nil {
-			f.Close()
-			return id, err
-		}
-		if err := f.Close(); err != nil {
-			return id, err
-		}
-	} else if err != nil {
-		return id, err
-	}
-	b, err := base64.StdEncoding.DecodeString(strings.TrimSpace(string(raw)))
+func loadPrivate(path string) (ed25519.PrivateKey, error) {
+	raw, err := os.ReadFile(path)
 	if err != nil {
-		return id, fmt.Errorf("%s: %w", wgPath, err)
+		return nil, err
 	}
-	k, err := ecdh.X25519().NewPrivateKey(b)
+	blk, rest := pem.Decode(raw)
+	if blk == nil || blk.Type != "PRIVATE KEY" || len(strings.TrimSpace(string(rest))) != 0 {
+		return nil, fmt.Errorf("%s: not a single PRIVATE KEY block", path)
+	}
+	k, err := x509.ParsePKCS8PrivateKey(blk.Bytes)
 	if err != nil {
-		return id, fmt.Errorf("%s: %w", wgPath, err)
+		return nil, fmt.Errorf("%s: %w", path, err)
 	}
-	id.WireguardPublicKey = base64.StdEncoding.EncodeToString(k.PublicKey().Bytes())
-	return id, nil
+	priv, ok := k.(ed25519.PrivateKey)
+	if !ok {
+		return nil, fmt.Errorf("%s: not an Ed25519 key", path)
+	}
+	return priv, nil
+}
+
+// Certificate returns the TLS certificate of the identity key: the stored one while it matches the key and has more than 30 days left,
+// otherwise a new self-signed one for the same key (so peers that pinned the key keep trusting it). now is injectable for tests.
+func Certificate(dir string, now time.Time) (tls.Certificate, error) {
+	if _, err := EnsureIdentity(dir); err != nil {
+		return tls.Certificate{}, err
+	}
+	priv, err := loadPrivate(filepath.Join(dir, KeyFile))
+	if err != nil {
+		return tls.Certificate{}, err
+	}
+	path := filepath.Join(dir, CertFile)
+	if raw, err := os.ReadFile(path); err == nil {
+		if blk, _ := pem.Decode(raw); blk != nil && blk.Type == "CERTIFICATE" {
+			if c, err := x509.ParseCertificate(blk.Bytes); err == nil {
+				if pk, ok := c.PublicKey.(ed25519.PublicKey); ok && pk.Equal(priv.Public()) && c.NotAfter.After(now.Add(30*24*time.Hour)) && c.NotBefore.Before(now) {
+					return tls.Certificate{Certificate: [][]byte{blk.Bytes}, PrivateKey: priv}, nil
+				}
+			}
+		}
+	}
+	host, _ := os.Hostname()
+	cert, err := tlspolicy.SelfSigned(priv, "nexusd-"+host, now)
+	if err != nil {
+		return tls.Certificate{}, err
+	}
+	if err := fsutil.WriteAtomic(path, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: cert.Certificate[0]}), 0o644); err != nil {
+		return tls.Certificate{}, err
+	}
+	return cert, nil
 }
 
 // LoadJoined returns the join state, or nil if the node has not joined.
@@ -135,6 +194,32 @@ func LoadJoined(dir string) (*Joined, error) {
 	return &j, nil
 }
 
+// Activate marks the joined node active (node.activate, after the baseline check) and drops the join proof: the check value has done its job.
+func Activate(dir string, now time.Time) (*Joined, error) {
+	j, err := LoadJoined(dir)
+	if err != nil {
+		return nil, err
+	}
+	if j == nil {
+		return nil, errors.New("node has not joined")
+	}
+	if j.Active {
+		return j, nil
+	}
+	j.Active, j.ActivatedAt = true, now.UTC().Format(time.RFC3339)
+	data, err := json.MarshalIndent(j, "", "  ")
+	if err != nil {
+		return nil, err
+	}
+	if err := fsutil.WriteAtomic(filepath.Join(dir, JoinedFile), data, 0o640); err != nil {
+		return nil, err
+	}
+	if err := os.Remove(filepath.Join(dir, JoinProofFile)); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return nil, err
+	}
+	return j, nil
+}
+
 // Info assembles the identity part of node.info for the state directory.
 // The caller overrides version, channel, backend and capacity as needed.
 func Info(dir, mode string) (ops.NodeInfo, error) {
@@ -148,10 +233,14 @@ func Info(dir, mode string) (ops.NodeInfo, error) {
 	}
 	host, _ := os.Hostname()
 	total, _ := memory()
+	keys := make([]string, len(id.Keys))
+	for i, k := range id.Keys {
+		keys[i] = string(k.PEM())
+	}
 	return ops.NodeInfo{
 		NodeID: ID(dir), Hostname: host, Version: ops.DefaultVersion, Channel: ops.DefaultChannel, Backend: "",
-		PublicKey: id.PublicKeyPEM, WireguardPublicKey: id.WireguardPublicKey,
-		Mode: mode, Joined: j != nil, CPUCount: runtime.NumCPU(), MemoryTotalMB: total,
+		PublicKey: id.PublicKeyPEM, Keys: keys, Fingerprint: id.Fingerprint(), APILevel: ops.APILevel,
+		Mode: mode, Joined: j != nil, Active: j != nil && j.Active, CPUCount: runtime.NumCPU(), MemoryTotalMB: total,
 		UptimeSeconds: Uptime(),
 	}, nil
 }
@@ -209,11 +298,14 @@ func ID(dir string) string {
 	return "node_unknown"
 }
 
-// Decommission removes the join state and the WireGuard configuration
-// (node.decommission). The node identity keys stay.
-func Decommission(dir string) error {
-	for _, f := range []string{JoinedFile, WireguardFile} {
-		if err := os.Remove(filepath.Join(dir, f)); err != nil && !errors.Is(err, os.ErrNotExist) {
+// Decommission removes the join state, the join proof and the pinned relay key (node.decommission); the worker listener is closed by the
+// caller. The node identity keys stay (they identify the host, not the membership).
+func Decommission(dir, peerTLSPath string) error {
+	if peerTLSPath == "" {
+		peerTLSPath = filepath.Join(dir, PeerTLSFile)
+	}
+	for _, f := range []string{filepath.Join(dir, JoinedFile), filepath.Join(dir, JoinProofFile), peerTLSPath} {
+		if err := os.Remove(f); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return err
 		}
 	}

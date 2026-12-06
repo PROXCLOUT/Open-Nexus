@@ -267,7 +267,7 @@ func TestExportTokenRules(t *testing.T) {
 func TestNodeInfo(t *testing.T) {
 	b := newBackend(t)
 	info, err := b.NodeInfo(ctx, ops.NoArgs{})
-	if err != nil || !strings.Contains(info.PublicKey, "PUBLIC KEY") || info.WireguardPublicKey == "" ||
+	if err != nil || !strings.Contains(info.PublicKey, "PUBLIC KEY") ||
 		info.Mode != "standalone" || info.Joined || info.Backend != "fake" {
 		t.Fatalf("%+v %v", info, err)
 	}
