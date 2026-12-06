@@ -169,7 +169,7 @@ func serve(args []string) error {
 	}
 	ops.ProtectedGrace = *protectedGrace
 	loginOrigins := splitList(*loginOrigin)
-	if *be == "incus" && len(loginOrigins) == 0 {
+	if *be == "incus" && *mode != "worker" && len(loginOrigins) == 0 {
 		return errors.New("--login-origin (or NEXUSD_LOGIN_ORIGIN) is required with --backend incus: approvers must not share the control plane login origin")
 	}
 

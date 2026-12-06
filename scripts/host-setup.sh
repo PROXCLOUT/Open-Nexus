@@ -41,6 +41,7 @@ SSH_KEEP_PASSWORD=0       # 1: PasswordAuthentication im Drop-in NICHT abschalte
 SSH_DROPIN=/etc/ssh/sshd_config.d/00-opennexus-hardening.conf
 DNS_PUBLIC=0              # 1: Port 53 (tcp/udp) von aussen oeffnen (Nameserver-Adresse, p-dns; docs/platform/dns.md)
 ALLOW_HOST_SHELL=0        # 1: Break-glass System-Terminal (Root-Shell auf dem Host, ADR-0027) einschalten; Standard AUS
+WORKER=0                  # 1 (--worker, ADR-0029): Worker-Profil. Kein Relay, kein cloudflared, keine Control Plane; nexusd --mode worker startet erst nach `nexusd join`
 WORKER_FROM=""            # Worker (ADR-0029): Adresse(n) des Hauptservers, die Port 7701 erreichen duerfen (leer: Port bleibt zu)
 APPROVAL_LISTEN=""        # Freigabeseite von nexusd (eigene Herkunft, B-04), z. B. 0.0.0.0:7720
 APPROVAL_ORIGIN=""        # https-Herkunft der Freigabeseite (eigener Hostname = eigene rpId), z. B. https://freigabe.example.com
@@ -149,6 +150,10 @@ Optionen:
   --allow-incus-upgrade   erlaubt den Umstieg/Versionswechsel eines vorhandenen Incus MIT Instanzen (nur mit --incus-source zabbly).
                           Vorher Sicherung von /var/lib/incus und `incus admin sql global .dump`; das Skript legt den SQL-Auszug an.
                           Auf Hosts mit Echtdaten-Marke (/var/lib/opennexus/real-data, /etc/opennexus/production) IMMER verweigert
+  --worker                Worker-Profil (ADR-0029): alles ausser Relay, cloudflared und Control Plane (p-panel); nexusd laeuft mit --mode worker und
+                          startet erst, wenn `nexusd join --file` die Beitrittsdatei angewendet hat (das tut scripts/install.sh --join). Verlangt
+                          --worker-from; --trust-key und --login-origin entfallen (der Schluessel der Control Plane kommt aus der Beitrittsdatei).
+                          Nur direct, kein --ingress tunnel
   --worker-from ADDR[,ADDR]  Worker (ADR-0029): nur diese Adressen (die des Hauptservers) erreichen Port 7701 (mTLS 1.3). Ohne die
                           Option bleibt 7701 zu. Es oeffnet nur die Firewall: nexusd lauscht erst nach `nexusd join --file`
   --allow-vsock           Betreiber-Ausnahme (BC-40): vsock NICHT sperren (nur fuer einen Host, der den Hypervisor-Kanal wirklich braucht;
@@ -198,6 +203,7 @@ while [ $# -gt 0 ]; do
     --swap-gb) SWAP_GB="${2:?--swap-gb braucht eine Zahl}"; shift ;;
     --incus-source) INCUS_SOURCE="${2:?--incus-source braucht debian oder zabbly}"; shift ;;
     --allow-incus-upgrade) ALLOW_INCUS_UPGRADE=1 ;;
+    --worker) WORKER=1 ;;
     --worker-from) WORKER_FROM="${2:?--worker-from braucht eine oder mehrere IP-Adressen}"; shift ;;
     --allow-vsock) ALLOW_VSOCK=1 ;;
     --force-af-alg) FORCE_AF_ALG=1 ;;
@@ -355,12 +361,22 @@ step "Voraussetzungen pruefen"
 # shellcheck disable=SC1091
 [ "$(. /etc/os-release; printf '%s %s' "${ID:-}" "${VERSION_ID:-}")" = "debian 13" ] || die "nur Debian 13 wird unterstuetzt (gefunden: $(. /etc/os-release; printf %s "${PRETTY_NAME:-unbekannt}"))"
 [ -d /run/systemd/system ] || die "systemd laeuft nicht"
-[ -n "$TRUST_KEY" ] || die "--trust-key <pfad> fehlt (oeffentlicher Schluessel der Control Plane)"
-[ -r "$TRUST_KEY" ] || die "Schluesseldatei nicht lesbar: $TRUST_KEY"
-grep -q 'BEGIN PUBLIC KEY' "$TRUST_KEY" || die "$TRUST_KEY ist kein oeffentlicher PEM-Schluessel (BEGIN PUBLIC KEY)"
-grep -q 'PRIVATE KEY' "$TRUST_KEY" && die "$TRUST_KEY enthaelt einen PRIVATEN Schluessel - nur den oeffentlichen angeben"
-[ -n "$LOGIN_ORIGIN" ] || die "--login-origin <url> fehlt (Herkunft der Control-Plane-Anmeldung, z. B. https://panel.example.com)"
-[[ "$LOGIN_ORIGIN" =~ ^https?://[A-Za-z0-9.-]+(:[0-9]+)?$ ]] || die "--login-origin: Form http(s)://host[:port] ohne Pfad erwartet"
+if [ "$WORKER" = 1 ]; then
+  # Worker (ADR-0029): der Schluessel der Control Plane und der des Relays kommen aus der Beitrittsdatei (nexusd join --file), nicht von hier.
+  [ -n "$WORKER_FROM" ] || die "--worker braucht --worker-from <Adresse des Hauptservers>: ohne sie bliebe Port 7701 zu und der Server unerreichbar"
+  [ -z "$TRUST_KEY" ] || die "--trust-key gibt es mit --worker nicht: der Schluessel der Control Plane steht in der Beitrittsdatei"
+  [ "$INGRESS" = direct ] || die "--worker kennt nur --ingress direct (ein Worker hat keinen cloudflared)"
+  [ -z "$PANEL_EGRESS" ] || die "--panel-egress gehoert zur Control Plane und gibt es mit --worker nicht"
+  RELAY=0
+  [ -n "$LOGIN_ORIGIN" ] || [ -z "$APPROVAL_ORIGIN" ] || note "Worker ohne --login-origin: die Genehmiger dieses Servers prueft nexusd nur gegen die eigene Freigabeseite (ADR-0017, je Node)."
+else
+  [ -n "$TRUST_KEY" ] || die "--trust-key <pfad> fehlt (oeffentlicher Schluessel der Control Plane)"
+  [ -r "$TRUST_KEY" ] || die "Schluesseldatei nicht lesbar: $TRUST_KEY"
+  grep -q 'BEGIN PUBLIC KEY' "$TRUST_KEY" || die "$TRUST_KEY ist kein oeffentlicher PEM-Schluessel (BEGIN PUBLIC KEY)"
+  grep -q 'PRIVATE KEY' "$TRUST_KEY" && die "$TRUST_KEY enthaelt einen PRIVATEN Schluessel - nur den oeffentlichen angeben"
+  [ -n "$LOGIN_ORIGIN" ] || die "--login-origin <url> fehlt (Herkunft der Control-Plane-Anmeldung, z. B. https://panel.example.com)"
+fi
+[ -z "$LOGIN_ORIGIN" ] || [[ "$LOGIN_ORIGIN" =~ ^https?://[A-Za-z0-9.-]+(:[0-9]+)?$ ]] || die "--login-origin: Form http(s)://host[:port] ohne Pfad erwartet"
 case "$INGRESS" in direct|tunnel) ;; *) die "--ingress: direct oder tunnel" ;; esac
 [ "$INGRESS" = tunnel ] || [ -z "$CLOUDFLARED_VERSION" ] || die "--cloudflared-version gehoert zu --ingress tunnel"
 # Ein Host mit laufendem Tunnel darf nicht still ohne cloudflared-Regeln weiterlaufen: Betreiber entscheidet bewusst.
@@ -407,7 +423,7 @@ if [ -n "$APPROVAL_LISTEN" ] || [ -n "$APPROVAL_ORIGIN" ]; then
     { [ "${APPROVAL_LISTEN##*:}" -ge 18000 ] && [ "${APPROVAL_LISTEN##*:}" -le 18999 ]; } || die "--approval-listen $APPROVAL_LISTEN: hinter dem Cloudflare-Tunnel muss der Port in 18000-18999 liegen (z. B. 127.0.0.1:18730); cloudflared erreicht sonst nichts (Firewall, B-12)"
   fi
   [[ "$APPROVAL_ORIGIN" =~ ^https://[a-z0-9.-]*[a-z][a-z0-9.-]*(:[0-9]+)?$ ]] || die "--approval-origin: https://hostname[:port] erwartet (ein Hostname, keine IP-Adresse, kein Pfad)"
-  [ "${APPROVAL_ORIGIN%%:[0-9]*}" != "${LOGIN_ORIGIN%%:[0-9]*}" ] || die "--approval-origin darf nicht die Herkunft der Anmeldung sein (ADR-0017): eigener Hostname noetig"
+  [ -z "$LOGIN_ORIGIN" ] || [ "${APPROVAL_ORIGIN%%:[0-9]*}" != "${LOGIN_ORIGIN%%:[0-9]*}" ] || die "--approval-origin darf nicht die Herkunft der Anmeldung sein (ADR-0017): eigener Hostname noetig"
   [ -z "$APPROVAL_CERT" ] || [ -r "$APPROVAL_CERT" ] || die "--approval-tls-cert nicht lesbar: $APPROVAL_CERT"
   [ -z "$APPROVAL_KEY" ] || [ -r "$APPROVAL_KEY" ] || die "--approval-tls-key nicht lesbar: $APPROVAL_KEY"
   { [ -n "$APPROVAL_CERT" ] && [ -n "$APPROVAL_KEY" ]; } || { [ -z "$APPROVAL_CERT" ] && [ -z "$APPROVAL_KEY" ]; } || die "--approval-tls-cert und --approval-tls-key gehoeren zusammen"
@@ -1007,7 +1023,9 @@ fi
 # (ProtectSystem=strict) und kann seine eigenen Genehmiger nie schreiben. Eine vorhandene Schluesseldatei wird
 # nicht stillschweigend ersetzt.
 KEYS="$STATE_DIR/nexusd/trusted-keys.pem"
-if [ -f "$CONF_DIR/trusted-keys.pem" ] && [ ! -f "$KEYS" ]; then
+if [ "$WORKER" = 1 ]; then
+  note "Worker: trusted-keys.pem schreibt \`nexusd join --file\` aus der Beitrittsdatei (nicht dieses Skript)"
+elif [ -f "$CONF_DIR/trusted-keys.pem" ] && [ ! -f "$KEYS" ]; then
   note "Migration: alte Schluesseldatei $CONF_DIR/trusted-keys.pem -> $KEYS"
   run install -m 0644 -o root -g root "$CONF_DIR/trusted-keys.pem" "$KEYS"
   run rm -f "$CONF_DIR/trusted-keys.pem"
@@ -1137,6 +1155,9 @@ if [ -n "$EDGE_CADDY" ]; then
 else
   note "Kein --edge-caddy: nexusd stellt p-edge NICHT bereit (kein Rueckfall auf Debians Caddy, HP-01). Die Installation (scripts/install.sh) uebergibt den signierten Edge-Caddy immer."
 fi
+# Hauptserver (ADR-0029): Verzeichnis der Listen aufgenommener Nodes; nexusd schreibt, der Relay liest (nichts darin ist geheim)
+RELAY_DIR=/etc/opennexus/relay
+[ "$WORKER" = 1 ] || run install -d -m 0755 -o root -g root "$RELAY_DIR"
 NEXUSD_LISTEN="unix:/run/nexusd/nexusd.sock"
 [ "$NEXUSD_TCP" = 0 ] || NEXUSD_LISTEN="$NEXUSD_LISTEN,127.0.0.1:$NEXUSD_PORT"
 # Zusaetzliche Optionen (Freigabeseite, erwartete Ports, Image-Fingerabdruck): nur, was angegeben wurde
@@ -1146,6 +1167,9 @@ NEXUSD_CF=""; [ "$INGRESS" != tunnel ] || NEXUSD_CF=" --cloudflared-dir $CF_DIR"
 [ -z "$APPROVAL_CERT" ] || NEXUSD_EXTRA="$NEXUSD_EXTRA --approval-tls-cert $APPROVAL_CERT --approval-tls-key $APPROVAL_KEY"
 [ "$ALLOW_HOST_SHELL" = 0 ] || [ -n "$APPROVAL_LISTEN" ] || die "--allow-host-shell braucht die Freigabeseite (--approval-listen/--approval-origin): ohne zweite Signatur gibt es keine Host-Shell"
 [ "$ALLOW_HOST_SHELL" = 0 ] || NEXUSD_EXTRA="$NEXUSD_EXTRA --allow-host-shell"
+NEXUSD_LOGIN=""; [ -z "$LOGIN_ORIGIN" ] || NEXUSD_LOGIN="  --login-origin $LOGIN_ORIGIN \\
+"
+[ "$WORKER" = 0 ] || NEXUSD_EXTRA="$NEXUSD_EXTRA --mode worker"
 [ -z "$EXPECTED_PORTS" ] || NEXUSD_EXTRA="$NEXUSD_EXTRA --expected-ports $EXPECTED_PORTS"
 [ -z "$IMAGE_FINGERPRINT" ] || NEXUSD_EXTRA="$NEXUSD_EXTRA --image-fingerprint $IMAGE_FINGERPRINT"
 [ -z "$PANEL_EGRESS" ] || NEXUSD_EXTRA="$NEXUSD_EXTRA --panel-egress $PANEL_EGRESS"
@@ -1160,7 +1184,7 @@ NEXUSD_HARDENING=$(cat <<'HARD'
 NoNewPrivileges=true
 ProtectHome=true
 ProtectSystem=strict
-ReadWritePaths=@STATE_DIR@ /run/nexusd@CF_RW@
+ReadWritePaths=@STATE_DIR@ /run/nexusd@CF_RW@@RELAY_RW@
 PrivateTmp=true
 ProtectKernelModules=true
 ProtectControlGroups=true
@@ -1175,6 +1199,8 @@ HARD
 )
 NEXUSD_HARDENING="${NEXUSD_HARDENING//@STATE_DIR@/$STATE_DIR}"
 if [ "$INGRESS" = tunnel ]; then NEXUSD_HARDENING="${NEXUSD_HARDENING//@CF_RW@/ $CF_DIR}"; else NEXUSD_HARDENING="${NEXUSD_HARDENING//@CF_RW@/}"; fi
+# Hauptserver: nexusd schreibt die Liste aufgenommener Nodes (node.admit/revoke) fuer den Relay; ein Worker hat sie nicht (ADR-0029)
+if [ "$WORKER" = 1 ]; then NEXUSD_HARDENING="${NEXUSD_HARDENING//@RELAY_RW@/}"; else NEXUSD_HARDENING="${NEXUSD_HARDENING//@RELAY_RW@/ $RELAY_DIR}"; fi
 write_file /etc/systemd/system/nexusd.service 0644 root:root <<EOF
 [Unit]
 Description=OpenNexus nexusd (privilegierter Host-Agent)
@@ -1190,8 +1216,7 @@ Type=simple
 ExecStart=$LIBEXEC_DIR/nexusd --backend incus \\
   --listen $NEXUSD_LISTEN --socket-group opennexus \\
   --state-dir $STATE_DIR/nexusd --trusted-keys $STATE_DIR/nexusd/trusted-keys.pem --approvers $CONF_DIR/approvers.json --approved-images $CONF_DIR/approved-images \\
-  --login-origin $LOGIN_ORIGIN \\
-  --pool $POOL_NAME --network $BRIDGE --subnet $BRIDGE_NET$NEXUSD_CF$NEXUSD_EXTRA
+${NEXUSD_LOGIN}  --pool $POOL_NAME --network $BRIDGE --subnet $BRIDGE_NET$NEXUSD_CF$NEXUSD_EXTRA
 RuntimeDirectory=nexusd
 RuntimeDirectoryMode=0755
 RuntimeDirectoryPreserve=yes
@@ -1209,7 +1234,11 @@ WantedBy=multi-user.target
 EOF
 run systemctl daemon-reload
 run systemctl enable nexusd.service
-run systemctl restart nexusd.service
+if [ "$WORKER" = 1 ] && [ ! -f "$STATE_DIR/nexusd/node.json" ]; then
+  note "Worker: nexusd wird hier NICHT gestartet - er startet erst nach \`nexusd join --file <Beitrittsdatei>\` (scripts/install.sh --join tut beides)."
+else
+  run systemctl restart nexusd.service
+fi
 
 # --------------------------------------------------------------------------
 # 7d. Break-glass System-Terminal: EIGENE, unsandboxed Einheit (ADR-0027). nexusd bleibt gehaertet.
@@ -1286,6 +1315,63 @@ if [ "$RELAY" = 1 ] && [ -x "$RELAY_BIN" ]; then
   run install -d -m 0755 -o root -g root /etc/nexus-relay
   # derselbe oeffentliche Schluessel wie fuer nexusd: der Relay nimmt nur Tickets an, die die Control Plane signiert hat
   run install -m 0644 -o root -g root "$TRUST_KEY" /etc/nexus-relay/trusted-keys.pem
+  # Aus-/Eingang des Relays (ADR-0029): Tabelle opennexus_relay beschraenkt den Ausgang des Benutzers nexus-relay auf die Adressen aus
+  # admitted-nodes.json (Port 7701). nexusd pflegt sie bei node.admit/revoke; diese Einheit laedt den letzten Stand vor dem Relay (nach einem
+  # Neustart), mit einer geschlossenen Anfangsfassung (keine Adresse), solange noch nie ein Node aufgenommen wurde.
+  _rfw="$STATE_DIR/nexusd/nft-opennexus-relay.nft"
+  _ruid="$(id -u nexus-relay 2>/dev/null || echo 0)"
+  if [ ! -f "$_rfw" ]; then
+    write_file "$_rfw" 0600 root:root <<EOF_RFW
+table inet opennexus_relay
+delete table inet opennexus_relay
+table inet opennexus_relay {
+	set workers4 {
+		type ipv4_addr . inet_service
+	}
+	set workers6 {
+		type ipv6_addr . inet_service
+	}
+	set joining4 {
+		type ipv4_addr . inet_service
+		flags timeout
+	}
+	set joining6 {
+		type ipv6_addr . inet_service
+		flags timeout
+	}
+	chain out {
+		type filter hook output priority 0; policy accept;
+		meta skuid != $_ruid return
+		ct state established,related accept
+		oifname "lo" accept
+		ip daddr . tcp dport @workers4 accept
+		ip6 daddr . tcp dport @workers6 accept
+		ip daddr . tcp dport @joining4 accept
+		ip6 daddr . tcp dport @joining6 accept
+		drop
+	}
+}
+EOF_RFW
+  fi
+  write_file /etc/systemd/system/opennexus-relay-firewall.service 0644 root:root <<EOF_RFS
+[Unit]
+Description=OpenNexus: Ausgang des Relays nur zu aufgenommenen Workern (nftables, ADR-0029)
+DefaultDependencies=no
+After=network-pre.target
+Before=network.target nexus-relay.service
+Wants=network-pre.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f $_rfw
+
+[Install]
+WantedBy=multi-user.target
+EOF_RFS
+  run systemctl daemon-reload
+  run systemctl enable opennexus-relay-firewall.service
+  run systemctl restart opennexus-relay-firewall.service
   if cmp -s "$RELAY_BIN" "$LIBEXEC_DIR/nexus-relay" 2>/dev/null; then note "Binary unveraendert"; else
     run install -m 0755 -o root -g root "$RELAY_BIN" "$LIBEXEC_DIR/nexus-relay"
   fi
@@ -1302,7 +1388,9 @@ StartLimitIntervalSec=0
 Type=simple
 User=nexus-relay
 Group=opennexus
-ExecStart=$LIBEXEC_DIR/nexus-relay --listen 127.0.0.1:$RELAY_PORT --trusted-keys /etc/nexus-relay/trusted-keys.pem --allowed-origin $LOGIN_ORIGIN
+ExecStart=$LIBEXEC_DIR/nexus-relay --listen 127.0.0.1:$RELAY_PORT --trusted-keys /etc/nexus-relay/trusted-keys.pem --allowed-origin $LOGIN_ORIGIN --admitted-dir $RELAY_DIR --tls-key /var/lib/nexus-relay/relay-tls.key
+StateDirectory=nexus-relay
+StateDirectoryMode=0700
 Restart=always
 RestartSec=3
 OOMScoreAdjust=-100
@@ -1334,9 +1422,8 @@ SystemCallFilter=@system-service
 SystemCallFilter=~@privileged @resources
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
 UMask=0077
-# nur Loopback und private Netze (nexusd-Knoten); nichts im Internet
-IPAddressDeny=any
-IPAddressAllow=localhost 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16
+# Der Ausgang des Relays wird nicht hier, sondern von der nftables-Tabelle opennexus_relay beschraenkt (nur aufgenommene Worker, Port 7701;
+# opennexus-relay-firewall.service, ADR-0029): Worker koennen oeffentliche Adressen haben, eine feste Adressliste gaebe es hier nicht.
 
 [Install]
 WantedBy=multi-user.target
