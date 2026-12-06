@@ -7,8 +7,8 @@ namespace App\Entity;
 use Doctrine\ORM\Mapping as ORM;
 
 /**
- * One nexusd instance (a server). The local node talks over `endpoint` (Unix socket or loopback), workers over WireGuard.
- * `publicKey` is the pinned Ed25519 identity from registration: `node.info` must report the same key.
+ * One nexusd instance (a server). The local node talks over `endpoint` (Unix socket or loopback), workers over the relay (mTLS 1.3 hybrid, ADR-0029).
+ * `publicKey` is the pinned Ed25519 identity (join proof, admission): `node.info` must report the same key.
  */
 #[ORM\Entity]
 #[ORM\Table(name: 'nodes')]
@@ -21,7 +21,7 @@ class Node
     #[ORM\Id, ORM\Column(length: 26)]
     private string $id;
 
-    /** joining, online, offline, draining */
+    /** joining, pending_approval, online, offline, draining, quarantined, revoked */
     #[ORM\Column(length: 20)]
     private string $status;
 
@@ -64,11 +64,6 @@ class Node
         /** Pinned Ed25519 identity (SPKI PEM); null for nodes that never registered (local, dev) */
         #[ORM\Column(type: 'text', nullable: true)]
         private ?string $publicKey = null,
-        #[ORM\Column(type: 'text', nullable: true)]
-        private ?string $wireguardPublicKey = null,
-        /** Address inside the WireGuard network, e.g. 10.77.0.5 */
-        #[ORM\Column(length: 45, nullable: true, unique: true)]
-        private ?string $wireguardAddress = null,
         string $status = 'online',
     ) {
         $this->id = Wire::id();
@@ -194,7 +189,7 @@ class Node
         return $this->local ? null : (parse_url($this->endpoint, PHP_URL_HOST).':'.(parse_url($this->endpoint, PHP_URL_PORT) ?: 7701));
     }
 
-    /** `host:port` a target node pulls cell exports from: over WireGuard for workers, loopback for the local node */
+    /** `host:port` a target node pulls cell exports from: through the relay for workers (ADR-0029, phase 3), loopback for the local node */
     public function exportAddress(): string
     {
         return str_starts_with($this->endpoint, 'http') ? parse_url($this->endpoint, PHP_URL_HOST).':'.(parse_url($this->endpoint, PHP_URL_PORT) ?: 7701) : '127.0.0.1:7701';

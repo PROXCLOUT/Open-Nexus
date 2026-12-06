@@ -274,7 +274,7 @@ final class ApprovalReauthTest extends ApiTestCase
         $this->apiWithToken('POST', '/auth/approval-challenge', $this->token, ['op' => 'cell.purge_now', 'targets' => [['type' => 'project', 'id' => $this->production->getProject()->getId()], $targets[0]]]);
         $this->assertProblem(422, 'approval.target_invalid');
         // a second node: one signature per server
-        $worker = new \App\Entity\Node('worker', ['web'], 'http://10.77.0.2:7701', false, null, null, '10.77.0.2', 'online');
+        $worker = new \App\Entity\Node('worker', ['web'], 'http://10.77.0.2:7701', false, null, 'online');
         $this->em->persist($worker);
         $this->em->flush();
         $remote = $this->environment($this->customer('B GmbH', $this->owner), 'b', node: $worker);

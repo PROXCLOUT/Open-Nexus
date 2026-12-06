@@ -12,16 +12,9 @@ use App\Tests\ApiTestCase;
 
 final class NodeTest extends ApiTestCase
 {
-    /** @return array{string, string} PEM public key and a WireGuard-looking key of a pretend worker */
-    private function workerKeys(): array
+    private function workerKey(): string
     {
-        return [openssl_pkey_get_details(openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_ED25519]))['key'], base64_encode(str_repeat('w', 32))];
-    }
-
-    /** @return array<string, mixed> */
-    private function register(string $token, string $key, string $wg): array
-    {
-        return $this->api('POST', '/nodes/register', null, ['token' => $token, 'nexusdPublicKey' => $key, 'wireguardPublicKey' => $wg, 'hostname' => 'x']);
+        return openssl_pkey_get_details(openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_ED25519]))['key'];
     }
 
     public function testTheLocalNodeIsRegisteredFromNexusdUrl(): void
@@ -36,55 +29,51 @@ final class NodeTest extends ApiTestCase
         $this->assertProblem(409, 'node.local');
     }
 
-    public function testJoinTokenIsShownOnceAndConsumedOnce(): void
+    /** ADR-0029, MN-00: the old join path is shut down until phase 2 is accepted. */
+    public function testTheOldJoinPathIsShutDown(): void
     {
         $operator = $this->user('op@example.test', operator: true);
-        $created = $this->api('POST', '/system/nodes/join-tokens', $operator, ['name' => 'worker-1', 'roles' => ['web', 'db'], 'expiresInMinutes' => 30]);
-        self::assertSame(201, $this->statusCode());
-        self::assertStringStartsWith('nxjt_', $created['token']);
-        self::assertSame('nexusd join --panel http://localhost --token '.$created['token'], $created['installCommand']);
-        $listed = $this->items('/system/nodes/join-tokens', $operator);
-        self::assertSame('pending', $listed[0]['status']);
-        self::assertStringNotContainsString($created['token'], json_encode($listed));
-        self::assertStringNotContainsString($created['token'], (string) $this->em->getConnection()->fetchOne('SELECT token_hash FROM join_tokens'));
 
-        [$key, $wg] = $this->workerKeys();
-        $registered = $this->register($created['token'], $key, $wg);
-        self::assertSame(201, $this->statusCode(), json_encode($registered));
-        self::assertSame(['worker-1', ['web', 'db']], [$registered['name'], $registered['roles']]);
-        self::assertSame('10.77.0.2/32', $registered['wireguard']['address']);
-        self::assertSame('10.77.0.2:7701', $registered['nexusdListen']);
-        self::assertStringContainsString('BEGIN PUBLIC KEY', $registered['controlPlanePublicKey']);
-        self::assertSame('joining', $this->api('GET', '/system/nodes/'.$registered['nodeId'], $operator)['status']);
-        self::assertSame('used', $this->items('/system/nodes/join-tokens?status=used', $operator)[0]['status']);
+        $this->api('POST', '/nodes/register', null, ['token' => 'nxjt_x', 'nexusdPublicKey' => $this->workerKey()]);
+        self::assertSame(404, $this->statusCode());
 
-        $this->register($created['token'], $key, $wg);
-        $this->assertProblem(401, 'jointoken.used');
-        $this->register('nxjt_unknown', $key, $wg);
-        $this->assertProblem(401, 'jointoken.invalid');
-        $this->register($created['token'], 'not a key', $wg);
-        self::assertSame(422, $this->statusCode());
-        $second = $this->api('POST', '/system/nodes/join-tokens', $operator, ['name' => 'worker-2']);
-        $this->register($second['token'], $key, 'short');
-        self::assertSame(422, $this->statusCode());
+        $this->api('POST', '/system/nodes/join-tokens', $operator, ['name' => 'worker-1', 'address' => '203.0.113.7:7701']);
+        $this->assertProblem(409, 'node.multi_disabled');
+        $this->api('POST', '/system/nodes/join-tokens', $operator, ['name' => 'worker-1', 'roles' => ['web', 'db'], 'expiresInMinutes' => 30]);
+        $this->assertProblem(409, 'node.multi_disabled'); // also for the old request shape: nothing is created
+        self::assertSame(0, (int) $this->em->getConnection()->fetchOne('SELECT COUNT(*) FROM join_tokens'));
+        self::assertSame(1, (int) $this->em->getConnection()->fetchOne('SELECT COUNT(*) FROM nodes'));
+        self::assertSame([], $this->items('/system/nodes/join-tokens', $operator));
     }
 
-    public function testRevokedAndExpiredTokensAreRefused(): void
+    public function testApproveAndRevokeAreShutDownToo(): void
     {
         $operator = $this->user('op@example.test', operator: true);
-        [$key, $wg] = $this->workerKeys();
-        $revoked = $this->api('POST', '/system/nodes/join-tokens', $operator, ['name' => 'w1']);
-        $this->api('DELETE', '/system/nodes/join-tokens/'.$revoked['id'], $operator);
-        self::assertSame(204, $this->statusCode());
-        $this->register($revoked['token'], $key, $wg);
-        $this->assertProblem(401, 'jointoken.invalid');
+        $worker = new Node('worker', ['web'], 'http://203.0.113.7:7701', false, null, 'joining');
+        $this->em->persist($worker);
+        $this->em->flush();
 
-        $expired = $this->api('POST', '/system/nodes/join-tokens', $operator, ['name' => 'w2']);
-        $this->em->getConnection()->executeStatement('UPDATE join_tokens SET expires_at = ? WHERE id = ?', ['2000-01-01 00:00:00', $expired['id']]);
-        $this->register($expired['token'], $key, $wg);
-        $this->assertProblem(401, 'jointoken.expired');
-        $this->api('POST', '/system/nodes/join-tokens', $operator, ['name' => 'w3', 'expiresInMinutes' => 1]);
-        self::assertSame(422, $this->statusCode());
+        $this->api('POST', '/system/nodes/'.$worker->getId().'/approve', $operator, ['confirm' => true]);
+        $this->assertProblem(409, 'node.multi_disabled');
+        $this->api('POST', '/system/nodes/'.$worker->getId().'/revoke', $operator, ['confirm' => true]);
+        $this->assertProblem(409, 'node.multi_disabled');
+        $local = $this->items('/system/nodes', $operator)[0];
+        $this->api('POST', '/system/nodes/'.$local['id'].'/revoke', $operator, ['confirm' => true]);
+        $this->assertProblem(409, 'node.local');
+        $this->api('POST', '/system/nodes/unknown/approve', $operator, ['confirm' => true]);
+        $this->assertProblem(404, 'node.not_found');
+    }
+
+    public function testRevokingAJoinTokenStillWorks(): void
+    {
+        $operator = $this->user('op@example.test', operator: true);
+        $token = new JoinToken('w1', ['web'], JoinToken::hash('nxjt_old'), new \DateTimeImmutable('+10 minutes'), 'op@example.test');
+        $this->em->persist($token);
+        $this->em->flush();
+        self::assertSame('pending', $this->items('/system/nodes/join-tokens', $operator)[0]['status']);
+        $this->api('DELETE', '/system/nodes/join-tokens/'.$token->getId(), $operator);
+        self::assertSame(204, $this->statusCode());
+        self::assertSame('revoked', $this->items('/system/nodes/join-tokens', $operator)[0]['status']);
         $this->api('DELETE', '/system/nodes/join-tokens/unknown', $operator);
         $this->assertProblem(404, 'jointoken.not_found');
     }
@@ -92,9 +81,10 @@ final class NodeTest extends ApiTestCase
     public function testMonitorCompletesTheJoinWithKeyPinning(): void
     {
         $operator = $this->user('op@example.test', operator: true);
-        [$key, $wg] = $this->workerKeys();
-        $token = $this->api('POST', '/system/nodes/join-tokens', $operator, ['name' => 'worker']);
-        $node = $this->register($token['token'], $key, $wg);
+        $key = $this->workerKey();
+        $node = new Node('worker', ['web'], 'http://10.77.0.2:7701', false, $key, 'joining');
+        $this->em->persist($node);
+        $this->em->flush();
         $worker = $this->fleet->at('http://10.77.0.2:7701');
         $monitor = static::getContainer()->get(NodeMonitor::class);
 
@@ -102,11 +92,11 @@ final class NodeTest extends ApiTestCase
         $worker->publicKey = $key;
         $worker->joined = false;
         $monitor->poll();
-        self::assertSame('joining', $this->api('GET', '/system/nodes/'.$node['nodeId'], $operator)['status']);
+        self::assertSame('joining', $this->api('GET', '/system/nodes/'.$node->getId(), $operator)['status']);
 
         $worker->joined = true;
         $monitor->poll();
-        $view = $this->api('GET', '/system/nodes/'.$node['nodeId'], $operator);
+        $view = $this->api('GET', '/system/nodes/'.$node->getId(), $operator);
         self::assertSame(['online', true, 'fake'], [$view['status'], $view['healthy'], $view['backend']]);
         self::assertContains('node.joined', array_column($this->items('/notifications', $operator), 'key'));
         self::assertSame('10.77.0.2:7701', $view['address']);
@@ -115,14 +105,14 @@ final class NodeTest extends ApiTestCase
     public function testAWorkerWithAnotherIdentityNeverComesOnline(): void
     {
         $operator = $this->user('op@example.test', operator: true);
-        [$key, $wg] = $this->workerKeys();
-        $token = $this->api('POST', '/system/nodes/join-tokens', $operator, ['name' => 'worker']);
-        $node = $this->register($token['token'], $key, $wg);
-        $this->fleet->at('http://10.77.0.2:7701')->publicKey = $this->workerKeys()[0]; // someone else answers on that address
+        $node = new Node('worker', ['web'], 'http://10.77.0.2:7701', false, $this->workerKey(), 'joining');
+        $this->em->persist($node);
+        $this->em->flush();
+        $this->fleet->at('http://10.77.0.2:7701')->publicKey = $this->workerKey(); // someone else answers on that address
 
         static::getContainer()->get(NodeMonitor::class)->poll();
 
-        self::assertSame('joining', $this->api('GET', '/system/nodes/'.$node['nodeId'], $operator)['status']);
+        self::assertSame('joining', $this->api('GET', '/system/nodes/'.$node->getId(), $operator)['status']);
         $offline = array_values(array_filter($this->items('/notifications', $operator), static fn ($n) => $n['key'] === 'node.offline'));
         self::assertSame('key_mismatch', $offline[0]['params']['reason']);
     }
@@ -130,7 +120,7 @@ final class NodeTest extends ApiTestCase
     public function testNodeGoesOfflineAfterThreeMissedPollsAndRecovers(): void
     {
         $operator = $this->user('op@example.test', operator: true);
-        $worker = new Node('worker', ['web'], 'http://10.77.0.2:7701', false, null, null, '10.77.0.2', 'online');
+        $worker = new Node('worker', ['web'], 'http://10.77.0.2:7701', false, null, 'online');
         $this->em->persist($worker);
         $this->em->flush();
         $fake = $this->fleet->at($worker->getEndpoint());
@@ -153,7 +143,7 @@ final class NodeTest extends ApiTestCase
     public function testRenameRolesRemoveAndCells(): void
     {
         $operator = $this->user('op@example.test', operator: true);
-        $worker = new Node('worker', ['web'], 'http://10.77.0.2:7701', false, null, null, '10.77.0.2', 'online');
+        $worker = new Node('worker', ['web'], 'http://10.77.0.2:7701', false, null, 'online');
         $this->em->persist($worker);
         $this->em->flush();
         $environment = $this->environment($this->customer('Demo'), 'demo', null, $worker);

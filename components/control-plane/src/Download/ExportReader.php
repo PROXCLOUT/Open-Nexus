@@ -8,7 +8,7 @@ use App\Entity\Node;
 
 /**
  * The seam to `GET /v1/exports/{id}` of nexusd (contracts/nexusd-ops.md, `cell.export`): the one data connection that is not a signed op. The transfer
- * token replaces the signature, the route is reachable over WireGuard (loopback for the local node). Tests replace it with a recording fake.
+ * token replaces the signature, between nodes the route goes through the relay (ADR-0029, phase 3; loopback for the local node). Tests replace it with a recording fake.
  */
 interface ExportReader
 {

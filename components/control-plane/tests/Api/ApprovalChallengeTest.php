@@ -35,7 +35,7 @@ final class ApprovalChallengeTest extends ApiTestCase
     public function testTwoNodesGiveTwoChallenges(): void
     {
         $owner = $this->user('owner@example.test');
-        $worker = new Node('worker', ['web'], 'http://10.77.0.2:7701', false, null, null, '10.77.0.2', 'online');
+        $worker = new Node('worker', ['web'], 'http://10.77.0.2:7701', false, null, 'online');
         $this->em->persist($worker);
         $this->em->flush();
         $onLocal = $this->environment($this->customer('A GmbH', $owner), 'a');

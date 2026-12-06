@@ -24,7 +24,8 @@ final class NexusdOps
         $service = ['cell' => 'cell', 'service' => 'svc'];
 
         return [
-            'host.info' => [], 'host.health' => [], 'node.baseline' => [], 'node.info' => [], 'cell.list' => [], 'route.list' => [], 'node.release' => [], 'node.decommission' => [],
+            'host.info' => [], 'host.health' => [], 'node.baseline' => [], 'node.info' => [], 'cell.list' => [], 'route.list' => [], 'node.release' => [], 'node.decommission' => [], 'node.activate' => [], 'node.admitted.list' => [],
+            'node.admit' => ['nodeId' => 'str', 'address' => 'str', 'fingerprint' => 'str', 'keys' => 'list'], 'node.revoke' => ['nodeId' => 'str'],
             'cell.create' => $cell + ['label?' => 'label', 'isolation' => self::ISOLATION, 'limits' => self::LIMITS],
             'cell.clone' => $cell + ['label?' => 'label', 'from' => ['cell' => 'cell', 'snapshotId' => 'snap'], 'limits?' => self::LIMITS, 'copyData' => 'bool'],
             'cell.update_limits' => $cell + ['limits' => self::LIMITS],
@@ -73,7 +74,7 @@ final class NexusdOps
             'database.access.set' => $service + ['external' => 'bool'],
             'metrics.sample' => ['cells?' => 'list'],
             'node.isolate' => ['evidence' => ['memory' => 'bool']],
-            'host.keys.rotate' => ['add' => 'list', 'remove' => 'list'],
+            'host.keys.rotate' => ['kind?' => 'any', 'add' => 'list', 'remove' => 'list'],
             'system.update.apply' => ['version' => 'str'],
             // hosting operations (ADR-0014/0015): top-level fields are checked, values are not (no test needs more yet)
             'waf.config.set' => ['sites' => 'any', 'crsVersion' => 'any', 'anomalyThreshold' => 'any', 'bodyLimits' => 'any', 'customRules' => 'any', 'validateOnly' => 'any', 'dryRun' => 'any|null'],

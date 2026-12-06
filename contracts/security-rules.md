@@ -21,7 +21,7 @@ Spalten: Standardmodus (**D**), erlaubte Modi (**M**: o = observe, w = warn, e =
 | `node.baseline_passed` | Ein Node erhält Produktiv-Zellen nur nach bestandener Basisprüfung (`node.baseline`) | detective, 60 min | control_plane, nexusd | e | w e | ja |
 | `node.unexpected_ports` | Es sind keine unerwarteten Ports offen | detective, 15 min | nexusd | w | o w e | ja |
 | `node.image_verified` | Image und Nur-Lese-Root sind verifiziert (Signatur, dm-verity-Zustand) | detective, 60 min | nexusd | e | w e | nein |
-| `node.management_isolated` | Verwaltungsschnittstelle (nexusd) ist nur über Socket/WireGuard erreichbar | detective, 60 min | nexusd | e | w e | nein |
+| `node.management_isolated` | Verwaltungsschnittstelle (nexusd) ist nur über den Unix-Socket und, auf Workern, über die mTLS-Schnittstelle erreichbar | detective, 60 min | nexusd | e | w e | nein |
 | `node.identity_pinned` | Node-Schlüssel entspricht dem registrierten (Pinning) | detective, 5 min | control_plane | e | w e | nein |
 | `egress.port25_blocked` | Ausgehender Port 25 ist für alle Zellen gesperrt | preventive | control_plane, nexusd, edge | e | e q | nein |
 | `egress.default_web_dns_only` | Standard-Ausgang einer Zelle ist nur Web (80/443) und DNS | preventive | control_plane, nexusd | e | w e | ja |

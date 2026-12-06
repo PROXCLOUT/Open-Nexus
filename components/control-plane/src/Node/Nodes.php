@@ -73,26 +73,12 @@ final class Nodes
     }
 
     /**
-     * Removes the node's trust keys and WireGuard configuration (`node.decommission`, second signature checked by nexusd itself).
+     * Removes the node's trust keys, the relay key and its join state (`node.decommission`, second signature checked by nexusd itself).
      *
      * @param array<string, mixed>|null $approval
      */
     public function decommission(Node $node, ?array $approval, Job $job): void
     {
         $this->clients->for($node)->call('node.decommission', [], $job->step('node.decommission'), $approval);
-    }
-
-    /** Next free address in the WireGuard network (the control plane itself is .1) */
-    public function nextWireguardAddress(string $network): string
-    {
-        $used = array_column($this->em->createQuery('SELECT n.wireguardAddress AS a FROM '.Node::class.' n WHERE n.wireguardAddress IS NOT NULL')->getArrayResult(), 'a');
-        for ($i = 2; $i < 255; ++$i) {
-            $address = $network.'.'.$i;
-            if (!in_array($address, $used, true)) {
-                return $address;
-            }
-        }
-
-        throw new ProblemException(409, 'node.no_target');
     }
 }
