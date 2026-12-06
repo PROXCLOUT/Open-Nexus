@@ -92,6 +92,11 @@ func SessionID(kind, cell, service string) string {
 // (dbadmin: router.php), so the edge only hides the tool behind the unguessable path; the route is removed with the
 // session. The path is kept unchanged, the tool answers below it.
 func (c *Client) SetSession(ctx context.Context, kind, cell, service, token, upstream string) error {
+	return c.putSessionRoute(ctx, kind, cell, service, []string{"/" + kind + "/" + token + "/*", "/" + kind + "/" + token}, upstream)
+}
+
+// putSessionRoute validates kind and installs the reverse-proxy route for paths in front of the customer routes.
+func (c *Client) putSessionRoute(ctx context.Context, kind, cell, service string, paths []string, upstream string) error {
 	valid := false
 	for _, k := range SessionKinds {
 		valid = valid || k == kind
@@ -102,7 +107,7 @@ func (c *Client) SetSession(ctx context.Context, kind, cell, service, token, ups
 	id := SessionID(kind, cell, service)
 	route := map[string]any{
 		"@id":   id,
-		"match": []any{map[string]any{"path": []string{"/" + kind + "/" + token + "/*", "/" + kind + "/" + token}}},
+		"match": []any{map[string]any{"path": paths}},
 		"handle": []any{map[string]any{
 			"handler": "reverse_proxy", "upstreams": []any{map[string]any{"dial": upstream}},
 			"flush_interval": -1,
