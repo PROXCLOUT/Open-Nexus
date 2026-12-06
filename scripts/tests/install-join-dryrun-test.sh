@@ -94,5 +94,11 @@ has   "Relay-Tabelle: sonst drop"                'drop$'
 hasnt "Relay: keine feste Adressliste mehr"      '^IPAddressAllow=localhost 10\.0\.0\.0/8'
 has   "Relay: eigener Zustandsordner fuer den Schluessel" '^StateDirectory=nexus-relay'
 
+echo "== multi-node-2vm.sh: Schutz"
+M2="$HERE/multi-node-2vm.sh"
+bash -n "$M2" && ok "bash -n multi-node-2vm.sh" || fail "bash -n multi-node-2vm.sh"
+if grep -q '/var/lib/opennexus/real-data /etc/opennexus/production' "$M2"; then ok "Echtdaten-Marken werden verweigert"; else fail "Echtdaten-Schutz fehlt"; fi
+expect_out "ohne --throwaway-vm kein Lauf"      '--throwaway-vm fehlt'  bash "$M2"
+
 echo
 if [ "$FAIL" = 0 ]; then echo "alle $N Pruefungen bestanden"; else echo "$FAIL von $N Pruefungen FEHLGESCHLAGEN"; exit 1; fi
