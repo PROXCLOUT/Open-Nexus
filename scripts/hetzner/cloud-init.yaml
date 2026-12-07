@@ -36,8 +36,13 @@ packages:
   - apt-listchanges
 
 write_files:
-  # SSH haerten. "00-" zuerst: sshd nimmt den ersten Wert, spaetere Dateien (z. B. 50-cloud-init.conf) koennen ihn nicht aufweichen.
-  - path: /etc/ssh/sshd_config.d/00-opennexus.conf
+  # SSH-Zugang regeln (wer, wie oft). sshd nimmt je Schluesselwort den ERSTEN Wert in Dateinamen-Reihenfolge:
+  #   00-opennexus-hardening.conf  schreibt host-setup.sh (HP-06): KexAlgorithms (nur PQ-Hybride), Ciphers, MACs und, sobald ein
+  #                                Schluessel in authorized_keys steht, PasswordAuthentication/KbdInteractiveAuthentication no
+  #   01-opennexus-access.conf     diese Datei: nur Zugangsregeln, KEINE Verfahren (Kex/Ciphers/MACs kommen allein aus host-setup.sh)
+  #   50-cloud-init.conf & Co.     koennen keinen der beiden Werte mehr aufweichen
+  # Die Passwort-Zeilen stimmen mit host-setup.sh ueberein ("no"); --ssh-keep-password von host-setup.sh wirkt hier deshalb nicht.
+  - path: /etc/ssh/sshd_config.d/01-opennexus-access.conf
     owner: root:root
     permissions: "0644"
     content: |

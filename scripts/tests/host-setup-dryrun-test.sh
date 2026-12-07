@@ -258,6 +258,8 @@ has   "Datei /etc/modprobe.d/opennexus-blocklist.conf"  'write_file /etc/modprob
 has   "install statt nur blacklist"                    "printf 'install %s /bin/false"
 hasnt "kein blacklist-Eintrag (haelt nur Aliase auf)"  "printf '[^']*blacklist"
 if grep -q 'modprobe.d/opennexus-blocklist.conf' "$HERE/../host-uninstall.sh"; then ok "host-uninstall.sh entfernt die Sperrdatei"; else fail "host-uninstall.sh entfernt die Sperrdatei nicht"; fi
+if grep -qE '^  if have update-initramfs; then run update-initramfs -u; fi' "$HERE/../host-uninstall.sh"; then ok "host-uninstall.sh baut die Initramfs nach dem Entfernen neu"; else fail "host-uninstall.sh: kein update-initramfs nach dem Entfernen der Sperrdatei"; fi
+if grep -q '^SSH_DROPIN=/etc/ssh/sshd_config.d/00-opennexus-hardening.conf' "$HERE/../host-uninstall.sh" && grep -q 'run rm -f "$SSH_DROPIN"' "$HERE/../host-uninstall.sh"; then ok "host-uninstall.sh entfernt das sshd-Drop-in (HP-06)"; else fail "host-uninstall.sh entfernt das sshd-Drop-in nicht"; fi
 kload() {
   eval "$(sed -n '/^KMOD_LIST=/p;/^KMOD_EXC_FILE=/p;/^CRYPTTAB=/p' "$HS" | sed 's#\$REPO_DIR#'"$REPO_DIR_T"'#')"
   have() { command -v "$1" >/dev/null 2>&1; }

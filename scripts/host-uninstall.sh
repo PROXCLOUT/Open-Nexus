@@ -71,7 +71,7 @@ run rm -f /etc/apt/preferences.d/cloudflare
 run rm -f /etc/apt/preferences.d/zabbly-incus
 run systemctl daemon-reload
 
-step "System-Terminal, Betriebsbefehl und Betriebs-Einstellungen entfernen"
+step "Betriebsbefehl, Betriebs-Einstellungen und Altlasten (System-Terminal) entfernen"
 try systemctl disable --now opennexus-hostshell.socket
 run rm -f /etc/systemd/system/opennexus-hostshell.socket /etc/systemd/system/opennexus-hostshell@.service
 run rm -rf /etc/systemd/system/nexusd.service.d
@@ -88,12 +88,33 @@ if have nft; then
   try nft delete table inet opennexus
 fi
 
+# sshd-Drop-in (HP-06): entfernen = die alten Vorgaben gelten wieder (auch Passwort-Anmeldung, falls sie vorher an war)
+SSH_DROPIN=/etc/ssh/sshd_config.d/00-opennexus-hardening.conf
+step "sshd-Drop-in entfernen ($SSH_DROPIN)"
+if [ -e "$SSH_DROPIN" ]; then
+  run rm -f "$SSH_DROPIN"
+  if [ "$DRY_RUN" = 1 ]; then
+    note "(Trockenlauf: wuerde danach 'sshd -t' pruefen und ssh neu laden)"
+  elif /usr/sbin/sshd -t; then
+    systemctl reload ssh.service 2>/dev/null || systemctl reload sshd.service 2>/dev/null || note "WARNUNG: sshd konnte nicht neu geladen werden: die alten Vorgaben gelten erst nach dem naechsten Laden."
+  else
+    note "WARNUNG: sshd -t meldet einen Fehler in der verbleibenden Konfiguration: ssh NICHT neu geladen, bitte /etc/ssh pruefen."
+  fi
+else
+  note "kein Drop-in vorhanden"
+fi
+
 step "Dev-Komfort entfernen (falls installiert)"
 run rm -f /etc/sudoers.d/opennexus-dev-redeploy /usr/local/sbin/opennexus-dev-redeploy
 
 step "nexusd und Konfiguration entfernen"
 run rm -rf /usr/local/libexec/opennexus /etc/opennexus /etc/nexus-relay /etc/nexusd
-run rm -f /etc/modules-load.d/opennexus.conf /etc/modprobe.d/opennexus-blocklist.conf
+run rm -f /etc/modules-load.d/opennexus.conf
+# Modulsperre (BC-30): update-initramfs hat modprobe.d in die Initramfs kopiert, also nach dem Entfernen neu bauen
+if [ -e /etc/modprobe.d/opennexus-blocklist.conf ]; then
+  run rm -f /etc/modprobe.d/opennexus-blocklist.conf
+  if have update-initramfs; then run update-initramfs -u; fi
+fi
 note "Zustand von nexusd (Ereignisprotokoll, Image-Pin) liegt in /var/lib/opennexus/nexusd - bleibt ohne --purge-data."
 run rm -f /etc/cloudflared/token
 
