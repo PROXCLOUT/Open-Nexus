@@ -20,6 +20,8 @@ final class OperatorRoles
 
     /** @var array<string, list<string>> stored adjustments per fixed role (set per request from the settings, see `OperatorRoleSettings`) */
     private static array $adjusted = [];
+    /** @var (\Closure(): array<string, list<string>>)|null loads the adjustments on first use (a request that never checks a role, e.g. the health probe, never touches the database) */
+    private static ?\Closure $loader = null;
 
     public const BUILTIN = ['administrator', 'support', 'technician', 'readonly'];
     public const CONTENT = 'content.access';
@@ -51,7 +53,15 @@ final class OperatorRoles
     /** @param array<string, list<string>> $adjusted */
     public static function useAdjusted(array $adjusted): void
     {
+        self::$loader = null;
         self::$adjusted = array_intersect_key($adjusted, array_flip(self::ADJUSTABLE));
+    }
+
+    /** @param \Closure(): array<string, list<string>> $loader called once, the first time a role's permissions are needed */
+    public static function useAdjustedLoader(\Closure $loader): void
+    {
+        self::$adjusted = [];
+        self::$loader = $loader;
     }
 
     /** @return list<string>|null null = every capability (administrator); the shipped permissions of the role, without the operator's adjustments */
@@ -70,6 +80,9 @@ final class OperatorRoles
     /** @return list<string>|null null = every capability (administrator); adjusted permissions replace the defaults of `support`, `technician` and `readonly` */
     public static function builtinCapabilities(string $id): ?array
     {
+        if (self::$loader !== null) {
+            self::useAdjusted((self::$loader)());
+        }
         if (isset(self::$adjusted[$id])) {
             return array_values(array_intersect(self::catalog(), self::$adjusted[$id], ...[array_values(array_diff(self::catalog(), self::ADMIN_ONLY))]));
         }

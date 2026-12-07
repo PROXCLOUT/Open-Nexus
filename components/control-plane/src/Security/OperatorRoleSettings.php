@@ -12,7 +12,8 @@ use Symfony\Component\HttpKernel\KernelEvents;
 /**
  * The adjusted permissions of the fixed operator roles `support`, `technician` and `readonly` (HP-10: roles are fixed, their permissions are adjustable).
  * Stored as JSON in `system_settings.operator_role_caps` (`{role: [capability, ...]}`); a role without an entry keeps its shipped permissions.
- * The request listener hands them to `OperatorRoles` before routing, so every check of the request sees the same state.
+ * The request listener hands a loader to `OperatorRoles` before routing; the first role check of the request reads the setting once, so every
+ * check of the request sees the same state and a request without a role check (health probe) never touches the database.
  */
 #[AsEventListener(event: KernelEvents::REQUEST, priority: 32)]
 final readonly class OperatorRoleSettings
@@ -25,7 +26,8 @@ final readonly class OperatorRoleSettings
 
     public function __invoke(RequestEvent $event): void
     {
-        $this->load();
+        // lazily: only a request that checks a role reads the setting (the health probe must answer without the database)
+        OperatorRoles::useAdjustedLoader(fn (): array => $this->stored());
     }
 
     public function load(): void
