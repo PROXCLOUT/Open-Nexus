@@ -52,7 +52,7 @@ func PeerKeys(dir, peerTLS string) ([]pubkey.Key, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", peerTLS, err)
 	}
-	keys, err := pubkey.ParseMany(data, pubkey.Ed25519)
+	keys, err := pubkey.ParseMany(data, pubkey.Ed25519, pubkey.MLDSA65) // MN-40: the relay key set may hold an ML-DSA-65 key (channel proof)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", peerTLS, err)
 	}

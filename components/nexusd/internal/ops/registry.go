@@ -153,6 +153,7 @@ func init() {
 	def[CellReleaseArgs]("cell.release", Spec{Resource: cellRes(func(a any) string { return a.(CellReleaseArgs).Name })})
 	def[ExportArgs]("cell.export", Spec{Resource: cellRes(func(a any) string { return a.(ExportArgs).Name })})
 	def[ImportArgs]("cell.import", Spec{Resource: cellRes(func(a any) string { return a.(ImportArgs).Name })})
+	def[ImportPrepareArgs]("cell.import.prepare", Spec{Resource: resNode})
 
 	def[RouteSetArgs]("route.set", Spec{Resource: func(a any) (string, string) { return "route", a.(RouteSetArgs).Host }})
 	def[RouteDeleteArgs]("route.delete", Spec{Resource: func(a any) (string, string) { return "route", a.(RouteDeleteArgs).Host }})

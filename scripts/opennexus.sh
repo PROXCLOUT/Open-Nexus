@@ -11,6 +11,7 @@
 #   opennexus approver add|list|remove ...          Genehmiger (zweite Signatur) mit den richtigen Pfaden
 #   opennexus images approve|revoke|list ...        freigegebene Container-Images dieses Servers (BC-04, ADR-0028)
 #   opennexus stacks approve|revoke|list ...        freigegebene Compose-Stacks dieses Servers (ADR-0030)
+#   opennexus node rekey | panel-address [--set IP,..] Worker: neuer Schluessel / neue Adresse des Hauptservers (ADR-0029)
 #   opennexus cell exec <name> [-- befehl...]       Shell in einer Zelle
 #   opennexus backup now                            Sicherung sofort starten (Control Plane in p-panel)
 #   opennexus version
@@ -62,7 +63,7 @@ repo_dir() {
   return 1
 }
 
-usage() { sed -n '2,20p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,21p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
 # ---------------------------------------------------------------- version
 cmd_version() {
@@ -360,6 +361,43 @@ cmd_stacks() {
   run "$LIBEXEC/nexusd" stacks "$sub" --file "$APPROVED_STACKS" --keys-dir "$STATE_DIR/stacks" --state-dir "$STATE_DIR" "$@"
 }
 
+# ---------------------------------------------------------------- node (Worker, ADR-0029 MN-31)
+# Nur an der Konsole des Workers: neuer Schluessel und neue Adresse des Hauptservers haben keinen Fernweg.
+WORKER_PANEL_NFT="${OPENNEXUS_WORKER_PANEL_NFT:-/etc/opennexus/worker-panel.nft}"
+cmd_node() {
+  local sub="${1:-}"; [ $# -gt 0 ] && shift
+  case "$sub" in
+    rekey)
+      need_root
+      run "$LIBEXEC/nexusd" node rekey --state-dir "$STATE_DIR" || die "rekey fehlgeschlagen"
+      run systemctl restart nexusd.service
+      note "Jetzt im Panel beim Server \"Neuen Schluessel uebernehmen\" waehlen und den neuen Fingerabdruck vor der Aufnahme vergleichen." ;;
+    panel-address)
+      if [ $# -eq 0 ]; then run "$LIBEXEC/nexusd" node panel-address --state-dir "$STATE_DIR"; return; fi
+      [ "${1:-}" = --set ] && [ -n "${2:-}" ] || die "node panel-address [--set <IP>[,<IP>]]"
+      need_root
+      local out a w4="" w6=""
+      if [ "$DRY" = 1 ]; then
+        run "$LIBEXEC/nexusd" node panel-address --state-dir "$STATE_DIR" --set "$2"
+        out="${2//,/$'\n'}"
+      else
+        out="$("$LIBEXEC/nexusd" node panel-address --state-dir "$STATE_DIR" --set "$2")" || die "Adressen abgelehnt"
+      fi
+      # nexusd hat die Adressen geprueft (IP-Literale); hier nur nach Familie sortieren
+      while IFS= read -r a; do
+        case "$a" in *:*) w6="${w6:+$w6, }$a" ;; ?*) w4="${w4:+$w4, }$a" ;; esac
+      done <<<"$out"
+      local body
+      body="$(printf '# Von `opennexus node panel-address` erzeugt: wer Port 7701 erreichen darf (ADR-0029).\nflush set inet opennexus_host worker_panel4\nflush set inet opennexus_host worker_panel6\n')"
+      [ -z "$w4" ] || body="$body"$'\n'"add element inet opennexus_host worker_panel4 { $w4 }"
+      [ -z "$w6" ] || body="$body"$'\n'"add element inet opennexus_host worker_panel6 { $w6 }"
+      if [ "$DRY" = 1 ]; then printf '+ schreibe %s:\n%s\n' "$WORKER_PANEL_NFT" "$body"; else printf '%s\n' "$body" >"$WORKER_PANEL_NFT.tmp" && mv "$WORKER_PANEL_NFT.tmp" "$WORKER_PANEL_NFT"; fi
+      run /usr/sbin/nft -f "$WORKER_PANEL_NFT"
+      note "Port 7701 erreichen jetzt nur: ${out//$'\n'/ }" ;;
+    *) die "node: rekey | panel-address [--set <IP>[,<IP>]]" ;;
+  esac
+}
+
 # ---------------------------------------------------------------- cell
 cmd_cell() {
   local sub="${1:-}"; [ $# -gt 0 ] && shift
@@ -409,6 +447,7 @@ case "$SUB" in
   approver) cmd_approver "$@" ;;
   images) cmd_images "$@" ;;
   stacks) cmd_stacks "$@" ;;
+  node) cmd_node "$@" ;;
   cell) cmd_cell "$@" ;;
   backup) cmd_backup "$@" ;;
   *) usage >&2; exit 2 ;;

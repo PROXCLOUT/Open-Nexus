@@ -43,6 +43,23 @@ describe('Aufnahme eines Workers', () => {
     expect(html).not.toContain('data-test="admit"')
   })
 
+  it('bietet bei einem aufgenommenen Worker Update und Schlüsseltausch an (MN-31, MN-32)', async () => {
+    const online = await render(NodeAdmissionPanel, { node: { ...base, status: 'online' } })
+    expect(online).toContain('data-test="update"')
+    expect(online).toContain('data-test="rekey"')
+    const offline = await render(NodeAdmissionPanel, { node: { ...base, status: 'offline' } })
+    expect(offline).toContain('data-test="rekey"') // after `opennexus node rekey` the server shows as offline (key mismatch)
+    expect(offline).not.toContain('data-test="update"')
+    const pending = await render(NodeAdmissionPanel, { node: base })
+    expect(pending).not.toContain('data-test="rekey"')
+  })
+
+  it('zeigt nach dem Sperren die Checkliste der zu tauschenden Geheimnisse (MN-33)', async () => {
+    const html = await render(NodeAdmissionPanel, { node: { ...base, status: 'revoked' } })
+    expect(html).toContain('data-test="revoke-checklist"')
+    expect(html).not.toContain('data-test="rekey"')
+  })
+
   it('der Hauptserver hat kein Aufnahme-Feld', async () => {
     expect(await render(NodeAdmissionPanel, { node: { ...base, local: true, status: 'online' } })).not.toContain('node-admission')
   })

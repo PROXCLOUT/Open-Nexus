@@ -21,7 +21,11 @@ So trennen Sie einen Server sofort vom Verbund, zum Beispiel bei Verdacht auf Ei
 Der Server läuft weiter, und seine Kundendaten sind noch da. Wenn er kompromittiert sein könnte, beachten Sie:
 
 1. **Kundenarbeit umziehen** (Sicherung auf einen anderen Server einspielen), solange Sie dem Server noch trauen können. Nach einer Sperre erreicht das Panel ihn nicht mehr.
-2. **Zugangsdaten rotieren**, die auf dem Server lagen (Datenbankpasswörter, Zugänge der Kunden, die dort gespeichert waren). Der Server selbst hat keine Zugangsdaten zum Hauptserver; nur was Sie ihm gegeben haben, ist betroffen.
+2. **Zugangsdaten rotieren**, die auf dem Server lagen. Der Server selbst hat keine Zugangsdaten zum Hauptserver; nur was Sie ihm gegeben haben, ist betroffen. Nach dem Sperren zeigt die Seite des Servers die **Checkliste „Nach dem Sperren tauschen“** mit den betroffenen Projekten (aus den Zellen, die dort lagen) und den Schritten zum Abhaken:
+   - je Projekt: Geheimnisse und Umgebungsvariablen der Anwendungen, Datenbank-Passwörter, Zugänge für den Mailversand (SMTP), API-Schlüssel und Tokens fremder Dienste, Deploy-Schlüssel und Git-Zugänge;
+   - für den Server: Routen und DNS auf andere Server, Zertifikate, deren Schlüssel dort lagen, offene Terminal- und Dateisitzungen und SSH-Zugänge, Zugänge zu Sicherungszielen, Neuinstallation vor einem neuen Beitritt.
+
+   Das Panel tauscht nichts davon automatisch. Die Liste gibt es auch per API: `GET /api/v1/system/nodes/{nodeId}/revoke-checklist`.
 3. **Server neu aufsetzen** statt weiterverwenden. Ein später wieder angeschlossener Server braucht eine **neue** Beitrittsdatei und eine neue Aufnahme mit Passkey.
 4. Port 7701 in der Firewall des Anbieters für den Hauptserver schließen, wenn der Server dauerhaft entfällt.
 

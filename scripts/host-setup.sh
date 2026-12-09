@@ -742,10 +742,18 @@ case " $PORTS, " in *" 5173,"*) ;; *) note "Hinweis: Port 5173 (Dev-UI) ist NICH
 DNS_RULES=""
 [ "$DNS_PUBLIC" = 0 ] || DNS_RULES="iifname != \"$BRIDGE\" meta l4proto { tcp, udp } th dport 53 accept   # Nameserver (p-dns)"
 # Worker (ADR-0029): Port 7701 nur fuer die Adressen des Hauptservers, nie aus der Zellenbruecke.
+# Die Adressen stehen in Mengen, die /etc/opennexus/worker-panel.nft fuellt (MN-31): `opennexus node panel-address --set` aendert sie
+# ohne host-setup. Nach dem Beitritt gilt node.json (panelAddresses aus der Beitrittsdatei bzw. dem letzten panel-address), sonst --worker-from.
 WORKER_RULES=""
-if [ -n "$WORKER_FROM" ]; then
+WORKER_SETS=""
+if [ "$WORKER" = 1 ] || [ -n "$WORKER_FROM" ]; then
+  PANEL_FROM="$WORKER_FROM"
+  if [ -f "$STATE_DIR/nexusd/node.json" ] && [ -x "$NEXUSD_BIN" ]; then
+    FROM_NODE="$("$NEXUSD_BIN" node panel-address --state-dir "$STATE_DIR/nexusd" 2>/dev/null | paste -sd, -)"
+    [ -z "$FROM_NODE" ] || PANEL_FROM="$FROM_NODE"
+  fi
   W4=""; W6=""
-  IFS=, read -r -a WF <<<"$WORKER_FROM"
+  IFS=, read -r -a WF <<<"$PANEL_FROM"
   for a in "${WF[@]}"; do
     case "$a" in
       *[!0-9a-fA-F:.]*|"") die "--worker-from: '$a' ist keine IP-Adresse" ;;
@@ -754,9 +762,17 @@ if [ -n "$WORKER_FROM" ]; then
       *) die "--worker-from: '$a' ist keine IP-Adresse" ;;
     esac
   done
-  [ -z "$W4" ] || WORKER_RULES="iifname != \"$BRIDGE\" ip saddr { $W4 } tcp dport 7701 accept   # Worker: mTLS 1.3 vom Hauptserver"
-  [ -z "$W6" ] || WORKER_RULES="${WORKER_RULES:+$WORKER_RULES
-		}iifname != \"$BRIDGE\" ip6 saddr { $W6 } tcp dport 7701 accept   # Worker: mTLS 1.3 vom Hauptserver"
+  WORKER_SETS="set worker_panel4 { type ipv4_addr; }   # Hauptserver (worker-panel.nft)
+	set worker_panel6 { type ipv6_addr; }"
+  WORKER_RULES="iifname != \"$BRIDGE\" ip saddr @worker_panel4 tcp dport 7701 accept   # Worker: mTLS 1.3 vom Hauptserver
+		iifname != \"$BRIDGE\" ip6 saddr @worker_panel6 tcp dport 7701 accept"
+  write_file "$CONF_DIR/worker-panel.nft" 0644 root:root <<EOF
+# Von scripts/host-setup.sh bzw. \`opennexus node panel-address\` erzeugt: wer Port 7701 erreichen darf (ADR-0029).
+flush set inet opennexus_host worker_panel4
+flush set inet opennexus_host worker_panel6
+$([ -z "$W4" ] || echo "add element inet opennexus_host worker_panel4 { $W4 }")
+$([ -z "$W6" ] || echo "add element inet opennexus_host worker_panel6 { $W6 }")
+EOF
 fi
 # Resolver des Hosts (aus /etc/resolv.conf): oft der Router im privaten Netz (192.168.x.1). cloudflared darf
 # DNS genau an diese Adressen fragen, sonst findet er Cloudflare nicht; alles andere ins private Netz bleibt zu (B-12).
@@ -784,6 +800,7 @@ write_file "$CONF_DIR/host.nft" 0644 root:root <<EOF
 add table inet opennexus_host
 delete table inet opennexus_host
 table inet opennexus_host {
+	$WORKER_SETS
 	chain input {
 		type filter hook input priority -10; policy drop;
 		ct state established,related accept
@@ -820,6 +837,8 @@ After=local-fs.target
 Type=oneshot
 RemainAfterExit=yes
 ExecStart=/usr/sbin/nft -f /etc/opennexus/host.nft
+# Worker: Adressen des Hauptservers (MN-31); fehlt die Datei, bleibt Port 7701 zu
+ExecStartPost=-/usr/sbin/nft -f /etc/opennexus/worker-panel.nft
 ExecStop=/usr/sbin/nft delete table inet opennexus_host
 
 [Install]

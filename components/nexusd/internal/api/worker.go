@@ -116,6 +116,34 @@ func (h *Handler) handleJoinProof(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, out)
 }
 
+// handleRekeyProof serves POST /v1/rekey-proof (ADR-0029, MN-31): after `opennexus node rekey` the previous, admitted identity signs the TLS
+// exporter of THIS connection and the new key set. Only the relay can ask (pinned client key); the answer is useless on another connection.
+func (h *Handler) handleRekeyProof(w http.ResponseWriter, r *http.Request) {
+	if r.TLS == nil {
+		h.reply(w, 403, ops.Errorf(ops.CodeActorInvalid, "the rekey proof is answered over TLS only"))
+		return
+	}
+	exp, err := r.TLS.ExportKeyingMaterial(node.RekeyExporterLabel, nil, 32)
+	if err != nil {
+		h.reply(w, 500, ops.Errorf(ops.CodeBackend, "tls exporter unavailable"))
+		return
+	}
+	ans, err := node.AnswerRekeyProof(h.opt.StateDir, h.now(), exp)
+	if err != nil {
+		status := 500
+		if errors.Is(err, node.ErrProofRefused) {
+			status = 409
+		}
+		h.logDenied("rekey_proof")
+		h.sysEvent("warning", "security", "nexusd.rekey_proof.refused", "denied", "node", node.ID(h.opt.StateDir), map[string]any{"reason": proofReason(err)})
+		h.reply(w, status, ops.Errorf(ops.CodeNodeJoinProofFailed, "rekey proof refused"))
+		return
+	}
+	h.sysEvent("info", "security", "nexusd.rekey_proof.answered", "success", "node", node.ID(h.opt.StateDir), map[string]any{"fingerprint": ans.Fingerprint})
+	out, _ := json.Marshal(ans)
+	writeJSON(w, 200, out)
+}
+
 // proofReason is the coarse reason of a refused proof for the event (never the state itself).
 func proofReason(err error) string {
 	switch {

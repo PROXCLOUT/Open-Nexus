@@ -61,6 +61,25 @@ func (h *Handler) handleFileDownload(w http.ResponseWriter, r *http.Request) {
 	h.log.Info("file streamed", "bytes", n, "complete", err == nil && n == d.Size)
 }
 
+// handleImport serves PUT /v1/imports/{ticket}: the relay pushes the export of a move between nodes (ADR-0029, MN-30). Like the file upload the
+// single-use ticket of cell.import.prepare is the authority; size and hash were announced in that signed call and are enforced while writing.
+func (h *Handler) handleImport(w http.ResponseWriter, r *http.Request) {
+	if e := h.workerActive(); e != nil {
+		h.reply(w, e.Status(), e)
+		return
+	}
+	rc := http.NewResponseController(w)
+	_ = rc.SetReadDeadline(time.Time{})
+	_ = rc.SetWriteDeadline(time.Time{})
+	n, err := h.staging.Receive(r.PathValue("ticket"), r.Body)
+	if err != nil {
+		h.streamError(w, "import", err)
+		return
+	}
+	h.log.Info("import staged", "bytes", n)
+	writeJSON(w, http.StatusOK, []byte(`{"ok":true,"result":{"sizeBytes":`+strconv.FormatInt(n, 10)+`}}`))
+}
+
 func (h *Handler) handleFileUpload(w http.ResponseWriter, r *http.Request) {
 	rc := http.NewResponseController(w)
 	_ = rc.SetReadDeadline(time.Time{})

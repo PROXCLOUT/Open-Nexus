@@ -217,6 +217,41 @@ final class NodeJoin
         $this->events->publish('node.joined', ['node' => $node->getName()], ['nodeId' => $node->getId()], 'node.joined:'.$node->getId());
     }
 
+    /**
+     * Re-admission after `opennexus node rekey` on the worker (ADR-0029, MN-31): the relay asks the ADMITTED address for the rekey proof (the old,
+     * admitted identity signs the new key set, bound to the connection). A valid proof makes the new set a candidate, the node goes back to
+     * `joining`, the technical check runs against the candidate and ends in `pending_approval`: the existing admission with the second signature
+     * (`node.admit` replaces the entry) is the only way the new key gets trusted. Returns the state in words like connect().
+     *
+     * @throws NexusdException node.not_admitted|node.unreachable
+     */
+    public function rekey(Node $node): string
+    {
+        $node->isLocal() && throw new JobFailure('node.local');
+        $node->getFingerprint() !== null && in_array($node->getStatus(), ['online', 'offline', 'draining', 'quarantined'], true) || throw new JobFailure('node.not_admitted');
+        try {
+            $answer = $this->relay->rekeyProof($node);
+        } catch (NexusdException $e) {
+            $e->errorCode === 'node.join_proof_failed' || throw $e;
+            $answer = ['proofValid' => false, 'keys' => [], 'fingerprint' => ''];
+        }
+        if (!$answer['proofValid']) {
+            // whoever answers at the address could not sign with the admitted identity: the same alarm as a foreign key (reinstall or attack)
+            $this->mismatch($node, '');
+
+            throw new JobFailure('node.join_proof_failed');
+        }
+        if ($answer['fingerprint'] === $node->getFingerprint()) {
+            return $node->getStatus(); // nothing changed on the worker
+        }
+        $node->setCandidate($answer['keys'], $answer['fingerprint']);
+        $node->setStatus('joining');
+        $this->em->flush();
+        $this->events->publish('node.rekeyed', ['node' => $node->getName(), 'fingerprint' => $answer['fingerprint']], ['nodeId' => $node->getId()], 'node.rekeyed:'.$node->getId().':'.$answer['fingerprint']);
+
+        return $this->check($node);
+    }
+
     /** Removes the node from the list of the relay (`node.revoke` at the local nexusd); idempotent */
     public function forget(Node $node, string $requestId): void
     {

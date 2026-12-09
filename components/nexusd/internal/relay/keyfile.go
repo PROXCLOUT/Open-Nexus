@@ -57,6 +57,56 @@ func EnsureTransportKey(path string, now time.Time) (tls.Certificate, error) {
 	return tlspolicy.SelfSigned(priv, "nexus-relay", now)
 }
 
+// Transport key change (ADR-0029, MN-31): `<key>.next` is prepared first and handed to every worker (host.keys.rotate kind transport, second
+// signature there), then activated (the current key becomes `<key>.old`, the relay restarts with the new one), then the old key is removed from
+// every worker. At no point does a worker trust a key the relay does not hold, and the relay never switches to a key no worker knows yet unless
+// the operator says so.
+const (
+	NextSuffix = ".next"
+	OldSuffix  = ".old"
+)
+
+// PrepareNextTransportKey creates `<path>.next` (if there is none) and returns its certificate.
+func PrepareNextTransportKey(path string, now time.Time) (tls.Certificate, error) {
+	return EnsureTransportKey(path+NextSuffix, now)
+}
+
+// ActivateNextTransportKey makes `<path>.next` the transport key; the previous one is kept as `<path>.old` (its public part stays listed until
+// the operator removed it from the workers and deletes it with DropOldTransportKey).
+func ActivateNextTransportKey(path string) error {
+	if _, err := os.Stat(path + NextSuffix); err != nil {
+		return fmt.Errorf("no prepared key %s%s: run `tls-key --next` first", path, NextSuffix)
+	}
+	if err := os.Rename(path, path+OldSuffix); err != nil {
+		return err
+	}
+	return os.Rename(path+NextSuffix, path)
+}
+
+// DropOldTransportKey removes `<path>.old`.
+func DropOldTransportKey(path string) error {
+	if err := os.Remove(path + OldSuffix); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	return nil
+}
+
+// publicOf returns the SPKI PEM of a transport key file, or "" if there is none.
+func publicOf(path string, now time.Time) string {
+	if _, err := os.Stat(path); err != nil {
+		return ""
+	}
+	cert, err := EnsureTransportKey(path, now)
+	if err != nil {
+		return ""
+	}
+	leaf, err := x509.ParseCertificate(cert.Certificate[0])
+	if err != nil {
+		return ""
+	}
+	return string(pemOfSPKI(leaf.RawSubjectPublicKeyInfo))
+}
+
 // openRegular opens a regular file without following a symlink (the lists are written by root; a link planted elsewhere must not redirect).
 func openRegular(path string) (*os.File, error) {
 	f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)

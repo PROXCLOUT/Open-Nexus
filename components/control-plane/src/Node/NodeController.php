@@ -43,6 +43,7 @@ final class NodeController extends ApiController
         private readonly MailHostDns $mailHost,
         private readonly NodeJoin $join,
         private readonly MultiNodeSwitch $multiNode,
+        private readonly NodeUpdate $update,
     ) {
     }
 
@@ -239,6 +240,68 @@ final class NodeController extends ApiController
             new Plan('node.revoke', [['plan.revoke_node', ['name' => $node->getName()]], 'plan.revoke_secrets_hint'], true),
             fn () => $this->jobs->enqueue('node.revoke', $user, $node->getName(), ['nodeId' => $node->getId()], null, ['type' => 'node', 'id' => $node->getId()]),
         );
+    }
+
+    /** Re-admission after `opennexus node rekey` (ADR-0029, MN-31): rekey proof through the relay, then the usual check and admission with the second signature. */
+    #[Op('POST', '/system/nodes/{nodeId}/rekey', 'rekeyNode', 'node.manage')]
+    public function rekey(string $nodeId, Request $request, #[CurrentUser] User $user): JsonResponse
+    {
+        $node = $this->access->load(Node::class, $nodeId);
+        $node->isLocal() && throw ProblemException::conflict('node.local');
+        $this->multiNode->require();
+
+        return $this->planOrJob(
+            $request,
+            new Plan('node.rekey', [['plan.rekey_node', ['name' => $node->getName()]], 'plan.compare_fingerprint']),
+            fn () => $this->jobs->enqueue('node.rekey', $user, $node->getName(), ['nodeId' => $node->getId()], null, ['type' => 'node', 'id' => $node->getId()]),
+        );
+    }
+
+    /** Update of a worker to the version of the main server (ADR-0029, MN-32): main server first, then the workers one by one. */
+    #[Op('POST', '/system/nodes/{nodeId}/update', 'updateNode', 'system.update')]
+    public function updateWorker(string $nodeId, Request $request, #[CurrentUser] User $user): JsonResponse
+    {
+        $node = $this->access->load(Node::class, $nodeId);
+        $node->isLocal() && throw ProblemException::conflict('node.local');
+        $this->multiNode->require();
+        $version = $this->update->target($node);
+
+        return $this->planOrJob(
+            $request,
+            new Plan('node.update', [['plan.update_node', ['name' => $node->getName(), 'from' => (string) $node->version(), 'version' => $version]], 'plan.downtime_short']),
+            fn () => $this->jobs->enqueue('node.update', $user, $node->getName(), ['nodeId' => $node->getId(), 'version' => $version], null, ['type' => 'node', 'id' => $node->getId()]),
+        );
+    }
+
+    /**
+     * What to rotate after a worker was revoked (ADR-0029, MN-33, handbook „Server sperren“): everything its cells held or could read is to be treated as
+     * known to whoever took the server. Computed from the cells the control plane placed there; nothing is rotated automatically.
+     */
+    #[Op('GET', '/system/nodes/{nodeId}/revoke-checklist', 'getNodeRevokeChecklist', 'system.read')]
+    public function revokeChecklist(string $nodeId): JsonResponse
+    {
+        $node = $this->access->load(Node::class, $nodeId);
+        $node->isLocal() && throw ProblemException::conflict('node.local');
+        $projects = [];
+        foreach ($this->cells->scan() as $cell) {
+            if ($cell['projectId'] === null || !in_array($node->getId(), [$cell['nodeId'], $cell['desiredNodeId']], true)) {
+                continue;
+            }
+            $project = $this->em->find(\App\Entity\Project::class, $cell['projectId']);
+            $projects[$cell['projectId']] ??= ['projectId' => $cell['projectId'], 'name' => $project?->getName() ?? $cell['projectId'], 'cells' => []];
+            $projects[$cell['projectId']]['cells'][] = $cell['name'];
+        }
+        $perProject = ['revoke.app_secrets', 'revoke.database_credentials', 'revoke.mail_credentials', 'revoke.api_tokens', 'revoke.deploy_keys'];
+        $host = ['revoke.routes_dns', 'revoke.certificates', 'revoke.terminal_sessions', 'revoke.backup_credentials', 'revoke.reinstall'];
+
+        return $this->json([
+            'nodeId' => $nodeId,
+            'projects' => array_values($projects),
+            'items' => [
+                ...array_map(static fn (string $k) => ['key' => $k, 'scope' => 'project'], $projects === [] ? [] : $perProject),
+                ...array_map(static fn (string $k) => ['key' => $k, 'scope' => 'node'], $host),
+            ],
+        ]);
     }
 
     #[Op('GET', '/system/cells', 'listCells', 'system.read')]

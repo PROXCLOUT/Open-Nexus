@@ -77,7 +77,7 @@ func ParseKeys(pems []string) ([]pubkey.Key, [32]byte, error) {
 	}
 	var keys []pubkey.Key
 	for _, p := range pems {
-		k, err := pubkey.ParseOne([]byte(p), pubkey.Ed25519)
+		k, err := pubkey.ParseOne([]byte(p), pubkey.Ed25519, pubkey.MLDSA65) // MN-40: {Ed25519, ML-DSA-65}
 		if err != nil {
 			return nil, [32]byte{}, err
 		}
@@ -88,7 +88,19 @@ func ParseKeys(pems []string) ([]pubkey.Key, [32]byte, error) {
 		}
 		keys = append(keys, k)
 	}
+	if !hasEd25519(keys) {
+		return nil, [32]byte{}, errors.New("keys: at least one Ed25519 key (the TLS pin)")
+	}
 	return keys, pubkey.SetFingerprint(keys), nil
+}
+
+func hasEd25519(keys []pubkey.Key) bool {
+	for _, k := range keys {
+		if k.Algorithm == pubkey.Ed25519 {
+			return true
+		}
+	}
+	return false
 }
 
 // Validate checks an entry as read from disk or built by node.admit: the id, the address (IP:7701, outside the bridge), the keys, and that the

@@ -238,6 +238,24 @@ class Node
         $this->lastSeenAt = new \DateTimeImmutable();
     }
 
+    /** `apiLevel` of the last `node.info`; null before the first poll (MN-32) */
+    public function apiLevel(): ?int
+    {
+        return isset($this->info['apiLevel']) ? (int) $this->info['apiLevel'] : null;
+    }
+
+    /** `version` of the last `node.info` */
+    public function version(): ?string
+    {
+        return isset($this->info['version']) ? (string) $this->info['version'] : null;
+    }
+
+    /** `uptimeSeconds` of the last `node.info` (a smaller value means a restart, MN-32) */
+    public function uptime(): ?int
+    {
+        return isset($this->info['uptimeSeconds']) ? (int) $this->info['uptimeSeconds'] : null;
+    }
+
     /** `host:port` the other nodes reach this one at; null for the local node (Unix socket) */
     public function address(): ?string
     {
