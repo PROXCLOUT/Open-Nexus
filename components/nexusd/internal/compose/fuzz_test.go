@@ -14,6 +14,17 @@ import (
 // used by this service alone, the start order covers every service once, and no "$" survives outside environment values.
 //
 //	go test ./internal/compose -run=^$ -fuzz=FuzzParse -fuzztime=60s
+//
+// hasDotDot reports a ".." path element ("..0" is an ordinary name).
+func hasDotDot(p string) bool {
+	for _, e := range strings.Split(p, "/") {
+		if e == ".." {
+			return true
+		}
+	}
+	return false
+}
+
 func FuzzParse(f *testing.F) {
 	f.Add(mvpStack)
 	for _, s := range []string{
@@ -104,7 +115,7 @@ func FuzzParse(f *testing.F) {
 					t.Fatalf("$ outside environment survived: %q", a)
 				}
 			}
-			if sv.Build != nil && (strings.HasPrefix(sv.Build.Context, "/") || strings.Contains(sv.Build.Context, "..") || strings.Contains(sv.Build.Dockerfile, "..")) {
+			if sv.Build != nil && (strings.HasPrefix(sv.Build.Context, "/") || hasDotDot(sv.Build.Context) || hasDotDot(sv.Build.Dockerfile)) {
 				t.Fatalf("build escapes the repository: %+v", sv.Build)
 			}
 			if sv.Healthcheck != nil && !sv.Healthcheck.Disable && len(sv.Healthcheck.Test) == 0 {
