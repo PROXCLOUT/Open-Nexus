@@ -38,7 +38,7 @@ Die Begriffe in einfachen Worten. Wo ein Begriff technisch genauer festgelegt is
 
 **Zelle (Container)**: Der abgeschottete Raum, in dem die Dienste einer Umgebung laufen. Kunden sehen dafür das Wort **Container**; „Zelle“ ist der technische Begriff für Betreiber und Entwickler. Eigenes Dateisystem, eigenes Netz, eigene Limits. Ein Fehler in einer Zelle trifft nicht die Nachbarn. Stand der Umsetzung: auf der Test-VM mit Incus erprobt. Auf dem Entwicklungsstack simuliert ein Fake-Backend die Zellen. ([ADR-0002](../decisions/adr-0002-cell-per-project.md))
 
-**Dienst (Service)**: Eine laufende Einheit in einer Zelle. Im Panel heißt sie **Dienst**, technisch `service`. Arten: **Website** (statisch, PHP oder PHP-Legacy), **App** (aus Git, Dockerfile, Compose oder Image), **Datenbank** (MariaDB oder PostgreSQL) und **Katalog** (fertiger Dienst wie WordPress oder Nextcloud).
+**Dienst (Service)**: Eine laufende Einheit in einer Zelle. Im Panel heißt sie **Dienst**, technisch `service`. Arten: **Website** (statisch, PHP oder PHP-Legacy), **App** (aus Git, Dockerfile oder Compose; fertige Images nur über Store-Vorlagen des Betreibers), **Datenbank** (MariaDB oder PostgreSQL) und **Store-Vorlage** (fertiger Dienst wie WordPress oder Nextcloud).
 
 **Deployment**: Das Ausrollen einer bestimmten Version eines Services. Jedes Deployment hat eine Revision und einen Verlauf.
 
