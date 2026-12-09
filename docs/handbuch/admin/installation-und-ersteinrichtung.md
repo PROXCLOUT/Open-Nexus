@@ -2,55 +2,29 @@
 
 Wie Sie OpenNexus OS lokal ausprobieren, auf einem Server (Hetzner-VPS) produktiv installieren und wie die Installation als fertiges Image später aussehen soll.
 
-> Stand: verfügbar (Entwicklungsstand) für den Entwicklungsstack. Stand: verfügbar, auf einem echten Host noch ungetestet, für die Produktionsinstallation mit `host-setup.sh` und `install-panel.sh`. Stand: geplant (Stufe 0) für das installierbare Basis-Image mit Rescue-Installer.
+> Stand: verfügbar (Entwicklungsstand) für den Entwicklungsstack. Stand: verfügbar, auf einem echten Host noch ungetestet, für die Installation mit `install.sh` (und von Hand mit `host-setup.sh` und `install-panel.sh`). Stand: geplant (Stufe 0) für das installierbare Basis-Image mit Rescue-Installer.
 
 ## Worum geht es?
 
-OpenNexus OS wird als eigenes Betriebssystem-Image ausgeliefert, nicht als Programm, das Sie auf einem fremden System installieren ([ADR-0001](../../decisions/adr-0001-distribution-not-panel.md)). Das fertige Image ist noch nicht verfügbar. Dieser Abschnitt zeigt deshalb drei Wege: den Entwicklungsstack, die Installation auf einem Debian-13-Server und das Zielbild.
+OpenNexus OS wird als eigenes Betriebssystem-Image ausgeliefert, nicht als Programm, das Sie auf einem fremden System installieren ([ADR-0001](../../decisions/adr-0001-distribution-not-panel.md)). Das fertige Image ist noch nicht verfügbar. Diese Seite zeigt deshalb zuerst den Normalfall (ein Befehl auf einem Debian-13-Server), dann den Weg von Hand, den Entwicklungsstack zum Ausprobieren und das Zielbild.
 
-## Heute: Entwicklungsstack
+## Normalfall: Installation mit einem Befehl
 
-Der Entwicklungsstack ist kein Produktivbetrieb. Er nutzt SQLite und ein Fake-Backend für Zellen. Er eignet sich zum Ausprobieren, Testen und Entwickeln.
+Auf einem frischen Debian-13-Server (VPS oder eigene Hardware, mindestens 4 GB RAM empfohlen) richtet **ein Befehl** alles ein: Incus, Firewall, nexusd, den signierten Edge-Caddy, die Plattformzellen und das Panel in `p-panel`. Der Eingang ist ab Werk **direkt** über die öffentliche IP (kein Cloudflare nötig).
 
-### Voraussetzungen
+```sh
+curl -fsSLO https://github.com/PROXCLOUT/Open-Nexus/releases/latest/download/install.sh
+curl -fsSLO https://github.com/PROXCLOUT/Open-Nexus/releases/latest/download/install.sh.sha256
+sha256sum -c install.sh.sha256 && sudo bash install.sh --domain <domain> --email <ihre-adresse>
+```
 
-| Werkzeug | Version |
-|---|---|
-| Go | 1.24 oder neuer |
-| PHP | 8.4 |
-| Composer | 2.x |
-| Node.js | 20 LTS |
-| make | beliebig |
+Danach: DNS-Eintrag `panel.<domain>` auf die IP des Servers, in der Firewall des Anbieters TCP 80, 443 und 4200 öffnen, das Panel unter `https://panel.<domain>:4200` öffnen und mit dem einmal angezeigten Passwort anmelden. Bei der ersten Anmeldung richten Sie einen **Passkey** ein (Pflicht für Betreiber). Optionen, Trockenlauf (`--dry-run`), Sicherheit ab Werk und Sonderfälle (Cloudflare Tunnel, Zabbly-Incus, verschlüsselte Platte) stehen in [Installation mit einem Befehl](../../betrieb/installation.md).
 
-Die Installation der Werkzeuge ohne Root-Rechte beschreibt [Entwicklungsumgebung](../betrieb/entwicklungsumgebung.md).
+> Stand: gebaut und per Trockenlauf getestet, **ein echter Lauf auf einem frischen Server steht aus**. Den ersten Lauf auf einem Wegwerf-Server einplanen.
 
-### Schritte
+## Von Hand, Schritt für Schritt (Fachleute)
 
-1. Repository klonen.
-2. Einmalige Einrichtung ausführen: Abhängigkeiten der Control Plane und der UI installieren.
-3. Den Stack starten:
-
-   ```sh
-   scripts/dev.sh
-   ```
-
-   Beim ersten Start werden Datenbank-Migrationen ausgeführt und Demodaten angelegt.
-4. Die Oberfläche unter `http://localhost:5173` öffnen und sich mit einem Demo-Zugang anmelden. Die Demo-Zugänge stehen in [Entwicklungsumgebung](../betrieb/entwicklungsumgebung.md).
-5. Eigenen Betreiber anlegen, bevor Sie Demo-Zugänge abschalten:
-
-   ```sh
-   bin/console nexus:user:create <email> <name> --operator
-   ```
-
-   Der Befehl läuft im Verzeichnis `components/control-plane`.
-
-### Was der Entwicklungsstack nicht kann
-
-- Keine echten Zellen. nexusd läuft mit dem Fake-Backend, Websites werden nicht wirklich isoliert.
-- Keine Produktionsdatenbank. Getestet wird auf SQLite; für Produktion gibt es die PostgreSQL-Installation im nächsten Abschnitt.
-- Kein automatischer Start als Dienst. Für Produktion nicht verwenden: `scripts/dev.sh` ist kein Produktionsbetrieb.
-
-## Produktion auf einem Server (Hetzner-VPS, Debian 13)
+Den folgenden Weg geht `install.sh` selbst. Von Hand brauchen Sie ihn nur, wenn Sie einzelne Schritte getrennt ausführen oder nachvollziehen wollen.
 
 Die Control Plane läuft **nicht** auf dem Host, sondern unprivilegiert in einer eigenen Plattformzelle `p-panel` ([ADR-0022](../../decisions/adr-0022-control-plane-production.md)). Auf dem Host läuft nur nexusd. Die Zelle enthält Caddy (liefert die Oberfläche aus), PHP-FPM, den Aufgaben-Worker, alle Zeitgeber und PostgreSQL. Die Datenbank ist nur über einen Unix-Socket erreichbar und braucht kein Passwort.
 
@@ -92,8 +66,8 @@ Die Control Plane läuft **nicht** auf dem Host, sondern unprivilegiert in einer
    ```
 
    Das Skript prüft zuerst Signatur und Hash des Release, legt `p-panel` an, erzeugt `APP_SECRET` und die Datenbank, führt die Migrationen aus, startet alle Dienste, legt den ersten Betreiber an und routet `panel.<domain>`. **Das Passwort des Betreibers erscheint genau einmal am Ende.** Ein zweiter Lauf ändert nichts, was schon stimmt; ein vorhandenes `panel.env` (mit `APP_SECRET`) wird nie überschrieben.
-4. **Erreichbarkeit herstellen:** mit Cloudflare Tunnel `panel.<domain>` als Public Hostname auf den Tunnel-Port legen; direkt per DNS-Eintrag auf die öffentliche IP und mit offenen Ports 80/443. Das Skript nennt am Ende die passende Anleitung.
-5. **Anmelden, Passwort ändern, Passkey registrieren.** Danach den Genehmiger-Passkey auf der Freigabeseite registrieren (siehe Entwicklungs-Host, „Zweite Signatur“).
+4. **Erreichbarkeit herstellen:** im Direktbetrieb (Standard) per DNS-Eintrag auf die öffentliche IP und mit offenen Ports 80, 443 und dem Panel-Port; nur im Tunnel-Modus `panel.<domain>` als Public Hostname auf den Tunnel-Port legen. Das Skript nennt am Ende die passende Anleitung.
+5. **Anmelden, Passwort ändern, Passkey registrieren** (für Betreiber Pflicht: ohne Passkey ist nach der Anmeldung nur die Einrichtung möglich). Danach den Genehmiger-Passkey auf der Freigabeseite registrieren (siehe Entwicklungs-Host, „Zweite Signatur“).
 6. **Sicherung einrichten:** ein Sicherungsziel und eine Richtlinie mit Umfang „System“. Die Datenbank der Control Plane wird täglich nach `/var/lib/opennexus-panel/dumps` in der Zelle gesichert und vor jedem Update zusätzlich auf den Host (`/var/backups/opennexus-panel`). Solange kein externes Ziel läuft, liegen alle Kopien auf demselben Server: kopieren Sie diesen Ordner selbst weg. **Eine Sicherung zählt erst nach einem Restore-Test.**
 
 ### Updates
@@ -113,6 +87,48 @@ Ablauf: Release prüfen, Wartungsseite an (Besucher sehen „Wartungsarbeiten“
 | Logs ansehen | `incus exec p-panel -- journalctl -u opennexus-worker -u php8.4-fpm -u caddy -f` |
 | Zeitgeber prüfen | `incus exec p-panel -- systemctl list-timers 'opennexus-*'` |
 | Gesundheit | `incus exec p-panel -- curl -s http://127.0.0.1:8081/api/v1/health` |
+
+## Zum Ausprobieren: Entwicklungsstack
+
+Der Entwicklungsstack ist kein Produktivbetrieb. Er nutzt SQLite und ein Fake-Backend für Zellen. Er eignet sich zum Ausprobieren, Testen und Entwickeln.
+
+### Voraussetzungen
+
+| Werkzeug | Version |
+|---|---|
+| Go | 1.27 oder neuer |
+| PHP | 8.4 |
+| Composer | 2.x |
+| Node.js | 20 LTS |
+| make | beliebig |
+
+Die Installation der Werkzeuge ohne Root-Rechte beschreibt [Entwicklungsumgebung](../betrieb/entwicklungsumgebung.md).
+
+### Schritte
+
+1. Repository klonen.
+2. Einmalige Einrichtung ausführen: Abhängigkeiten der Control Plane und der UI installieren.
+3. Den Stack starten:
+
+   ```sh
+   scripts/dev.sh
+   ```
+
+   Beim ersten Start werden Datenbank-Migrationen ausgeführt und Demodaten angelegt.
+4. Die Oberfläche unter `http://localhost:5173` öffnen und sich mit einem Demo-Zugang anmelden. Die Demo-Zugänge stehen in [Entwicklungsumgebung](../betrieb/entwicklungsumgebung.md).
+5. Eigenen Betreiber anlegen, bevor Sie Demo-Zugänge abschalten:
+
+   ```sh
+   bin/console nexus:user:create <email> <name> --operator
+   ```
+
+   Der Befehl läuft im Verzeichnis `components/control-plane`.
+
+### Was der Entwicklungsstack nicht kann
+
+- Keine echten Zellen. nexusd läuft mit dem Fake-Backend, Websites werden nicht wirklich isoliert.
+- Keine Produktionsdatenbank. Getestet wird auf SQLite; für Produktion gibt es die Installation mit PostgreSQL (oben).
+- Kein automatischer Start als Dienst. Für Produktion nicht verwenden: `scripts/dev.sh` ist kein Produktionsbetrieb.
 
 ## Auf einem gemieteten Server (Hetzner Cloud)
 

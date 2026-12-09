@@ -6,7 +6,7 @@ Das Monitoring zeigt Ihnen als Betreiber, wie stark der Server ausgelastet ist u
 
 ## Worum geht es?
 
-Sie öffnen **Monitoring** in der Seitenleiste unter **Mehr** (Tastenkürzel `g 1`). Der Bereich ist nur für Betreiber sichtbar und braucht die Fähigkeit `metrics.system.read`. Kunden sehen ihn nicht (die Schnittstelle antwortet ihnen mit 403); Betreiberrollen, die nur lesen dürfen, behalten ihn, eine eigene Rolle ohne diese Fähigkeit nicht.
+Sie öffnen **Monitoring** in der Seitenleiste unter **Mehr** (Tastenkürzel `g 1`). Der Bereich ist nur für Betreiber sichtbar und braucht die Fähigkeit `metrics.system.read`. Kunden sehen ihn nicht (die Schnittstelle antwortet ihnen mit 403); Betreiberrollen, die nur lesen dürfen, behalten ihn; nimmt ein Administrator einer Rolle diese Fähigkeit, sieht sie ihn nicht.
 
 Es gibt zwei Reiter.
 

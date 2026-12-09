@@ -16,7 +16,7 @@ Ihr Hosting läuft auf einem Server, den ein Betreiber verwaltet. Wer einen Serv
 | **Support** | Nur mit Ihrer **Support-Freigabe** und nur das, was Sie freigeben, für die gewählte Zeit. Auch Wege zu Inhalten (SSH-Benutzer, Cron-Aufträge, Postfach-Passwörter und Weiterleitungen, neue Mitglieder) brauchen die Freigabe. | Ja (siehe unten) |
 | **Techniker** | Wie Support: nur mit Freigabe. | Ja, im Betrieb |
 | **Nur lesen** | Nur mit Freigabe. | Nein |
-| **Eigene Rollen** | Nur, wenn der Administrator der Rolle ausdrücklich „Kundeninhalte ohne Freigabe“ gegeben hat. Eine Rolle kann nie mehr Rechte weitergeben, als ihr Bearbeiter selbst hat. | je nach Auswahl |
+| **Ältere eigene Rollen** (nur Altbestand; neue lassen sich seit 2026-12 nicht mehr anlegen) | Nur, wenn der Administrator der Rolle früher ausdrücklich „Kundeninhalte ohne Freigabe“ gegeben hat. Die Rechte sind eingefroren. | je nach früherer Auswahl |
 
 ## Was wir bewusst in Kauf nehmen
 

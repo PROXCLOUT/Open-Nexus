@@ -20,7 +20,9 @@ Als Betreiber legen Sie fest, wie der gesamte Server arbeitet: Adresse, E-Mail, 
 | **Löschen & Bestätigung** | Ob Betreiber für zerstörerische Aktionen einen Grund nennen müssen und ob die erneute Anmeldung ein Passkey sein muss | Einstellungen › Löschen & Bestätigung, siehe [Löschen und Bestätigung](loeschen-und-bestaetigung.md) |
 | **Protokoll** | Aufbewahrung, Kopie außerhalb des Servers | Audit-Export über die API |
 | **KI** | Anbieter, Modelle, Standardeinstellungen | Über die API, Oberfläche folgt |
-| **Netz** | WireGuard-Netz für weitere Server | `NEXUS_WG_NETWORK`, `NEXUS_WG_PUBLIC_KEY`, `NEXUS_WG_ENDPOINT` |
+| **Module** | Welche Bereiche des Panels eingeschaltet sind (E-Mail, Container-Dienste, Überwachung, KI, Integrationen; Abrechnung, WordPress-Verwaltung, eigener Namensserver ab Werk aus). Ein ausgeschaltetes Modul ist serverseitig gesperrt, Daten bleiben | Einstellungen › Module |
+| **Team & Rollen** | Betreiber einladen, eine der vier festen Rollen zuweisen, Berechtigungen von Support, Techniker und Nur lesen einstellen. Jeder Betreiber braucht einen Passkey | Einstellungen › Team & Rollen |
+| **Weitere Server** | Mehrknotenbetrieb (Worker per Beitrittsdatei, kein WireGuard mehr); ab Werk gesperrt bis zur Abnahme | `NEXUS_MULTI_NODE_ENABLED` (Standard `0`), siehe [Server verbinden](server-verbinden.md) |
 
 ## Wichtige Werte im Detail
 

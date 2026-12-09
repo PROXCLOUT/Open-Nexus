@@ -18,7 +18,7 @@ Nur wer die Fähigkeit **`system.purge`** hat („endgültig löschen, ohne Kare
 |---|---|
 | Administrator | ja (Standard) |
 | Support, Techniker, Nur lesen | nein |
-| Eigene Rolle | nur, wenn ein Administrator sie unter **Einstellungen → Team und Rollen** ankreuzt (als „sensibel“ markiert) |
+| Ältere eigene Rolle (Altbestand) | nur, wenn sie früher vergeben wurde; eigene Rollen lassen sich nicht mehr anlegen, ihre Rechte sind eingefroren. Für Support, Techniker und Nur lesen ist `system.purge` nicht einstellbar |
 | Kunden, persönliche Tokens, Dienstkonten | nie |
 
 ## Grund und Passkey: die Löschrichtlinie

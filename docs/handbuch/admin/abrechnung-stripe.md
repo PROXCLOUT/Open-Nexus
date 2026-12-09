@@ -2,7 +2,7 @@
 
 Wie Sie den Zahlungsdienst Stripe anbinden, Preise zuordnen, Webhooks einrichten und den Zahlungsverzug steuern.
 
-> Stand: umgesetzt, bisher nur gegen simulierte Stripe-Antworten getestet (Entwicklungsstand 2026-11); ein Lauf mit einem echten Stripe-Testkonto steht noch aus. Selbstregistrierung und öffentliche Pläne sind Beta und nicht enthalten ([Backlog B1](../../roadmap/backlog.md)); Rechnungsversand, Steuerregister und Mahnschreiben bleiben bei Stripe.
+> Stand: umgesetzt, bisher nur gegen simulierte Stripe-Antworten getestet (Entwicklungsstand 2026-11); ein Lauf mit einem echten Stripe-Testkonto steht noch aus. Eine Selbstregistrierung gibt es nicht (seit 2026-12-06 entfernt, HP-10); Kunden legt der Betreiber an. Das Modul **Abrechnung** ist ab Werk aus (Einstellungen › Module); Rechnungsversand, Steuerregister und Mahnschreiben bleiben bei Stripe.
 
 ## Worum geht es?
 

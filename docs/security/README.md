@@ -12,7 +12,7 @@ Quelle: Gesamtkonzept Kapitel 12–14. Meldeweg: [SECURITY.md](../../SECURITY.md
 | Mandanten | Zelle pro Projekt, eigenes Netz, optional VM |
 | Builds | Wegwerf-Zellen, keine Produktiv-Secrets |
 | Daten | Dataset-Verschlüsselung, verschlüsselte Backups, Object-Lock |
-| Identität | Passkeys für Betreiber, zeitlich begrenzter Support, Step-up |
+| Identität | Passkeys für Betreiber (Pflicht), vier feste Betreiberrollen, zeitlich begrenzter Support, Step-up |
 | Edge | WAF, Rate-Limits, CrowdSec, Bot-Schutz ab Werk |
 | KI | Freigabe, Trennung, Training offline, signierte Modelle |
 | Mail | Eigene Zelle/IP, Limits, Missbrauchssperre |
@@ -36,7 +36,15 @@ Ziel: Mitschnitte von heute sollen auch gegen spätere Quantenrechner sicher ble
 | Host-`sshd` | Drop-in: nur PQ-Hybrid-Kex, AEAD-Chiffren, Etm-MACs; Passwort aus, wenn ein Schlüssel für den Betreiber vorhanden ist |
 | SSH-Gateway (Kunden) | nur Schlüssel (kein Passwort, RSA ab 3072 Bit); Gateway → Zellen-`sshd` nur hybrid |
 
-Nicht Teil dieses Stands: Mehrknotenbetrieb/WireGuard, Modulschalter, zweite PQC-Signatur (ML-DSA).
+| Server untereinander (Mehrknoten, ADR-0029) | kein WireGuard mehr; Hauptserver → Worker nur mTLS 1.3 mit ausschließlich `X25519MLKEM768` und gepinnten Schlüsseln; Beitritt per Datei mit Fingerabdruck-Vergleich; ab Werk gesperrt (`NEXUS_MULTI_NODE_ENABLED=0`) bis zur Abnahme |
+
+Noch offen: hybride Signaturen (Ed25519 **und** ML-DSA-65) für Vertrauensanker (HP-08; der gemeinsame Helfer `internal/pqsig` liegt in nexusd, die Anbindung folgt) sowie HP-04 und HP-07 des [Prüfberichts](reviews/2026-12-haertung-pqc-minimierung.md).
+
+## Weniger Angriffsfläche (HP-10, 2026-12-06)
+
+- **Entfernt:** System-Terminal (Root-Shell auf dem Host über das Panel, ADR-0027), Selbstregistrierung, freie Docker-Images für Kunden (nur Betreiber-Vorlagen), das Anlegen eigener Betreiberrollen.
+- **Modulschalter:** ausgeschaltete Bereiche sind serverseitig gesperrt (API `404 module.disabled`, keine Hintergrundarbeit, nexusd lehnt `wp.*`/`ai.*` ab); Abrechnung, WordPress-Verwaltung und eigener Namensserver sind ab Werk aus.
+- **Passkey-Pflicht für Betreiber:** ohne Passkey nach der ersten Anmeldung nur dessen Einrichtung; der letzte Passkey lässt sich nicht löschen.
 
 ## Verantwortungsgrenze
 
@@ -54,6 +62,6 @@ Plattform sichert System und Isolation. Veraltete App in der Zelle bleibt unsich
 ## Prüfungen und Risiken
 
 - Testplan: [securitytesting.md](securitytesting.md)
-- Unabhängige Prüfungen: [Prüfpunkt 1](reviews/2026-11-pruefpunkt-1.md) (nexusd, Host, Netz), [Prüfpunkt 2](reviews/2026-11-29-pruefpunkt-2.md) (Control Plane, Rollen, Freigaben, Mail, vorgemerkte Punkte)
+- Unabhängige Prüfungen: [Prüfpunkt 1](reviews/2026-11-pruefpunkt-1.md) (nexusd, Host, Netz), [Prüfpunkt 2](reviews/2026-11-29-pruefpunkt-2.md) (Control Plane, Rollen, Freigaben, Mail, vorgemerkte Punkte), [Prüfpunkt B/C Container](reviews/2026-12-pruefpunkt-b-c-container.md) (BC-30 bis BC-43), [Härtung und PQC](reviews/2026-12-haertung-pqc-minimierung.md) (HP-01 bis HP-23)
 - [Risikoliste](risikoliste.md): offene Risiken und die Entscheidungen, die der Betreiber treffen muss
 
