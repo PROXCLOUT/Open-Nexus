@@ -18,7 +18,7 @@ import (
 func evalSocketRules(rules []string, arg uint64) bool {
 	re := regexp.MustCompile(`^socket errno 97 \[0,(\d+),(SCMP_CMP_\w+)(?:,(\d+))?\]$`)
 	for _, r := range rules {
-		if !strings.HasPrefix(r, "socket ") {
+		if !strings.HasPrefix(r, "socket ") || strings.HasPrefix(r, "socket errno 93 [2,") { // protocol rules: TestMptcpIsDenied
 			continue
 		}
 		m := re.FindStringSubmatch(r)
@@ -71,6 +71,36 @@ func TestSocketFamilyRulesAreAnAllowlist(t *testing.T) {
 	}
 	if fmt.Sprint(ociDeniedLowFamilies) != "[3 4 5 6 7 8 9 11 12 13 14 15]" || ociSocketDenyFrom != 17 {
 		t.Errorf("low families %v, deny from %d", ociDeniedLowFamilies, ociSocketDenyFrom)
+	}
+}
+
+// BC-42: MPTCP (built into the kernel, not reachable by the module block) is refused by protocol number on argument 2, masked to
+// 32 bits; plain TCP (protocol 0 or 6) and every other protocol stay allowed.
+func TestMptcpIsDenied(t *testing.T) {
+	re := regexp.MustCompile(`^socket errno 93 \[2,(\d+),SCMP_CMP_MASKED_EQ,4294967295\]$`)
+	denied := func(proto uint64) bool {
+		for _, r := range ociSeccompRules() {
+			if m := re.FindStringSubmatch(r); m != nil {
+				v, _ := strconv.ParseUint(m[1], 10, 64)
+				if proto&0xffffffff == v {
+					return true
+				}
+			}
+		}
+		return false
+	}
+	for _, p := range []uint64{262, 262 | 1<<32} {
+		if !denied(p) {
+			t.Errorf("protocol %#x passes", p)
+		}
+	}
+	for _, p := range []uint64{0, 6, 17, 132, 261, 263} {
+		if denied(p) {
+			t.Errorf("protocol %d denied", p)
+		}
+	}
+	if !strings.Contains(ociRawSeccomp(), "\nsocket errno 93 [2,262,SCMP_CMP_MASKED_EQ,4294967295]\n") {
+		t.Error("MPTCP rule missing from raw.seccomp")
 	}
 }
 

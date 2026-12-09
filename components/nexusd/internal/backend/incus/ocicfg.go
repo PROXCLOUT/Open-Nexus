@@ -78,6 +78,11 @@ var (
 	// Family numbers are the x86-64 ones; on arm64 the numbers of the generic Linux socket families are the same.
 	ociDeniedLowFamilies = []int{3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15}
 	ociSocketDenyFrom    = 17
+	// protocols inside the kept families that are BUILT INTO the kernel, so the module block cannot reach them (BC-42): IPPROTO_MPTCP
+	// (262, CONFIG_MPTCP=y on Debian 13, no capability needed). socket(AF_INET|AF_INET6, SOCK_STREAM, 262) answers EPROTONOSUPPORT (93),
+	// what a kernel without MPTCP answers, so programs fall back to TCP. Compared on argument 2, masked to the 32 bits of the int.
+	// Same limit as the family rules (BC-30): x86-64 (and arm64) only, i386 socket(2)/socketcall cannot be filtered by raw.seccomp.
+	ociDeniedProtocols = []int{262}
 )
 
 // ociSeccompRules are the rule lines of the profile in the syntax of the LXC seccomp profile (version 2, list "denylist"):
@@ -109,6 +114,9 @@ func ociSeccompRules() []string {
 		out = append(out, fmt.Sprintf("socket errno 97 [0,%d,SCMP_CMP_MASKED_EQ,4294967295]", fam))
 	}
 	out = append(out, fmt.Sprintf("socket errno 97 [0,%d,SCMP_CMP_GE]", ociSocketDenyFrom))
+	for _, proto := range ociDeniedProtocols {
+		out = append(out, fmt.Sprintf("socket errno 93 [2,%d,SCMP_CMP_MASKED_EQ,4294967295]", proto))
+	}
 	sort.Strings(out)
 	return out
 }
