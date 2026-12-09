@@ -25,7 +25,7 @@ final class RuntimeTest extends HostingTestCase
         self::assertSame(['eol', false], [$node18['eolStatus'], $node18['selectable']]);
         self::assertContains('intl', $byId['php']['extensionsAllowlist']);
         self::assertSame(['npm', 'pnpm', 'yarn'], $byId['node']['packageManagers']);
-        $this->client->request('GET', '/api/v1/runtimes');
+        $this->api('GET', '/runtimes'); // anonymous, without the session cookie of the login above
         self::assertSame(401, $this->statusCode());
     }
 

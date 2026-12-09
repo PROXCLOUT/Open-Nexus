@@ -265,7 +265,11 @@ abstract class ApiTestCase extends WebTestCase
         if ($as !== null && $this->autoReason && $destructive && $as->isOperator() && ($body['confirm'] ?? false) === true && !isset($body['reason'])) {
             $body['reason'] = 'Test run';
         }
-        if ($as !== null) {
+        if ($as === null) {
+            // anonymous means no credentials at all: the session cookie an earlier login() left in the client's jar would
+            // turn an anonymous write into 403 auth.csrf_failed (HP-04) instead of 401; SessionCookieTest tests cookies itself
+            $this->client->getCookieJar()->clear();
+        } else {
             $server['HTTP_AUTHORIZATION'] = 'Bearer '.$this->login($as);
             if ($this->autoReauth && $method !== 'GET' && !isset($headers['HTTP_X_NEXUS_REAUTH'])) { // changes of consequence need a fresh proof of the person (x-reauth)
                 $server += $this->reauthHeader(substr($server['HTTP_AUTHORIZATION'], 7));
