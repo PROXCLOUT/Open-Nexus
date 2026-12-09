@@ -13,18 +13,18 @@ Die Übersicht fasst Ihren Zustand in ganzen Sätzen zusammen, zum Beispiel „I
 | Bereich | Was er Ihnen zeigt |
 |---|---|
 | Abonnement | Den Namen, den Plan und ob das Abonnement aktiv ist. |
-| Services | Ihre Websites und Dienste mit ihrem Zustand. |
+| Dienste | Ihre Websites und Dienste mit ihrem Zustand. |
 | Domains | Ob Ihre Domains bestätigt sind und ein gültiges Zertifikat haben. |
 | Sicherungen | Wann die letzte Sicherung entstand und ob sie geprüft ist. |
 | Hinweise | Offene Meldungen, zum Beispiel ein ausgefallener Dienst oder ein fehlender Nachweis einer Domain. |
 
-Über das Menü wechseln Sie in die Bereiche **Abonnements**, **Domains**, **Services**, **Sicherungen**, **Hilfe** und, sofern Ihre Rolle es zulässt, **KI** und **Automatisierungen**.
+Über das Menü wechseln Sie in die Bereiche **Abonnements**, **Domains**, **Dienste**, **Sicherungen**, **Hilfe** und, sofern Ihre Rolle es zulässt, **KI** und **Automatisierungen**.
 
 ## So lesen Sie den Zustand
 
 - **Ihre Website ist online.** Alles in Ordnung.
 - **Ihre Website ist gestoppt.** Sie wurde angehalten. Starten Sie sie neu, wenn Sie das möchten.
-- **Ihre Website antwortet nicht mehr.** Der Dienst ist ausgefallen. Der Betreiber wird ebenfalls informiert. Sie finden den Grund im Bereich **Services**.
+- **Ihre Website antwortet nicht mehr.** Der Dienst ist ausgefallen. Der Betreiber wird ebenfalls informiert. Sie finden den Grund im Bereich **Dienste**.
 - **Die Domain wartet auf Bestätigung.** Sie müssen noch einen Eintrag bei Ihrem Domain-Anbieter setzen. Siehe [Domain verbinden](domain-verbinden.md).
 - **Die letzte Sicherung ist nicht geprüft.** Eine Sicherung zählt erst, wenn der Test bestanden hat. Siehe [Sicherungen und Zeitreise](sicherungen-und-zeitreise.md).
 

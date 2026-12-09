@@ -58,7 +58,7 @@ Sie setzen Ziel-Eintrag ──► Zertifikat wird ausgestellt ──► Domain i
 - Der Nachweis ist nötig, damit niemand fremde Domains auf Ihre Website lenkt. Ohne bestätigten Nachweis wird nichts geroutet.
 - Nach einer Wartezeit von sieben Tagen ohne gefundenen Nachweis meldet das System den Vorgang als fehlgeschlagen. Sie können dann neu beginnen.
 - Besucher, die `http://` aufrufen, werden automatisch auf `https://` umgeleitet.
-- Die Plattform-Adresse Ihres Services funktioniert immer, auch wenn Ihre eigene Domain noch nicht bestätigt ist.
+- Die Plattform-Adresse Ihres Dienstes funktioniert immer, auch wenn Ihre eigene Domain noch nicht bestätigt ist.
 - Änderungen bei DNS brauchen Zeit, bis sie überall bekannt sind. Das kann je nach Anbieter einige Stunden dauern.
 
 ## Wenn etwas nicht klappt

@@ -16,8 +16,8 @@ Es gibt zwei Ebenen. Die Rollen auf Kundenebene gelten für alle Abonnements Ihr
 |---|---|---|
 | Kunde | **Inhaber** | Alles, inklusive Kundendaten, Team und Abrechnung. |
 | Kunde | **Admin** | Die Verwaltung des Kunden. Wer genau was darf, zeigt das Panel über Ihre Rechte an. |
-| Abonnement | **Entwickler** | Services, Deployments, Logs und Umgebungsvariablen. |
-| Abonnement | **Redakteur** (Editor) | Inhalte bearbeiten, Services betreuen, ohne Technik-Bereiche. |
+| Abonnement | **Entwickler** | Dienste, Deployments, Logs und Umgebungsvariablen. |
+| Abonnement | **Redakteur** (Editor) | Inhalte bearbeiten, Dienste betreuen, ohne Technik-Bereiche. |
 | Abonnement | **Lesezugriff** (Readonly) | Ansehen, ohne etwas zu ändern. |
 
 Die genauen Rechte je Rolle legt die Matrix in [Vertrag und Architektur](../../../docs/architecture/control-plane.md) fest.

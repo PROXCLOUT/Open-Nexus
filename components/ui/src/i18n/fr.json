@@ -1050,7 +1050,7 @@
   "services.done_stop": "Service arrêté.",
   "services.empty": "Pas encore de services",
   "services.empty.simple": "Pas encore de site web",
-  "services.empty_hint": "Lancez un site web, une application depuis Git ou une image Docker, une base de données ou un service du catalogue.",
+  "services.empty_hint": "Lancez un site web, une application depuis Git, une base de données ou un service du catalogue.",
   "services.empty_hint.simple": "Vos sites web apparaissent ici dès qu’ils sont configurés.",
   "services.health": "État",
   "services.kind": "Type",

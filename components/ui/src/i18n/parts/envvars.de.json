@@ -1,6 +1,6 @@
 {
   "envvars.title": "Gemeinsame Variablen",
-  "envvars.intro": "Diese Variablen erhalten alle Dienste der Umgebung. Ein Dienst kann einen Schlüssel mit einer eigenen Variable überschreiben; unter „Umgebung“ des Dienste sehen Sie den wirksamen Wert und seine Quelle. Datenbanken und Compose-Apps erhalten keine gemeinsamen Variablen.",
+  "envvars.intro": "Diese Variablen erhalten alle Dienste der Umgebung. Ein Dienst kann einen Schlüssel mit einer eigenen Variable überschreiben; unter „Umgebung“ des Dienstes sehen Sie den wirksamen Wert und seine Quelle. Datenbanken und Compose-Apps erhalten keine gemeinsamen Variablen.",
   "envvars.empty": "Noch keine gemeinsamen Variablen",
   "envvars.empty_hint": "Legen Sie Werte an, die mehrere Dienste brauchen, etwa APP_ENV oder eine API-Adresse.",
   "envvars.missing": "Wert fehlt",
@@ -17,7 +17,7 @@
   "envvars.applied": "Variablen gespeichert, betroffene Dienste werden neu gestartet.",
   "envvars.import": ".env importieren",
   "envvars.import_title": "Variablen aus .env importieren",
-  "envvars.import_hint": "Fügen Sie den Inhalt einer .env-Datei ein. Unten sehen Sie vorab, was mit jeder Zeile geschieht; erst danach folgt der Plan mit den neu startenden Dienste.",
+  "envvars.import_hint": "Fügen Sie den Inhalt einer .env-Datei ein. Unten sehen Sie vorab, was mit jeder Zeile geschieht; erst danach folgt der Plan mit den neu startenden Diensten.",
   "envvars.import_label": "Inhalt der .env-Datei",
   "envvars.import_field_hint": "Eine Zeile NAME=Wert; Kommentare mit # und Anführungszeichen sind erlaubt.",
   "envvars.import_help": "Vorhandene Schlüssel werden überschrieben, gleiche Werte übersprungen. Geheime Variablen werden immer neu geschrieben, weil ihr Wert nie angezeigt wird.",

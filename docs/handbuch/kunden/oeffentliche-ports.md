@@ -10,7 +10,7 @@ Websites erreichen Besucher über Ihren Domainnamen (HTTP und HTTPS). Spieleserv
 
 ## Schritt für Schritt
 
-1. Öffnen Sie Ihren **Service** und scrollen Sie zur Karte **Öffentliche Ports**.
+1. Öffnen Sie Ihren **Dienst** und scrollen Sie zur Karte **Öffentliche Ports**.
 2. Klicken Sie auf **Port freigeben**.
 3. Wählen Sie das **Protokoll** (Minecraft Java nutzt TCP, Minecraft Bedrock UDP).
 4. Tragen Sie den **Port im Dienst** ein, auf dem Ihr Dienst lauscht (bei Minecraft 25565).
@@ -40,4 +40,4 @@ Eine Vorlage aus dem Store kann Ports **vorschlagen** (zum Beispiel TCP 25565). 
 ## Siehe auch
 
 - [Temporäre Adresse ausstellen](temporaere-adresse.md) für Websites
-- [Service-Einstellungen](service-einstellungen.md)
+- [Dienst-Einstellungen](service-einstellungen.md)

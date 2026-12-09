@@ -1,6 +1,6 @@
-# Service-Einstellungen
+# Dienst-Einstellungen
 
-Hier stellen Sie Startverzeichnis, PHP, Webserver, Adressen und Ressourcen eines Services ein: Service › Einstellungen.
+Hier stellen Sie Startverzeichnis, PHP, Webserver, Adressen und Ressourcen eines Dienstes ein: Dienst › Einstellungen.
 
 > Stand: verfügbar (Entwicklungsstand). Webserver-Einstellungen sind gegen den Caddy-Mock getestet, **auf einem echten Edge noch nicht**.
 
@@ -19,7 +19,7 @@ Die Seite ist in Bereiche gegliedert; oben springen Sie mit einem Klick dorthin.
 
 ## Webserver
 
-- **www und Hauptadresse:** leitet `www.beispiel.de` auf `beispiel.de` um (oder umgekehrt), Status 301. Beide Adressen müssen zum Service zeigen.
+- **www und Hauptadresse:** leitet `www.beispiel.de` auf `beispiel.de` um (oder umgekehrt), Status 301. Beide Adressen müssen zum Dienst zeigen.
 - **HTTP auf HTTPS:** Besucher von `http://` landen auf `https://`.
 - **Eigene Fehlerseiten (404, 500):** eine Datei in Ihrem Startverzeichnis (`404.html`, `fehler/500.html`). Der Webserver zeigt sie mit dem ursprünglichen Status. Fehlt die Datei, warnt der Plan.
 - **Zugriffsschutz:** Benutzer mit Passwort (HTTP-Anmeldung) für die ganze Website. Passwörter werden nur geschrieben, nie angezeigt; leer lassen behält das alte. Dazu Listen mit IP-Adressen oder Bereichen (Zulassen/Sperren). Hinter dem Cloudflare Tunnel sind IP-Listen nicht verfügbar, weil alle Anfragen von `cloudflared` kommen (im Formular als „kommt“ markiert).
@@ -27,11 +27,11 @@ Die Seite ist in Bereiche gegliedert; oben springen Sie mit einem Klick dorthin.
 - **Statische Dateien zwischenspeichern:** nur Bilder, Schriften, CSS und JavaScript.
 - **Größte Anfrage:** 1 bis 2048 MB. PHP hat zusätzlich eigene Grenzen (`upload_max_filesize`, `post_max_size`).
 
-Das Anwenden ist ein Auftrag „Webserver-Einstellungen anwenden“: die Adressen des Services werden am Eingang neu eingerichtet, **ohne Neustart und ohne neue Bereitstellung**.
+Das Anwenden ist ein Auftrag „Webserver-Einstellungen anwenden“: die Adressen des Dienstes werden am Eingang neu eingerichtet, **ohne Neustart und ohne neue Bereitstellung**.
 
 ## Wartungsmodus
 
-Der Schalter unter „Ressourcen und Betrieb“ lässt Besucher die Wartungsseite sehen (Status 503); der Service läuft weiter. Ausschalten stellt die Website wieder her.
+Der Schalter unter „Ressourcen und Betrieb“ lässt Besucher die Wartungsseite sehen (Status 503); der Dienst läuft weiter. Ausschalten stellt die Website wieder her.
 
 ## Ressourcen
 

@@ -14,7 +14,7 @@ Eine Sicherung ist eine Kopie Ihrer Daten zu einem bestimmten Zeitpunkt. Sie hil
 |---|---|
 | **Manuell** | Wenn Sie eine anlegen. |
 | **Geplant** | Automatisch nach einem Zeitplan, den der Betreiber über eine Sicherungsrichtlinie festlegt. Ob und wann das bei Ihnen läuft, zeigt Ihnen die Sicherungsliste. |
-| **Vor einem Deployment** | Automatisch, bevor eine neue Version eines Services ausgerollt wird. Sie dient als Rückfallposition. |
+| **Vor einem Deployment** | Automatisch, bevor eine neue Version eines Dienstes ausgerollt wird. Sie dient als Rückfallposition. |
 | **Vor einer Wiederherstellung** | Automatisch, bevor ein früherer Stand zurückgespielt wird. So geht der aktuelle Stand nicht verloren. |
 
 ## Schritt für Schritt: Sicherung anlegen

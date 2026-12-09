@@ -25,7 +25,7 @@
   "cron.next_runs": "Nächste Starts",
   "cron.command": "Befehl",
   "cron.command_hint": "Eine Zeile. Der Befehl läuft in Ihrer Umgebung (nie auf dem Server selbst) als Projektbenutzer.",
-  "cron.command_help": "Pfade sind relativ zum Wurzelordner des gewählten Dienste. Ausgabe und Exit-Code sehen Sie im Verlauf.",
+  "cron.command_help": "Pfade sind relativ zum Wurzelordner des gewählten Dienstes. Ausgabe und Exit-Code sehen Sie im Verlauf.",
   "cron.service": "Dienst",
   "cron.service_env": "Wurzel der Umgebung",
   "cron.service_hint": "In welchem Service-Ordner der Befehl startet.",

@@ -34,11 +34,11 @@ Sie können die Einwilligung jederzeit widerrufen. Danach nutzt Ihr Abonnement k
 
 ## Schritt für Schritt: Assistent fragen
 
-1. Öffnen Sie den Assistenten über den Stern-Knopf in der Kopfzeile. Auf der Seite eines Services, Projekts, einer Umgebung, Domain oder eines Abonnements kennt er diesen Kontext (steht unter den Fragevorschlägen).
-2. Wählen Sie einen **Fragevorschlag** über dem Eingabefeld (er hängt von der Seite ab, z. B. „Warum ist der Service langsam?“ auf einem Service, „Wie viele Projekte gibt es?“ überall) oder tippen Sie Ihre eigene Frage. **Enter** sendet, **Umschalt+Enter** macht eine neue Zeile, **Esc** schließt das Fenster.
-3. Mit **@** (oder dem @-Knopf) erwähnen Sie Projekte, Umgebungen, Services, Datenbanken und Domains, die Sie sehen dürfen: Die Liste lässt sich nach Art filtern und durchsuchen, Pfeiltasten und Enter wählen. Der Assistent bekommt dann deren Status und Aufbau mit. Fremde oder nicht sichtbare Einträge werden ignoriert.
+1. Öffnen Sie den Assistenten über den Stern-Knopf in der Kopfzeile. Auf der Seite eines Dienstes, Projekts, einer Umgebung, Domain oder eines Abonnements kennt er diesen Kontext (steht unter den Fragevorschlägen).
+2. Wählen Sie einen **Fragevorschlag** über dem Eingabefeld (er hängt von der Seite ab, z. B. „Warum ist der Dienst langsam?“ auf einem Dienst, „Wie viele Projekte gibt es?“ überall) oder tippen Sie Ihre eigene Frage. **Enter** sendet, **Umschalt+Enter** macht eine neue Zeile, **Esc** schließt das Fenster.
+3. Mit **@** (oder dem @-Knopf) erwähnen Sie Projekte, Umgebungen, Dienste, Datenbanken und Domains, die Sie sehen dürfen: Die Liste lässt sich nach Art filtern und durchsuchen, Pfeiltasten und Enter wählen. Der Assistent bekommt dann deren Status und Aufbau mit. Fremde oder nicht sichtbare Einträge werden ignoriert.
 4. Die Antwort erscheint **Wort für Wort**, während das Modell schreibt; **Stopp** bricht ab. Lokale Modelle auf der CPU brauchen bis zu einer Minute, die Verbindung bleibt dabei offen. Danach folgen die **Belege** (einklappbar), das Modell mit der Kennzeichnung lokal/extern und ein Kopieren-Knopf. Schlägt etwas fehl, steht der echte Grund da, mit **Nochmal versuchen**.
-5. Schlägt der Assistent eine Aktion vor (zum Beispiel „Service neu starten“), führt er sie nie selbst aus. Sie prüfen und bestätigen den Plan, wie bei jeder anderen Aktion.
+5. Schlägt der Assistent eine Aktion vor (zum Beispiel „Dienst neu starten“), führt er sie nie selbst aus. Sie prüfen und bestätigen den Plan, wie bei jeder anderen Aktion.
 
 ### Chats (Reiter oben)
 
@@ -46,13 +46,13 @@ Oben im Assistenten stehen Ihre offenen Chats als Reiter. **+** legt einen neuen
 
 ### Was der Assistent kann (Knopf „Tools“)
 
-Er hat keine eigenen Werkzeuge: Der Server liest die Daten mit Ihren Rechten und gibt sie ihm mit der Frage mit. Das sind: eine **Übersicht** (Anzahl und Namen Ihrer Projekte, Umgebungen, Services; was Aufmerksamkeit braucht), die mit **@** gewählten Dinge, auf der Seite eines **Services** zusätzlich Status, Gesundheit, letzte Deployments und die letzten Logzeilen (Zugangsdaten geschwärzt), und ein Neustart-Vorschlag. Messwerte, Verläufe und Ereignisse liest er nicht, Daten anderer Kunden sieht er nie.
+Er hat keine eigenen Werkzeuge: Der Server liest die Daten mit Ihren Rechten und gibt sie ihm mit der Frage mit. Das sind: eine **Übersicht** (Anzahl und Namen Ihrer Projekte, Umgebungen, Dienste; was Aufmerksamkeit braucht), die mit **@** gewählten Dinge, auf der Seite eines **Dienstes** zusätzlich Status, Gesundheit, letzte Deployments und die letzten Logzeilen (Zugangsdaten geschwärzt), und ein Neustart-Vorschlag. Messwerte, Verläufe und Ereignisse liest er nicht, Daten anderer Kunden sieht er nie.
 
-**Handbuch durchsuchen:** Zu Fragen wie „Wie richte ich eine Domain ein?“ sucht der Server die passenden Abschnitte im Kundenhandbuch (höchstens vier, gekürzt) und gibt sie dem Assistenten mit. Er zitiert sie als Link in der Antwort; die zitierten Abschnitte stehen auch unter **Belege** und führen zur Handbuchseite. Er zitiert nur, was er bekommen hat. Steht die Antwort nicht im Handbuch, sagt er das. Betreiberseiten des Handbuchs bekommen Kunden nie. Der Assistent kennt grundsätzlich nur, was Sie selbst sehen dürfen: Ihre Abonnements, Projekte, Umgebungen und Services, nie Daten anderer Kunden und nie Daten des Servers oder der Sicherheitszentrale.
+**Handbuch durchsuchen:** Zu Fragen wie „Wie richte ich eine Domain ein?“ sucht der Server die passenden Abschnitte im Kundenhandbuch (höchstens vier, gekürzt) und gibt sie dem Assistenten mit. Er zitiert sie als Link in der Antwort; die zitierten Abschnitte stehen auch unter **Belege** und führen zur Handbuchseite. Er zitiert nur, was er bekommen hat. Steht die Antwort nicht im Handbuch, sagt er das. Betreiberseiten des Handbuchs bekommen Kunden nie. Der Assistent kennt grundsätzlich nur, was Sie selbst sehen dürfen: Ihre Abonnements, Projekte, Umgebungen und Dienste, nie Daten anderer Kunden und nie Daten des Servers oder der Sicherheitszentrale.
 
 Kleine lokale Modelle halten sich manchmal nicht an das Antwortformat. Die Plattform fordert strukturierte Ausgabe an, liest Antworten großzügig und fragt notfalls einmal in Klartext nach; rohes JSON sehen Sie nie.
 
-Eine schnelle Einschätzung bekommen Sie auch auf der Log-Seite eines Services (**Was ist hier los?**) und bei einem fehlgeschlagenen Auftrag (ebenfalls **Was ist hier los?**).
+Eine schnelle Einschätzung bekommen Sie auch auf der Log-Seite eines Dienstes (**Was ist hier los?**) und bei einem fehlgeschlagenen Auftrag (ebenfalls **Was ist hier los?**).
 
 ## Gut zu wissen
 

@@ -105,7 +105,7 @@
   "software.apply.on_error": "Bei einem Fehler",
   "software.apply.on_error_hint": "Soll es bei einem Fehler weitergehen oder anhalten?",
   "software.apply.on_error_help": "Weitermachen aktualisiert die übrigen Ziele. Anhalten bricht die noch nicht begonnenen ab. Laufende Updates werden immer zu Ende geführt.",
-  "software.apply.on_error_example": "Bei vielen Dienste: weitermachen",
+  "software.apply.on_error_example": "Bei vielen Diensten: weitermachen",
   "software.apply.on_error_continue": "Weitermachen",
   "software.apply.on_error_stop": "Anhalten",
   "software.apply.breaking_title": "Große Sprünge bestätigen",

@@ -2,7 +2,7 @@
   "nav.monitoring": "Monitoring",
   "util.metric.load": "Last",
   "sysmon.title": "Monitoring",
-  "sysmon.subtitle": "Auslastung des ganzen Servers: wer verbraucht wie viel, nach Kunden, Abos, Projekten, Umgebungen und Dienste.",
+  "sysmon.subtitle": "Auslastung des ganzen Servers: wer verbraucht wie viel, nach Kunden, Abos, Projekten, Umgebungen und Diensten.",
   "sysmon.tab.server": "Server",
   "sysmon.tab.breakdown": "Aufschlüsselung",
   "sysmon.node_hint": "Alle Server zusammen oder einen einzelnen. Die Werte sind echte Messwerte des Hosts und aktualisieren sich live.",

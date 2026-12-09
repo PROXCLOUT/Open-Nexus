@@ -20,12 +20,12 @@ Wenn Sie nicht sicher sind, wählen Sie **Statisch** oder **PHP**. Fragen Sie im
 
 ## Schritt für Schritt
 
-1. Öffnen Sie **Services** im Menü.
-2. Legen Sie einen neuen Service an und wählen Sie die Art **Website**.
+1. Öffnen Sie **Dienste** im Menü.
+2. Legen Sie einen neuen Dienst an und wählen Sie die Art **Website**.
 3. Geben Sie einen Namen ein. Der Name dient nur der Anzeige, er steckt nicht in der Adresse.
 4. Wählen Sie die Umgebungsart, falls das Panel sie anbietet. Für eine öffentliche Seite ist das die Produktion.
 5. Bestätigen Sie die Anlage. Das System startet die Einrichtung im Hintergrund. Der Status wechselt von „Einrichtung“ auf „online“.
-6. Öffnen Sie die Adresse des Services. Sie finden sie auf der Detailseite. Sie hat das Format `<service>.<abonnement>.<domain>`.
+6. Öffnen Sie die Adresse des Dienstes. Sie finden sie auf der Detailseite. Sie hat das Format `<service>.<abonnement>.<domain>`.
 7. Laden Sie Ihre Dateien hoch oder verbinden Sie Ihr Projekt, je nach Art. Die Details dazu stehen in den Entwickler-Seiten.
 
 ## Startverzeichnis festlegen
@@ -38,7 +38,7 @@ Die Website wird aus dem Ordner **www** Ihres Projekts ausgeliefert. Liegt Ihre 
 | Laravel, Symfony | `public` |
 | Contao, Drupal | `web` |
 
-1. Öffnen Sie den Service und dann den Reiter **Einstellungen**.
+1. Öffnen Sie den Dienst und dann den Reiter **Einstellungen**.
 2. Unter **Startverzeichnis** tippen Sie den Pfad ein oder wählen mit **Ordner wählen** einen Ordner unter `www` aus.
 3. Wählen Sie **Startverzeichnis anwenden** und bestätigen Sie den Plan.
 
@@ -58,7 +58,7 @@ Der Pfad gilt relativ zu `www`: ohne führenden Schrägstrich, ohne `..`, höchs
 | Zustand | Ursache | Nächster Schritt |
 |---|---|---|
 | Der Status bleibt auf „Einrichtung“. | Die Einrichtung hängt oder ist noch nicht abgeschlossen. | Warten Sie einige Minuten. Bleibt es so, öffnen Sie die Hilfe. |
-| Der Status ist „Fehler“. | Der Dienst konnte nicht starten. | Öffnen Sie den Service und lesen Sie den Grund. Die Anzeige nennt den nächsten Schritt. |
+| Der Status ist „Fehler“. | Der Dienst konnte nicht starten. | Öffnen Sie den Dienst und lesen Sie den Grund. Die Anzeige nennt den nächsten Schritt. |
 | Die Meldung „Kontingent erreicht“ erscheint. | Ihr Abonnement hat seine Grenze erreicht. | Wechseln Sie den Plan oder wenden Sie sich an den Betreiber. |
 | Die Seite zeigt eine Fehlermeldung. | Die Website ist gestartet, aber die Anwendung antwortet nicht. | Prüfen Sie die Dateien. Im Zweifel [Hilfe anfordern](hilfe-anfordern.md). |
 

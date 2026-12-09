@@ -1,18 +1,18 @@
 # Umgebungsvariablen
 
-Variablen, die **alle Services einer Umgebung** erhalten: Umgebung › Variablen. Einzelne Services können sie überschreiben.
+Variablen, die **alle Dienste einer Umgebung** erhalten: Umgebung › Variablen. Einzelne Dienste können sie überschreiben.
 
 > Stand: verfügbar (Entwicklungsstand).
 
 ## Wirksamer Wert und Quelle
 
-Ein Service erhält die Summe aus drei Quellen, in dieser Rangfolge:
+Ein Dienst erhält die Summe aus drei Quellen, in dieser Rangfolge:
 
 1. **System:** vom Panel verwaltet (Datenbankverbindung, `DB_<NAME>_*`, Katalogeingaben). Nicht überschreibbar.
-2. **Service:** eigene Variablen unter Service › Umgebung. Sie gewinnen gegen die Umgebung.
+2. **Dienst:** eigene Variablen unter Dienst › Umgebung. Sie gewinnen gegen die Umgebung.
 3. **Umgebung:** gemeinsame Variablen.
 
-Service › Umgebung zeigt unter „Wirksame Umgebung“ jeden Wert mit seiner Quelle. Datenbanken und Compose-Apps erhalten keine gemeinsamen Variablen.
+Dienst › Umgebung zeigt unter „Wirksame Umgebung“ jeden Wert mit seiner Quelle. Datenbanken und Compose-Apps erhalten keine gemeinsamen Variablen.
 
 ## Namen
 
@@ -24,7 +24,7 @@ Als „geheim“ markierte Werte werden verschlüsselt gespeichert, **nie angeze
 
 ## Ändern: erst der Plan
 
-Jede Änderung zeigt zuerst einen Plan mit den **Services, die neu starten**. Nach der Bestätigung werden die Werte gespeichert und die laufenden betroffenen Services mit der neuen Umgebung neu gestartet (kein neuer Build). Gestoppte Services übernehmen die Werte beim Start. Ein Service, der alle geänderten Schlüssel selbst überschreibt, ist nicht betroffen.
+Jede Änderung zeigt zuerst einen Plan mit den **Diensten, die neu starten**. Nach der Bestätigung werden die Werte gespeichert und die laufenden betroffenen Dienste mit der neuen Umgebung neu gestartet (kein neuer Build). Gestoppte Dienste übernehmen die Werte beim Start. Ein Dienst, der alle geänderten Schlüssel selbst überschreibt, ist nicht betroffen.
 
 ## .env importieren
 

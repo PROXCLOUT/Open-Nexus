@@ -1050,7 +1050,7 @@
   "services.done_stop": "Service stopped.",
   "services.empty": "No services yet",
   "services.empty.simple": "No website yet",
-  "services.empty_hint": "Start a website, an app from Git or a Docker image, a database or a catalog service.",
+  "services.empty_hint": "Start a website, an app from Git, a database or a catalog service.",
   "services.empty_hint.simple": "Your websites appear here as soon as they are set up.",
   "services.health": "Health",
   "services.kind": "Kind",

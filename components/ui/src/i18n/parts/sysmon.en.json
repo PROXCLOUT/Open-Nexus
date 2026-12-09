@@ -2,7 +2,7 @@
   "nav.monitoring": "Monitoring",
   "util.metric.load": "Load",
   "sysmon.title": "Monitoring",
-  "sysmon.subtitle": "Utilisation of the whole server: who uses how much, by customer, subscription, project, environment and service.",
+  "sysmon.subtitle": "Usage of the whole server: who uses how much, by customer, subscription, project, environment and service.",
   "sysmon.tab.server": "Server",
   "sysmon.tab.breakdown": "Breakdown",
   "sysmon.node_hint": "All servers together or a single one. The values are real host measurements and update live.",

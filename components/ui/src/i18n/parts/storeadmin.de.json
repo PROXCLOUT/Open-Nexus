@@ -354,7 +354,7 @@
   "storeadmin.import.bundle_version": "Version in der Datei",
   "storeadmin.import.exists": "Es gibt schon einen Eintrag „{name}“ mit dieser Kennung.",
   "storeadmin.import.free": "Die Kennung ist frei: ein neuer Eintrag wird angelegt.",
-  "storeadmin.import.builtin": "Diese Kennung gehört zum Store des Images und lässt sich nicht überschreiben.",
+  "storeadmin.import.builtin": "Diese Kennung gehört zum eingebauten Katalog des Images und lässt sich nicht überschreiben.",
   "storeadmin.import.choose": "Was soll passieren?",
   "storeadmin.import.update": "Entwurf des vorhandenen Eintrags aktualisieren",
   "storeadmin.import.as_new": "Als neuen Eintrag importieren",

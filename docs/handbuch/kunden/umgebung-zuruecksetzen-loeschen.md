@@ -14,25 +14,25 @@ Für **jede** Umgebung, auch die Produktion. Das Zurücksetzen löscht alles, wa
 
 | Wird gelöscht | Bleibt erhalten |
 |---|---|
-| alle Services: Websites, Apps, Datenbanken, Services aus Store-Vorlagen | die Umgebung selbst und ihren Container (Limits, Ausgangssperre) |
+| alle Dienste: Websites, Apps, Datenbanken, Dienste aus Store-Vorlagen | die Umgebung selbst und ihren Container (Limits, Ausgangssperre) |
 | Cron-Jobs und SSH-Benutzer | die temporäre Adresse |
-| auf Wunsch: gemeinsame Umgebungsvariablen (Schalter, standardmäßig **aus**) | die Domains: sie werden von den gelöschten Services gelöst, der Eintrag bleibt, ohne Ziel |
+| auf Wunsch: gemeinsame Umgebungsvariablen (Schalter, standardmäßig **aus**) | die Domains: sie werden von den gelöschten Diensten gelöst, der Eintrag bleibt, ohne Ziel |
 | auf Wunsch: alle Dateien unter `/srv/project` (Schalter, standardmäßig **aus**) | alle Sicherungen |
 
-Die Variablen einzelner Services verschwinden immer mit dem Service. Gebühren für entfernte Store-Vorlagen werden freigegeben, wie beim Löschen eines einzelnen Services.
+Die Variablen einzelner Dienste verschwinden immer mit dem Dienst. Gebühren für entfernte Store-Vorlagen werden freigegeben, wie beim Löschen eines einzelnen Dienstes.
 
 ### Schritt für Schritt
 
 1. Öffnen Sie die Umgebung › **Einstellungen** und im Gefahrenbereich **Umgebung zurücksetzen**.
-2. Wählen Sie die beiden Schalter (beide aus = nur die Services gehen).
-3. Prüfen Sie den Plan: Er nennt die Zahlen (Services, Datenbanken, Cron-Jobs, SSH-Benutzer), dass **zuerst ein Schnappschuss** angelegt wird, was bleibt und wie Sie zurückgehen.
-4. Bestätigen Sie. Der Auftrag zeigt jeden Schritt im Protokoll (Schnappschuss, Cron, SSH-Benutzer, jeder Service, Variablen, Dateien).
+2. Wählen Sie die beiden Schalter (beide aus = nur die Dienste gehen).
+3. Prüfen Sie den Plan: Er nennt die Zahlen (Dienste, Datenbanken, Cron-Jobs, SSH-Benutzer), dass **zuerst ein Schnappschuss** angelegt wird, was bleibt und wie Sie zurückgehen.
+4. Bestätigen Sie. Der Auftrag zeigt jeden Schritt im Protokoll (Schnappschuss, Cron, SSH-Benutzer, jeder Dienst, Variablen, Dateien).
 
 ### Rückgängig machen
 
-Vor dem Löschen legt das Panel einen Schnappschuss des ganzen Containers an (Sicherung „reset: <Umgebung>“). Zusätzlich legt nexusd vor jedem Löschen eines Services, einer Datenbank oder von Dateien einen eigenen **geschützten** Schnappschuss an: Er lässt sich nur mit einer zweiten Signatur (Passkey) löschen und läuft nach **7 Tagen** von selbst ab.
+Vor dem Löschen legt das Panel einen Schnappschuss des ganzen Containers an (Sicherung „reset: <Umgebung>“). Zusätzlich legt nexusd vor jedem Löschen eines Dienstes, einer Datenbank oder von Dateien einen eigenen **geschützten** Schnappschuss an: Er lässt sich nur mit einer zweiten Signatur (Passkey) löschen und läuft nach **7 Tagen** von selbst ab.
 
-Zurückholen: Sicherungen › Sicherung „reset: …“ › **Wiederherstellen** (siehe [Sicherungen](sicherungen-und-zeitreise.md)). Das stellt Dateien und Daten des Containers wieder her. Welche Services es gab, steht im Protokoll des Reset-Auftrags (Name und Art); Services legen Sie danach neu an oder stellen sie aus der Sicherung wieder her.
+Zurückholen: Sicherungen › Sicherung „reset: …“ › **Wiederherstellen** (siehe [Sicherungen](sicherungen-und-zeitreise.md)). Das stellt Dateien und Daten des Containers wieder her. Welche Dienste es gab, steht im Protokoll des Reset-Auftrags (Name und Art); Dienste legen Sie danach neu an oder stellen sie aus der Sicherung wieder her.
 
 Das Zurücksetzen erscheint für Sie sichtbar im Audit-Protokoll (`environment.reset`).
 
@@ -44,7 +44,7 @@ Eine Staging- oder Vorschau-Umgebung löschen Sie wie bisher: Sie wird zum Lösc
 
 Ein Projekt braucht immer eine Produktion. Deshalb gilt:
 
-- **Es gibt eine andere aktive Umgebung** (Staging oder Vorschau): Sie wählen im Dialog die **neue Produktion**. Der Auftrag macht diese Umgebung zur Produktion (eigener Container, Daten und Services bleiben; ein Ablaufdatum einer Vorschau entfällt; sie bekommt die Limits der Produktion), danach wird die **alte Produktion** wie jede Umgebung zum Löschen markiert (normale Löschfrist, wiederherstellbar; sie ist ab jetzt eine Staging-Umgebung). Administratoren des Betreibers können sie danach auf ihrer Einstellungsseite sofort endgültig löschen.
+- **Es gibt eine andere aktive Umgebung** (Staging oder Vorschau): Sie wählen im Dialog die **neue Produktion**. Der Auftrag macht diese Umgebung zur Produktion (eigener Container, Daten und Dienste bleiben; ein Ablaufdatum einer Vorschau entfällt; sie bekommt die Limits der Produktion), danach wird die **alte Produktion** wie jede Umgebung zum Löschen markiert (normale Löschfrist, wiederherstellbar; sie ist ab jetzt eine Staging-Umgebung). Administratoren des Betreibers können sie danach auf ihrer Einstellungsseite sofort endgültig löschen.
 - **Domains und die temporäre Adresse der alten Produktion wandern nicht mit.** Hängen Sie Ihre Domains vorher an die neue Produktion.
 - **Es ist die einzige Umgebung:** Die Oberfläche erklärt das und bietet **Projekt löschen** oder **Umgebung zurücksetzen** an. Die API antwortet `409 environment.production_only`.
 
