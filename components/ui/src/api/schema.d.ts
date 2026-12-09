@@ -1358,7 +1358,7 @@ export interface paths {
         put?: never;
         /**
          * Projekt auf anderen Node verschieben (Plan, dann bestätigen)
-         * @description Verschiebt alle Zellen des Projekts gemeinsam (Snapshot, Übertragung über das Relay, ab Phase 3 von ADR-0029; bis dahin `409 node.move_unsupported` zwischen Nodes, Umschalten der Routen, Löschen der alten Zellen als Markierung). Kurze Unterbrechung beim Umschalten. Zielnode muss `online` sein und die Rolle `web` haben (`409 node.offline`, `422 node.role_missing`); gleicher Node: `409 project.same_node`.
+         * @description Verschiebt alle Zellen des Projekts gemeinsam (Snapshot, Übertragung zwischen Nodes über das Relay, ADR-0029 MN-30: `cell.import.prepare` am Ziel, `POST /v1/transfers` am Relay, Größe und SHA-256 geprüft, sonst scheitert der Job mit `transfer.integrity`; volles Eingangsfach am Ziel `transfer.busy`), Umschalten der Routen, Löschen der alten Zellen als Markierung). Kurze Unterbrechung beim Umschalten. Zielnode muss `online` sein und die Rolle `web` haben (`409 node.offline`, `422 node.role_missing`); gleicher Node: `409 project.same_node`.
          */
         post: operations["moveProject"];
         delete?: never;
@@ -3404,6 +3404,72 @@ export interface paths {
          * @description Nimmt einen Node im Status `pending_approval` auf (ADR-0029, Schritt 6). Die Freigabeseite zeigt Name, Adresse, Rolle und den **Fingerabdruck**, den der Betreiber mit der Ausgabe des Installers auf dem neuen Server vergleicht. Ausgeführt wird `node.admit` auf dem nexusd des Hauptservers (Freigabe-Ziel `node/<nodeId>/<Fingerabdruck>/<Adresse>`), danach `node.activate` am Worker. Basisprüfung nicht grün: `409 node.baseline_failed`; Status nicht `pending_approval`: `409 node.not_pending`. **Hinter dem Schalter `NEXUS_MULTI_NODE_ENABLED` (Standard aus bis zur Abnahme MN-26): ausgeschaltet `409 node.multi_disabled`.**
          */
         post: operations["approveNode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/nodes/{nodeId}/rekey": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                nodeId: components["parameters"]["nodeId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Neuen Schlüssel eines Workers übernehmen (Plan, dann bestätigen)
+         * @description Nach `opennexus node rekey` auf dem Worker (ADR-0029, MN-31). Das Relay fragt an der **aufgenommenen** Adresse den Schlüsseltausch-Nachweis ab: die alte, aufgenommene Identität signiert den neuen Schlüsselsatz, gebunden an die Verbindung. Gültig: der neue Satz wird Kandidat, der Node geht auf `joining`, die Basisprüfung läuft gegen den Kandidaten und endet in `pending_approval`; vertraut wird der neue Schlüssel erst mit der Aufnahme (`approveNode`, zweite Signatur, neuer Fingerabdruck). Bis dahin erreichen den Node nur `node.info` und `node.baseline`. Nachweis ungültig: Job scheitert mit `node.join_proof_failed`, Ereignis `node.rekey_failed`. Lokaler Node: `409 node.local`; nicht aufgenommen: Job scheitert mit `node.not_admitted`. **Hinter dem Schalter `NEXUS_MULTI_NODE_ENABLED`: ausgeschaltet `409 node.multi_disabled`.**
+         */
+        post: operations["rekeyNode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/nodes/{nodeId}/update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                nodeId: components["parameters"]["nodeId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Worker auf die Version des Hauptservers aktualisieren (Plan, dann bestätigen)
+         * @description ADR-0029, MN-32: `system.update.apply` über das Relay, immer auf die Version, die der Hauptserver gerade fährt. Reihenfolge: zuerst der Hauptserver (`applyUpdate`), dann die Worker **einzeln**. Läuft am Hauptserver noch ein Update oder ist seine Version unbekannt: `409 node.update_order`; Worker schon auf dieser Version: `409 node.up_to_date`; ein anderes Worker-Update läuft: `409 update.in_progress`; Worker nicht online: `409 node.offline`; lokaler Node: `409 node.local`. Nach dem Neustart liest die Überwachung die Basisprüfung sofort neu (nicht erst nach einer Stunde). Ein Worker, dessen `apiLevel` mehr als eine Stufe von dem der Control Plane abweicht, bekommt bis dahin nur `node.info`, `node.baseline`, `host.health`, `host.info` und `system.update.*` (sonst `409 node.api_skew`). **Hinter dem Schalter `NEXUS_MULTI_NODE_ENABLED`: ausgeschaltet `409 node.multi_disabled`.**
+         */
+        post: operations["updateNode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/nodes/{nodeId}/revoke-checklist": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                nodeId: components["parameters"]["nodeId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Checkliste nach dem Sperren eines Workers
+         * @description ADR-0029, MN-33: was nach dem Sperren zu tauschen ist. Alles, was die Zellen des Workers hielten oder lesen konnten, gilt als bekannt. `projects` sind die Projekte mit Zellen auf dem Node (Ist- oder Soll-Ort), `items` die Schritte, je Projekt (`scope: project`) oder für den Server (`scope: node`); die Texte liefert die Oberfläche (`revoke.<schritt>`). Getauscht wird nichts automatisch. Lokaler Node: `409 node.local`.
+         */
+        get: operations["getNodeRevokeChecklist"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -11801,7 +11867,7 @@ export interface components {
         JobStatus: "queued" | "running" | "succeeded" | "failed";
         /** @description Siehe `Job`; Liste der Typen im Beschreibungstext */
         JobType: string;
-        /** @description Typen (`type`, Schema `JobType`): `customer.suspend|resume|delete|user_remove`, `subscription.provision|delete|suspend|resume|change_plan|apply_limits|member_remove`, `project.create|delete|undelete|purge|move`, `environment.create|delete|undelete|purge|promote|env_apply`, `service.create|deploy|rollback|start|stop|restart|delete|document_root|web_settings|maintenance`, `database.rotate_password|external_access`, `subscription.close_external_databases`, `backup.create|restore|delete|restore_test|download`, `domain.verify|route|delete`, `node.drain|remove|quarantine|release`, `quarantine.start|release`, `security.remediate`, `extension.install|update|remove|purge`, `system.update`, `ai.model_pull|model_purge|provider_delete|assignment_delete|key_revoke`, `automation.run|delete`, `webhook.delete`, `software.update|update_item`, `bulk.run|item` (Sammelaktionen: Eltern-Job `bulk.run`, Kind-Jobs tragen die Art der Einzelaktion mit `parentJobId`), `billing.sync_prices|reconcile|sync_customer`, `dns.zone_create|zone_delete|zone_update|record_change|sync|import`, `certificate.issue|renew|delete`, `mail.server_create|replication_set|domain_enable|domain_disable|mailbox_create|mailbox_delete|password_set|dkim_rotate`, `runtime.install`, `php.apply|upgrade_bulk`, `package.install|remove|disable`, `ssh.user_set`, `store.source_sync`, `store.item_publish|disable|enable|delete|test_run` (ADR-0018; Installation, Update und Entfernen lokaler Einträge führen ihre Skripte im Job `extension.install|update|remove` aus und tragen das Ergebnis unter `result.scriptRuns`), `ingress.apply`, `platform_cell.ensure`, `waf.apply`, `malware.scan|quarantine_restore|quarantine_delete|signatures_update`, `wordpress.scan|install|update|clone|reset_password|search_replace|hardening|maintenance`, `backup_policy.run`, `backup_target.check`, `vulnerability.sync`. Schlägt ein Job fehl, nennt `diagnosis` Ursache, Beleg und nächsten Schritt (N13). */
+        /** @description Typen (`type`, Schema `JobType`): `customer.suspend|resume|delete|user_remove`, `subscription.provision|delete|suspend|resume|change_plan|apply_limits|member_remove`, `project.create|delete|undelete|purge|move`, `environment.create|delete|undelete|purge|promote|env_apply`, `service.create|deploy|rollback|start|stop|restart|delete|document_root|web_settings|maintenance`, `database.rotate_password|external_access`, `subscription.close_external_databases`, `backup.create|restore|delete|restore_test|download`, `domain.verify|route|delete`, `node.drain|remove|quarantine|release|connect|approve|revoke|rekey|update`, `quarantine.start|release`, `security.remediate`, `extension.install|update|remove|purge`, `system.update`, `ai.model_pull|model_purge|provider_delete|assignment_delete|key_revoke`, `automation.run|delete`, `webhook.delete`, `software.update|update_item`, `bulk.run|item` (Sammelaktionen: Eltern-Job `bulk.run`, Kind-Jobs tragen die Art der Einzelaktion mit `parentJobId`), `billing.sync_prices|reconcile|sync_customer`, `dns.zone_create|zone_delete|zone_update|record_change|sync|import`, `certificate.issue|renew|delete`, `mail.server_create|replication_set|domain_enable|domain_disable|mailbox_create|mailbox_delete|password_set|dkim_rotate`, `runtime.install`, `php.apply|upgrade_bulk`, `package.install|remove|disable`, `ssh.user_set`, `store.source_sync`, `store.item_publish|disable|enable|delete|test_run` (ADR-0018; Installation, Update und Entfernen lokaler Einträge führen ihre Skripte im Job `extension.install|update|remove` aus und tragen das Ergebnis unter `result.scriptRuns`), `ingress.apply`, `platform_cell.ensure`, `waf.apply`, `malware.scan|quarantine_restore|quarantine_delete|signatures_update`, `wordpress.scan|install|update|clone|reset_password|search_replace|hardening|maintenance`, `backup_policy.run`, `backup_target.check`, `vulnerability.sync`. Schlägt ein Job fehl, nennt `diagnosis` Ursache, Beleg und nächsten Schritt (N13). */
         Job: {
             id: string;
             type: components["schemas"]["JobType"];
@@ -13067,6 +13133,20 @@ export interface components {
             }[];
             /** Format: date-time */
             createdAt: string;
+        };
+        NodeRevokeChecklist: {
+            nodeId: string;
+            projects: {
+                projectId: string;
+                name: string;
+                cells: string[];
+            }[];
+            items: {
+                /** @enum {string} */
+                key: "revoke.app_secrets" | "revoke.database_credentials" | "revoke.mail_credentials" | "revoke.api_tokens" | "revoke.deploy_keys" | "revoke.routes_dns" | "revoke.certificates" | "revoke.terminal_sessions" | "revoke.backup_credentials" | "revoke.reinstall";
+                /** @enum {string} */
+                scope: "project" | "node";
+            }[];
         };
         /**
          * @description `joining`: Beitrittsdatei erzeugt, Worker noch nicht bestätigt; `pending_approval`: Nachweis und Basisprüfung grün, wartet auf die zweite Signatur; `revoked`: gesperrt (ADR-0029)
@@ -29906,6 +29986,67 @@ export interface operations {
         responses: {
             200: components["responses"]["PlanResponse"];
             202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    rekeyNode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                nodeId: components["parameters"]["nodeId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: components["requestBodies"]["Confirm"];
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    updateNode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                nodeId: components["parameters"]["nodeId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: components["requestBodies"]["Confirm"];
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getNodeRevokeChecklist: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                nodeId: components["parameters"]["nodeId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Checkliste */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NodeRevokeChecklist"];
+                };
+            };
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];

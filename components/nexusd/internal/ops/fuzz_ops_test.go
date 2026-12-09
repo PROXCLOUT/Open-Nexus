@@ -50,6 +50,8 @@ func FuzzArgs_cell_export(f *testing.F) { fuzzOp(f, "cell.export") }
 
 func FuzzArgs_cell_import(f *testing.F) { fuzzOp(f, "cell.import") }
 
+func FuzzArgs_cell_import_prepare(f *testing.F) { fuzzOp(f, "cell.import.prepare") }
+
 func FuzzArgs_cell_list(f *testing.F) { fuzzOp(f, "cell.list") }
 
 func FuzzArgs_cell_purge(f *testing.F) { fuzzOp(f, "cell.purge") }

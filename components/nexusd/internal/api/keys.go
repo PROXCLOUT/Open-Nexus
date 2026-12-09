@@ -10,9 +10,11 @@ import (
 	"errors"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/fsutil"
 	"os"
+	"path/filepath"
 	"strings"
 	"unicode"
 
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/node"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/ops"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/pubkey"
 )
@@ -47,7 +49,10 @@ func EncodeKeys(keys []ed25519.PublicKey) ([]byte, error) {
 // rotateKeys is host.keys.rotate: add and remove trusted control-plane
 // keys. At least one key must remain. Second signature and rate limit are
 // enforced before this runs.
-func (h *Handler) rotateKeys(_ context.Context, a ops.HostKeysRotateArgs) (ops.KeysRotateResult, error) {
+func (h *Handler) rotateKeys(ctx context.Context, a ops.HostKeysRotateArgs) (ops.KeysRotateResult, error) {
+	if a.Kind == ops.KeyKindTransport {
+		return h.rotateTransport(a)
+	}
 	parse := func(list []string) ([]ed25519.PublicKey, error) {
 		var out []ed25519.PublicKey
 		for _, p := range list {
@@ -94,6 +99,79 @@ func (h *Handler) rotateKeys(_ context.Context, a ops.HostKeysRotateArgs) (ops.K
 		}
 	}
 	h.keys = kept
+	return ops.KeysRotateResult{TrustedKeys: len(kept)}, nil
+}
+
+// rotateTransport is host.keys.rotate kind "transport" (ADR-0029, MN-31): the pinned transport keys of the relay in peer-tls.pem of a worker.
+// The listener reads the file on every handshake, so the change applies to the next connection. The swap of the relay key runs in two calls
+// (add the new key, switch the relay, remove the old one): at least one key always remains, so the worker never locks the relay out by itself.
+func (h *Handler) rotateTransport(a ops.HostKeysRotateArgs) (ops.KeysRotateResult, error) {
+	if !h.opt.Worker {
+		return ops.KeysRotateResult{}, ops.Errorf(ops.CodeArgsInvalid, "kind transport exists on workers only (the main server holds the relay key itself)")
+	}
+	path := h.opt.PeerTLSPath
+	if path == "" {
+		path = filepath.Join(h.opt.StateDir, node.PeerTLSFile)
+	}
+	one := func(list []string) ([]pubkey.Key, error) {
+		var out []pubkey.Key
+		for _, p := range list {
+			k, err := pubkey.ParseOne([]byte(p), pubkey.Ed25519)
+			if err != nil {
+				return nil, ops.Errorf(ops.CodeArgsInvalid, "transport keys must be single Ed25519 SPKI PEM blocks")
+			}
+			out = append(out, k)
+		}
+		return out, nil
+	}
+	add, err := one(a.Add)
+	if err != nil {
+		return ops.KeysRotateResult{}, err
+	}
+	rem, err := one(a.Remove)
+	if err != nil {
+		return ops.KeysRotateResult{}, err
+	}
+	h.keysMu.Lock()
+	defer h.keysMu.Unlock()
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return ops.KeysRotateResult{}, err
+	}
+	cur, err := pubkey.ParseMany(raw, pubkey.Ed25519)
+	if err != nil {
+		return ops.KeysRotateResult{}, err
+	}
+	has := func(list []pubkey.Key, k pubkey.Key) bool {
+		for _, o := range list {
+			if o.Equal(k) {
+				return true
+			}
+		}
+		return false
+	}
+	for _, k := range add {
+		if !has(cur, k) {
+			cur = append(cur, k)
+		}
+	}
+	var kept []pubkey.Key
+	var out []byte
+	for _, k := range cur {
+		if !has(rem, k) {
+			kept = append(kept, k)
+			out = append(out, k.PEM()...)
+		}
+	}
+	if len(kept) == 0 {
+		return ops.KeysRotateResult{}, ops.Errorf(ops.CodeArgsInvalid, "at least one transport key must remain")
+	}
+	if len(kept) > 8 {
+		return ops.KeysRotateResult{}, ops.Errorf(ops.CodeArgsInvalid, "at most 8 transport keys")
+	}
+	if err := fsutil.WriteAtomic(path, out, 0o644); err != nil {
+		return ops.KeysRotateResult{}, err
+	}
 	return ops.KeysRotateResult{TrustedKeys: len(kept)}, nil
 }
 

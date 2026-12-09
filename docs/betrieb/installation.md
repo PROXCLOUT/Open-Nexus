@@ -150,7 +150,7 @@ Ein zweiter Server wird als **Worker** eingerichtet: kein Panel, kein Relay, kei
 5. Datei löschen (`shred -u /root/opennexus-join`); das Token wird beim Anwenden aus ihr entfernt, die Schlüssel bleiben.
 6. Port 7701 in der Firewall des Anbieters nur für den Hauptserver öffnen.
 
-Ein Worker hat keine Zugangsdaten zum Hauptserver und keine Ausgangsregel dorthin. Zerstörende Aktionen auf ihm brauchen einen eigenen Genehmiger (`sudo opennexus approver add …`). Schlüsseltausch (`opennexus node rekey`) und Adressänderung des Hauptservers (`opennexus node panel-address`) folgen in Phase 3 von ADR-0029.
+Ein Worker hat keine Zugangsdaten zum Hauptserver und keine Ausgangsregel dorthin. Zerstörende Aktionen auf ihm brauchen einen eigenen Genehmiger (`sudo opennexus approver add …`). Schlüsseltausch (`opennexus node rekey`) und Adressänderung des Hauptservers (`opennexus node panel-address`) sind gebaut (ADR-0029 Phase 3) und wie der ganze Mehrknotenbetrieb bis zur Abnahme gesperrt.
 
 ## Fehlersuche
 

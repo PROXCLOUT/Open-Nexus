@@ -294,6 +294,126 @@ final class NodeJoinTest extends ApiTestCase
         $this->assertProblem(404, 'node.not_found');
     }
 
+    /** Join, check and admit a worker; returns its id and key set */
+    private function admitted(\App\Entity\User $operator): array
+    {
+        [$answer, $file] = $this->create($operator);
+        $keys = $this->startWorker($file);
+        static::getContainer()->get(NodeMonitor::class)->poll();
+        $this->api('POST', "/system/nodes/{$answer['nodeId']}/approve", $operator, ['confirm' => true] + $this->approval($operator, 'node.admit', ['type' => 'node', 'id' => $answer['nodeId']]));
+        self::assertSame('online', $this->api('GET', '/system/nodes/'.$answer['nodeId'], $operator)['status']);
+
+        return [$answer['nodeId'], $keys];
+    }
+
+    /** MN-31: a rekeyed worker is unknown until its OLD identity vouches for the new key and the human admits it again with the second signature */
+    public function testARekeyedWorkerIsTakenOverOnlyWithTheOldIdentitysProofAndTheSecondSignature(): void
+    {
+        $this->enable();
+        $operator = $this->user('op@example.test', operator: true);
+        [$id, $old] = $this->admitted($operator);
+        $monitor = static::getContainer()->get(NodeMonitor::class);
+
+        // `opennexus node rekey` on the worker: another key answers, the monitor raises the alarm and never takes it over
+        $new = [FakeRelayGateway::key()];
+        $this->worker()->fingerprint = KeySets::fingerprint($new);
+        $monitor->poll();
+        self::assertSame(['offline', KeySets::fingerprint($old)], [$this->api('GET', '/system/nodes/'.$id, $operator)['status'], $this->api('GET', '/system/nodes/'.$id, $operator)['fingerprint']]);
+
+        // the old identity cannot vouch (a foreign server on the address): the job fails, nothing changes, alarm
+        $plan = $this->api('POST', "/system/nodes/{$id}/rekey", $operator, []);
+        self::assertSame('node.rekey', $plan['action']);
+        $job = $this->api('POST', "/system/nodes/{$id}/rekey", $operator, ['confirm' => true]);
+        self::assertSame(['failed', 'node.join_proof_failed'], [$this->em->find(\App\Entity\Job::class, $job['id'])->getStatus(), $this->em->find(\App\Entity\Job::class, $job['id'])->getErrorCode()]);
+        self::assertSame(['offline', KeySets::fingerprint($old)], [$this->api('GET', '/system/nodes/'.$id, $operator)['status'], $this->api('GET', '/system/nodes/'.$id, $operator)['fingerprint']]);
+
+        // the old identity signed the new key set: candidate, check, then the usual admission with the NEW fingerprint
+        $this->relay()->rekeyed[self::ADDRESS] = $new;
+        $this->api('POST', "/system/nodes/{$id}/rekey", $operator, ['confirm' => true]);
+        $view = $this->api('GET', '/system/nodes/'.$id, $operator);
+        self::assertSame(['pending_approval', KeySets::fingerprint($new)], [$view['status'], $view['fingerprint']]);
+        self::assertContains('node.rekeyed', array_column($this->items('/notifications', $operator), 'key'));
+        self::assertFalse($this->em->find(Node::class, $id)->canPlace(), 'no cells before the new key is admitted');
+        $this->api('POST', "/system/nodes/{$id}/approve", $operator, ['confirm' => true]);
+        $this->assertProblem(403, 'approval.required');
+        $this->api('POST', "/system/nodes/{$id}/approve", $operator, ['confirm' => true] + $this->approval($operator, 'node.admit', ['type' => 'node', 'id' => $id]));
+        $admits = array_keys($this->nexusd->log, 'node.admit', true);
+        self::assertSame(KeySets::fingerprint($new), $this->nexusd->args[end($admits)]['fingerprint']);
+        self::assertSame('online', $this->api('GET', '/system/nodes/'.$id, $operator)['status']);
+
+        $this->api('POST', "/system/nodes/{$this->local->getId()}/rekey", $operator, ['confirm' => true]);
+        $this->assertProblem(409, 'node.local');
+    }
+
+    /** MN-32: workers follow the version of the main server, main first, one at a time; a restart or update reads the baseline again at once */
+    public function testAWorkerIsUpdatedToTheVersionOfTheMainServer(): void
+    {
+        $this->enable();
+        $operator = $this->user('op@example.test', operator: true);
+        [$id] = $this->admitted($operator);
+        $monitor = static::getContainer()->get(NodeMonitor::class);
+        $this->nexusd->version = '0.2.0';
+        $monitor->poll();
+
+        $plan = $this->api('POST', "/system/nodes/{$id}/update", $operator, []);
+        self::assertSame('node.update', $plan['action'] ?? null, (string) json_encode($plan));
+        $this->api('POST', "/system/nodes/{$id}/update", $operator, ['confirm' => true]);
+        self::assertSame(202, $this->statusCode());
+        $apply = array_search('system.update.apply', $this->worker()->log, true);
+        self::assertSame(['version' => '0.2.0'], $this->worker()->args[$apply]);
+
+        // the worker came back with the new version: the baseline is read again in the same round, not an hour later
+        $before = $this->worker()->count('node.baseline');
+        $this->worker()->version = '0.2.0';
+        $monitor->poll();
+        self::assertSame($before + 1, $this->worker()->count('node.baseline'));
+        $monitor->poll();
+        self::assertSame($before + 1, $this->worker()->count('node.baseline'), 'unchanged: hourly again');
+        $this->worker()->uptime = 0; // restarted
+        $monitor->poll();
+        self::assertSame($before + 2, $this->worker()->count('node.baseline'));
+
+        $this->api('POST', "/system/nodes/{$id}/update", $operator, ['confirm' => true]);
+        $this->assertProblem(409, 'node.up_to_date');
+        $this->api('POST', "/system/nodes/{$this->local->getId()}/update", $operator, ['confirm' => true]);
+        $this->assertProblem(409, 'node.local');
+    }
+
+    /** MN-32: more than one level apart, only the basic operations reach a worker */
+    public function testAWorkerFarBehindGetsOnlyTheBasicOperations(): void
+    {
+        $worker = new Node('w', ['web'], 'https://'.self::ADDRESS, false, null, 'online');
+        $worker->recordPoll(['apiLevel' => \App\Nexusd\ApiSkew::LEVEL + 2]);
+        foreach (['node.info', 'node.baseline', 'host.health', 'host.info', 'system.update.apply'] as $op) {
+            \App\Nexusd\ApiSkew::guard($worker, $op);
+        }
+        try {
+            \App\Nexusd\ApiSkew::guard($worker, 'cell.create');
+            self::fail('cell.create reached a worker two levels away');
+        } catch (\App\Nexusd\NexusdException $e) {
+            self::assertSame(['node.api_skew', 409], [$e->errorCode, $e->httpStatus]);
+        }
+        $worker->recordPoll(['apiLevel' => \App\Nexusd\ApiSkew::LEVEL + 1]);
+        \App\Nexusd\ApiSkew::guard($worker, 'cell.create'); // one level is fine
+        self::assertTrue(\App\Nexusd\ApiSkew::allowed(null, 'cell.create'), 'never polled: not judged');
+    }
+
+    /** MN-33: after revoking, the checklist names what to rotate */
+    public function testTheRevokeChecklistNamesWhatToRotate(): void
+    {
+        $operator = $this->user('op@example.test', operator: true);
+        $worker = new Node('worker', ['web'], 'https://'.self::ADDRESS, false, null, 'revoked');
+        $this->em->persist($worker);
+        $this->em->flush();
+        $list = $this->api('GET', "/system/nodes/{$worker->getId()}/revoke-checklist", $operator);
+        self::assertSame(200, $this->statusCode(), json_encode($list));
+        self::assertSame([], $list['projects']);
+        self::assertContains(['key' => 'revoke.routes_dns', 'scope' => 'node'], $list['items']);
+        self::assertContains(['key' => 'revoke.reinstall', 'scope' => 'node'], $list['items']);
+        $this->api('GET', "/system/nodes/{$this->local->getId()}/revoke-checklist", $operator);
+        $this->assertProblem(409, 'node.local');
+    }
+
     public function testEverythingStaysShutWhileTheSwitchIsOff(): void
     {
         $operator = $this->user('op@example.test', operator: true);

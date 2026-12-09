@@ -33,6 +33,7 @@ import (
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/backend"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/backend/fake"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/backend/incus"
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/chanbind"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/edgebuild"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/eventlog"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/hostexec"
@@ -70,6 +71,8 @@ func main() {
 		err = updateRun(os.Args[2:])
 	case len(os.Args) > 1 && os.Args[1] == "images":
 		err = imagesCmd(os.Args[2:])
+	case len(os.Args) > 1 && os.Args[1] == "node":
+		err = nodeCmd(os.Args[2:])
 	case len(os.Args) > 1 && os.Args[1] == "firewall":
 		err = firewallCmd(os.Args[2:])
 	default:
@@ -366,6 +369,7 @@ func serve(args []string) error {
 		StateDir:           *stateDir, ApproversPath: *approvers, TrustedKeysPath: *keysPath, DestructiveLimit: *destructiveLimit,
 		NodeID:       func() string { return node.ID(*stateDir) },
 		Decommission: func() error { return node.Decommission(*stateDir, *peerTLS) },
+		PeerTLSPath:  *peerTLS,
 	})
 	if err != nil {
 		return err
@@ -430,6 +434,9 @@ func serve(args []string) error {
 		WriteTimeout:      150 * time.Second,
 		TLSConfig:         workerCfg,
 	}
+	if workerCfg != nil { // proven connections reach net/http as chanbind.Conn: the TLS state travels in the context (MN-41)
+		srv.ConnContext, srv.Handler = chanbind.ConnContext, chanbind.Handler(h)
+	}
 
 	go func() {
 		<-ctx.Done()
@@ -451,7 +458,10 @@ func serve(args []string) error {
 	for _, ln := range lns {
 		go func(ln net.Listener) {
 			if workerCfg != nil {
-				errc <- srv.ServeTLS(ln, "", "")
+				// TLS handshake and the channel proof (MN-41) before the HTTP server sees the connection
+				errc <- srv.Serve(chanbind.Listen(ln, workerCfg, workerProof(*stateDir, *peerTLS), func(err error) {
+					log.Warn("worker connection refused", "err", err)
+				}))
 				return
 			}
 			errc <- srv.Serve(ln)

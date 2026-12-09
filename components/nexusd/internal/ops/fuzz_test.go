@@ -92,6 +92,7 @@ var seedArgs = map[string][]string{
 	"cell.release":        {`{"name":` + fc + `,"replacement":"c-01h00000000000000000000002"}`, `{"name":` + fc + `}`},
 	"cell.export":         {`{"name":` + fc + `,"snapshotId":"snap-1"}`},
 	"cell.import":         {`{"name":` + fc + `,"isolation":"hardened","limits":` + limits + `,"from":{"address":"10.0.0.2:7701","exportId":"exp-abc","transferToken":"nxxt_abcdefghijkl","sha256":"` + strings.Repeat("0", 64) + `"}}`},
+	"cell.import.prepare": {`{"sha256":"` + strings.Repeat("0", 64) + `","sizeBytes":1024}`},
 	"route.set":           {`{"host":"a.example.com","cell":` + fc + `,"service":` + fs + `,"port":80}`},
 	"route.delete":        {`{"host":"a.example.com"}`},
 	"route.list":          {`null`},

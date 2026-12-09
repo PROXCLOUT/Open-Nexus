@@ -485,12 +485,24 @@ type NodeReleaseResult struct {
 
 // HostKeysRotateArgs are the arguments of host.keys.rotate.
 type HostKeysRotateArgs struct {
+	// Kind is "signing" (default: the control plane keys in trusted-keys.pem) or "transport" (the relay keys in peer-tls.pem of a worker,
+	// ADR-0029 MN-31).
+	Kind   string   `json:"kind,omitempty"`
 	Add    []string `json:"add"`
 	Remove []string `json:"remove"`
 }
 
+// Kinds of host.keys.rotate.
+const (
+	KeyKindSigning   = "signing"
+	KeyKindTransport = "transport"
+)
+
 // Validate checks the PEM blocks (SPKI public keys only).
 func (a HostKeysRotateArgs) Validate() error {
+	if a.Kind != "" && a.Kind != KeyKindSigning && a.Kind != KeyKindTransport {
+		return invalid("kind must be signing or transport")
+	}
 	if len(a.Add)+len(a.Remove) == 0 || len(a.Add) > 16 || len(a.Remove) > 16 {
 		return invalid("add/remove: 1 to 16 keys each")
 	}
@@ -543,5 +555,9 @@ func (a HostKeysRotateArgs) RotateTarget() string {
 	}
 	sort.Strings(add)
 	sort.Strings(rem)
-	return "node/add:" + strings.Join(add, ",") + ";remove:" + strings.Join(rem, ",")
+	kind := ""
+	if a.Kind == KeyKindTransport { // a signing approval can never be replayed as a transport change, or the other way round
+		kind = "transport/"
+	}
+	return "node/" + kind + "add:" + strings.Join(add, ",") + ";remove:" + strings.Join(rem, ",")
 }

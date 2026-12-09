@@ -13,6 +13,7 @@ use App\Nexusd\Cells;
 use App\Nexusd\NexusdClientInterface;
 use App\Nexusd\NexusdClients;
 use App\Nexusd\NexusdException;
+use App\Node\RelayGateway;
 use Doctrine\ORM\EntityManagerInterface;
 
 /**
@@ -22,7 +23,7 @@ use Doctrine\ORM\EntityManagerInterface;
  */
 final readonly class CellMover
 {
-    public function __construct(private EntityManagerInterface $em, private NexusdClients $clients, private Cells $cells, private BackupTaker $backups)
+    public function __construct(private EntityManagerInterface $em, private NexusdClients $clients, private Cells $cells, private BackupTaker $backups, private RelayGateway $relay)
     {
     }
 
@@ -37,11 +38,18 @@ final readonly class CellMover
         if (!$this->hasCell($to, $name)) {
             $backup = $this->backups->take($environment, "move: {$source->getName()} → {$target->getName()}", 'manual', $job, $prefix.'backup');
             $export = $from->call('cell.export', ['name' => $name, 'snapshotId' => $backup->getNexusdId()], $step('export'));
+            if ($source->isLocal() && $target->isLocal()) { // nexusd instances on one host (development): the target pulls
+                $origin = ['address' => $source->exportAddress(), 'exportId' => $export['exportId'], 'transferToken' => $export['transferToken'], 'sha256' => $export['sha256']];
+            } else { // ADR-0029, MN-30: a worker has no route to another node; the relay carries the bytes into the target's staging area
+                $staged = $to->call('cell.import.prepare', ['sha256' => $export['sha256'], 'sizeBytes' => (int) $export['sizeBytes']], $step('import.prepare'));
+                $this->relay->transfer($source, $target, $export, (string) $staged['ticket']);
+                $origin = ['importId' => $staged['importId'], 'sha256' => $export['sha256']];
+            }
             $to->call('cell.import', [
                 'name' => $name,
                 'isolation' => $environment->getProject()->getIsolation()->value,
                 'limits' => $environment->cellLimits(),
-                'from' => ['address' => $source->exportAddress(), 'exportId' => $export['exportId'], 'transferToken' => $export['transferToken'], 'sha256' => $export['sha256']],
+                'from' => $origin,
             ], $step('import'));
         }
         foreach ($this->routed($environment) as $domain) {

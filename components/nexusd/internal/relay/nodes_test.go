@@ -7,6 +7,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"encoding/pem"
 	"io"
@@ -42,6 +43,7 @@ type fakeWorker struct {
 	proofFor func(exporter []byte) []byte // nil: the right proof
 	keysOver []string                     // keys named in the answer (nil: the worker's own)
 	status   int
+	cert     tls.Certificate
 }
 
 func newFakeWorker(t *testing.T, relayPub []byte, token string) *fakeWorker {
@@ -52,7 +54,7 @@ func newFakeWorker(t *testing.T, relayPub []byte, token string) *fakeWorker {
 		t.Fatal(err)
 	}
 	der, _ := x509.MarshalPKIXPublicKey(pub)
-	w := &fakeWorker{spki: der, token: token, status: 200}
+	w := &fakeWorker{spki: der, token: token, status: 200, cert: cert}
 	w.setPEM = string(pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: der}))
 	k, _ := pubkey.ParseOne([]byte(w.setPEM), pubkey.Ed25519)
 	w.setFP = pubkey.SetFingerprint([]pubkey.Key{k})
@@ -278,7 +280,8 @@ func TestNodeRefusesClientWithoutTheRelayKey(t *testing.T) {
 }
 
 func (n *nodeRig) proof(token string) (int, string) {
-	b, _ := json.Marshal(map[string]string{"token": token})
+	cv := node.CheckValue(token) // the control plane sends only the check value, never the token
+	b, _ := json.Marshal(map[string]string{"checkValue": hex.EncodeToString(cv[:])})
 	return n.call("POST", "/v1/nodes/"+nodeID+"/join-proof", nodeID, string(b), b, nil)
 }
 

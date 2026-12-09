@@ -25,7 +25,7 @@ Die Stufen 0 bis 5 stammen aus dem [Gesamtkonzept](../vision/gesamtkonzept-vollt
 | Kunden, Abonnements, Servicepläne, Team | verfügbar (Entwicklungsstand) |
 | Dienste (Website, App aus Git, Datenbank, Store-Vorlage; Images nur über Betreiber-Vorlagen), Deployments, Rollback, Logs | verfügbar (Entwicklungsstand) |
 | Domains mit Eigentumsnachweis, Sicherungen und Restore-Test | verfügbar (Entwicklungsstand) |
-| Server (Nodes) verbinden (Beitrittsdatei, Aufnahme mit Fingerabdruck), Leeren, Umzug zwischen Nodes | gebaut, **ab Werk gesperrt** (`NEXUS_MULTI_NODE_ENABLED=0`) bis zur Abnahme; Umzug folgt mit Phase 3 von ADR-0029 |
+| Server (Nodes) verbinden (Beitrittsdatei, Aufnahme mit Fingerabdruck), Leeren, Umzug zwischen Nodes | gebaut, **ab Werk gesperrt** (`NEXUS_MULTI_NODE_ENABLED=0`) bis zur Abnahme; Umzug über das Relay (ADR-0029 Phase 3) ebenfalls gebaut und gesperrt |
 | Benachrichtigungen per E-Mail und Webhook, Ruhezeiten | verfügbar (Entwicklungsstand) |
 | Anmeldung mit Passwort, Passwort-Links und „Passwort vergessen“, API-Tokens, CLI | verfügbar (Entwicklungsstand) |
 | Module ein- und ausschalten, feste Betreiberrollen | verfügbar (Entwicklungsstand) |

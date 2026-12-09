@@ -1441,7 +1441,7 @@ paths:
       tags: [Projects]
       summary: 'Projekt auf anderen Node verschieben (Plan, dann bestätigen)'
       description: >
-        Verschiebt alle Zellen des Projekts gemeinsam (Snapshot, Übertragung über das Relay, ab Phase 3 von ADR-0029; bis dahin `409 node.move_unsupported` zwischen Nodes, Umschalten der Routen,
+        Verschiebt alle Zellen des Projekts gemeinsam (Snapshot, Übertragung zwischen Nodes über das Relay, ADR-0029 MN-30: `cell.import.prepare` am Ziel, `POST /v1/transfers` am Relay, Größe und SHA-256 geprüft, sonst scheitert der Job mit `transfer.integrity`; volles Eingangsfach am Ziel `transfer.busy`), Umschalten der Routen,
         Löschen der alten Zellen als Markierung). Kurze Unterbrechung beim Umschalten. Zielnode muss `online` sein
         und die Rolle `web` haben (`409 node.offline`, `422 node.role_missing`); gleicher Node: `409
         project.same_node`.
@@ -3647,6 +3647,72 @@ paths:
       responses:
         '200': { $ref: '#/components/responses/PlanResponse' }
         '202': { $ref: '#/components/responses/JobAccepted' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /system/nodes/{nodeId}/rekey:
+    parameters: [ { $ref: '#/components/parameters/nodeId' } ]
+    post:
+      tags: [Servers]
+      summary: Neuen Schlüssel eines Workers übernehmen (Plan, dann bestätigen)
+      description: >
+        Nach `opennexus node rekey` auf dem Worker (ADR-0029, MN-31). Das Relay fragt an der **aufgenommenen** Adresse den
+        Schlüsseltausch-Nachweis ab: die alte, aufgenommene Identität signiert den neuen Schlüsselsatz, gebunden an die Verbindung.
+        Gültig: der neue Satz wird Kandidat, der Node geht auf `joining`, die Basisprüfung läuft gegen den Kandidaten und endet in
+        `pending_approval`; vertraut wird der neue Schlüssel erst mit der Aufnahme (`approveNode`, zweite Signatur, neuer
+        Fingerabdruck). Bis dahin erreichen den Node nur `node.info` und `node.baseline`. Nachweis ungültig: Job scheitert mit
+        `node.join_proof_failed`, Ereignis `node.rekey_failed`. Lokaler Node: `409 node.local`; nicht aufgenommen: Job scheitert
+        mit `node.not_admitted`. **Hinter dem Schalter `NEXUS_MULTI_NODE_ENABLED`: ausgeschaltet `409 node.multi_disabled`.**
+      operationId: rekeyNode
+      x-capability: node.manage
+      requestBody: { $ref: '#/components/requestBodies/Confirm' }
+      responses:
+        '200': { $ref: '#/components/responses/PlanResponse' }
+        '202': { $ref: '#/components/responses/JobAccepted' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /system/nodes/{nodeId}/update:
+    parameters: [ { $ref: '#/components/parameters/nodeId' } ]
+    post:
+      tags: [Servers]
+      summary: Worker auf die Version des Hauptservers aktualisieren (Plan, dann bestätigen)
+      description: >
+        ADR-0029, MN-32: `system.update.apply` über das Relay, immer auf die Version, die der Hauptserver gerade fährt.
+        Reihenfolge: zuerst der Hauptserver (`applyUpdate`), dann die Worker **einzeln**. Läuft am Hauptserver noch ein Update oder
+        ist seine Version unbekannt: `409 node.update_order`; Worker schon auf dieser Version: `409 node.up_to_date`; ein anderes
+        Worker-Update läuft: `409 update.in_progress`; Worker nicht online: `409 node.offline`; lokaler Node: `409 node.local`.
+        Nach dem Neustart liest die Überwachung die Basisprüfung sofort neu (nicht erst nach einer Stunde). Ein Worker, dessen
+        `apiLevel` mehr als eine Stufe von dem der Control Plane abweicht, bekommt bis dahin nur `node.info`, `node.baseline`,
+        `host.health`, `host.info` und `system.update.*` (sonst `409 node.api_skew`).
+        **Hinter dem Schalter `NEXUS_MULTI_NODE_ENABLED`: ausgeschaltet `409 node.multi_disabled`.**
+      operationId: updateNode
+      x-capability: system.update
+      requestBody: { $ref: '#/components/requestBodies/Confirm' }
+      responses:
+        '200': { $ref: '#/components/responses/PlanResponse' }
+        '202': { $ref: '#/components/responses/JobAccepted' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /system/nodes/{nodeId}/revoke-checklist:
+    parameters: [ { $ref: '#/components/parameters/nodeId' } ]
+    get:
+      tags: [Servers]
+      summary: Checkliste nach dem Sperren eines Workers
+      description: >
+        ADR-0029, MN-33: was nach dem Sperren zu tauschen ist. Alles, was die Zellen des Workers hielten oder lesen konnten, gilt
+        als bekannt. `projects` sind die Projekte mit Zellen auf dem Node (Ist- oder Soll-Ort), `items` die Schritte, je Projekt
+        (`scope: project`) oder für den Server (`scope: node`); die Texte liefert die Oberfläche (`revoke.<schritt>`). Getauscht wird
+        nichts automatisch. Lokaler Node: `409 node.local`.
+      operationId: getNodeRevokeChecklist
+      x-capability: system.read
+      responses:
+        '200':
+          description: Checkliste
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NodeRevokeChecklist' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
@@ -12109,7 +12175,7 @@ components:
         Typen (`type`, Schema `JobType`): `customer.suspend|resume|delete|user_remove`, `subscription.provision|delete|suspend|resume|change_plan|apply_limits|member_remove`,
         `project.create|delete|undelete|purge|move`, `environment.create|delete|undelete|purge|promote|env_apply`,
         `service.create|deploy|rollback|start|stop|restart|delete|document_root|web_settings|maintenance`, `database.rotate_password|external_access`, `subscription.close_external_databases`, `backup.create|restore|delete|restore_test|download`,
-        `domain.verify|route|delete`, `node.drain|remove|quarantine|release`, `quarantine.start|release`, `security.remediate`,
+        `domain.verify|route|delete`, `node.drain|remove|quarantine|release|connect|approve|revoke|rekey|update`, `quarantine.start|release`, `security.remediate`,
         `extension.install|update|remove|purge`, `system.update`, `ai.model_pull|model_purge|provider_delete|assignment_delete|key_revoke`,
         `automation.run|delete`, `webhook.delete`, `software.update|update_item`, `bulk.run|item` (Sammelaktionen: Eltern-Job `bulk.run`, Kind-Jobs tragen die Art der Einzelaktion mit `parentJobId`), `billing.sync_prices|reconcile|sync_customer`, `dns.zone_create|zone_delete|zone_update|record_change|sync|import`, `certificate.issue|renew|delete`, `mail.server_create|replication_set|domain_enable|domain_disable|mailbox_create|mailbox_delete|password_set|dkim_rotate`, `runtime.install`, `php.apply|upgrade_bulk`, `package.install|remove|disable`, `ssh.user_set`, `store.source_sync`, `store.item_publish|disable|enable|delete|test_run` (ADR-0018; Installation, Update und Entfernen lokaler Einträge führen ihre Skripte im Job `extension.install|update|remove` aus und tragen das Ergebnis unter `result.scriptRuns`), `ingress.apply`, `platform_cell.ensure`, `waf.apply`, `malware.scan|quarantine_restore|quarantine_delete|signatures_update`, `wordpress.scan|install|update|clone|reset_password|search_replace|hardening|maintenance`, `backup_policy.run`, `backup_target.check`, `vulnerability.sync`. Schlägt ein Job fehl, nennt `diagnosis` Ursache, Beleg und nächsten Schritt (N13).
       required: [id, type, status, createdAt]
@@ -13074,6 +13140,31 @@ components:
         createdAt: { type: string, format: date-time }
 
     # ───────── Server (Nodes, Zellen) ─────────
+    NodeRevokeChecklist:
+      type: object
+      required: [nodeId, projects, items]
+      additionalProperties: false
+      properties:
+        nodeId: { type: string }
+        projects:
+          type: array
+          items:
+            type: object
+            required: [projectId, name, cells]
+            additionalProperties: false
+            properties:
+              projectId: { type: string }
+              name: { type: string }
+              cells: { type: array, items: { type: string } }
+        items:
+          type: array
+          items:
+            type: object
+            required: [key, scope]
+            additionalProperties: false
+            properties:
+              key: { type: string, enum: [revoke.app_secrets, revoke.database_credentials, revoke.mail_credentials, revoke.api_tokens, revoke.deploy_keys, revoke.routes_dns, revoke.certificates, revoke.terminal_sessions, revoke.backup_credentials, revoke.reinstall] }
+              scope: { type: string, enum: [project, node] }
     NodeStatus: { type: string, enum: [joining, pending_approval, online, offline, draining, quarantined, revoked], description: '`joining`: Beitrittsdatei erzeugt, Worker noch nicht bestätigt; `pending_approval`: Nachweis und Basisprüfung grün, wartet auf die zweite Signatur; `revoked`: gesperrt (ADR-0029)' }
     NodeRole: { type: string, enum: [web, mail, db, backup, build, ai, scanner], description: '`scanner`: Node führt Schadsoftware-Scans aus (Plattformzelle `p-scan`, ClamAV ≈ 1 GB RAM, ADR-0016)' }
     WorkerRole: { type: string, enum: [web], description: 'Rollen eines Workers in der ersten Ausbaustufe (ADR-0029, O-5): nur `web`; Mail, DNS und KI bleiben auf dem Hauptserver' }

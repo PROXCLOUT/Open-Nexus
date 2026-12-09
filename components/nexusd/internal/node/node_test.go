@@ -26,7 +26,7 @@ func TestIdentityIsAKeySetWithAFingerprint(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(id.Keys) != 1 || id.Keys[0].Algorithm != pubkey.Ed25519 || !strings.Contains(id.PublicKeyPEM, "PUBLIC KEY") {
+	if len(id.Keys) != 2 || id.Keys[0].Algorithm != pubkey.Ed25519 || id.Keys[1].Algorithm != pubkey.MLDSA65 || !strings.Contains(id.PublicKeyPEM, "PUBLIC KEY") {
 		t.Fatalf("%+v", id)
 	}
 	if id.SetFP != pubkey.SetFingerprint(id.Keys) || len(id.Fingerprint()) != 64 {
@@ -117,7 +117,7 @@ func TestInfoHasNoWireGuardAndShowsTheKeySet(t *testing.T) {
 	if strings.Contains(strings.ToLower(string(raw)), "wireguard") {
 		t.Fatalf("node.info still names WireGuard: %s", raw)
 	}
-	if len(info.Keys) != 1 || info.Keys[0] != info.PublicKey || len(info.Fingerprint) != 64 || info.APILevel != 1 || info.Joined || info.Active {
+	if len(info.Keys) != 2 || info.Keys[0] != info.PublicKey || len(info.Fingerprint) != 64 || info.APILevel != 1 || info.Joined || info.Active {
 		t.Fatalf("%+v", info)
 	}
 }

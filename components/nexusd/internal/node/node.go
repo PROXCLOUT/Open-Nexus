@@ -21,6 +21,7 @@ import (
 
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/fsutil"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/ops"
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/pqsig"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/pubkey"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/tlspolicy"
 )
@@ -101,7 +102,13 @@ func EnsureIdentity(dir string) (Identity, error) {
 		if err := writePEM(keyPath, "PRIVATE KEY", privDER, 0o600); err != nil {
 			return Identity{}, err
 		}
-		if err := writePEMReplace(pubPath, "PUBLIC KEY", pubDER, 0o644); err != nil {
+		// MN-40: a new identity is hybrid from the start (Ed25519 for TLS, ML-DSA-65 for the channel proof)
+		ml, err := createPQKey(dir)
+		if err != nil {
+			return Identity{}, err
+		}
+		edPEM := pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: pubDER})
+		if err := fsutil.WriteAtomic(pubPath, append(edPEM, ml.PEM()...), 0o644); err != nil {
 			return Identity{}, err
 		}
 	} else if err != nil {
@@ -111,11 +118,16 @@ func EnsureIdentity(dir string) (Identity, error) {
 	if err != nil {
 		return Identity{}, err
 	}
-	key, err := pubkey.ParseOne(raw, pubkey.Ed25519)
+	keys, err := pubkey.ParseMany(raw, pubkey.Ed25519, pubkey.MLDSA65)
 	if err != nil {
 		return Identity{}, fmt.Errorf("%s: %w", pubPath, err)
 	}
-	// node.pub must belong to node.key: the identity others pin is the one that signs
+	// node.pub: the Ed25519 key first (the TLS key), optionally one ML-DSA-65 key, nothing else
+	if len(keys) == 0 || len(keys) > 2 || keys[0].Algorithm != pubkey.Ed25519 || (len(keys) == 2 && keys[1].Algorithm != pubkey.MLDSA65) {
+		return Identity{}, fmt.Errorf("%s: expected an Ed25519 key, optionally followed by one ML-DSA-65 key", pubPath)
+	}
+	key := keys[0]
+	// node.pub must belong to node.key (and node.mldsa.key): the identity others pin is the one that signs
 	priv, err := loadPrivate(keyPath)
 	if err != nil {
 		return Identity{}, err
@@ -123,7 +135,20 @@ func EnsureIdentity(dir string) (Identity, error) {
 	if p, _ := key.Ed25519(); !p.Equal(priv.Public()) {
 		return Identity{}, fmt.Errorf("%s does not belong to %s", PubFile, KeyFile)
 	}
-	keys := []pubkey.Key{key}
+	sk, err := LoadPQKey(dir)
+	if err != nil {
+		return Identity{}, err
+	}
+	switch {
+	case len(keys) == 2 && sk == nil:
+		return Identity{}, fmt.Errorf("%s lists an ML-DSA-65 key but %s is missing", PubFile, PQKeyFile)
+	case len(keys) == 1 && sk != nil:
+		return Identity{}, fmt.Errorf("%s exists but %s does not list it", PQKeyFile, PubFile)
+	case sk != nil:
+		if mine, err := pqsig.PublicKey(sk); err != nil || !mine.Equal(keys[1]) {
+			return Identity{}, fmt.Errorf("%s does not belong to %s", PubFile, PQKeyFile)
+		}
+	}
 	return Identity{Keys: keys, PublicKeyPEM: string(key.PEM()), SetFP: pubkey.SetFingerprint(keys)}, nil
 }
 
@@ -217,6 +242,9 @@ func Activate(dir string, now time.Time) (*Joined, error) {
 	if err := os.Remove(filepath.Join(dir, JoinProofFile)); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return nil, err
 	}
+	if err := clearRekey(dir); err != nil { // the new identity is admitted: the previous key has done its job
+		return nil, err
+	}
 	return j, nil
 }
 
@@ -304,7 +332,7 @@ func Decommission(dir, peerTLSPath string) error {
 	if peerTLSPath == "" {
 		peerTLSPath = filepath.Join(dir, PeerTLSFile)
 	}
-	for _, f := range []string{filepath.Join(dir, JoinedFile), filepath.Join(dir, JoinProofFile), peerTLSPath} {
+	for _, f := range []string{filepath.Join(dir, JoinedFile), filepath.Join(dir, JoinProofFile), peerTLSPath, filepath.Join(dir, PrevKeyFile), filepath.Join(dir, PrevPQKeyFile), filepath.Join(dir, RekeyFile)} {
 		if err := os.Remove(f); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return err
 		}

@@ -179,7 +179,7 @@ when@test:
         App\Node\NodeMonitor: { public: true, autowire: true }
         App\Nexusd\NexusdClients: '@App\Tests\Support\FakeFleet'
         # multi-node: the relay's first contact is a fake; tests flip the switch with MultiNodeSwitch::force()
-        App\Tests\Support\FakeRelayGateway: { public: true }
+        App\Tests\Support\FakeRelayGateway: { public: true, autowire: true }
         App\Node\RelayGateway: '@App\Tests\Support\FakeRelayGateway'
         App\Node\MultiNodeSwitch: { public: true }
         App\Node\NodeJoin: { public: true, autowire: true }

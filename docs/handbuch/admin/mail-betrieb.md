@@ -51,7 +51,7 @@ Beim Mail-Server (Bearbeiten, oder Details) gibt es den Abschnitt **Ausgehendes 
 
 ## Replikation
 
-Ein Standby-Server spiegelt die Postfächer der Domain per Dovecot-Replikation (`dsync`, TLS). WireGuard gibt es nicht mehr ([ADR-0029](../../decisions/adr-0029-multi-node-sicher.md)); der Übertragungsweg zwischen Servern kommt mit Phase 3 des Mehrknotenbetriebs, bis dahin ist die Replikation nicht nutzbar. Die DKIM-Schlüssel wandern direkt zwischen den Servern, nie über die Control Plane.
+Ein Standby-Server spiegelt die Postfächer der Domain per Dovecot-Replikation (`dsync`, TLS). WireGuard gibt es nicht mehr ([ADR-0029](../../decisions/adr-0029-multi-node-sicher.md)); Mail läuft nur auf dem Hauptserver (Worker haben allein die Rolle `web`, Entscheidung O-5), darum ist die Replikation auf einen zweiten Server derzeit nicht nutzbar. Die DKIM-Schlüssel wandern direkt zwischen den Servern, nie über die Control Plane.
 
 1. Öffnen Sie den aktiven Mailserver und wählen Sie **Replikation**.
 2. Wählen Sie den Standby-Server und die Domains. Bestätigen Sie den Plan.

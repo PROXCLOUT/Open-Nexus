@@ -36,7 +36,10 @@ final class HttpNexusdClients implements NexusdClients
                 $this->signer,
                 $this->actor,
                 boundNodeId: $node->getId(),
-                gate: $this->modules === null ? null : fn (string $op) => $this->modules->guardOp($op),
+                gate: function (string $op) use ($node): void {
+                    ApiSkew::guard($node, $op); // MN-32: a worker too far behind gets the basic operations only
+                    $this->modules?->guardOp($op);
+                },
             );
         }
         $url = $node->getEndpoint();

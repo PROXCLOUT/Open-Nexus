@@ -15,6 +15,9 @@ use App\Nexusd\NexusdException;
 final class FakeNexusd implements NexusdClientInterface
 {
     public string $version = '0.1.0';
+    /** `apiLevel` and `uptimeSeconds` of node.info (MN-32: version skew, restart detection) */
+    public int $apiLevel = 1;
+    public int $uptime = 1;
     /** Installer host (Debian, install.sh): `system.update.apply` only starts a run (rebootRequired false) and `host.info` reports it in `update` (null = none) */
     public bool $installer = false;
     /** @var array<string, mixed>|null host.info `update` (installer mode) */
@@ -42,6 +45,8 @@ final class FakeNexusd implements NexusdClientInterface
     public array $routes = [];
     /** @var array<string, list<array<string, mixed>>> */
     public array $snapshots = [];
+    /** @var array<string, array{ticket: string, sha256: string, export: array<string, mixed>|null}> importId => export staged by the relay (MN-30) */
+    public array $staged = [];
     /** @var array<string, array<string, mixed>> exportId => export */
     public array $exports = [];
     /** @var list<string> */
@@ -146,7 +151,7 @@ final class FakeNexusd implements NexusdClientInterface
         }
         $result = match ($op) {
             'host.info' => ['hostname' => 'fake', 'version' => $this->version, 'channel' => 'stable', 'uptimeSeconds' => 1, 'cpuCount' => 16, 'memoryTotalMB' => 65536, 'memoryUsedMB' => 100, 'backend' => 'fake'] + ($this->installer ? ['update' => $this->update] : []),
-            'node.info' => ['nodeId' => 'node_'.substr(hash('sha256', $this->address), 0, 16), 'hostname' => 'fake', 'version' => $this->version, 'channel' => 'stable', 'backend' => 'fake', 'publicKey' => $this->publicKey, 'keys' => [$this->publicKey], 'fingerprint' => $this->fingerprint !== '' ? $this->fingerprint : str_repeat('0', 64), 'apiLevel' => 1, 'mode' => 'standalone', 'joined' => $this->joined, 'active' => $this->joined && $this->active, 'cpuCount' => 16, 'memoryTotalMB' => 65536, 'uptimeSeconds' => 1],
+            'node.info' => ['nodeId' => 'node_'.substr(hash('sha256', $this->address), 0, 16), 'hostname' => 'fake', 'version' => $this->version, 'channel' => 'stable', 'backend' => 'fake', 'publicKey' => $this->publicKey, 'keys' => [$this->publicKey], 'fingerprint' => $this->fingerprint !== '' ? $this->fingerprint : str_repeat('0', 64), 'apiLevel' => $this->apiLevel, 'mode' => 'standalone', 'joined' => $this->joined, 'active' => $this->joined && $this->active, 'cpuCount' => 16, 'memoryTotalMB' => 65536, 'uptimeSeconds' => $this->uptime],
             'host.health' => ['ok' => true, 'checks' => [['name' => 'fake', 'ok' => true, 'detail' => '']]],
             'cell.create' => $this->createCell($args),
             'cell.clone' => $this->cloneCell($args),
@@ -160,6 +165,7 @@ final class FakeNexusd implements NexusdClientInterface
             'cell.egress.set' => $this->setEgress($args),
             'cell.export' => $this->export($args),
             'cell.import' => $this->import($args),
+            'cell.import.prepare' => $this->prepareImport($args),
             'route.set' => $this->setRoute($args),
             'route.delete' => $this->deleteRoute($args['host']),
             'route.list' => ['routes' => array_values($this->routes)],
@@ -495,12 +501,40 @@ final class FakeNexusd implements NexusdClientInterface
         return ['exportId' => $id, 'sizeBytes' => 2048, 'sha256' => str_repeat('a', 64), 'transferToken' => 'tt-'.$id, 'expiresAt' => '2026-01-01T01:00:00Z'];
     }
 
-    /** Pulls from the exporting node (found by its address) like nexusd does through the relay */
+    private function prepareImport(array $args): array
+    {
+        $id = 'imp-'.str_pad(dechex(++$this->counter), 24, '0', STR_PAD_LEFT);
+        $this->staged[$id] = ['ticket' => 'tkt-'.$id, 'sha256' => $args['sha256'], 'export' => null];
+
+        return ['importId' => $id, 'ticket' => 'tkt-'.$id, 'expiresAt' => '2026-01-01T01:00:00Z'];
+    }
+
+    /** PUT /v1/imports/{ticket}, played by FakeRelayGateway::transfer: the ticket is single-use */
+    public function receive(string $ticket, array $export, string $sha256): void
+    {
+        foreach ($this->staged as $id => $s) {
+            if ($s['ticket'] === $ticket && $s['export'] === null) {
+                $s['sha256'] === $sha256 || throw new NexusdException('transfer.integrity', 400);
+                $this->staged[$id]['export'] = $export;
+                $this->staged[$id]['ticket'] = '';
+
+                return;
+            }
+        }
+        throw new NexusdException('auth.invalid_transfer_token', 401);
+    }
+
+    /** Pulls from the exporting node (found by its address), or takes what the relay staged (`from.importId`, a move between nodes) */
     private function import(array $args): array
     {
         isset($this->cells[$args['name']]) && throw new NexusdException('cell.exists', 409);
-        $source = $this->fleet->byAddress($args['from']['address']);
-        $export = $source?->exports[$args['from']['exportId']] ?? throw new NexusdException('export.not_found', 404);
+        if (isset($args['from']['importId'])) {
+            $export = $this->staged[$args['from']['importId']]['export'] ?? throw new NexusdException('export.not_found', 404);
+            unset($this->staged[$args['from']['importId']]);
+        } else {
+            $source = $this->fleet->byAddress($args['from']['address']);
+            $export = $source?->exports[$args['from']['exportId']] ?? throw new NexusdException('export.not_found', 404);
+        }
         $this->services[$args['name']] = $export['services'];
 
         return $this->cells[$args['name']] = $this->newCell($args['name'], $args['label'] ?? '', $args['isolation'], $args['limits']);

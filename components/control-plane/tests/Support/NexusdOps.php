@@ -42,7 +42,8 @@ final class NexusdOps
             'snapshot.restore' => ['cell' => 'cell', 'id' => 'snap'],
             'snapshot.delete' => ['cell' => 'cell', 'id' => 'snap'],
             'cell.export' => $cell + ['snapshotId' => 'snap'],
-            'cell.import' => $cell + ['label?' => 'label', 'isolation' => self::ISOLATION, 'limits' => self::LIMITS, 'from' => ['address' => 'str', 'exportId' => 'str', 'transferToken' => 'str', 'sha256' => 'str']],
+            'cell.import' => $cell + ['label?' => 'label', 'isolation' => self::ISOLATION, 'limits' => self::LIMITS, 'from' => ['address?' => 'str', 'exportId?' => 'str', 'transferToken?' => 'str', 'importId?' => 'str', 'sha256' => 'str']],
+            'cell.import.prepare' => ['sha256' => 'str', 'sizeBytes' => 'int'],
             'build.run' => ['buildId' => 'build', 'cell' => 'cell', 'source' => ['git' => 'str', 'ref' => 'str'], 'dockerfile?' => 'str', 'limits' => ['cpu' => 'num', 'memoryMB' => 'int', 'diskGB' => 'int', 'timeoutSeconds' => 'int']],
             'compose.check' => ['spec' => 'str', 'exceptions' => 'list'],
             'workload.deploy' => $service + [

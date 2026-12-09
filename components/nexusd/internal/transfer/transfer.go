@@ -34,6 +34,9 @@ func Fetch(ctx context.Context, from ops.ImportFrom, client *http.Client) ([]byt
 // hashing it, and verifies the sha256 and the size limit at the end. On an
 // error dst holds partial data the caller must discard.
 func FetchTo(ctx context.Context, from ops.ImportFrom, client *http.Client, dst io.Writer, max int64) error {
+	if from.ImportID != "" { // pushed by the relay (move between nodes): no connection from here
+		return fetchStaged(ctx, from, dst, max)
+	}
 	base, err := ops.NormalizeAddress(from.Address)
 	if err != nil {
 		return err

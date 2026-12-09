@@ -26,6 +26,16 @@ Versionierung geplant nach [Semantic Versioning](https://semver.org/lang/de/).
 - **Bedienung:** Domain-Assistent nennt den Grund, wenn der Eigentumsnachweis fehlt (Job-Ergebnis `result.reason`: `txt_missing|txt_mismatch|expired`) und fragt den Zertifikatsstatus selbst ab; deutsche Begriffe vereinheitlicht („Dienst“, „Abo“, „Store“, kein „Zelle“ in Kundentexten, durchgehend „Sie“; Schlüssel unverändert, en/fr/es vollständig). Die Navigation „Monitoring“ und „Auslastung“ wurde **nicht** zusammengelegt: es sind zwei verschiedene Ansichten (Verbrauch nach Kunden/Abos bzw. Diagramme und Schwellen), keine reine Doppelung.
 - Tests: PHPUnit `ModulesTest`, `OperatorRolesTest`, `OperatorRolesMigrationTest`, `OperatorPasskeyGateTest`, `ServiceFlowTest`, `DomainTest`, `ContractTest` (714 Operationen); Vitest `modules`, `operatorroles`, `passkeyenrol`, `imageapproval`, `systemshell`.
 
+### Multi-Node sicher: Phase 4 (ADR-0029, MN-40 bis MN-42, 2026-12-09)
+
+- Neue Node-Identitäten sind hybrid `{Ed25519, ML-DSA-65}` (`node.mldsa.key`, `0600`); das Relay hat `relay-tls.key.mldsa`, `GET /v1/transport-key` und `nexus-relay tls-key` nennen beide Schlüssel. Bestehende Nodes werden mit `opennexus node rekey` hybrid.
+- Kanalgebundener ML-DSA-65-Zweitnachweis je Verbindung Relay ↔ Worker (`internal/chanbind`, ALPN `opennexus-pq1`, Exporter `EXPORTER-opennexus-pq-v1`), in beide Richtungen, Pflicht sobald ein ML-DSA-65-Schlüssel gepinnt ist, kein Rückfall; auch beim Erstkontakt (Beitritt, Schlüsseltausch). Schlüsseltausch-Nachweis mit `signaturePQ`.
+- Relay reicht `X-Nexus-Signature-PQ` an Worker weiter (Prüfung über P7). Control Plane akzeptiert ML-DSA-65 in Schlüsselsätzen (`KeySets::validSet`). Risiko R-49 gemindert.
+
+### Multi-Node sicher: Phase 3 (ADR-0029, MN-30 bis MN-33, 2026-12-09)
+
+- Umzug zwischen Servern über das Relay (`cell.import.prepare`, `PUT /v1/imports/{ticket}`, `POST /v1/transfers`; Größe und SHA-256 doppelt geprüft, `transfer.busy`, `transfer.integrity`), Schlüsseltausch eines Workers (`opennexus node rekey`, Nachweis der alten Identität, erneute Aufnahme mit zweiter Signatur; `POST /system/nodes/{id}/rekey`), `host.keys.rotate kind: transport` und Relay-Schlüsseltausch (`nexus-relay tls-key --next|--activate|--drop-old`), `opennexus node panel-address`, Worker-Update auf die Version des Hauptservers (`POST /system/nodes/{id}/update`, Sperre bei Versionsabstand `node.api_skew`, Basisprüfung nach Neustart), Checkliste nach dem Sperren (`GET /system/nodes/{id}/revoke-checklist`). Weiterhin **gesperrt** hinter `NEXUS_MULTI_NODE_ENABLED`. Behoben: Relay-Erstkontakt erwartete `token` statt `checkValue`.
+
 ### Multi-Node sicher: Phase 2 (ADR-0029, MN-20 bis MN-25, 2026-12-06)
 
 - `node.admit|revoke|admitted.list|join.expect`, `nexus-relay` als einziger Node-Verbinder, Control Plane und Oberfläche für Beitritt/Aufnahme/Sperren (**gesperrt** hinter `NEXUS_MULTI_NODE_ENABLED=0` bis zur Abnahme), `install.sh --join`, `host-setup.sh --worker`, Zwei-VM-Skript `scripts/tests/multi-node-2vm.sh`, Handbuch und Risiken R-49 bis R-52. Siehe ADR-0029 „Phase 2“.
