@@ -160,6 +160,9 @@ entry() {
   echo "build-panel-release: $e (sha256 $sum)"
 }
 
+# shellcheck source=lib/pqsig.sh
+. "$(dirname "${BASH_SOURCE[0]}")/lib/pqsig.sh"
+
 sign() {
   need openssl
   : "${NEXUS_STORE_SIGNING_KEY:?set NEXUS_STORE_SIGNING_KEY to the Ed25519 private key (PEM)}"
@@ -167,6 +170,14 @@ sign() {
   [ -f "$e" ] || die "no entry: $e (run entry first)"
   openssl pkeyutl -sign -inkey "$NEXUS_STORE_SIGNING_KEY" -rawin -in "$e" | base64 -w0 >"$e.sig"
   echo >>"$e.sig"
+  # HP-08: zweite Signatur ML-DSA-65 (Base64 wie .sig) mit NEXUS_STORE_PQ_SIGNING_KEY; der Schluesselsatz (store-pubkey.pem) nennt dann beide
+  if [ -n "${NEXUS_STORE_PQ_SIGNING_KEY:-}" ]; then
+    local pqbin; pqbin="$(mktemp)"
+    pq_sign "$NEXUS_STORE_PQ_SIGNING_KEY" "$e" "$pqbin" || { rm -f "$pqbin"; die "ML-DSA-65 signature failed"; }
+    base64 -w0 "$pqbin" >"$e.mldsa.sig"; echo >>"$e.mldsa.sig"; rm -f "$pqbin"
+  else
+    rm -f "$e.mldsa.sig"
+  fi
   echo "build-panel-release: signed $e"
 }
 
@@ -179,7 +190,17 @@ verify() {
   sigbin="$(mktemp)"
   trap 'rm -f "$sigbin"' RETURN
   base64 -d "$e.sig" >"$sigbin" || die "signature is not Base64"
-  openssl pkeyutl -verify -pubin -inkey "$NEXUS_STORE_PUBKEY" -rawin -in "$e" -sigfile "$sigbin" >/dev/null 2>&1 || die "signature of $e does not verify"
+  # HP-08: NEXUS_STORE_PUBKEY ist ein Schluesselsatz (Ed25519 [+ ML-DSA-65]); mit ML-DSA-Schluessel ist $e.mldsa.sig Pflicht
+  local kd rc=0; kd="$(mktemp -d)"
+  pq_split_keyset "$NEXUS_STORE_PUBKEY" "$kd/ed.pem" "$kd/pq.pem" || rc=$?
+  [ "$rc" = 0 ] || [ "$rc" = 2 ] || { rm -rf "$kd"; die "store key file is not one Ed25519 key plus at most one ML-DSA-65 key"; }
+  if ! openssl pkeyutl -verify -pubin -inkey "$kd/ed.pem" -rawin -in "$e" -sigfile "$sigbin" >/dev/null 2>&1; then rm -rf "$kd"; die "signature of $e does not verify"; fi
+  if [ "$rc" = 0 ]; then
+    [ -f "$e.mldsa.sig" ] || { rm -rf "$kd"; die "the store key requires the ML-DSA-65 signature $e.mldsa.sig"; }
+    base64 -d "$e.mldsa.sig" >"$kd/pq.sig" 2>/dev/null || { rm -rf "$kd"; die "ML-DSA-65 signature is not Base64"; }
+    pq_verify "$kd/pq.pem" "$e" "$kd/pq.sig" || { rm -rf "$kd"; die "ML-DSA-65 signature of $e does not verify"; }
+  fi
+  rm -rf "$kd"
   [ "$(jq -er .kind "$e")" = "platform-release" ] && [ "$(jq -er .role "$e")" = "panel" ] || die "entry is not a panel release"
   [ "$(jq -er .sha256 "$e")" = "$(sha "$t")" ] || die "tarball does not match the signed entry (sha256)"
   [ "$(jq -er .size "$e")" = "$(stat -c %s "$t")" ] || die "tarball does not match the signed entry (size)"

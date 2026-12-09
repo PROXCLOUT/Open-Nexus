@@ -22,7 +22,7 @@ Konfiguration in der Control Plane: `NEXUS_UPDATE_FEED` (`https://`-URL oder lok
 }
 ```
 
-Signatur: Datei `{channel}.json.sig` = Base64(Ed25519 über die rohen Bytes von `{channel}.json`).
+Signatur: Datei `{channel}.json.sig` = Base64(Ed25519 über die rohen Bytes von `{channel}.json`). **Zweite Signatur (HP-08):** `{channel}.json.mldsa.sig` = Base64(ML-DSA-65, rein, leerer Kontext, über dieselben Bytes). `NEXUS_UPDATE_PUBKEY` ist ein **Schlüsselsatz**: genau ein Ed25519-Schlüssel und höchstens ein ML-DSA-65-Schlüssel (PEM-Blöcke, sonst nichts). Nennt er den ML-DSA-65-Schlüssel, müssen **beide** Signaturen gelten (fehlt die zweite: `signature`, kein Rückfall); sonst wird `.mldsa.sig` nicht geladen. Gilt gleich für `vulnerabilities.json`. Zweites Secret `OPENNEXUS_UPDATE_FEED_PQ_SIGNING_KEY`.
 Öffentlicher Schlüssel: `NEXUS_UPDATE_PUBKEY` (PEM oder Pfad; in Produktion Pflicht, kein Standardwert).
 
 **Frische (Schutz vor Rollback/Replay):** `generatedAt` (RFC 3339) ist Pflicht und Teil der Signatur. Die Control Plane merkt sich je Kanal das höchste gesehene `generatedAt` und verwirft ältere Feeds. Feeds, die älter sind als `NEXUS_UPDATE_MAX_AGE_DAYS` (Standard 14), werden ebenfalls verworfen; der Herausgeber muss den Feed also regelmäßig neu signieren.

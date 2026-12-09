@@ -8,6 +8,7 @@ use App\Api\ProblemException;
 use App\Event\Events;
 use App\Node\Nodes;
 use App\Nexusd\NexusdClients;
+use App\Security\HybridSignature;
 use App\System\Settings;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Filesystem\Path;
@@ -151,9 +152,10 @@ final readonly class UpdateChecker
     {
         [$body, $signature] = $this->feed->fetch($channel);
 
-        $key = openssl_pkey_get_public($this->publicKeyPem());
-        $raw = base64_decode($signature, true);
-        if ($key === false || $raw === false || openssl_verify($body, $raw, $key, 0) !== 1) {
+        // HP-08: key set Ed25519 [+ ML-DSA-65]; with the ML-DSA-65 key both signatures must hold
+        $pem = $this->publicKeyPem();
+        $pq = HybridSignature::requiresPq($pem) ? $this->feed->fetchPqSignature($channel->value) : null;
+        if (!HybridSignature::verify($pem, $body, $signature, $pq)) {
             throw new FeedInvalid('signature');
         }
 

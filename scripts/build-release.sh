@@ -26,6 +26,7 @@
 #   update-feed-pubkey.pem                     oeffentlicher Feed-Schluessel (optional: OPENNEXUS_UPDATE_FEED_PUBKEY_FILE oder ..._SIGNING_KEY)
 #   VERSION
 #   SHA256SUMS, SHA256SUMS.sig                 Pruefsummen ueber ALLES oben, Signatur mit ssh-keygen -Y sign (Namespace opennexus-release)
+#   SHA256SUMS.mldsa.sig                       zweite Signatur ML-DSA-65 (openssl pkeyutl -rawin), sobald install.sh RELEASE_PQ_PUBKEY hat (HP-08)
 #
 # Zwei Schluessel, beide NUR als Datei/Secret, nie im Repository:
 #   OPENNEXUS_RELEASE_SIGNING_KEY  OpenSSH-Ed25519-Schluessel (ssh-keygen -t ed25519). Sein oeffentlicher Teil steht in scripts/install.sh
@@ -96,6 +97,20 @@ EMBEDDED="$(sed -n 's/^RELEASE_PUBKEY="\(ssh-ed25519 [^"]*\)".*/\1/p' "$INSTALL_
 [ -n "$EMBEDDED" ] || die "scripts/install.sh enthaelt noch keinen RELEASE_PUBKEY (Platzhalter): docs/betrieb/release-signieren.md, Schritt 2"
 [ "$EMBEDDED" = "$PUB" ] || die "der in scripts/install.sh eingebettete Schluessel passt NICHT zum Signierschluessel (Installer wuerde jedes Release ablehnen)"
 case "$(ssh-keygen -y -f "$OPENNEXUS_RELEASE_SIGNING_KEY" 2>/dev/null)" in ssh-ed25519\ *) ;; *) die "der Signierschluessel muss Ed25519 sein" ;; esac
+# HP-08: zweite Signatur ML-DSA-65. Enthaelt install.sh RELEASE_PQ_PUBKEY, ist OPENNEXUS_RELEASE_PQ_SIGNING_KEY Pflicht und muss dazu passen
+# (sonst lehnte jeder Installer das Release ab); ohne eingebetteten Schluessel wird keine zweite Signatur erzeugt (der Installer verlangte sie nicht).
+# shellcheck source=lib/pqsig.sh
+. "$ROOT/scripts/lib/pqsig.sh"
+EMBEDDED_PQ="$(sed -n 's/^RELEASE_PQ_PUBKEY="\([^"]*\)".*/\1/p' "$INSTALL_SRC" | head -1)"
+if [ -n "$EMBEDDED_PQ" ]; then
+  [ -n "${OPENNEXUS_RELEASE_PQ_SIGNING_KEY:-}" ] && [ -f "$OPENNEXUS_RELEASE_PQ_SIGNING_KEY" ] || die "scripts/install.sh enthaelt RELEASE_PQ_PUBKEY: OPENNEXUS_RELEASE_PQ_SIGNING_KEY (ML-DSA-65-PEM) fehlt"
+  PQ_PUB="$(pq_pub "$OPENNEXUS_RELEASE_PQ_SIGNING_KEY" 2>/dev/null | grep -v -- ----- | tr -d '\n')"
+  [ "$PQ_PUB" = "$EMBEDDED_PQ" ] || die "RELEASE_PQ_PUBKEY in scripts/install.sh passt NICHT zu OPENNEXUS_RELEASE_PQ_SIGNING_KEY"
+elif [ -n "${OPENNEXUS_RELEASE_PQ_SIGNING_KEY:-}" ]; then
+  die "OPENNEXUS_RELEASE_PQ_SIGNING_KEY gesetzt, aber scripts/install.sh hat keinen RELEASE_PQ_PUBKEY: erst den oeffentlichen Teil einbetten (docs/betrieb/release-signieren.md)"
+else
+  echo "==> WARNUNG: Release nur mit Ed25519 signiert (scripts/install.sh ohne RELEASE_PQ_PUBKEY, HP-08/E-7: vor dem ersten oeffentlichen Release setzen)"
+fi
 fi
 
 echo "==> OpenNexus OS $VERSION nach $OUT ($MODE)"
@@ -164,6 +179,16 @@ for arch in "${arch_list[@]}"; do
   echo "    $top.tar.gz"
 done
 
+# store_keyset <out>: oeffentlicher Store-Schluesselsatz = Ed25519 und, mit NEXUS_STORE_PQ_SIGNING_KEY (HP-08), ML-DSA-65. Mit dem
+# zweiten Block verlangen nexusd (Edge-Eintrag), build-panel-release.sh verify und edge-caddy/build.sh verify beide Signaturen.
+store_keyset() {
+  openssl pkey -in "$NEXUS_STORE_SIGNING_KEY" -pubout -out "$1"
+  if [ -n "${NEXUS_STORE_PQ_SIGNING_KEY:-}" ]; then pq_pub "$NEXUS_STORE_PQ_SIGNING_KEY" >>"$1" || die "NEXUS_STORE_PQ_SIGNING_KEY unlesbar"
+  else echo "==> WARNUNG: Store-Eintraege nur mit Ed25519 signiert (NEXUS_STORE_PQ_SIGNING_KEY fehlt, HP-08)"; fi
+}
+# shellcheck source=lib/pqsig.sh
+. "$ROOT/scripts/lib/pqsig.sh"
+
 # 2. Panel (signiert mit dem Store-Schluessel)
 if [ "$SKIP_PANEL" = 0 ]; then
   if [ "$MODE" != sign ]; then
@@ -191,7 +216,7 @@ if [ "$SKIP_PANEL" = 0 ] && [ "$MODE" != build ]; then
   [ -z "${OPENNEXUS_EXPECT_COMMIT:-}" ] || pinned commit "$OPENNEXUS_EXPECT_COMMIT"
   echo "==> Panel signieren"
   bash "$ROOT/scripts/build-panel-release.sh" sign "$OUT/opennexus-panel-$VERSION.tar.gz"
-  openssl pkey -in "$NEXUS_STORE_SIGNING_KEY" -pubout -out "$OUT/store-pubkey.pem"
+  store_keyset "$OUT/store-pubkey.pem"
   NEXUS_STORE_PUBKEY="$OUT/store-pubkey.pem" bash "$ROOT/scripts/build-panel-release.sh" verify "$OUT/opennexus-panel-$VERSION.tar.gz"
 elif [ "$SKIP_PANEL" = 1 ]; then
   echo "==> Panel uebersprungen (--skip-panel): das Release ist NICHT installierbar, nur zum Testen"
@@ -223,9 +248,10 @@ else
     done
     [ "$(jq -er .sha256 "$edge_stage/caddy.entry.json")" = "$(sha256sum "$OUT/$EDGE_NAME" | cut -d' ' -f1)" ] || die "Edge-Caddy-Eintrag: Hash des Binaries stimmt nicht"
     NEXUS_STORE_SIGNING_KEY="$NEXUS_STORE_SIGNING_KEY" bash "$EDGE_SH" sign "$edge_stage" >/dev/null
-    openssl pkey -in "$NEXUS_STORE_SIGNING_KEY" -pubout -out "$OUT/store-pubkey.pem"
+    store_keyset "$OUT/store-pubkey.pem"
     NEXUS_STORE_PUBKEY="$OUT/store-pubkey.pem" bash "$EDGE_SH" verify "$edge_stage"
     cp "$edge_stage/caddy.entry.json" "$OUT/$EDGE_NAME.entry.json"; cp "$edge_stage/caddy.entry.json.sig" "$OUT/$EDGE_NAME.entry.json.sig"
+    [ ! -f "$edge_stage/caddy.entry.json.mldsa.sig" ] || cp "$edge_stage/caddy.entry.json.mldsa.sig" "$OUT/$EDGE_NAME.entry.json.mldsa.sig"
     rm -rf "$edge_stage"
   fi
 fi
@@ -237,8 +263,14 @@ if [ "$MODE" != build ]; then
   if [ -n "${OPENNEXUS_UPDATE_FEED_PUBKEY_FILE:-}" ]; then
     [ -s "$OPENNEXUS_UPDATE_FEED_PUBKEY_FILE" ] || die "OPENNEXUS_UPDATE_FEED_PUBKEY_FILE ist leer oder fehlt"
     grep -q 'PRIVATE KEY' "$OPENNEXUS_UPDATE_FEED_PUBKEY_FILE" && die "OPENNEXUS_UPDATE_FEED_PUBKEY_FILE enthaelt einen PRIVATEN Schluessel: nur der oeffentliche Teil gehoert hierher"
-    openssl pkey -pubin -in "$OPENNEXUS_UPDATE_FEED_PUBKEY_FILE" -pubout -out "$OUT/update-feed-pubkey.pem" 2>/dev/null || die "oeffentlicher Feed-Schluessel unlesbar: $OPENNEXUS_UPDATE_FEED_PUBKEY_FILE"
+    # HP-08: Schluesselsatz Ed25519 [+ ML-DSA-65]: genau ein Ed25519-Block, hoechstens ein ML-DSA-65-Block, sonst nichts
+    fk="$(mktemp -d)"; frc=0
+    pq_split_keyset "$OPENNEXUS_UPDATE_FEED_PUBKEY_FILE" "$fk/ed.pem" "$fk/pq.pem" || frc=$?
+    [ "$frc" = 0 ] || [ "$frc" = 2 ] || die "oeffentlicher Feed-Schluessel: genau ein Ed25519-Schluessel und hoechstens ein ML-DSA-65-Schluessel erwartet"
+    openssl pkey -pubin -in "$fk/ed.pem" -pubout -out "$OUT/update-feed-pubkey.pem" 2>/dev/null || die "oeffentlicher Feed-Schluessel unlesbar: $OPENNEXUS_UPDATE_FEED_PUBKEY_FILE"
     openssl pkey -pubin -in "$OUT/update-feed-pubkey.pem" -text -noout 2>/dev/null | grep -qi 'ED25519' || die "der Feed-Schluessel muss Ed25519 sein"
+    [ "$frc" != 0 ] || cat "$fk/pq.pem" >>"$OUT/update-feed-pubkey.pem"
+    rm -rf "$fk"
   elif [ -n "${OPENNEXUS_UPDATE_FEED_SIGNING_KEY:-}" ]; then
     openssl pkey -in "$OPENNEXUS_UPDATE_FEED_SIGNING_KEY" -pubout -out "$OUT/update-feed-pubkey.pem" || die "Feed-Schluessel unlesbar: $OPENNEXUS_UPDATE_FEED_SIGNING_KEY"
   else
@@ -257,8 +289,14 @@ if [ "$MODE" = build ]; then
 fi
 
 # 4. SHA256SUMS ueber alles (ausser den Summen selbst) und Signatur
-( cd "$OUT" && find . -maxdepth 1 -type f ! -name SHA256SUMS ! -name 'SHA256SUMS.sig' -printf '%f\n' | LC_ALL=C sort | xargs sha256sum >SHA256SUMS )
+( cd "$OUT" && find . -maxdepth 1 -type f ! -name SHA256SUMS ! -name 'SHA256SUMS.sig' ! -name 'SHA256SUMS.mldsa.sig' -printf '%f\n' | LC_ALL=C sort | xargs sha256sum >SHA256SUMS )
 ssh-keygen -Y sign -q -f "$OPENNEXUS_RELEASE_SIGNING_KEY" -n "$NS" "$OUT/SHA256SUMS"
+if [ -n "${EMBEDDED_PQ:-}" ]; then
+  pq_sign "$OPENNEXUS_RELEASE_PQ_SIGNING_KEY" "$OUT/SHA256SUMS" "$OUT/SHA256SUMS.mldsa.sig" || die "ML-DSA-65-Signatur fehlgeschlagen"
+  pqpem="$(mktemp)"; { echo '-----BEGIN PUBLIC KEY-----'; fold -w 64 <<<"$EMBEDDED_PQ"; echo '-----END PUBLIC KEY-----'; } >"$pqpem"
+  pq_verify "$pqpem" "$OUT/SHA256SUMS" "$OUT/SHA256SUMS.mldsa.sig" || die "Selbstpruefung der ML-DSA-65-Signatur fehlgeschlagen"
+  rm -f "$pqpem"
+fi
 
 # 5. Selbstpruefung wie beim Installer
 allowed="$(mktemp)"; trap 'rm -f "$allowed"' EXIT

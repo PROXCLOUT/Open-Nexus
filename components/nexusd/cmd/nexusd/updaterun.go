@@ -43,6 +43,10 @@ func updateRunWith(ctx context.Context, run hostexec.Runner, confPath, pubPath, 
 	if !ok {
 		return fmt.Errorf("release key invalid")
 	}
+	pq, err := installer.ReadPQKey(installer.PQPubKeyPathFor(pubPath)) // HP-08: with it, SHA256SUMS needs both signatures
+	if err != nil {
+		return fmt.Errorf("ML-DSA-65 release key invalid: %w", err)
+	}
 	cur, ok := installer.InstalledVersion(currentLink)
 	if !ok {
 		return fmt.Errorf("installed version unknown")
@@ -78,10 +82,19 @@ func updateRunWith(ctx context.Context, run hostexec.Runner, confPath, pubPath, 
 	if err := errors.Join(err1, err2, err3); err != nil {
 		return fail("staged release files missing", err)
 	}
+	var pqSig []byte
+	if pq != nil {
+		if pqSig, err = read(installer.PQSigName, 16<<10); err != nil {
+			return fail("staged release files missing", err)
+		}
+	}
 	if err := prepareRunRoot(hostexec.RunRoot, 0o700); err != nil {
 		return fail("run directory not trusted", err)
 	}
 	if err := hostexec.VerifyRelease(ctx, run, hostexec.RunRoot, pub, v, sums, sig, script); err != nil {
+		return fail("verification failed, nothing was run", err)
+	}
+	if err := hostexec.VerifyReleasePQ(pq, sums, pqSig); err != nil {
 		return fail("verification failed, nothing was run", err)
 	}
 	bin := filepath.Join(hostexec.RunRoot, "install.sh")

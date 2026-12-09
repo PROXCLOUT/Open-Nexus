@@ -6,11 +6,16 @@
 //
 // Schreibt <out>/stable.json bzw. vulnerabilities.json und daneben <name>.sig (Base64 der rohen Ed25519-Signatur ueber die exakten Bytes).
 // Der Schluessel ist der Feed-Schluessel (OPENNEXUS_UPDATE_FEED_SIGNING_KEY), nie der Release- oder Store-Schluessel.
+// HP-08: mit --pq-key <ml-dsa-65-pem> zusaetzlich <name>.mldsa.sig (Base64 der ML-DSA-65-Signatur ueber dieselben Bytes; scripts/pq-sign.sh,
+// OpenSSL >= 3.5 oder das Go-Werkzeug nexus-pqsign). Enthaelt der oeffentliche Feed-Schluessel (update-feed-pubkey.pem) den ML-DSA-65-Schluessel,
+// verlangt das Panel beide Signaturen.
+import { execFileSync } from "node:child_process";
 import { createPrivateKey, sign } from "node:crypto";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { gunzipSync } from "node:zlib";
-import { join } from "node:path";
-import { pathToFileURL } from "node:url";
+import { dirname, join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 export const SECURITY_MARKER = /\[security\]/i; // im Release-Text (Tag-Nachricht)
 export const EN_SEPARATOR = /^---en---\s*$/m; // trennt den deutschen vom englischen Text
@@ -22,11 +27,24 @@ export function signBytes(bytes, keyPem) {
   return sign(null, bytes, createPrivateKey(keyPem)).toString("base64");
 }
 
-function write(out, name, data, keyPem) {
+/** ML-DSA-65 signature (Base64) of bytes with the key file pqKeyPath, through scripts/pq-sign.sh. */
+export function signBytesPq(bytes, pqKeyPath) {
+  const tmp = mkdtempSync(join(tmpdir(), "feed-pq-"));
+  try {
+    writeFileSync(join(tmp, "m"), bytes);
+    execFileSync("bash", [join(dirname(fileURLToPath(import.meta.url)), "pq-sign.sh"), pqKeyPath, join(tmp, "m"), join(tmp, "s")], { stdio: ["ignore", "ignore", "inherit"] });
+    return readFileSync(join(tmp, "s")).toString("base64");
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
+function write(out, name, data, keyPem, pqKeyPath) {
   mkdirSync(out, { recursive: true });
   const bytes = Buffer.from(JSON.stringify(data, null, 2) + "\n");
   writeFileSync(join(out, name), bytes);
   writeFileSync(join(out, name + ".sig"), signBytes(bytes, keyPem) + "\n");
+  if (pqKeyPath) writeFileSync(join(out, name + ".mldsa.sig"), signBytesPq(bytes, pqKeyPath) + "\n");
 }
 
 const iso = (d) => new Date(d).toISOString().replace(/\.\d+Z$/, "Z");
@@ -181,9 +199,9 @@ async function main(argv) {
   const keyPem = readFileSync(opt.key);
   const now = opt.now ? new Date(opt.now) : new Date();
   if (cmd === "stable") {
-    write(opt.out, "stable.json", stableFeed(JSON.parse(readFileSync(opt.releases)), now), keyPem);
+    write(opt.out, "stable.json", stableFeed(JSON.parse(readFileSync(opt.releases)), now), keyPem, opt["pq-key"]);
   } else {
-    write(opt.out, "vulnerabilities.json", await vulnerabilityFeed({ now, osvDir: opt["osv-dir"], kev: opt.kev, epss: opt.epss }), keyPem);
+    write(opt.out, "vulnerabilities.json", await vulnerabilityFeed({ now, osvDir: opt["osv-dir"], kev: opt.kev, epss: opt.epss }), keyPem, opt["pq-key"]);
   }
   console.log(`${cmd}: geschrieben nach ${opt.out}`);
 }

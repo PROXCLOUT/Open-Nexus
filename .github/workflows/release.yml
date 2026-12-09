@@ -16,6 +16,10 @@ name: release
 # Schluessel NUR als Environment-Secrets (Settings > Environments), nie als Repository-Secrets, nie im Repository:
 #   Environment release:  OPENNEXUS_RELEASE_SIGNING_KEY  OpenSSH-Ed25519-Privatschluessel (Datei-Inhalt) der Release-Signatur
 #                         NEXUS_STORE_SIGNING_KEY        Ed25519-PEM (PKCS#8) zum Signieren des Panel-Eintrags   (nur Job sign; nur Tags v*)
+#                         OPENNEXUS_RELEASE_PQ_SIGNING_KEY  ML-DSA-65-PEM (Seed-Form) der zweiten Release-Signatur (HP-08; Pflicht, sobald
+#                                                        scripts/install.sh RELEASE_PQ_PUBKEY enthaelt)
+#                         NEXUS_STORE_PQ_SIGNING_KEY     ML-DSA-65-PEM der zweiten Store-Signatur (HP-08; optional, dann Store-Schluesselsatz hybrid)
+#                         Signiert wird mit scripts/lib/pqsig.sh: OpenSSL >= 3.5 oder (Ubuntu 24.04 hat 3.0) das Go-Werkzeug nexus-pqsign.
 #   Environment feeds:    OPENNEXUS_UPDATE_FEED_SIGNING_KEY  Ed25519-PEM fuer stable.json/vulnerabilities.json   (nur feeds.yml)
 # Der oeffentliche Feed-Schluessel steht committet in release/update-feed-pubkey.pem (kein veraenderlicher Repository-Wert).
 # scripts/release-init.sh legt Environments, Tag-Regeln und Secrets an. Pflicht-Reviewer am Environment "release" sind optional.
@@ -115,6 +119,8 @@ jobs:
         env:
           OPENNEXUS_RELEASE_SIGNING_KEY_DATA: ${{ secrets.OPENNEXUS_RELEASE_SIGNING_KEY }}
           NEXUS_STORE_SIGNING_KEY_DATA: ${{ secrets.NEXUS_STORE_SIGNING_KEY }}
+          OPENNEXUS_RELEASE_PQ_SIGNING_KEY_DATA: ${{ secrets.OPENNEXUS_RELEASE_PQ_SIGNING_KEY }}
+          NEXUS_STORE_PQ_SIGNING_KEY_DATA: ${{ secrets.NEXUS_STORE_PQ_SIGNING_KEY }}
           UNSIGNED: ${{ runner.temp }}/unsigned
         run: |
           set -euo pipefail
@@ -129,7 +135,11 @@ jobs:
           # umask 077 only for the key files: under it the whole release was built root-only (v0.1.9)
           ( umask 077
             printf '%s\n' "$OPENNEXUS_RELEASE_SIGNING_KEY_DATA" >"$keys/release-key"
-            printf '%s\n' "$NEXUS_STORE_SIGNING_KEY_DATA" >"$keys/store-key.pem" )
+            printf '%s\n' "$NEXUS_STORE_SIGNING_KEY_DATA" >"$keys/store-key.pem"
+            [ -z "$OPENNEXUS_RELEASE_PQ_SIGNING_KEY_DATA" ] || printf '%s\n' "$OPENNEXUS_RELEASE_PQ_SIGNING_KEY_DATA" >"$keys/release-mldsa.pem"
+            [ -z "$NEXUS_STORE_PQ_SIGNING_KEY_DATA" ] || printf '%s\n' "$NEXUS_STORE_PQ_SIGNING_KEY_DATA" >"$keys/store-mldsa.pem" )
+          [ ! -f "$keys/release-mldsa.pem" ] || export OPENNEXUS_RELEASE_PQ_SIGNING_KEY="$keys/release-mldsa.pem"
+          [ ! -f "$keys/store-mldsa.pem" ] || export NEXUS_STORE_PQ_SIGNING_KEY="$keys/store-mldsa.pem"
           OPENNEXUS_RELEASE_SIGNING_KEY="$keys/release-key" NEXUS_STORE_SIGNING_KEY="$keys/store-key.pem" \
             OPENNEXUS_UPDATE_FEED_PUBKEY_FILE="$feedpub" OPENNEXUS_EXPECT_COMMIT="$GITHUB_SHA" \
             bash scripts/build-release.sh --sign-only --version "$version" --from "$UNSIGNED" --out dist

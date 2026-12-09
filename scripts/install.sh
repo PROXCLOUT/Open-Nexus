@@ -53,6 +53,12 @@ DEFAULT_RELEASE_URL="https://github.com/${GH_ORG}/${GH_REPO}/releases/latest/dow
 #   ssh-keygen -t ed25519 -N '' -C release@opennexus -f release-key   ->   cat release-key.pub
 # Solange er leer ist, verweigert dieser Installer jede echte Installation (nur --dry-run geht).
 RELEASE_PUBKEY="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIID2cdxo75u6HLLYKfZVbhWsAGe1tqH2nRhvYUr6F+N"
+# HP-08: zweiter Release-Schluessel ML-DSA-65 (FIPS 204), eine Zeile Base64 des SPKI-DER (docs/betrieb/release-signieren.md):
+#   openssl genpkey -provparam ml-dsa.output_formats=seed-only -algorithm ML-DSA-65 -out release-mldsa.pem
+#   openssl pkey -in release-mldsa.pem -pubout | grep -v -- ----- | tr -d '\n'
+# Ist er gesetzt, verlangt der Installer BEIDE Signaturen (SHA256SUMS.sig und SHA256SUMS.mldsa.sig), ohne Rueckfall, und legt ihn als
+# /etc/opennexus/release-mldsa.pub ab (nexusd prueft damit Updates). Leer = nur Ed25519 (vor dem ersten oeffentlichen Release setzen, E-7).
+RELEASE_PQ_PUBKEY=""
 RELEASE_SIGNER="release@opennexus"
 RELEASE_NAMESPACE="opennexus-release"
 
@@ -287,7 +293,8 @@ fi
 # --------------------------------------------------------------------------
 step "Release herunterladen und pruefen" "Downloading and verifying the release"
 if [ "$DRY" = 1 ]; then
-  plan "curl $BASE_URL/SHA256SUMS  +  SHA256SUMS.sig"
+  plan "curl $BASE_URL/SHA256SUMS  +  SHA256SUMS.sig$([ -z "$RELEASE_PQ_PUBKEY" ] || printf '  +  SHA256SUMS.mldsa.sig')"
+  [ -z "$RELEASE_PQ_PUBKEY" ] || plan "openssl pkeyutl -verify -rawin (ML-DSA-65, $(t 'Schluessel in install.sh eingebettet; beide Signaturen Pflicht' 'key embedded in install.sh; both signatures mandatory'))"
   plan "ssh-keygen -Y verify -n $RELEASE_NAMESPACE (Schluessel in install.sh eingebettet / key embedded in install.sh)  $([ -z "$RELEASE_PUBKEY" ] && t '(ACHTUNG: RELEASE_PUBKEY ist noch leer: echte Installation wird abgelehnt)' '(NOTE: RELEASE_PUBKEY is still empty: a real install is refused)')"
   plan "curl opennexus-host-<version>-linux-$ARCH.tar.gz, opennexus-panel-<version>.tar.gz(+.entry.json, .entry.json.sig), store-pubkey.pem, update-feed-pubkey.pem"
   plan "$(t 'curl opennexus-edge-caddy-<version>-linux-amd64 (+.entry.json, .entry.json.sig): signierter Edge-Caddy, PFLICHT (fehlt er im Release, bricht die Installation ab)' 'curl opennexus-edge-caddy-<version>-linux-amd64 (+.entry.json, .entry.json.sig): signed edge Caddy, MANDATORY (installation aborts if the release lacks it)')"
@@ -297,13 +304,23 @@ else
   WORK="$(mktemp -d /var/tmp/opennexus-install.XXXXXX)"; chmod 700 "$WORK"
   trap 'rm -rf "$WORK"' EXIT
   fetch() { # datei
-    curl -fsSL --proto '=https,file' --tlsv1.2 --retry 3 --connect-timeout 20 --max-time 1800 -o "$WORK/$1" "$BASE_URL/$1" || die "Download fehlgeschlagen: $BASE_URL/$1" "Download failed: $BASE_URL/$1"
+    curl -fsSL --proto '=https,file' --tlsv1.3 --retry 3 --connect-timeout 20 --max-time 1800 -o "$WORK/$1" "$BASE_URL/$1" || die "Download fehlgeschlagen: $BASE_URL/$1" "Download failed: $BASE_URL/$1"
   }
   fetch SHA256SUMS; fetch SHA256SUMS.sig
   printf '%s namespaces="%s" %s\n' "$RELEASE_SIGNER" "$RELEASE_NAMESPACE" "$RELEASE_PUBKEY" >"$WORK/allowed_signers"
   ssh-keygen -Y verify -f "$WORK/allowed_signers" -I "$RELEASE_SIGNER" -n "$RELEASE_NAMESPACE" -s "$WORK/SHA256SUMS.sig" <"$WORK/SHA256SUMS" >/dev/null 2>&1 \
     || die "SIGNATUR UNGUELTIG: SHA256SUMS ist nicht mit dem Release-Schluessel signiert. Es wird nichts installiert." "INVALID SIGNATURE: SHA256SUMS is not signed with the release key. Nothing is installed."
-  note "Signatur der Pruefsummen: gueltig" "Signature of the checksums: valid"
+  if [ -n "$RELEASE_PQ_PUBKEY" ]; then
+    [[ "$RELEASE_PQ_PUBKEY" =~ ^MIIHsjALBglghkgBZQMEAxIDggehA[A-Za-z0-9+/]{2603}$ ]] || die "RELEASE_PQ_PUBKEY ist kein ML-DSA-65-Schluessel (SPKI, Base64, eine Zeile)." "RELEASE_PQ_PUBKEY is not an ML-DSA-65 key (SPKI, base64, one line)."
+    openssl list -signature-algorithms 2>/dev/null | grep -qi 'ML-DSA-65' || die "openssl $(openssl version 2>/dev/null | cut -d' ' -f2) kann ML-DSA-65 nicht pruefen (OpenSSL >= 3.5 noetig, Debian 13). Es wird nichts installiert." "openssl $(openssl version 2>/dev/null | cut -d' ' -f2) cannot verify ML-DSA-65 (OpenSSL >= 3.5 required, Debian 13). Nothing is installed."
+    { echo '-----BEGIN PUBLIC KEY-----'; fold -w 64 <<<"$RELEASE_PQ_PUBKEY"; echo '-----END PUBLIC KEY-----'; } >"$WORK/release-mldsa.pub"
+    fetch SHA256SUMS.mldsa.sig
+    openssl pkeyutl -verify -pubin -inkey "$WORK/release-mldsa.pub" -rawin -in "$WORK/SHA256SUMS" -sigfile "$WORK/SHA256SUMS.mldsa.sig" >/dev/null 2>&1 \
+      || die "SIGNATUR UNGUELTIG: die ML-DSA-65-Signatur von SHA256SUMS fehlt oder passt nicht zum Release-Schluessel. Es wird nichts installiert." "INVALID SIGNATURE: the ML-DSA-65 signature of SHA256SUMS is missing or does not match the release key. Nothing is installed."
+    note "Signaturen der Pruefsummen: Ed25519 und ML-DSA-65 gueltig" "Signatures of the checksums: Ed25519 and ML-DSA-65 valid"
+  else
+    note "Signatur der Pruefsummen: gueltig (nur Ed25519: dieser Installer hat noch keinen ML-DSA-65-Schluessel)" "Signature of the checksums: valid (Ed25519 only: this installer has no ML-DSA-65 key yet)"
+  fi
   HOST_TGZ="$(awk '{print $2}' "$WORK/SHA256SUMS" | grep -E "^opennexus-host-[0-9][^/ ]*-linux-$ARCH\.tar\.gz$" | head -1 || true)"
   [ -n "$HOST_TGZ" ] || die "Kein Host-Bundle fuer $ARCH im Release." "No host bundle for $ARCH in the release."
   REL_VERSION="${HOST_TGZ#opennexus-host-}"; REL_VERSION="${REL_VERSION%-linux-$ARCH.tar.gz}"
@@ -312,6 +329,8 @@ else
   PANEL_TGZ="opennexus-panel-$REL_VERSION.tar.gz"
   if [ "$JOIN" = 1 ]; then HAVE_PANEL=0   # ein Worker hat kein Panel (ADR-0029)
   elif awk '{print $2}' "$WORK/SHA256SUMS" | grep -qx "$PANEL_TGZ"; then files="$files $PANEL_TGZ ${PANEL_TGZ%.tar.gz}.entry.json ${PANEL_TGZ%.tar.gz}.entry.json.sig store-pubkey.pem"; HAVE_PANEL=1
+    # HP-08: zweite Signatur des Eintrags (ML-DSA-65), falls das Release sie hat; Pflicht wird sie durch den Store-Schluesselsatz
+    ! awk -v f="${PANEL_TGZ%.tar.gz}.entry.json.mldsa.sig" '$2 == f {found=1} END {exit !found}' "$WORK/SHA256SUMS" || files="$files ${PANEL_TGZ%.tar.gz}.entry.json.mldsa.sig"
   else HAVE_PANEL=0; warn "Release ohne Panel (nur Test)." "Release without panel (test only)."; fi
   # Signierter Edge-Caddy (HP-01): Pflicht. Binary, signierter Eintrag und der Store-Schluessel kommen ueber die signierte SHA256SUMS;
   # host-setup.sh prueft zusaetzlich die Ed25519-Signatur des Eintrags und den Hash des Binaries, nexusd bei jedem Start erneut.
@@ -319,6 +338,7 @@ else
   awk -v f="$EDGE_BIN" '$2 == f {found=1} END {exit !found}' "$WORK/SHA256SUMS" \
     || die "Dieses Release enthaelt keinen signierten Edge-Caddy ($EDGE_BIN). Er ist Pflicht (kein Rueckfall auf Debians Caddy: ohne ihn gaebe es weder hybriden TLS-Schluesselaustausch noch WAF). Ein Release ab der Aufnahme des Edge-Caddys verwenden." "This release contains no signed edge Caddy ($EDGE_BIN). It is mandatory (no fallback to Debian's Caddy: without it there would be neither hybrid TLS key exchange nor a WAF). Use a release that ships the edge Caddy."
   files="$files $EDGE_BIN $EDGE_BIN.entry.json $EDGE_BIN.entry.json.sig"
+  ! awk -v f="$EDGE_BIN.entry.json.mldsa.sig" '$2 == f {found=1} END {exit !found}' "$WORK/SHA256SUMS" || files="$files $EDGE_BIN.entry.json.mldsa.sig"
   case " $files " in *" store-pubkey.pem "*) ;; *) files="$files store-pubkey.pem" ;; esac
   # oeffentlicher Feed-Schluessel (Update-Feed, Schwachstellen-Feed): nur in Releases ab der Feed-Einfuehrung; dann ueber die Signatur geprueft
   HAVE_FEEDKEY=0
@@ -357,10 +377,13 @@ else
   run install -m 0755 "$WORK/$EDGE_BIN" "$INSTALL_ROOT/edge/caddy"
   run install -m 0644 "$WORK/$EDGE_BIN.entry.json" "$INSTALL_ROOT/edge/caddy.entry.json"
   run install -m 0644 "$WORK/$EDGE_BIN.entry.json.sig" "$INSTALL_ROOT/edge/caddy.entry.json.sig"
+  if [ -f "$WORK/$EDGE_BIN.entry.json.mldsa.sig" ]; then run install -m 0644 "$WORK/$EDGE_BIN.entry.json.mldsa.sig" "$INSTALL_ROOT/edge/caddy.entry.json.mldsa.sig"
+  else run rm -f "$INSTALL_ROOT/edge/caddy.entry.json.mldsa.sig"; fi
   run install -m 0644 "$WORK/store-pubkey.pem" "$INSTALL_ROOT/edge/store-pubkey.pem"
   if [ "$HAVE_PANEL" = 1 ]; then
     run install -d -m 0755 "$INSTALL_ROOT/panel"
     for f in "$PANEL_TGZ" "${PANEL_TGZ%.tar.gz}.entry.json" "${PANEL_TGZ%.tar.gz}.entry.json.sig" store-pubkey.pem; do run install -m 0644 "$WORK/$f" "$INSTALL_ROOT/panel/$f"; done
+    [ ! -f "$WORK/${PANEL_TGZ%.tar.gz}.entry.json.mldsa.sig" ] || run install -m 0644 "$WORK/${PANEL_TGZ%.tar.gz}.entry.json.mldsa.sig" "$INSTALL_ROOT/panel/${PANEL_TGZ%.tar.gz}.entry.json.mldsa.sig"
     [ "$HAVE_FEEDKEY" = 0 ] || run install -m 0644 "$WORK/update-feed-pubkey.pem" "$INSTALL_ROOT/panel/update-feed-pubkey.pem"
   fi
   # nur die letzten 3 Versionen behalten

@@ -21,6 +21,7 @@ out="${2:-$HERE/out}"
 
 need() { command -v "$1" >/dev/null 2>&1 || { echo "build.sh: '$1' is missing" >&2; exit 2; }; }
 pin() { jq -er "$1" "$PINS"; }
+die() { echo "build.sh: $*" >&2; exit 1; }
 
 check() {
   need jq; need sha256sum
@@ -81,11 +82,22 @@ entry() {
   echo "build.sh: $d/caddy.entry.json (sha256 $sum)"
 }
 
+# shellcheck source=../../scripts/lib/pqsig.sh
+. "$(dirname "${BASH_SOURCE[0]}")/../../scripts/lib/pqsig.sh"
+
 sign() {
   need openssl
   : "${NEXUS_STORE_SIGNING_KEY:?set NEXUS_STORE_SIGNING_KEY to the Ed25519 private key (PEM)}"
   openssl pkeyutl -sign -inkey "$NEXUS_STORE_SIGNING_KEY" -rawin -in "$out/caddy.entry.json" | base64 -w0 >"$out/caddy.entry.json.sig"
   echo >>"$out/caddy.entry.json.sig"
+  # HP-08: zweite Signatur ML-DSA-65 (Base64 wie .sig) mit NEXUS_STORE_PQ_SIGNING_KEY; der Schluesselsatz (store-pubkey.pem) nennt dann beide
+  if [ -n "${NEXUS_STORE_PQ_SIGNING_KEY:-}" ]; then
+    local pqbin; pqbin="$(mktemp)"
+    pq_sign "$NEXUS_STORE_PQ_SIGNING_KEY" "$out/caddy.entry.json" "$pqbin" || { rm -f "$pqbin"; die "ML-DSA-65 signature failed"; }
+    base64 -w0 "$pqbin" >"$out/caddy.entry.json.mldsa.sig"; echo >>"$out/caddy.entry.json.mldsa.sig"; rm -f "$pqbin"
+  else
+    rm -f "$out/caddy.entry.json.mldsa.sig"
+  fi
   echo "build.sh: signed $out/caddy.entry.json"
 }
 
@@ -94,7 +106,17 @@ verify() {
   : "${NEXUS_STORE_PUBKEY:?set NEXUS_STORE_PUBKEY to the Ed25519 public key (PEM)}"
   base64 -d "$out/caddy.entry.json.sig" >"$out/.sig.bin"
   trap 'rm -f "$out/.sig.bin"' EXIT
-  openssl pkeyutl -verify -pubin -inkey "$NEXUS_STORE_PUBKEY" -rawin -in "$out/caddy.entry.json" -sigfile "$out/.sig.bin" >/dev/null
+  # HP-08: NEXUS_STORE_PUBKEY ist ein Schluesselsatz (Ed25519 [+ ML-DSA-65]); mit ML-DSA-Schluessel ist $out/caddy.entry.json.mldsa.sig Pflicht
+  kd=""; rc=0; kd="$(mktemp -d)"
+  pq_split_keyset "$NEXUS_STORE_PUBKEY" "$kd/ed.pem" "$kd/pq.pem" || rc=$?
+  [ "$rc" = 0 ] || [ "$rc" = 2 ] || { rm -rf "$kd"; die "store key file is not one Ed25519 key plus at most one ML-DSA-65 key"; }
+  if ! openssl pkeyutl -verify -pubin -inkey "$kd/ed.pem" -rawin -in "$out/caddy.entry.json" -sigfile "$out/.sig.bin" >/dev/null 2>&1; then rm -rf "$kd"; die "signature of $out/caddy.entry.json does not verify"; fi
+  if [ "$rc" = 0 ]; then
+    [ -f "$out/caddy.entry.json.mldsa.sig" ] || { rm -rf "$kd"; die "the store key requires the ML-DSA-65 signature $out/caddy.entry.json.mldsa.sig"; }
+    base64 -d "$out/caddy.entry.json.mldsa.sig" >"$kd/pq.sig" 2>/dev/null || { rm -rf "$kd"; die "ML-DSA-65 signature is not Base64"; }
+    pq_verify "$kd/pq.pem" "$out/caddy.entry.json" "$kd/pq.sig" || { rm -rf "$kd"; die "ML-DSA-65 signature of $out/caddy.entry.json does not verify"; }
+  fi
+  rm -rf "$kd"
   want="$(jq -er .sha256 "$out/caddy.entry.json")"
   got="$(sha256sum "$out/caddy" | cut -d' ' -f1)"
   [ "$want" = "$got" ] || { echo "build.sh: binary does not match the signed entry" >&2; exit 1; }

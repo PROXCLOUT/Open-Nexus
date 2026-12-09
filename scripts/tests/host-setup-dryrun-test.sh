@@ -55,7 +55,7 @@ has   "Zweitpruefung Mindestversion 6.17"       '^INCUS_MIN_VERSION="6\.17"'
 has   "Schluessel nur nach Fingerabdruck-Pruefung" 'zabbly_key_check "\$ZTMP"'
 has   "vorhandener Schluessel wird erneut geprueft" 'zabbly_key_check "\$ZKEYRING"'
 has   "genau ein Schluessel in der Datei"      '\$pubs" = 1'
-has   "Download nur per https"                  "curl -fsSL --proto '=https' --tlsv1.2 .* https://pkgs\\.zabbly\\.com/key\\.asc"
+has   "Download nur per https"                  "curl -fsSL --proto '=https' --tlsv1.3 .* https://pkgs\\.zabbly\\.com/key\\.asc"
 has   "eigener Schluesselbund"                 '^ZKEYRING=/usr/share/keyrings/zabbly-incus\.asc'
 has   "OCI-Erkennung ueber API-Erweiterungen"   "incus query /1\\.0"
 has   "API-Erweiterung instance_oci"            "instance_oci"

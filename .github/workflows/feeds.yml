@@ -38,6 +38,12 @@ jobs:
         with:
           node-version: "20"
 
+      # HP-08: ML-DSA-65 ueber das Go-Werkzeug nexus-pqsign (die OpenSSL von Ubuntu 24.04 kann kein ML-DSA)
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version-file: components/nexusd/go.mod
+          cache: false
+
       - name: Release-Liste holen (Token, ohne Schluessel)
         id: releases
         env:
@@ -53,15 +59,19 @@ jobs:
         id: build
         env:
           FEED_KEY: ${{ secrets.OPENNEXUS_UPDATE_FEED_SIGNING_KEY }}
+          FEED_PQ_KEY: ${{ secrets.OPENNEXUS_UPDATE_FEED_PQ_SIGNING_KEY }}
           WORK: ${{ steps.releases.outputs.work }}
         run: |
           set -euo pipefail
           [ -n "$FEED_KEY" ] || { echo "::error::Environment-Secret OPENNEXUS_UPDATE_FEED_SIGNING_KEY (Environment feeds) fehlt (bash scripts/release-init.sh <org>/<repo>, docs/betrieb/release-signieren.md)"; exit 1; }
-          trap 'shred -u "$WORK/feed-key.pem" 2>/dev/null || rm -f "$WORK/feed-key.pem"' EXIT
+          trap 'shred -u "$WORK/feed-key.pem" "$WORK/feed-pq-key.pem" 2>/dev/null || rm -f "$WORK/feed-key.pem" "$WORK/feed-pq-key.pem"' EXIT
           ( umask 077; printf '%s\n' "$FEED_KEY" >"$WORK/feed-key.pem" )
-          node scripts/build-update-feeds.mjs stable --releases "$WORK/releases.json" --key "$WORK/feed-key.pem" --out "$WORK/out"
+          pq=()
+          # HP-08: zweite Signatur ML-DSA-65, sobald das Secret gesetzt ist (dann muss update-feed-pubkey.pem den ML-DSA-65-Schluessel nennen)
+          if [ -n "$FEED_PQ_KEY" ]; then ( umask 077; printf '%s\n' "$FEED_PQ_KEY" >"$WORK/feed-pq-key.pem" ); pq=(--pq-key "$WORK/feed-pq-key.pem"); fi
+          node scripts/build-update-feeds.mjs stable --releases "$WORK/releases.json" --key "$WORK/feed-key.pem" "${pq[@]}" --out "$WORK/out"
           # die Schwachstellenquellen koennen ausfallen: stable.json wird trotzdem veroeffentlicht (Frische), der Lauf schlaegt danach fehl
-          node scripts/build-update-feeds.mjs vulnerabilities --key "$WORK/feed-key.pem" --out "$WORK/out" || echo "vuln_failed=1" >>"$GITHUB_OUTPUT"
+          node scripts/build-update-feeds.mjs vulnerabilities --key "$WORK/feed-key.pem" "${pq[@]}" --out "$WORK/out" || echo "vuln_failed=1" >>"$GITHUB_OUTPUT"
 
       - name: An das latest-Release haengen
         env:
