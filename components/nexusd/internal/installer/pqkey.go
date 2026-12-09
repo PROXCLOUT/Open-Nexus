@@ -16,7 +16,9 @@ const PQPubKeyName = "release-mldsa.pub"
 const PQSigName = "SHA256SUMS.mldsa.sig"
 
 // PQPubKeyPathFor is the ML-DSA-65 key that belongs to the given release.pub (same directory).
-func PQPubKeyPathFor(pubPath string) string { return filepath.Join(filepath.Dir(pubPath), PQPubKeyName) }
+func PQPubKeyPathFor(pubPath string) string {
+	return filepath.Join(filepath.Dir(pubPath), PQPubKeyName)
+}
 
 // ReadPQKey reads the ML-DSA-65 release key with the same trust rules as release.pub. No file: (nil, nil), the host is classical.
 // A file that exists but is not a root-owned, strictly parsed ML-DSA-65 SPKI is an error (fail closed, never silently classical).
