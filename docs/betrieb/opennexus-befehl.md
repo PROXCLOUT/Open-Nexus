@@ -10,13 +10,13 @@ Alle Unterbefehle außer `version`, `help` und `completion` verlangen root. Die 
 
 | Befehl | Wirkung |
 |---|---|
-| `opennexus status [--quiet]` | die Selbstprüfung `opennexus-status`: Host-Dienste, Zellen, Panel, **Betrieb** (sysctl, Swap, Haertung von nexusd, OOM-Schutz, Platte, Journal). Rückgabewert 1 bei rotem Ergebnis. Warnt (gelb) bei eingeschalteter Host-Shell und wenn der Dev-Stack den öffentlichen Panel-Hostnamen bedient (keine echten Kundendaten) |
+| `opennexus status [--quiet]` | die Selbstprüfung `opennexus-status`: Host-Dienste, Zellen, Panel, **Betrieb** (sysctl, Swap, Haertung von nexusd, OOM-Schutz, Platte, Journal). Rückgabewert 1 bei rotem Ergebnis. Meldet Altlasten des entfernten System-Terminals rot (`opennexus-hostshell.socket`, `nexusd.service.d/host-shell.conf`) und warnt (gelb), wenn der Dev-Stack den öffentlichen Panel-Hostnamen bedient (keine echten Kundendaten) |
 | `opennexus logs [Ziel] [-f] [-n 200]` | Ziel: `nexusd` (Standard), `relay`, `cloudflared`, `incus`, `dev` (opennexus-dev), `panel` (Worker, PHP-FPM, Caddy in `p-panel`), `cell <name>` (Journal der Zelle) |
-| `opennexus restart [nexusd\|relay\|cloudflared\|panel\|all]` | Dienste neu starten (Standard `all`). Ein Neustart von nexusd beendet laufende System-Terminal-Sitzungen |
+| `opennexus restart [nexusd\|relay\|cloudflared\|panel\|all]` | Dienste neu starten (Standard `all`). Ein Neustart von nexusd beendet laufende Terminal-Sitzungen |
 | `opennexus update nexusd --from <datei\|verzeichnis\|tar.gz> [--sha256 <hex>] [--no-restart]` | neues nexusd (und aus einem Host-Bundle auch `nexus-relay`) einspielen. **Prüfsumme ist Pflicht**: `--sha256`, eine Seitendatei `<datei>.sha256` oder eine `SHA256SUMS` im selben Verzeichnis (aus `scripts/build-release.sh`). Danach: ELF-Prüfung, vorheriges Binary als `nexusd.prev`, atomar ersetzen, neu starten, bis zu 30 s auf `/v1/health` warten, sonst **automatisch zurück** |
 | `opennexus update nexusd --rollback` | `nexusd.prev` wieder einspielen |
 | `opennexus update panel --release <tar.gz> --pubkey <pem> [--dry-run]` | ruft `scripts/update-panel.sh` (Signatur, Wartungsseite, Migration, Rückfall, [ADR-0022](../decisions/adr-0022-control-plane-production.md)) |
-| `opennexus diag` | Diagnose-Bündel `/root/opennexus-diag-<zeit>.tar.gz` (0600): Versionen, Zustand der Einheiten, je 300 Journalzeilen (nexusd, Relay, cloudflared, Incus, Dev-Stack, Host-Shell, Kernel-OOM), Edge-Routen (nur Kennungen und Hostnamen), nft-Zusammenfassung, `incus list`, Pool- und Plattenbelegung, Speicher, sysctl, Status. **Nie** enthalten: Schlüssel, Tokens, Passwörter, `/var/lib/opennexus/nexusd`, Aufzeichnungen, `/etc/cloudflared/token`. Journale und Befehlsausgaben laufen durch einen Filter (Schlüssel=Wert, Bearer, JWT, URL-Passwörter, Pfad-Token der Datenbanktools, lange Hex-/Base64-Folgen, PEM-Blöcke); verdächtige Restzeilen werden gelöscht und gezählt. Vor dem Weitergeben trotzdem kurz ansehen: `tar -xzOf <datei> \| less` |
+| `opennexus diag` | Diagnose-Bündel `/root/opennexus-diag-<zeit>.tar.gz` (0600): Versionen, Zustand der Einheiten, je 300 Journalzeilen (nexusd, Relay, cloudflared, Incus, Dev-Stack, Kernel-OOM), Edge-Routen (nur Kennungen und Hostnamen), nft-Zusammenfassung, `incus list`, Pool- und Plattenbelegung, Speicher, sysctl, Status. **Nie** enthalten: Schlüssel, Tokens, Passwörter, `/var/lib/opennexus/nexusd`, Aufzeichnungen, `/etc/cloudflared/token`. Journale und Befehlsausgaben laufen durch einen Filter (Schlüssel=Wert, Bearer, JWT, URL-Passwörter, Pfad-Token der Datenbanktools, lange Hex-/Base64-Folgen, PEM-Blöcke); verdächtige Restzeilen werden gelöscht und gezählt. Vor dem Weitergeben trotzdem kurz ansehen: `tar -xzOf <datei> \| less` |
 | `opennexus approver add\|list\|remove …` | `nexusd approver …` mit den richtigen Pfaden (`--approvers`, `--state-dir`, bei `add` auch `--login-origin`), aus `/etc/opennexus/opennexus.env`. Weitere Optionen wie bei `nexusd approver add` (`--name`, `--credential-id`, `--public-key`, `--rp-id`, `--origin`) |
 | `opennexus images approve\|revoke <registry/name@sha256:…>`, `opennexus images list` | `nexusd images …` mit den richtigen Pfaden (`--file /etc/opennexus/approved-images`, `--state-dir`): die **eigene Freigabeliste** dieses Servers für Container-Images (BC-04, ADR-0028). `approve` und `revoke` nur als root; die Control Plane kann die Liste nur lesen |
 | `opennexus cell exec <name> [-- befehl …]` | Shell (`bash -l`) oder Befehl in einer Zelle; wird mit `logger` im Journal vermerkt |
@@ -69,8 +69,8 @@ Nach dem Zusammenführen dieser Änderung einmalig, im Repository (Binary vorher
 
 ```bash
 sudo bash scripts/host-setup.sh --dry-run <bisherige Optionen>   # erst ansehen
-sudo bash scripts/host-setup.sh <bisherige Optionen> [--swap-gb 4] [--allow-host-shell]
+sudo bash scripts/host-setup.sh <bisherige Optionen> [--swap-gb 4]
 sudo opennexus status
 ```
 
-Das installiert `opennexus`, schreibt die Einheiten mit den neuen Grenzen, die sysctl-/journald-Dateien, entfernt ein altes `nexusd.service.d/host-shell.conf` und startet nexusd neu (laufende Terminal-Sitzungen enden).
+Das installiert `opennexus`, schreibt die Einheiten mit den neuen Grenzen, die sysctl-/journald-Dateien, entfernt Altlasten des System-Terminals (`opennexus-hostshell.*`, `nexusd.service.d/host-shell.conf`) und startet nexusd neu (laufende Terminal-Sitzungen enden).

@@ -20,7 +20,7 @@ Ihr Hosting läuft auf einem Server, den ein Betreiber verwaltet. Wer einen Serv
 
 ## Was wir bewusst in Kauf nehmen
 
-**Wer Dienste ändern oder ausrollen darf, kann Programme in Ihrer Zelle ausführen.** Ein Programm in Ihrer Zelle kann Ihre Dateien und Datenbanken lesen. Das lässt sich technisch nicht von der Betreuung trennen: Wer Ihre Website ausliefern oder reparieren soll, braucht diese Rechte. Deshalb gilt:
+**Wer Dienste ändern oder ausrollen darf, kann Programme in Ihrem Container ausführen.** Ein Programm in Ihrem Container kann Ihre Dateien und Datenbanken lesen. Das lässt sich technisch nicht von der Betreuung trennen: Wer Ihre Website ausliefern oder reparieren soll, braucht diese Rechte. Deshalb gilt:
 
 - Das ist eine **Entscheidung des Betreibers: akzeptiert (2026-11-29)**, nicht ein übersehener Fehler.
 - Die Rolle Support ist **kein technischer Schutz** vor Inhalten, sondern ein organisatorischer: Sie begrenzt, was in der Oberfläche direkt angeboten wird, und sorgt dafür, dass jeder Weg sichtbar bleibt.
@@ -31,8 +31,8 @@ Ihr Hosting läuft auf einem Server, den ein Betreiber verwaltet. Wer einen Serv
 - **Zugriffsprotokoll** Ihres Abonnements: Jeder Zugriff auf Inhalte durch Betreiber, mit Datum, Person, Bereich und Inhaltstyp. Der Eintrag heißt „operator.content_access“.
 - **Benachrichtigung:** Standardmäßig bekommen Inhaber Ihres Kunden eine Nachricht bei jedem Zugriff ohne Freigabe.
 - **Als Kunde ansehen** (der Betreiber öffnet Ihr Panel in Ihrer Rolle): höchstens 60 Minuten, mit Banner, im Protokoll sichtbar.
-- **Root in Ihrer Zelle** (Terminal im Notfall): braucht eine Begründung und steht mit dieser im Protokoll („operator.terminal_root“).
-- **Tiefe Notfallzugänge auf dem Server** (System-Terminal) sind ab Werk ausgeschaltet, werden nur im Notfall kurz eingeschaltet, vollständig aufgezeichnet und brauchen eine zweite Signatur.
+- **Root in Ihrem Container** (Terminal im Notfall): braucht eine Begründung und steht mit dieser im Protokoll („operator.terminal_root“). Root gilt nur in Ihrem Container, nie auf dem Server.
+- **Eine Root-Shell auf dem Server über das Panel gibt es nicht** (das frühere System-Terminal ist entfernt). Wartung am Server macht der Betreiber per SSH.
 
 ## Was Sie tun können
 

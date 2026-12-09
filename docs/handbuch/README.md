@@ -32,7 +32,7 @@ Die Stufen 0 bis 5 stammen aus dem [Gesamtkonzept](../vision/gesamtkonzept-vollt
 | Sicherheitszentrale, Befunde, Quarantäne, Support-Zugriff | in Umsetzung |
 | MFA, Passkeys, Sitzungsverwaltung | in Umsetzung |
 | KI (Anbieter, Modelle, Gateway, Assistent mit Chats und @-Erwähnungen) | verfügbar (Entwicklungsstand); Anbieteranbindung nur mit gespielten Antworten getestet |
-| Einzelbetrieb, System-Terminal, Löschrichtlinie, Monitoring, Sammelaktionen | verfügbar (Entwicklungsstand, gegen das Fake-Backend) |
+| Einzelbetrieb, Kunden-Terminal, Löschrichtlinie, Monitoring, Sammelaktionen | verfügbar (Entwicklungsstand, gegen das Fake-Backend) |
 | Automatisierungen und Freigaben | in Umsetzung |
 | Store und Erweiterungen | in Umsetzung |
 | Software-Updates im Panel, Wartungsfenster | in Umsetzung |
@@ -117,7 +117,7 @@ Die Produktbeschreibung stützt sich auf verbindliche Verträge. Wenn Sie ein De
 - [Sammelaktionen](admin/sammelaktionen.md)
 - [Endgültig löschen (ohne Wartezeit)](admin/endgueltig-loeschen.md)
 - [Freigaben einrichten](admin/freigaben-einrichten.md)
-- [System-Terminal (Root-Shell auf dem Server)](admin/system-terminal.md)
+- [Kunden-Terminal (Terminal einer Kundenumgebung)](admin/kunden-terminal.md)
 - [Server verbinden](admin/server-verbinden.md)
 - [Server sperren](admin/server-sperren.md)
 - [Domain mit dem Server verbinden](admin/server-domains.md)

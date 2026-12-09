@@ -501,7 +501,9 @@ w('**Stand 2026-11-29 (aktueller Zustand des Testservers: docs/status.md): Ein e
 w()
 w('Alles andere läuft weiterhin nur gegen das *Fake*-Backend von nexusd oder gegen den nachgebauten Incus-Mock. Der Dichte-Test mit 100 Zellen steht aus; es gibt keine Messung unter Last. Beim Host-Lauf gefundene und behobene Fehler (Auswahl): `br_netfilter` für die Adressfilter der Zellen; Caddy-Konfiguration nach `--resume`; Caddy-Admin-Socket nach nexusd-Neustart (`RuntimeDirectoryPreserve`); Schutzroute bei leerer Routenliste (Caddy 2.6); Tunnel-Ziel 127.0.0.1:18080; DNS-Abfragen von cloudflared an die Resolver des Hosts; CNAME-Ziel `<Tunnel-ID>.cfargotunnel.com`; cloudflared-Neustart ohne Warten; Server-Domains hinter dem Tunnel ohne Edge-Zertifikat.')
 w()
-w(`**Noch offen:** ${planned.length} Operationen antworten 501: ${planned.map((o) => '\`' + o.id + '\`').join(', ')}. Das ist die Selbstregistrierung für die Beta (Backlog B1, Servicepläne veröffentlichen). Alle übrigen Operationen sind umgesetzt.`)
+w(planned.length === 0
+  ? '**Alle Operationen des Vertrags sind umgesetzt** (keine antwortet 501). Die Selbstregistrierung ist seit 2026-12-06 entfernt (HP-10), nicht offen.'
+  : `**Noch offen:** ${planned.length} Operationen antworten 501: ${planned.map((o) => '\`' + o.id + '\`').join(', ')}. Alle übrigen Operationen sind umgesetzt.`)
 w()
 w('| Kennzahl | Wert |')
 w('|---|---|')

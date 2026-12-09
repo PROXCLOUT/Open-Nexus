@@ -35,7 +35,7 @@ Der Schalter unter „Ressourcen und Betrieb“ lässt Besucher die Wartungsseit
 
 ## Ressourcen
 
-Die Balken zeigen die Zelle der Umgebung im Vergleich zu Ihrem Abonnement. Die Grenzen gelten für die **ganze Umgebung**. Kleinere Werte können einen kurzen Neustart der Zelle auslösen; vorher fragt das Panel nach.
+Die Balken zeigen den Container der Umgebung im Vergleich zu Ihrem Abonnement. Die Grenzen gelten für die **ganze Umgebung**. Kleinere Werte können einen kurzen Neustart des Containers auslösen; vorher fragt das Panel nach.
 
 ## Siehe auch
 

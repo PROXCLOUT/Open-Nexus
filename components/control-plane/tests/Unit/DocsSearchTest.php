@@ -83,14 +83,14 @@ final class DocsSearchTest extends TestCase
     public function testACustomerNeverGetsOperatorOrDeveloperChunks(): void
     {
         $search = new DocsSearch(self::$index);
-        foreach (['Wie lege ich einen Freigabe-Passkey an?', 'Wie richte ich Stripe ein?', 'Wie starte ich das System-Terminal?', 'Wie installiere ich OpenNexus und richte den Server ein?', 'Wie funktioniert die Architektur von nexusd?'] as $question) {
+        foreach (['Wie lege ich einen Freigabe-Passkey an?', 'Wie richte ich Stripe ein?', 'Wie öffne ich als Betreiber das Kunden-Terminal als root?', 'Wie installiere ich OpenNexus und richte den Server ein?', 'Wie funktioniert die Architektur von nexusd?'] as $question) {
             foreach ($search->search($question, 'kunden', 10, 0.0) as $hit) {
                 self::assertSame('kunden', $hit['chunk']['audience'], $question.' -> '.$hit['chunk']['id']);
                 self::assertStringNotContainsString('admin/', $hit['chunk']['page']);
                 self::assertStringNotContainsString('contracts/', $hit['chunk']['page']);
             }
         }
-        $operator = array_column(array_column($search->search('Wie starte ich das System-Terminal?', 'all'), 'chunk'), 'audience');
+        $operator = array_column(array_column($search->search('Wie öffne ich als Betreiber das Kunden-Terminal als root?', 'all'), 'chunk'), 'audience');
         self::assertContains('admin', $operator);
     }
 

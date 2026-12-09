@@ -39,7 +39,7 @@ Auf **Updates** wählen Sie Kern, Plugins und Themes aus oder lassen mit „Sich
 
 1. Plan ansehen: er nennt jede Komponente mit alter und neuer Version.
 2. Bestätigen. **Vorher wird automatisch eine Sicherung angelegt.**
-3. Aktualisierung in der Zelle der Website. Danach prüfen wir, ob WordPress noch antwortet.
+3. Aktualisierung im Container der Website. Danach prüfen wir, ob WordPress noch antwortet.
 4. Antwortet die Website nicht mehr, **wird sie aus der Sicherung zurückgesetzt**, und Sie erhalten eine Meldung.
 
 Ein **großer Versionssprung** (bei WordPress selbst: 6.4 auf 6.7; bei Plugins: 8.x auf 9.x) braucht Ihre ausdrückliche Bestätigung („Ich kenne das Risiko“). Schlägt nur eine einzelne Komponente fehl (zum Beispiel ein Download), bleiben die übrigen aktualisiert und der Fehler steht im Ergebnis.
@@ -76,7 +76,7 @@ Kern und Plugins werden mit derselben signierten Datenquelle abgeglichen wie all
 
 ## Sicherheit des Werkzeugs
 
-WP-CLI läuft **in der Zelle der Website als Projektbenutzer**, nie als `root` und nie auf dem Server. Das Panel schickt keinen Befehl, nur typisierte Angaben; nexusd baut daraus einen festen Aufruf aus einer **Positivliste** (zum Beispiel `core update`, `plugin update`, `theme update`, `maintenance-mode`, `search-replace` mit festem Muster). `eval`, `shell`, `db`, `package`, freie Plugin-Adressen und jede Shell sind nicht erreichbar; ein Test im Quelltext prüft, dass der Programmname nur an einer einzigen Stelle vorkommt. Lesende Aufrufe laufen ohne die Plugins und Themes der Website. Ausgaben sind in der Größe begrenzt.
+WP-CLI läuft **im Container der Website als Projektbenutzer**, nie als `root` und nie auf dem Server. Das Panel schickt keinen Befehl, nur typisierte Angaben; nexusd baut daraus einen festen Aufruf aus einer **Positivliste** (zum Beispiel `core update`, `plugin update`, `theme update`, `maintenance-mode`, `search-replace` mit festem Muster). `eval`, `shell`, `db`, `package`, freie Plugin-Adressen und jede Shell sind nicht erreichbar; ein Test im Quelltext prüft, dass der Programmname nur an einer einzigen Stelle vorkommt. Lesende Aufrufe laufen ohne die Plugins und Themes der Website. Ausgaben sind in der Größe begrenzt.
 
 ## Betreiber: Zeitgeber
 
