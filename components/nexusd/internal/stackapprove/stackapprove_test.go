@@ -5,7 +5,6 @@ import (
 	"crypto/rand"
 	"errors"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -236,26 +235,19 @@ func TestDeployKeyRoundTrip(t *testing.T) {
 	if _, _, err := ReadKeyFingerprint(keys, sid2, os.Geteuid()); code(err) != ops.CodeStackKeyMissing {
 		t.Fatalf("missing key: %v", err)
 	}
-	// ssh-keygen agrees on the fingerprint and reads the file (when installed)
-	if _, err := exec.LookPath("ssh-keygen"); err == nil {
-		_ = os.Chmod(kp, 0o600)
-		out, err := exec.Command("ssh-keygen", "-l", "-f", kp).CombinedOutput()
-		if err != nil || !strings.Contains(string(out), Fingerprint(pub)) {
-			t.Fatalf("ssh-keygen -l: %s %v (want %s)", out, err, Fingerprint(pub))
-		}
-		gen := filepath.Join(t.TempDir(), "k")
-		if out, err := exec.Command("ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", "x", "-f", gen).CombinedOutput(); err != nil {
-			t.Fatalf("ssh-keygen: %s", out)
-		}
-		raw, _ := os.ReadFile(gen)
-		gp, err := ParsePrivateKey(raw)
-		if err != nil {
-			t.Fatalf("parse ssh-keygen key: %v", err)
-		}
-		out, _ = exec.Command("ssh-keygen", "-l", "-f", gen).CombinedOutput()
-		if !strings.Contains(string(out), Fingerprint(gp)) {
-			t.Fatalf("fingerprint %s not in %s", Fingerprint(gp), out)
-		}
+	// ssh-keygen interop without starting a process (N4): a throwaway key written by `ssh-keygen -t ed25519` and the fingerprint
+	// `ssh-keygen -l` printed for it live in testdata.
+	raw, err := os.ReadFile(filepath.Join("testdata", "ssh-keygen-ed25519"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, _ := os.ReadFile(filepath.Join("testdata", "ssh-keygen-ed25519.fp"))
+	gp, err := ParsePrivateKey(raw)
+	if err != nil {
+		t.Fatalf("parse ssh-keygen key: %v", err)
+	}
+	if got := Fingerprint(gp); got != strings.TrimSpace(string(want)) {
+		t.Fatalf("fingerprint %s, ssh-keygen says %s", got, want)
 	}
 	// tampering: the private half of another key behind this public key
 	_, other, _ := ed25519.GenerateKey(rand.Reader)

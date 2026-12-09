@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -38,13 +37,7 @@ func TestKeygenSignVerify(t *testing.T) {
 	if err := run([]string{"pub-b64", key}, &b64); err != nil || !strings.HasPrefix(b64.String(), "MIIHsjALBglghkgBZQMEAxIDggehA") || len(strings.TrimSpace(b64.String())) != 2632 {
 		t.Fatalf("pub-b64: %v %q", err, b64.String()[:40])
 	}
-	// openssl (>= 3.5) verifies what this tool signs: the host side of install.sh
-	if _, err := exec.LookPath("openssl"); err == nil {
-		os.WriteFile(msg, []byte("SHA256SUMS content\n"), 0o644)
-		if o, err := exec.Command("openssl", "pkeyutl", "-verify", "-pubin", "-inkey", pub, "-rawin", "-in", msg, "-sigfile", sig).CombinedOutput(); err != nil && !strings.Contains(string(o), "unsupported") {
-			t.Fatalf("openssl rejects: %s", o)
-		}
-	}
+	// openssl (>= 3.5) verifying what this tool signs: scripts/tests/pqsig-test.sh (no process from a Go test, N4)
 	if err := run([]string{"sign", key}, &out); err == nil {
 		t.Fatal("usage error not reported")
 	}

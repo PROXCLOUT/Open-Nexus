@@ -8,7 +8,6 @@ import (
 	"encoding/pem"
 	"errors"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -132,42 +131,8 @@ func TestInteropOpenSSLAndPHP(t *testing.T) {
 	}
 }
 
-// Go -> OpenSSL: a key and a signature made here verify with the openssl CLI, and an OpenSSL private key parses here. Skipped
-// without an OpenSSL that knows ML-DSA.
-func TestInteropOpenSSLLive(t *testing.T) {
-	if _, err := exec.LookPath("openssl"); err != nil {
-		t.Skip("openssl missing")
-	}
-	dir := t.TempDir()
-	if out, err := exec.Command("openssl", "genpkey", "-algorithm", "ML-DSA-65", "-out", filepath.Join(dir, "full.pem")).CombinedOutput(); err != nil {
-		t.Skipf("openssl without ML-DSA: %s", out)
-	}
-	// OpenSSL's default PKCS #8 form (seed and expanded key) is refused by the standard library; the seed-only form is the one
-	// our key commands write (`-provparam ml-dsa.output_formats=seed-only`).
-	raw, _ := os.ReadFile(filepath.Join(dir, "full.pem"))
-	if _, err := ParsePrivateKeyPEM(raw); err == nil {
-		t.Log("note: this Go reads OpenSSL's seed+expanded form now; the key commands may drop -provparam")
-	}
-	if out, err := exec.Command("openssl", "genpkey", "-provparam", "ml-dsa.output_formats=seed-only", "-algorithm", "ML-DSA-65",
-		"-out", filepath.Join(dir, "k.pem")).CombinedOutput(); err != nil {
-		t.Fatalf("openssl seed-only: %v %s", err, out)
-	}
-	raw, _ = os.ReadFile(filepath.Join(dir, "k.pem"))
-	if _, err := ParsePrivateKeyPEM(raw); err != nil {
-		t.Fatalf("OpenSSL seed-only private key: %v", err)
-	}
-	_, sk := mlKey(t)
-	msg := []byte("go to openssl")
-	sig, _ := Sign(sk, msg)
-	os.WriteFile(filepath.Join(dir, "pub.pem"), mustPub(t, sk), 0o600)
-	os.WriteFile(filepath.Join(dir, "m"), msg, 0o600)
-	os.WriteFile(filepath.Join(dir, "s"), sig, 0o600)
-	out, err := exec.Command("openssl", "pkeyutl", "-verify", "-pubin", "-inkey", filepath.Join(dir, "pub.pem"), "-rawin",
-		"-in", filepath.Join(dir, "m"), "-sigfile", filepath.Join(dir, "s")).CombinedOutput()
-	if err != nil {
-		t.Fatalf("openssl rejects a Go signature: %v %s", err, out)
-	}
-}
+// Go <-> OpenSSL interop (both directions, seed-only keys) is checked by scripts/tests/pqsig-test.sh: nexusd tests start no
+// process (N4, internal/nosh).
 
 func TestVerifierHybridRule(t *testing.T) {
 	ek, ePriv := edKey(t)
