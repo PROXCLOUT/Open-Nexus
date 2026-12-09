@@ -23,14 +23,15 @@ Die Stufen 0 bis 5 stammen aus dem [Gesamtkonzept](../vision/gesamtkonzept-vollt
 | Bereich | Stand |
 |---|---|
 | Kunden, Abonnements, Servicepläne, Team | verfügbar (Entwicklungsstand) |
-| Services (Website, App aus Git oder Image, Datenbank, Katalog), Deployments, Rollback, Logs | verfügbar (Entwicklungsstand) |
+| Dienste (Website, App aus Git, Datenbank, Store-Vorlage; Images nur über Betreiber-Vorlagen), Deployments, Rollback, Logs | verfügbar (Entwicklungsstand) |
 | Domains mit Eigentumsnachweis, Sicherungen und Restore-Test | verfügbar (Entwicklungsstand) |
-| Server (Nodes) verbinden, Leeren, Umzug zwischen Nodes | verfügbar (Entwicklungsstand), nur mit dem Fake-Backend |
+| Server (Nodes) verbinden (Beitrittsdatei, Aufnahme mit Fingerabdruck), Leeren, Umzug zwischen Nodes | gebaut, **ab Werk gesperrt** (`NEXUS_MULTI_NODE_ENABLED=0`) bis zur Abnahme; Umzug folgt mit Phase 3 von ADR-0029 |
 | Benachrichtigungen per E-Mail und Webhook, Ruhezeiten | verfügbar (Entwicklungsstand) |
 | Anmeldung mit Passwort, Passwort-Links und „Passwort vergessen“, API-Tokens, CLI | verfügbar (Entwicklungsstand) |
+| Module ein- und ausschalten, feste Betreiberrollen | verfügbar (Entwicklungsstand) |
 | Projekte und Umgebungen (Produktion, Staging, Vorschau) | verfügbar (Entwicklungsstand), teils auf der Test-VM geprüft |
 | Sicherheitszentrale, Befunde, Quarantäne, Support-Zugriff | in Umsetzung |
-| MFA, Passkeys, Sitzungsverwaltung | in Umsetzung |
+| MFA, Passkeys (für Betreiber Pflicht), Sitzungsverwaltung | verfügbar (Entwicklungsstand) |
 | KI (Anbieter, Modelle, Gateway, Assistent mit Chats und @-Erwähnungen) | verfügbar (Entwicklungsstand); Anbieteranbindung nur mit gespielten Antworten getestet |
 | Einzelbetrieb, Kunden-Terminal, Löschrichtlinie, Monitoring, Sammelaktionen | verfügbar (Entwicklungsstand, gegen das Fake-Backend) |
 | Automatisierungen und Freigaben | in Umsetzung |
