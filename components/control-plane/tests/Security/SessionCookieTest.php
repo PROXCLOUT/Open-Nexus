@@ -22,9 +22,18 @@ final class SessionCookieTest extends ApiTestCase
         return $out;
     }
 
+    /** The test client keeps the cookies of every sign-in: only the one given here counts */
+    private function useCookie(string $token): void
+    {
+        $jar = $this->client->getCookieJar();
+        $jar->clear();
+        $jar->set(new \Symfony\Component\BrowserKit\Cookie(SessionCookie::SESSION, $token));
+    }
+
     private function withCookie(string $method, string $path, string $token, ?string $csrf, array $body = []): array
     {
-        $server = ['HTTP_COOKIE' => SessionCookie::SESSION.'='.$token];
+        $this->useCookie($token);
+        $server = [];
         $csrf === null || $server['HTTP_X_NEXUS_CSRF'] = $csrf;
 
         return $this->rawApi($method, $path, $body, $server);
@@ -94,7 +103,8 @@ final class SessionCookieTest extends ApiTestCase
     {
         $a = $this->login($this->user('a@example.test'));
         $b = $this->login($this->user('b@example.test'));
-        $me = $this->rawApi('GET', '/me', [], ['HTTP_COOKIE' => SessionCookie::SESSION.'='.$a, 'HTTP_AUTHORIZATION' => 'Bearer '.$b]);
+        $this->useCookie($a);
+        $me = $this->rawApi('GET', '/me', [], ['HTTP_AUTHORIZATION' => 'Bearer '.$b]);
         self::assertSame('b@example.test', $me['email']);
     }
 }

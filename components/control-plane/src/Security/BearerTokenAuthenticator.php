@@ -44,7 +44,22 @@ final class BearerTokenAuthenticator extends AbstractAuthenticator implements Au
 
     public function supports(Request $request): bool
     {
-        return str_starts_with((string) $request->headers->get('Authorization'), 'Bearer ') || SessionCookie::token($request) !== null;
+        if (str_starts_with((string) $request->headers->get('Authorization'), 'Bearer ')) {
+            return true;
+        }
+        $fromCookie = SessionCookie::token($request);
+        if ($fromCookie === null) {
+            return false;
+        }
+        if (!$this->cookie->csrfOk($request, $fromCookie)) {
+            // a write without the matching X-Nexus-Csrf never runs as the user: the request goes on anonymously (a public call like the
+            // sign-in still works), a protected one is answered 403 auth.csrf_failed by start()
+            $request->attributes->set('_csrf_failed', true);
+
+            return false;
+        }
+
+        return true;
     }
 
     public function authenticate(Request $request): Passport
@@ -72,9 +87,6 @@ final class BearerTokenAuthenticator extends AbstractAuthenticator implements Au
         $request->attributes->set('_session_cookie', true);
         if (str_starts_with($raw, self::IMPERSONATION_PREFIX) || str_starts_with($raw, ServiceAccounts::PREFIX)) {
             throw new BadCredentialsException();
-        }
-        if (!$this->cookie->csrfOk($request, $raw)) {
-            throw new ProblemException(403, 'auth.csrf_failed');
         }
         $user = $this->token($raw, $request);
         $request->attributes->get('_token')?->isPersonal() && throw new BadCredentialsException();
@@ -180,6 +192,8 @@ final class BearerTokenAuthenticator extends AbstractAuthenticator implements Au
 
     public function start(Request $request, ?AuthenticationException $authException = null): Response
     {
-        return $this->problems->respond($request, 401, 'auth.unauthorized');
+        return $request->attributes->get('_csrf_failed')
+            ? $this->problems->respond($request, 403, 'auth.csrf_failed')
+            : $this->problems->respond($request, 401, 'auth.unauthorized');
     }
 }

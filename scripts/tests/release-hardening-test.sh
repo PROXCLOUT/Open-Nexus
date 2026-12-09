@@ -96,12 +96,13 @@ if command -v go >/dev/null && command -v ssh-keygen >/dev/null; then
   # Kopie des Repos-Skripts mit eigenem install.sh (der eingebettete Schluessel muss zum Testschluessel passen)
   R="$T/repo"; mkdir -p "$R/scripts" "$R/components/nexusd/cmd" "$R/components/cli" "$R/components/control-plane/deploy"
   cp "$ROOT/scripts/build-release.sh" "$ROOT/scripts/build-panel-release.sh" "$ROOT/scripts/release-verify-dist.sh" "$R/scripts/"
+  mkdir -p "$R/scripts/lib"; cp "$ROOT/scripts/lib/pqsig.sh" "$R/scripts/lib/"
   cp "$ROOT/components/control-plane/deploy/pins.json" "$R/components/control-plane/deploy/"
   sed "s|^RELEASE_PUBKEY=\"[^\"]*\"|RELEASE_PUBKEY=\"$PUBL\"|" "$ROOT/scripts/install.sh" >"$R/scripts/install.sh"
   openssl genpkey -algorithm ed25519 -out "$KEYS/store.pem" 2>/dev/null
   openssl genpkey -algorithm ed25519 -out "$KEYS/feed.pem" 2>/dev/null; openssl pkey -in "$KEYS/feed.pem" -pubout -out "$KEYS/feed.pub"
   # Go-Bau ohne Go-Module: Stub-"go", das die Ausgabedatei schreibt (der Inhalt haengt vom Zielort ab: Bauen ist deterministisch)
-  mkdir -p "$T/gostub"; printf '#!/bin/sh\nfor a; do case "$a" in -o) next=1; continue ;; esac; [ -n "$next" ] && { echo bin >"$a"; next=; }; done; exit 0\n' >"$T/gostub/go"; chmod +x "$T/gostub/go"
+  mkdir -p "$T/gostub"; printf '#!/bin/sh\n[ "$1 $2" = "env GOVERSION" ] && { echo go1.27.0; exit 0; }\nfor a; do case "$a" in -o) next=1; continue ;; esac; [ -n "$next" ] && { echo bin >"$a"; next=; }; done; exit 0\n' >"$T/gostub/go"; chmod +x "$T/gostub/go"
   mkdir -p "$R/components/nexusd/cmd/nexusd" "$R/components/cli/cmd/nexus"; : >"$R/LICENSE.md"; mkdir -p "$R/docs/betrieb"
   (cd "$R" && git init -q . && git add -A && git -c user.email=t@t -c user.name=t commit -qm t) >/dev/null 2>&1
   COMMIT="$(git -C "$R" rev-parse HEAD)"
