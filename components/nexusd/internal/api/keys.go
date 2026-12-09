@@ -1,7 +1,6 @@
 package api
 
 import (
-	"bytes"
 	"context"
 	"crypto/ed25519"
 	"crypto/x509"
@@ -14,11 +13,13 @@ import (
 	"unicode"
 
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/ops"
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/pqsig"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/pubkey"
 )
 
 // ParseKeys reads one or more PEM SPKI Ed25519 public keys with the strict shared parser (HP-23): a damaged block, a foreign block
-// type or trailing data is an error, never a silently dropped key.
+// type or trailing data is an error, never a silently dropped key. A file holding an ML-DSA-65 key is an error here: callers that
+// can enforce the hybrid rule use ParseKeySet.
 func ParseKeys(data []byte) ([]ed25519.PublicKey, error) {
 	ks, err := pubkey.ParseMany(data, pubkey.Ed25519)
 	if err != nil {
@@ -29,6 +30,37 @@ func ParseKeys(data []byte) ([]ed25519.PublicKey, error) {
 		keys[i], _ = k.Ed25519()
 	}
 	return keys, nil
+}
+
+// ParseKeySet reads trusted-keys.pem with the hybrid rule (HP-08): Ed25519 and ML-DSA-65 keys, at least one Ed25519 key. With an
+// ML-DSA-65 key in the file, every signature of the control plane needs the second, ML-DSA-65 signature too (pqsig.Verifier).
+func ParseKeySet(data []byte) ([]ed25519.PublicKey, []pubkey.Key, error) {
+	ks, err := pubkey.ParseMany(data, pubkey.Ed25519, pubkey.MLDSA65)
+	if err != nil {
+		return nil, nil, err
+	}
+	if _, err := pqsig.NewVerifier(ks); err != nil {
+		return nil, nil, err
+	}
+	var ed []ed25519.PublicKey
+	var pq []pubkey.Key
+	for _, k := range ks {
+		if e, ok := k.Ed25519(); ok {
+			ed = append(ed, e)
+		} else {
+			pq = append(pq, k)
+		}
+	}
+	return ed, pq, nil
+}
+
+// VerifierOf builds the hybrid verifier of a key set (no Ed25519 key: nil, nothing verifies).
+func VerifierOf(ed []ed25519.PublicKey, pq []pubkey.Key) *pqsig.Verifier {
+	v, err := pqsig.NewVerifierFrom(ed, pq)
+	if err != nil {
+		return nil
+	}
+	return v
 }
 
 // EncodeKeys writes keys as PEM SPKI blocks.
@@ -44,18 +76,18 @@ func EncodeKeys(keys []ed25519.PublicKey) ([]byte, error) {
 	return out, nil
 }
 
-// rotateKeys is host.keys.rotate: add and remove trusted control-plane
-// keys. At least one key must remain. Second signature and rate limit are
-// enforced before this runs.
+// rotateKeys is host.keys.rotate: add and remove trusted control-plane keys (Ed25519 and, HP-08, ML-DSA-65). At least one Ed25519 key
+// must remain, and once the set holds an ML-DSA-65 key at least one must remain (no downgrade to a classical-only set through the
+// API: that takes root on the host). Second signature and rate limit are enforced before this runs.
 func (h *Handler) rotateKeys(_ context.Context, a ops.HostKeysRotateArgs) (ops.KeysRotateResult, error) {
-	parse := func(list []string) ([]ed25519.PublicKey, error) {
-		var out []ed25519.PublicKey
+	parse := func(list []string) ([]pubkey.Key, error) {
+		var out []pubkey.Key
 		for _, p := range list {
-			k, err := ParseKeys([]byte(p))
-			if err != nil || len(k) != 1 {
-				return nil, ops.Errorf(ops.CodeArgsInvalid, "keys must be single Ed25519 SPKI PEM blocks")
+			k, err := pubkey.ParseOne([]byte(p), pubkey.Ed25519, pubkey.MLDSA65)
+			if err != nil {
+				return nil, ops.Errorf(ops.CodeArgsInvalid, "keys must be single Ed25519 or ML-DSA-65 SPKI PEM blocks")
 			}
-			out = append(out, k[0])
+			out = append(out, k)
 		}
 		return out, nil
 	}
@@ -69,37 +101,63 @@ func (h *Handler) rotateKeys(_ context.Context, a ops.HostKeysRotateArgs) (ops.K
 	}
 	h.keysMu.Lock()
 	defer h.keysMu.Unlock()
-	next := append([]ed25519.PublicKey{}, h.keys...)
+	cur := keyList(h.keys, h.pq)
+	next := append([]pubkey.Key{}, cur...)
 	for _, k := range add {
-		if !containsKey(next, k) {
+		if !containsPub(next, k) {
 			next = append(next, k)
 		}
 	}
-	var kept []ed25519.PublicKey
+	var kept []pubkey.Key
 	for _, k := range next {
-		if !containsKey(rem, k) {
+		if !containsPub(rem, k) {
 			kept = append(kept, k)
 		}
 	}
-	if len(kept) == 0 {
-		return ops.KeysRotateResult{}, ops.Errorf(ops.CodeArgsInvalid, "at least one trusted key must remain")
+	var ed []ed25519.PublicKey
+	var pq []pubkey.Key
+	for _, k := range kept {
+		if e, ok := k.Ed25519(); ok {
+			ed = append(ed, e)
+		} else {
+			pq = append(pq, k)
+		}
+	}
+	if len(ed) == 0 {
+		return ops.KeysRotateResult{}, ops.Errorf(ops.CodeArgsInvalid, "at least one trusted Ed25519 key must remain")
+	}
+	if len(h.pq) > 0 && len(pq) == 0 {
+		return ops.KeysRotateResult{}, ops.Errorf(ops.CodeArgsInvalid, "at least one trusted ML-DSA-65 key must remain (no downgrade)")
 	}
 	if h.opt.TrustedKeysPath != "" {
-		data, err := EncodeKeys(kept)
-		if err != nil {
-			return ops.KeysRotateResult{}, err
+		var data []byte
+		for _, k := range kept {
+			data = append(data, k.PEM()...)
 		}
 		if err := fsutil.WriteAtomic(h.opt.TrustedKeysPath, data, 0o644); err != nil {
 			return ops.KeysRotateResult{}, err
 		}
 	}
-	h.keys = kept
+	h.keys, h.pq = ed, pq
+	h.verifier = VerifierOf(ed, pq)
 	return ops.KeysRotateResult{TrustedKeys: len(kept)}, nil
 }
 
-func containsKey(list []ed25519.PublicKey, k ed25519.PublicKey) bool {
+// keyList is the key set in file order: Ed25519 keys first, then ML-DSA-65 keys.
+func keyList(ed []ed25519.PublicKey, pq []pubkey.Key) []pubkey.Key {
+	var out []pubkey.Key
+	for _, e := range ed {
+		der, err := x509.MarshalPKIXPublicKey(e)
+		if err == nil {
+			out = append(out, pubkey.Key{Algorithm: pubkey.Ed25519, Public: e, DER: der})
+		}
+	}
+	return append(out, pq...)
+}
+
+func containsPub(list []pubkey.Key, k pubkey.Key) bool {
 	for _, x := range list {
-		if bytes.Equal(x, k) {
+		if x.Equal(k) {
 			return true
 		}
 	}
@@ -121,7 +179,7 @@ func (h *Handler) decommission(_ context.Context, _ ops.NoArgs) (ops.Empty, erro
 			return ops.Empty{}, err
 		}
 	}
-	h.keys = nil
+	h.keys, h.pq, h.verifier = nil, nil, nil
 	return ops.Empty{}, nil
 }
 

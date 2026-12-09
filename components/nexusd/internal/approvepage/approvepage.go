@@ -25,7 +25,6 @@
 package approvepage
 
 import (
-	"crypto/ed25519"
 	"embed"
 	"encoding/json"
 	"errors"
@@ -38,6 +37,7 @@ import (
 	"time"
 
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/approval"
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/pqsig"
 )
 
 //go:embed web
@@ -55,9 +55,10 @@ type Config struct {
 	LoginOrigins []string
 	// Approvers lists the registered approvers.
 	Approvers func() ([]approval.Approver, error)
-	// Keys returns the trusted control plane keys (--trusted-keys, re-read so a key rotation applies). The access ticket is signed with one of them.
-	// Without Keys (or Replay) no ticket is ever valid: the page then offers nothing (fail closed).
-	Keys func() ([]ed25519.PublicKey, error)
+	// Keys returns the trusted control plane key set (--trusted-keys, re-read so a key rotation applies). The access ticket is signed with it
+	// (Ed25519, plus ML-DSA-65 once the set holds such a key: HP-08). Without Keys (or Replay) no ticket is ever valid: the page then offers
+	// nothing (fail closed).
+	Keys func() (*pqsig.Verifier, error)
 	// Replay remembers used tickets (single use).
 	Replay Replay
 	// Install is what the console command of the registration names.

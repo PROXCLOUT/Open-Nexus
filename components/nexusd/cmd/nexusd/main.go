@@ -39,6 +39,7 @@ import (
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/imageapproval"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/node"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/ops"
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/pqsig"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/pubkey"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/tlspolicy"
 )
@@ -150,10 +151,11 @@ func serve(args []string) error {
 	}
 
 	var keys []ed25519.PublicKey
+	var pqKeys []pubkey.Key // HP-08: ML-DSA-65 keys of the control plane; with one, every signature needs its ML-DSA-65 twin
 	data, err := os.ReadFile(*keysPath)
 	switch {
 	case err == nil:
-		if keys, err = api.ParseKeys(data); err != nil {
+		if keys, pqKeys, err = api.ParseKeySet(data); err != nil {
 			return fmt.Errorf("%s: %w", *keysPath, err)
 		}
 	default:
@@ -323,12 +325,12 @@ func serve(args []string) error {
 		pageCfg.NodeID = func() string { return node.ID(*stateDir) }
 		pageCfg.Approvers = store.List
 		// access ticket (ADR-0017 addendum): signed by the control plane key nexusd trusts; re-read so a key rotation applies
-		pageCfg.Keys = func() ([]ed25519.PublicKey, error) {
+		pageCfg.Keys = func() (*pqsig.Verifier, error) {
 			raw, err := os.ReadFile(*keysPath)
 			if err != nil {
 				return nil, err
 			}
-			return api.ParseKeys(raw)
+			return pqsig.ParseVerifier(raw)
 		}
 		pageCfg.Replay = &approvepage.FileReplay{Path: filepath.Join(*stateDir, "approve-tickets.json")}
 		exe, _ := os.Executable()
@@ -363,7 +365,7 @@ func serve(args []string) error {
 		RequireNodeBinding: *be == "incus" || *mode == "worker",
 		Worker:             *mode == "worker",
 		LoginOrigins:       loginOrigins,
-		StateDir:           *stateDir, ApproversPath: *approvers, TrustedKeysPath: *keysPath, DestructiveLimit: *destructiveLimit,
+		StateDir:           *stateDir, ApproversPath: *approvers, TrustedKeysPath: *keysPath, DestructiveLimit: *destructiveLimit, PQKeys: pqKeys,
 		NodeID:       func() string { return node.ID(*stateDir) },
 		Decommission: func() error { return node.Decommission(*stateDir, *peerTLS) },
 	})
