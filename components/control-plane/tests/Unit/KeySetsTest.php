@@ -17,8 +17,8 @@ final class KeySetsTest extends TestCase
 
     public function testHybridSetIsValid(): void
     {
-        $ed = self::pem('ed25519.pub.pem');
-        $ml = self::pem('mldsa65.pub.pem');
+        $ed = self::pem('ed25519-public-key.txt');
+        $ml = self::pem('mldsa65-public-key.txt');
         self::assertTrue(KeySets::isEd25519Pem($ed));
         self::assertTrue(KeySets::isMlDsa65Pem($ml));
         self::assertFalse(KeySets::isMlDsa65Pem($ed));
@@ -32,8 +32,8 @@ final class KeySetsTest extends TestCase
 
     public function testInvalidSetsAreRefused(): void
     {
-        $ed = self::pem('ed25519.pub.pem');
-        $ml = self::pem('mldsa65.pub.pem');
+        $ed = self::pem('ed25519-public-key.txt');
+        $ml = self::pem('mldsa65-public-key.txt');
         self::assertFalse(KeySets::validSet([]));
         self::assertFalse(KeySets::validSet([$ml]), 'an ML-DSA-65 key alone has no TLS key');
         self::assertFalse(KeySets::validSet([$ed, $ed]), 'no key twice');
