@@ -738,8 +738,14 @@ fi
 _loaded=""
 for _m in $(kmod_block_list); do grep -q "^${_m} " /proc/modules 2>/dev/null && _loaded="$_loaded $_m"; done
 [ -z "$_loaded" ] || note "PFLICHT: gesperrte Module sind geladen ($_loaded ): die Sperre wirkt erst nach NEUSTART (oder rmmod). Bis dahin ist die Basispruefung kernel.modules_blocked rot und nexusd verweigert Image-Dienste."
-if [ "$DRY_RUN" != 1 ] && have modprobe && ! modprobe -n -v af_alg 2>&1 | grep -q '/bin/false'; then
-  grep -qx af_alg <<<"$(kmod_exceptions)" || note "WARNUNG: modprobe -n -v af_alg zeigt die Sperre nicht: /etc/modprobe.d/opennexus-blocklist.conf wirkt nicht"
+# Probe with a blocked module that is NOT loaded: for a loaded one, modprobe -n prints nothing (false alarm otherwise)
+_probe=""
+for _m in $(kmod_block_list); do
+  case " $_loaded " in *" $_m "*) continue ;; esac
+  grep -qx "$_m" <<<"$(kmod_exceptions)" || { _probe="$_m"; break; }
+done
+if [ "$DRY_RUN" != 1 ] && [ -n "$_probe" ] && have modprobe && ! modprobe -n -v "$_probe" 2>&1 | grep -q '/bin/false'; then
+  note "WARNUNG: modprobe -n -v $_probe zeigt die Sperre nicht: /etc/modprobe.d/opennexus-blocklist.conf wirkt nicht"
 fi
 note "Nach dem Lauf: NEUSTART des Hosts (Pflichtschritt), dann Pruefung: node.baseline (kernel.modules_blocked gruen), modprobe -n -v af_alg, grep -E 'vsock|af_alg' /proc/modules"
 
