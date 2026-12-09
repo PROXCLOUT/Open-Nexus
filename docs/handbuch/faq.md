@@ -43,6 +43,21 @@ Bei lokalen Modellen bleiben sie auf dem Server des Betreibers. Bei externen Mod
 **Brauche ich SSH, um einen Server aufzunehmen?**
 Nein. Der Server tritt mit einer einmaligen Beitrittsdatei bei und wird erst mit Ihrer zweiten Signatur (Passkey) aufgenommen. Es gibt keinen SSH-Zugang als Orchestrierungsweg. Siehe [Server verbinden](admin/server-verbinden.md).
 
+**Kann ich mehrere Server verbinden?**
+Technisch vorbereitet, aber ab Werk gesperrt (`NEXUS_MULTI_NODE_ENABLED=0`), bis die Abnahme auf zwei Testservern und eine unabhängige Sicherheitsprüfung bestanden sind. Bis dahin läuft alles auf einem Server.
+
+**Warum verlangt das Panel einen Passkey, bevor ich etwas tun kann?**
+Für Betreiber ist der Passkey Pflicht. Ohne Passkey können Sie nach der Anmeldung nur einen einrichten. Danach merken Sie nichts mehr davon. Den letzten Passkey können Sie nicht löschen, damit Sie sich nicht aussperren.
+
+**Wie schalte ich Bereiche ab, die ich nicht brauche?**
+Unter Einstellungen › **Module**. Ein ausgeschaltetes Modul ist auf dem Server gesperrt, nicht nur ausgeblendet; Daten bleiben erhalten. Abrechnung, WordPress-Verwaltung und der eigene Namensserver sind ab Werk aus.
+
+**Kann ich eigene Betreiberrollen anlegen?**
+Nein. Es gibt vier feste Rollen (Administrator, Support, Techniker, Nur lesen). Die Berechtigungen von Support, Techniker und Nur lesen stellen Sie unter Einstellungen › Team & Rollen ein.
+
+**Wo ist das System-Terminal geblieben?**
+Es ist entfernt: Eine Root-Shell auf dem Server über das Panel gibt es nicht mehr. Wartung am Server erledigen Sie per SSH mit Schlüssel (`sudo opennexus …`). In den Container eines Kunden kommen Sie über das [Kunden-Terminal](admin/kunden-terminal.md).
+
 **Warum ist kein Plesk-Import dabei?**
 Der Importer ist für Stufe 4 geplant. Siehe [Roadmap](../roadmap/stages.md).
 

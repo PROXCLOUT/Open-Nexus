@@ -8,11 +8,13 @@ Die Begriffe in einfachen Worten. Wo ein Begriff technisch genauer festgelegt is
 
 **Kunde**: Die Firma oder Person, der Abonnements gehören. Ein Kunde hat Inhaber und Admins und kann mehrere Abonnements haben. Technisch: Kunde (`customer`). ([OpenAPI](../../contracts/openapi.yaml))
 
-**Abonnement**: Ein gebuchter Tarif eines Kunden. Es ist die Grenze für Berechtigungen, Kontingente und Abrechnung. Ein Abonnement enthält Domains, Services, Sicherungen und das Team. ([ADR-0010](../decisions/adr-0010-project-layer-fortress.md))
+**Abonnement**: Ein gebuchter Tarif eines Kunden. Es ist die Grenze für Berechtigungen, Kontingente und Abrechnung. Ein Abonnement enthält Domains, Dienste, Sicherungen und das Team. Im Panel heißt es kurz **Abo**. ([ADR-0010](../decisions/adr-0010-project-layer-fortress.md))
 
 **Serviceplan**: Eine Vorlage mit Limits, zum Beispiel Speicher, CPU, Anzahl Services und Aufbewahrungsdauer der Sicherungen. Abonnements werden aus einem Serviceplan gebucht und können innerhalb der Obergrenze angepasst werden. Siehe [Servicepläne und Limits](admin/serviceplaene-und-limits.md).
 
-**Rolle**: Legt fest, was jemand darf. Beim Kunden gibt es Inhaber und Admin. Im Abonnement gibt es Entwickler, Redakteur (Editor) und Lesezugriff (Readonly). Betreiber haben die Plattform-Rolle Operator.
+**Rolle**: Legt fest, was jemand darf. Beim Kunden gibt es Inhaber und Admin. Im Abonnement gibt es Entwickler, Redakteur (Editor) und Lesezugriff (Readonly). Betreiber haben eine der festen Betreiberrollen.
+
+**Feste Rollen (Betreiberrollen)**: Betreiber haben genau eine von vier festen Rollen: **Administrator** (darf alles), **Support**, **Techniker** und **Nur lesen**. Neue Rollen lassen sich nicht anlegen. Ein Administrator kann einstellen, welche Berechtigungen Support, Techniker und Nur lesen haben; Kundeninhalte ohne Freigabe (`content.access`), Teamverwaltung und endgültiges Löschen bleiben dem Administrator vorbehalten. ([ADR-0021](../decisions/adr-0021-operator-roles-content-access.md))
 
 **Einladung**: Ein einmaliger Link per E-Mail, mit dem eine Person einem Kunden oder Abonnement beitritt. Eine Einladung gewährt nichts, bis sie angenommen ist.
 
@@ -20,7 +22,9 @@ Die Begriffe in einfachen Worten. Wo ein Begriff technisch genauer festgelegt is
 
 **Sitzung**: Eine Anmeldung auf einem Gerät. Sitzungen können einzeln beendet werden. Stand: in Umsetzung.
 
-**MFA und Passkey**: Zusätzliche Anmeldesicherung. MFA verlangt einen Code aus einer App, ein Passkey ist ein Gerätezugang ohne Passwort. Stand: in Umsetzung.
+**MFA und Passkey**: Zusätzliche Anmeldesicherung. MFA verlangt einen Code aus einer App, ein Passkey ist ein Gerätezugang ohne Passwort.
+
+**Passkey-Pflicht (Betreiber)**: Jeder Betreiber braucht einen Passkey. Wer nach der ersten Anmeldung noch keinen hat, kann nur einen einrichten und sonst nichts tun. Den letzten Passkey eines Betreibers kann man nicht löschen. Für Kunden ist der Passkey freiwillig.
 
 **API-Token**: Ein geheimer Schlüssel für Programme und die CLI. Er wird nur einmal angezeigt und kann jederzeit widerrufen werden.
 
@@ -30,11 +34,11 @@ Die Begriffe in einfachen Worten. Wo ein Begriff technisch genauer festgelegt is
 
 **Projekt**: Eine Anwendung mit eigenen Umgebungen. Ein Abonnement kann mehrere Projekte enthalten. Stand: in Umsetzung. Im heutigen Entwicklungsstand hängen Services direkt am Abonnement.
 
-**Umgebung**: Eine Ausprägung eines Projekts: Produktion (immer vorhanden), Staging (Testkopie) oder Vorschau (zu einem Branch gehörend). Jede Umgebung läuft in einer eigenen Zelle.
+**Umgebung**: Eine Ausprägung eines Projekts: Produktion (immer vorhanden), Staging (Testkopie) oder Vorschau (zu einem Branch gehörend). Jede Umgebung läuft in einer eigenen Zelle (im Panel: Container).
 
-**Zelle**: Der abgeschottete Raum, in dem Services einer Umgebung laufen. Eigenes Dateisystem, eigenes Netz, eigene Limits. Ein Fehler in einer Zelle trifft nicht die Nachbarn. Stand der Umsetzung: auf der Test-VM mit Incus erprobt. Auf dem Entwicklungsstack simuliert ein Fake-Backend die Zellen. ([ADR-0002](../decisions/adr-0002-cell-per-project.md))
+**Zelle (Container)**: Der abgeschottete Raum, in dem die Dienste einer Umgebung laufen. Kunden sehen dafür das Wort **Container**; „Zelle“ ist der technische Begriff für Betreiber und Entwickler. Eigenes Dateisystem, eigenes Netz, eigene Limits. Ein Fehler in einer Zelle trifft nicht die Nachbarn. Stand der Umsetzung: auf der Test-VM mit Incus erprobt. Auf dem Entwicklungsstack simuliert ein Fake-Backend die Zellen. ([ADR-0002](../decisions/adr-0002-cell-per-project.md))
 
-**Service**: Eine laufende Einheit in einer Zelle. Arten: **Website** (statisch, PHP oder PHP-Legacy), **App** (aus Git, Dockerfile, Compose oder Image), **Datenbank** (MariaDB oder PostgreSQL) und **Katalog** (fertiger Dienst wie WordPress oder Nextcloud).
+**Dienst (Service)**: Eine laufende Einheit in einer Zelle. Im Panel heißt sie **Dienst**, technisch `service`. Arten: **Website** (statisch, PHP oder PHP-Legacy), **App** (aus Git, Dockerfile, Compose oder Image), **Datenbank** (MariaDB oder PostgreSQL) und **Katalog** (fertiger Dienst wie WordPress oder Nextcloud).
 
 **Deployment**: Das Ausrollen einer bestimmten Version eines Services. Jedes Deployment hat eine Revision und einen Verlauf.
 
@@ -48,11 +52,13 @@ Die Begriffe in einfachen Worten. Wo ein Begriff technisch genauer festgelegt is
 
 **Node, Server**: Ein Rechner, auf dem Zellen laufen. Im Panel heißt er **Server**. Jeder Node hat einen Agenten (nexusd).
 
+**Hauptserver und Worker**: Der **Hauptserver** trägt das Panel. Ein **Worker** ist ein weiterer Server ohne Panel, der nur Zellen ausführt. Der Hauptserver verbindet sich zum Worker, nie umgekehrt; der Worker hat keine Zugangsdaten zum Hauptserver. Mehrere Server sind ab Werk gesperrt, bis die Abnahme bestanden ist. ([ADR-0029](../decisions/adr-0029-multi-node-sicher.md))
+
 **nexusd**: Der Agent auf jedem Server. Er ist der einzige Prozess mit Rechten auf dem Host. Er führt nur feste, signierte Operationen aus und niemals freie Shell-Befehle. ([ADR-0003](../decisions/adr-0003-agent-not-ssh.md))
 
 **Control Plane**: Die Verwaltungsschicht: Oberfläche, API, Aufgaben (Jobs), Rechte, Protokoll. Wenn sie ausfällt, laufen Websites und Mail auf den Servern weiter.
 
-**Beitrittsdatei (Join-Datei)**: Eine einmalige, ablaufende Datei (`nxjoin1.…`), mit der ein neuer Server dem Verbund beitritt; sie enthält das Token und die Schlüssel des Hauptservers. Er läuft nach kurzer Zeit ab. Siehe [Server verbinden](admin/server-verbinden.md).
+**Beitrittsdatei (Join-Datei)**: Eine einmalige Datei (`nxjoin1.…`), mit der ein neuer Server als Worker beitritt (`install.sh --join <datei>`). Sie enthält das Beitrittstoken und die öffentlichen Schlüssel des Hauptservers und läuft nach kurzer Zeit ab. Aufgenommen wird der Server erst, nachdem Sie seinen Fingerabdruck im Panel verglichen haben. Siehe [Server verbinden](admin/server-verbinden.md).
 
 **Drain (Leeren)**: Alle Abonnements eines Servers werden auf andere Server umgezogen, bevor der Server gewartet wird.
 
@@ -80,6 +86,8 @@ Die Begriffe in einfachen Worten. Wo ein Begriff technisch genauer festgelegt is
 
 **Audit**: Das Protokoll aller wichtigen Vorgänge: Anmeldungen, Rechteänderungen, Löschungen, Deployments. Es ist mit einer Prüfsummen-Kette gegen nachträgliche Änderungen gesichert. ([Vertrag](../../contracts/audit-events.md))
 
+**Modulsperre (Kernelmodule)**: Seltene Netzprotokolle des Linux-Kernels (zum Beispiel AF_ALG, vsock, SCTP), die ein Hosting-Server nie braucht, sind auf dem Server gesperrt und lassen sich nicht nachladen. Ist die Sperre nicht wirksam, startet der Server keine Dienste aus Images. Nicht zu verwechseln mit dem Ausschalten eines **Moduls** im Panel. ([Installation](../betrieb/installation.md#kernelmodule-seltene-protokolle-sind-gesperrt))
+
 **Schwärzen**: Passwörter, Tokens, Schlüssel und Secret-Werte werden schon beim Erzeugen des Protokolls entfernt. Sie tauchen dort nie auf.
 
 ## Sicherungen
@@ -95,6 +103,8 @@ Die Begriffe in einfachen Worten. Wo ein Begriff technisch genauer festgelegt is
 **Aufbewahrung**: Die Anzahl Tage, die eine Sicherung bleibt. Sie hängt am Serviceplan.
 
 ## Betrieb und Updates
+
+**Modul**: Ein Bereich des Panels, den der Betreiber unter Einstellungen › Module ein- und ausschalten kann: E-Mail und Webmail, Container-Dienste, Überwachung, KI, Integrationen und Automatisierungen (ab Werk an) sowie Abrechnung, WordPress-Verwaltung und eigener Namensserver (ab Werk aus). Ein ausgeschaltetes Modul ist auf dem Server gesperrt: Seine Seiten verschwinden, seine Schnittstellen antworten „nicht gefunden“, Hintergrundarbeit ruht. Daten bleiben erhalten.
 
 **Update-Kanal**: Die Gruppe, aus der ein Server Updates bezieht: **stable** (stabil), **candidate** (Vorabversion) oder **edge** (neueste Version). Stand: in Umsetzung.
 

@@ -45,13 +45,13 @@ exec 0</dev/null
 # --------------------------------------------------------------------------
 # Von den Betreibern des Projekts zu setzen (docs/betrieb/release-signieren.md)
 # --------------------------------------------------------------------------
-# TODO(release): GitHub-Organisation und Repository eintragen (hier ist absichtlich KEINE echte Adresse erfunden).
+# GitHub-Organisation und Repository der Releases (gesetzt; nur ein Fork mit eigenen Releases aendert sie).
 GH_ORG="PROXCLOUT"
 GH_REPO="Open-Nexus"
 DEFAULT_RELEASE_URL="https://github.com/${GH_ORG}/${GH_REPO}/releases/latest/download"
-# TODO(release): oeffentlicher OpenSSH-Ed25519-Schluessel der Release-Signatur (Inhalt der Datei *.pub, ohne Kommentar):
+# Oeffentlicher OpenSSH-Ed25519-Schluessel der Release-Signatur (gesetzt; Inhalt der Datei *.pub, ohne Kommentar):
 #   ssh-keygen -t ed25519 -N '' -C release@opennexus -f release-key   ->   cat release-key.pub
-# Solange er leer ist, verweigert dieser Installer jede echte Installation (nur --dry-run geht).
+# Waere er leer, verweigerte dieser Installer jede echte Installation (nur --dry-run ginge).
 RELEASE_PUBKEY="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIID2cdxo75u6HLLYKfZVbhWsAGe1tqH2nRhvYUr6F+N"
 RELEASE_SIGNER="release@opennexus"
 RELEASE_NAMESPACE="opennexus-release"

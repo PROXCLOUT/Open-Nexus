@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | angenommen; **unabhängige Sicherheitsprüfung (Prüfpunkt) ausstehend**, siehe 6 |
+| Status | angenommen; **teilweise abgelöst (2026-12-06, HP-10):** eigene Rollen werden nicht mehr angelegt, es gibt nur die vier festen Rollen, deren Berechtigungen (außer Administrator) einstellbar sind; bestehende eigene Rollen bleiben als eingefrorene Altlast lesbar ([CHANGELOG](../../CHANGELOG.md), „Feste Rollen“). `content.access` gilt unverändert. **Unabhängige Sicherheitsprüfung (Prüfpunkt) ausstehend**, siehe 6 |
 | Datum | 2026-11-25 |
 | Konfidenz | `[Wahrscheinlich]` (Rechtemodell und Protokollpflicht stehen; ob Kunden den Zugriff ohne Freigabe akzeptieren, ist eine Produktfrage je Installation) |
 | Ändert | [ADR-0011](adr-0011-environments-security-contracts.md) (Support-Freigabe als einziger Weg zu Kundeninhalten), [ADR-0007](adr-0007-panel-structure.md) (Rollenmatrix: Betreiber war eine einzige Rolle) |

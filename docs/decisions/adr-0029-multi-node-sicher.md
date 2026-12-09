@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | **angenommen (2026-12-06)**. Alle Empfehlungen O-1 bis O-12 wurden vom Betreiber übernommen (Abschnitt „Entscheidungen des Betreibers“). Umsetzung phasenweise: Phase 0 und 1 beginnen mit diesem Stand; Phase 2 bis 4 folgen |
+| Status | **angenommen (2026-12-06)**. Alle Empfehlungen O-1 bis O-12 wurden vom Betreiber übernommen (Abschnitt „Entscheidungen des Betreibers“). Umsetzung phasenweise: **Phasen 0 bis 2 umgesetzt** (gesperrt hinter `NEXUS_MULTI_NODE_ENABLED=0` bis zur Abnahme MN-26), Phasen 3 und 4 offen |
 | Datum | 2026-12-06 |
 | Konfidenz | `[Wahrscheinlich]` für Transport, Vertrauensmodell und Beitrittsablauf; `[Geraten]` für die PQC-Authentisierung (Phase 4), den Weg `p-panel` → Relay und den Umzug über das Relay (jeweils als Messung oder Prüfung im Plan) |
 | Baut auf | [ADR-0002](adr-0002-cell-per-project.md) (Zelle pro Projekt), [ADR-0003](adr-0003-agent-not-ssh.md) (typisierter Agent, kein SSH), [ADR-0014](adr-0014-hosting-stack-dev-host.md) (Plattformzellen, Zertifikate je Node), [ADR-0017](adr-0017-pruefpunkt-1-entscheidungen.md) (zweite Signatur, Genehmiger je Node), [ADR-0022](adr-0022-control-plane-production.md) (`p-panel`), [ADR-0028](adr-0028-container-workloads.md) (BC-04: Freigabeliste je Node) |

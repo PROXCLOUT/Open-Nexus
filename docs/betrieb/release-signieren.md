@@ -31,7 +31,7 @@ openssl genpkey -algorithm ed25519 -out update-feed-key.pem
 awk '{print $1" "$2}' release-key.pub      # ssh-ed25519 AAAA...  (ohne Kommentar)
 ```
 
-Das Ergebnis in `scripts/install.sh` bei `RELEASE_PUBKEY="…"` einsetzen, dazu `GH_ORG`/`GH_REPO`. Committen. `build-release.sh` bricht ab, wenn der eingebettete Schlüssel nicht zum Signierschlüssel passt (der Installer würde sonst jedes Release ablehnen). Den **Fingerabdruck** (`ssh-keygen -lf release-key.pub`) zusätzlich auf einem zweiten Weg veröffentlichen (Website, README, Release-Notes), damit man den Schlüssel in `install.sh` gegenprüfen kann.
+Das Ergebnis in `scripts/install.sh` bei `RELEASE_PUBKEY="…"` einsetzen (im Projekt-Repository ist das geschehen, ebenso `GH_ORG`/`GH_REPO` = `PROXCLOUT`/`Open-Nexus`; nur ein Fork mit eigenen Releases setzt eigene Werte). Committen. `build-release.sh` bricht ab, wenn der eingebettete Schlüssel nicht zum Signierschlüssel passt (der Installer würde sonst jedes Release ablehnen). Den **Fingerabdruck** (`ssh-keygen -lf release-key.pub`) zusätzlich auf einem zweiten Weg veröffentlichen (Website, README, Release-Notes), damit man den Schlüssel in `install.sh` gegenprüfen kann.
 
 ## 3. Environments und Secrets setzen
 
