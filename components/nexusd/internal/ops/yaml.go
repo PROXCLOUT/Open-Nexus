@@ -23,6 +23,10 @@ type yamlParser struct {
 	pos   int
 }
 
+// ParseYAML is parseYAML for other packages (internal/compose, ADR-0030): the same fail-closed reader, so a Compose file is read
+// the same way by compose.check, the deploy of a catalog app and the strict stack model.
+func ParseYAML(src string) (any, error) { return parseYAML(src) }
+
 // parseYAML parses a document into map[string]any, []any and string values.
 func parseYAML(src string) (any, error) {
 	p := &yamlParser{}

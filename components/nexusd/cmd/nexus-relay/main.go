@@ -22,6 +22,7 @@ import (
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/admitted"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/api"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/node"
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/pqsig"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/pubkey"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/relay"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/tlspolicy"
@@ -55,8 +56,21 @@ const defaultTLSKey = "/var/lib/nexus-relay/relay-tls.key"
 func printKey(args []string) error {
 	fs := flag.NewFlagSet("tls-key", flag.ContinueOnError)
 	path := fs.String("key", env("NEXUS_RELAY_TLS_KEY", defaultTLSKey), "transport key file")
+	next := fs.Bool("next", false, "key change (MN-31): create <key>.next if needed and print ITS public part")
+	activate := fs.Bool("activate", false, "key change: make <key>.next the transport key (the current one becomes <key>.old); restart the relay afterwards")
+	dropOld := fs.Bool("drop-old", false, "key change: delete <key>.old once no worker lists it any more")
 	if err := fs.Parse(args); err != nil {
 		return err
+	}
+	switch {
+	case *activate:
+		if err := relay.ActivateNextTransportKey(*path); err != nil {
+			return err
+		}
+	case *dropOld:
+		return relay.DropOldTransportKey(*path)
+	case *next:
+		*path += relay.NextSuffix
 	}
 	cert, err := relay.EnsureTransportKey(*path, time.Now())
 	if err != nil {
@@ -70,8 +84,22 @@ func printKey(args []string) error {
 	if err != nil {
 		return err
 	}
-	fmt.Print(string(k.PEM()))
-	fmt.Println("fingerprint:", pubkey.Display(pubkey.SetFingerprint([]pubkey.Key{k})))
+	set := []pubkey.Key{k}
+	if !*next { // MN-40: the transport identity is {Ed25519, ML-DSA-65} (the ML-DSA-65 key is not rotated with --next)
+		sk, err := relay.EnsurePQKey(strings.TrimSuffix(*path, relay.NextSuffix) + relay.PQSuffix)
+		if err != nil {
+			return err
+		}
+		ml, err := pqsig.PublicKey(sk)
+		if err != nil {
+			return err
+		}
+		set = append(set, ml)
+	}
+	for _, s := range set {
+		fmt.Print(string(s.PEM()))
+	}
+	fmt.Println("fingerprint:", pubkey.Display(pubkey.SetFingerprint(set)))
 	return nil
 }
 
@@ -116,7 +144,11 @@ func run(args []string) error {
 	if cert, kerr := relay.EnsureTransportKey(*tlsKey, time.Now()); kerr != nil {
 		log.Warn("no transport key: workers cannot be reached, the local node only", "err", kerr)
 	} else {
-		cfg.TLSCert, cfg.AdmittedDir = cert, *admittedDir
+		cfg.TLSCert, cfg.AdmittedDir, cfg.TLSKeyPath = cert, *admittedDir, *tlsKey
+		// MN-40: the ML-DSA-65 half of the transport identity (channel proof towards workers, MN-41)
+		if cfg.PQKey, kerr = relay.EnsurePQKey(*tlsKey + relay.PQSuffix); kerr != nil {
+			return fmt.Errorf("ML-DSA-65 transport key: %w", kerr)
+		}
 	}
 	h := relay.New(cfg)
 	ln, err := net.Listen("tcp", *listen)

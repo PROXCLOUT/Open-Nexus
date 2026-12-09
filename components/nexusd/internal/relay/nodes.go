@@ -15,7 +15,6 @@ package relay
 import (
 	"bytes"
 	"context"
-	"crypto/tls"
 	"crypto/x509"
 	"encoding/base64"
 	"encoding/json"
@@ -31,6 +30,7 @@ import (
 	"time"
 
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/admitted"
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/chanbind"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/node"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/pubkey"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/tlspolicy"
@@ -65,6 +65,7 @@ type candidate struct {
 	addr    string
 	keys    []pubkey.Key
 	expires time.Time
+	rekey   bool // a new key set of an ADMITTED node (MN-31): valid only while the node stays in the list
 }
 
 type nodeState struct {
@@ -86,6 +87,7 @@ type nodeRef struct {
 	fp        string
 	admitted  bool
 	candidate bool
+	rekey     bool
 }
 
 func (r *Relay) nodesEnabled() bool {
@@ -198,10 +200,16 @@ func (r *Relay) workerClient(ref nodeRef) *http.Client {
 			Proxy:             nil,
 			TLSClientConfig:   cfg,
 			ForceAttemptHTTP2: true,
-			DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
-				return (&net.Dialer{Timeout: dialTimeout}).DialContext(ctx, "tcp", ref.addr)
+			// TLS and the channel proof (MN-41) in one step: a connection reaches the pool only after both
+			DialTLSContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+				ctx, cancel := context.WithTimeout(ctx, dialTimeout+chanbind.Timeout)
+				defer cancel()
+				tc, _, err := r.dialSecure(ctx, ref.addr, cfg, ref.id, ref.keys)
+				if err != nil {
+					return nil, err // never a typed nil inside the interface
+				}
+				return tc, nil
 			},
-			TLSHandshakeTimeout:   dialTimeout,
 			ResponseHeaderTimeout: opsTimeout,
 			MaxIdleConnsPerHost:   maxNodeConnsIdle,
 			IdleConnTimeout:       30 * time.Second,
@@ -231,12 +239,17 @@ func (r *Relay) workerTarget(id string) (*target, *relayErr) {
 	}
 	cfg := tlspolicy.ClientPinned(r.cfg.TLSCert, pinsOf(ref.keys))
 	cfg.NextProtos = []string{"http/1.1"}
-	return &target{u: &url.URL{Scheme: "https", Host: ref.addr}, network: "tcp", addr: ref.addr, tls: cfg, ref: ref, client: r.workerClient(ref)}, nil
+	return &target{u: &url.URL{Scheme: "https", Host: ref.addr}, network: "tcp", addr: ref.addr, tls: cfg, ref: ref, client: r.workerClient(ref), relay: r}, nil
 }
 
 // unreachable classifies a transport error: a key that is not the pinned one is node.pin_mismatch (never adopted, the control plane raises the
 // alarm), anything else node.unreachable.
 func (r *Relay) classify(id string, err error) *relayErr {
+	if errors.Is(err, chanbind.ErrRequired) || errors.Is(err, chanbind.ErrInvalid) {
+		// MN-41: the admitted key set holds an ML-DSA-65 key and the peer did not prove it on this channel: not the admitted node
+		r.cfg.Log.Warn("node did not prove its ML-DSA-65 key", "node", id, "err", err)
+		return &relayErr{409, codePinMismatch}
+	}
 	if errors.Is(err, tlspolicy.ErrPeerNotPinned) || strings.Contains(err.Error(), tlspolicy.ErrPeerNotPinned.Error()) {
 		r.cfg.Log.Warn("node key does not match the admitted key", "node", id)
 		return &relayErr{409, codePinMismatch}
@@ -273,15 +286,20 @@ func (r *Relay) handleNodeOps(w http.ResponseWriter, req *http.Request) {
 		Op string `json:"op"`
 	}
 	_ = json.Unmarshal(body, &peek)
+	check := peek.Op == "node.info" || peek.Op == "node.baseline"
 	ref, e := r.admittedRef(id)
-	if e != nil {
-		// before the admission only the read-only technical check may reach a node, and only one that has proven the join token
-		c, ok := r.candidateFor(id)
-		if !ok || (peek.Op != "node.info" && peek.Op != "node.baseline") {
-			fail(w, e.status, e.code)
-			return
-		}
+	c, hasCand := r.candidateFor(id)
+	switch {
+	case e == nil && hasCand && c.rekey && check && pubkey.SetFingerprint(c.keys) != pubkey.SetFingerprint(ref.keys):
+		// rekeyed (MN-31): the technical check runs against the new key set the old identity vouched for, until the human admits it
 		ref = c
+	case e == nil:
+	case hasCand && !c.rekey && check:
+		// before the admission only the read-only technical check may reach a node, and only one that has proven the join token
+		ref = c
+	default:
+		fail(w, e.status, e.code)
+		return
 	}
 	r.forward(w, req, ref, http.MethodPost, "/v1/ops", body, opsTimeout, maxOpsResponse)
 }
@@ -335,6 +353,12 @@ func (r *Relay) forward(w http.ResponseWriter, in *http.Request, ref nodeRef, me
 	for _, h := range []string{"X-Nexus-Timestamp", "X-Nexus-Actor", "X-Nexus-Node", "X-Nexus-Signature"} {
 		out.Header.Set(h, in.Header.Get(h))
 	}
+	// P7 (HP-08, ADR-0029 MN-42): the ML-DSA-65 signature of the control plane travels unchanged; the worker requires it once its
+	// trusted-keys.pem holds an ML-DSA-65 key (no fallback). Absent stays absent: an empty header would read as "present".
+	if pq := in.Header.Get("X-Nexus-Signature-PQ"); pq != "" {
+		out.Header.Set("X-Nexus-Signature-PQ", pq)
+	}
+
 	if body != nil {
 		out.Header.Set("Content-Type", "application/json")
 	}
@@ -369,7 +393,7 @@ func (r *Relay) candidateFor(id string) (nodeRef, bool) {
 		delete(r.ns.candidates, id)
 		return nodeRef{}, false
 	}
-	return nodeRef{id: id, addr: c.addr, keys: c.keys, candidate: true}, true
+	return nodeRef{id: id, addr: c.addr, keys: c.keys, candidate: true, rekey: c.rekey}, true
 }
 
 func (r *Relay) candidateClient(ref nodeRef) *http.Client {
@@ -377,9 +401,13 @@ func (r *Relay) candidateClient(ref nodeRef) *http.Client {
 	return &http.Client{
 		Timeout: opsTimeout,
 		Transport: &http.Transport{
-			Proxy: nil, TLSClientConfig: cfg, ForceAttemptHTTP2: true, DisableKeepAlives: true, TLSHandshakeTimeout: dialTimeout,
-			DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
-				return (&net.Dialer{Timeout: dialTimeout}).DialContext(ctx, "tcp", ref.addr)
+			Proxy: nil, TLSClientConfig: cfg, ForceAttemptHTTP2: true, DisableKeepAlives: true,
+			DialTLSContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+				tc, _, err := r.dialSecure(ctx, ref.addr, cfg, ref.id, ref.keys) // the candidate set: hybrid candidates prove on the channel too
+				if err != nil {
+					return nil, err // never a typed nil inside the interface
+				}
+				return tc, nil
 			},
 		},
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
@@ -388,7 +416,7 @@ func (r *Relay) candidateClient(ref nodeRef) *http.Client {
 
 // ---- first contact ----------------------------------------------------------
 
-var tokenValueRe = tokenRe
+// the control plane keeps only the check value SHA-256("nxjoin-v1" || token) and sends that (contract: `{"checkValue":"<64 hex>"}`)
 
 type proofReply struct {
 	Keys        []string `json:"keys"`
@@ -409,11 +437,11 @@ func (r *Relay) handleJoinProof(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 	var in struct {
-		Token string `json:"token"`
+		CheckValue string `json:"checkValue"`
 	}
 	dec := json.NewDecoder(bytes.NewReader(body))
 	dec.DisallowUnknownFields()
-	if dec.Decode(&in) != nil || !tokenValueRe.MatchString(in.Token) {
+	if dec.Decode(&in) != nil || !hashRe.MatchString(in.CheckValue) {
 		fail(w, 400, "args.invalid")
 		return
 	}
@@ -432,7 +460,7 @@ func (r *Relay) handleJoinProof(w http.ResponseWriter, req *http.Request) {
 	r.ns.tries[id]++
 	r.ns.mu.Unlock()
 
-	keys, valid, perr := r.askJoinProof(req.Context(), addr, in.Token)
+	keys, valid, perr := r.askJoinProof(req.Context(), id, addr, in.CheckValue)
 	if perr != nil {
 		fail(w, perr.status, perr.code)
 		return
@@ -455,20 +483,16 @@ func (r *Relay) handleJoinProof(w http.ResponseWriter, req *http.Request) {
 }
 
 // askJoinProof is the first contact: one connection, any server key accepted at the handshake, then the checks that give the answer its worth.
-func (r *Relay) askJoinProof(ctx context.Context, addr, token string) ([]pubkey.Key, bool, *relayErr) {
+func (r *Relay) askJoinProof(ctx context.Context, id, addr, checkValue string) ([]pubkey.Key, bool, *relayErr) {
 	ctx, cancel := context.WithTimeout(ctx, proofTimeout)
 	defer cancel()
-	raw, err := (&net.Dialer{Timeout: dialTimeout}).DialContext(ctx, "tcp", addr)
+	cfg := tlspolicy.ClientFirstContact(r.cfg.TLSCert)
+	cfg.NextProtos = []string{"http/1.1"}
+	conn, chres, err := r.dialSecure(ctx, addr, cfg, id, nil) // keys unknown yet: the worker's channel signature is checked below
 	if err != nil {
 		return nil, false, &relayErr{502, codeUnreachable}
 	}
-	cfg := tlspolicy.ClientFirstContact(r.cfg.TLSCert)
-	cfg.NextProtos = []string{"http/1.1"}
-	conn := tls.Client(raw, cfg)
 	defer conn.Close()
-	if err := conn.HandshakeContext(ctx); err != nil {
-		return nil, false, &relayErr{502, codeUnreachable}
-	}
 	_ = conn.SetDeadline(time.Now().Add(proofTimeout))
 	hreq, _ := http.NewRequestWithContext(ctx, http.MethodPost, "https://"+addr+"/v1/join-proof", nil)
 	hreq.Header.Set("Content-Length", "0")
@@ -521,7 +545,10 @@ func (r *Relay) askJoinProof(ctx context.Context, addr, token string) ([]pubkey.
 	if err != nil {
 		return nil, false, &relayErr{502, codeUnreachable}
 	}
-	if !node.VerifyJoinProof(token, exporter, setFP, proof) {
+	if !node.VerifyJoinProofCheckValue(checkValue, exporter, setFP, proof) {
+		return nil, false, nil
+	}
+	if !firstContactProof(keys, id, chres) { // MN-41: a hybrid key set is only worth something if its ML-DSA-65 key signed this channel
 		return nil, false, nil
 	}
 	return keys, true, nil
@@ -546,6 +573,23 @@ func (r *Relay) handleTransportKey(w http.ResponseWriter, _ *http.Request) {
 		fail(w, 500, "backend.error")
 		return
 	}
-	out, _ := json.Marshal(map[string]any{"keys": []string{string(k.PEM())}, "fingerprint": pubkey.Hex(pubkey.SetFingerprint([]pubkey.Key{k}))})
+	set := []pubkey.Key{k}
+	if ml, ok := pqPublic(r.cfg.PQKey); ok { // MN-40: the transport identity is {Ed25519, ML-DSA-65}; workers pin both
+		set = append(set, ml)
+	}
+	pems := make([]string, len(set))
+	for i, s := range set {
+		pems[i] = string(s.PEM())
+	}
+	resp := map[string]any{"keys": pems, "fingerprint": pubkey.Hex(pubkey.SetFingerprint(set)), "next": nil, "previous": nil}
+	if p := r.cfg.TLSKeyPath; p != "" { // a key change in progress (MN-31): the control plane hands `next` to the workers, later removes `previous`
+		if s := publicOf(p+NextSuffix, r.cfg.Now()); s != "" {
+			resp["next"] = s
+		}
+		if s := publicOf(p+OldSuffix, r.cfg.Now()); s != "" {
+			resp["previous"] = s
+		}
+	}
+	out, _ := json.Marshal(resp)
 	writeJSON(w, 200, string(out))
 }

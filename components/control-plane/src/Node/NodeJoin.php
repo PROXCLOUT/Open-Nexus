@@ -67,7 +67,7 @@ final class NodeJoin
         in_array($ip, $panel, true) && throw new ProblemException(422, 'node.address_invalid');
 
         $relay = $this->relay->transportKeys();
-        $keys = [$this->signer->publicKey()];
+        $keys = $this->signingKeys();
         KeySets::isEd25519Pem($keys[0]) || throw new NexusdException('nexusd.key_missing');
         $token = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
         $expires = new \DateTimeImmutable('+'.$minutes.' minutes');
@@ -95,11 +95,26 @@ final class NodeJoin
         ];
     }
 
+    /**
+     * The signing key set handed to a worker (HP-08, MN-40): Ed25519 and, with NEXUSD_PQ_KEY, ML-DSA-65. With the second key the worker's
+     * nexusd requires X-Nexus-Signature-PQ on every request, which the relay forwards unchanged (MN-42).
+     *
+     * @return non-empty-list<string>
+     */
+    private function signingKeys(): array
+    {
+        $keys = [$this->signer->publicKey()];
+        $pq = $this->signer->pqPublicKey();
+        $pq === null || $keys[] = $pq;
+
+        return $keys;
+    }
+
     /** The fingerprint of the signing key set of this control plane: the operator compares it with the installer output on the new server */
     public function panelFingerprint(): string
     {
         try {
-            return KeySets::fingerprint([$this->signer->publicKey()]);
+            return KeySets::fingerprint($this->signingKeys());
         } catch (\Throwable) {
             return '';
         }
@@ -215,6 +230,41 @@ final class NodeJoin
         $this->em->flush();
         $this->events->publish('node.admitted', ['node' => $node->getName(), 'fingerprint' => $fingerprint], ['nodeId' => $node->getId()], 'node.admitted:'.$node->getId().':'.$fingerprint);
         $this->events->publish('node.joined', ['node' => $node->getName()], ['nodeId' => $node->getId()], 'node.joined:'.$node->getId());
+    }
+
+    /**
+     * Re-admission after `opennexus node rekey` on the worker (ADR-0029, MN-31): the relay asks the ADMITTED address for the rekey proof (the old,
+     * admitted identity signs the new key set, bound to the connection). A valid proof makes the new set a candidate, the node goes back to
+     * `joining`, the technical check runs against the candidate and ends in `pending_approval`: the existing admission with the second signature
+     * (`node.admit` replaces the entry) is the only way the new key gets trusted. Returns the state in words like connect().
+     *
+     * @throws NexusdException node.not_admitted|node.unreachable
+     */
+    public function rekey(Node $node): string
+    {
+        $node->isLocal() && throw new JobFailure('node.local');
+        $node->getFingerprint() !== null && in_array($node->getStatus(), ['online', 'offline', 'draining', 'quarantined'], true) || throw new JobFailure('node.not_admitted');
+        try {
+            $answer = $this->relay->rekeyProof($node);
+        } catch (NexusdException $e) {
+            $e->errorCode === 'node.join_proof_failed' || throw $e;
+            $answer = ['proofValid' => false, 'keys' => [], 'fingerprint' => ''];
+        }
+        if (!$answer['proofValid']) {
+            // whoever answers at the address could not sign with the admitted identity: the same alarm as a foreign key (reinstall or attack)
+            $this->mismatch($node, '');
+
+            throw new JobFailure('node.join_proof_failed');
+        }
+        if ($answer['fingerprint'] === $node->getFingerprint()) {
+            return $node->getStatus(); // nothing changed on the worker
+        }
+        $node->setCandidate($answer['keys'], $answer['fingerprint']);
+        $node->setStatus('joining');
+        $this->em->flush();
+        $this->events->publish('node.rekeyed', ['node' => $node->getName(), 'fingerprint' => $answer['fingerprint']], ['nodeId' => $node->getId()], 'node.rekeyed:'.$node->getId().':'.$answer['fingerprint']);
+
+        return $this->check($node);
     }
 
     /** Removes the node from the list of the relay (`node.revoke` at the local nexusd); idempotent */

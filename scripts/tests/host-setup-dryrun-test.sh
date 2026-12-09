@@ -332,7 +332,7 @@ if [ -n "${Z:-}" ] && ! grep -q FEHLER <<<"$Z"; then
 fi
 
 echo "== Spike-Skripte (Wegwerf-VM): Schutz und Aufbau"
-for f in oci-spike.sh incus-migration-rehearsal.sh oci-reduction-probe.sh oci-hostile-images.sh; do
+for f in oci-spike.sh incus-migration-rehearsal.sh oci-reduction-probe.sh oci-hostile-images.sh compose-spike.sh; do
   SP="$HERE/../spike/$f"
   bash -n "$SP" && ok "$f: bash -n" || fail "$f: bash -n"
   grep -q '^trap cleanup EXIT INT TERM' "$SP" && ok "$f: trap cleanup" || fail "$f: trap cleanup fehlt"
@@ -378,6 +378,24 @@ v="$(m1_verdict <<<"$GOODL")"; grep -q 'alle 1 Prozesse' <<<"$v" && ok "m1_verdi
 v="$(m1_verdict <<<"$GOODL"$'\n'"$BADL")"; grep -q 'AUSSERHALB' <<<"$v" && grep -q '\[7 s6-svscan' <<<"$v" && ok "m1_verdict: Prozess mit voller Menge wird genannt" || fail "m1_verdict schlecht: $v"
 v="$(m1_verdict <<<"$INHL")"; grep -q 'AUSSERHALB' <<<"$v" && ok "m1_verdict: gefuellte CapInh ist ein Verstoss" || fail "m1_verdict Inh: $v"
 grep -q 'int 0x80' "$HERE/../spike/oci-reduction-probe.sh" && grep -q 'elf_tests "\$name"' "$HERE/../spike/oci-reduction-probe.sh" && ok "oci-reduction-probe: 32-Bit-Nachweis (BC-21) eingebunden" || fail "oci-reduction-probe: BC-21"
+
+# ADR-0030 Phase 0: ein Lauf, alle Fragen, Aufraeumen auch bei Fehlern, keine Zugangsdaten, Pin statt ssh-keyscan
+CS="$HERE/../spike/compose-spike.sh"
+bash "$CS" --selftest >/dev/null 2>&1 && ok "compose-spike: --selftest" || fail "compose-spike: --selftest"
+grep -q 'ZUSAMMENFASSUNG (bitte zurueckmelden)' "$CS" && ok "compose-spike: Zusammenfassungsblock" || fail "compose-spike: Zusammenfassung"
+for sec in N A B C D E F; do grep -q "\[$sec\] " "$CS" && ok "compose-spike: Abschnitt [$sec] in der Zusammenfassung" || fail "compose-spike: Abschnitt [$sec] fehlt"; done
+for pat in 'incus delete -f' 'incus network delete' 'incus storage volume delete' 'incus remote remove' 'incus image delete' 'kill "\$SERVER_PID"' 'rm -rf "\$WORK"'; do
+  grep -q -- "$pat" "$CS" && ok "compose-spike: Cleanup $pat" || fail "compose-spike: Cleanup fehlt: $pat"
+done
+grep -q 'StrictHostKeyChecking=yes' "$CS" && ! grep -v '^ *#' "$CS" | grep -q 'StrictHostKeyChecking=accept-new\|StrictHostKeyChecking=no' && ok "compose-spike: Host-Key gepinnt (kein accept-new/no)" || fail "compose-spike: Host-Key-Pinning"
+grep -q "GH_FP='SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU'" "$CS" && ok "compose-spike: Fingerabdruck github.com wie ADR-0030" || fail "compose-spike: Fingerabdruck github.com"
+grep -q '^BK_SHA256=[0-9a-f]\{64\}$' "$CS" && ok "compose-spike: BuildKit mit fester Pruefsumme" || fail "compose-spike: BuildKit-Pruefsumme"
+grep -q 'security.nesting=false' "$CS" && ! grep -q 'security.nesting=true\|security.privileged=true' "$CS" && ok "compose-spike: kein Nesting, nicht privilegiert" || fail "compose-spike: Nesting/privilegiert"
+grep -q 'ipv4.nat=false' "$CS" && grep -q 'host-record' "$HERE/../spike/compose_spike.py" && ok "compose-spike: Stack-Netz ohne NAT mit host-record" || fail "compose-spike: Stack-Netz"
+! grep -Eq 'GITHUB_TOKEN|ghp_|gh auth|x-access-token' "$CS" && ok "compose-spike: keine Zugangsdaten" || fail "compose-spike: Zugangsdaten im Skript"
+# V7-Werte gleich wie in der Reduktionsprobe (cap.keep) und raw.seccomp aus dem Golden-File von nexusd
+[ "$(sed -n "s/^RAW_KEEP='\(.*\)'$/\1/p" "$CS")" = "$(sed -n "s/^RAW_KEEP='\(.*\)'$/\1/p" "$RP")" ] && ok "compose-spike: lxc.cap.keep = Reduktionsprobe" || fail "compose-spike: lxc.cap.keep weicht ab"
+grep -q 'raw_seccomp.golden' "$CS" && ok "compose-spike: raw.seccomp aus raw_seccomp.golden" || fail "compose-spike: raw.seccomp-Quelle"
 
 echo "== Rueckwaertsprobe: Trockenlauf bricht ohne root sauber ab"
 out="$(bash "$HS" --dry-run 2>&1 || true)"

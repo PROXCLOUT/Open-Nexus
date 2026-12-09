@@ -215,7 +215,7 @@ func parseKeys(field string, in []string) ([]pubkey.Key, error) {
 	}
 	var keys []pubkey.Key
 	for _, p := range in {
-		k, err := pubkey.ParseOne([]byte(p), pubkey.Ed25519) // today only Ed25519; with phase 4: {Ed25519, MLDSA65}
+		k, err := pubkey.ParseOne([]byte(p), pubkey.Ed25519, pubkey.MLDSA65) // MN-40: {Ed25519, ML-DSA-65}
 		if err != nil {
 			return nil, fmt.Errorf("join file: %s: %w", field, err)
 		}
@@ -225,6 +225,13 @@ func parseKeys(field string, in []string) ([]pubkey.Key, error) {
 			}
 		}
 		keys = append(keys, k)
+	}
+	ed := false
+	for _, k := range keys {
+		ed = ed || k.Algorithm == pubkey.Ed25519
+	}
+	if !ed { // the classical half is always there: TLS pins it, and the hybrid rule needs both (pqsig)
+		return nil, fmt.Errorf("join file: %s needs an Ed25519 key", field)
 	}
 	return keys, nil
 }
@@ -440,4 +447,14 @@ func JoinProofMAC(checkValue, exporter []byte, setFP [32]byte) []byte {
 func VerifyJoinProof(token string, exporter []byte, setFP [32]byte, proof []byte) bool {
 	cv := CheckValue(token)
 	return subtle.ConstantTimeCompare(JoinProofMAC(cv[:], exporter, setFP), proof) == 1
+}
+
+// VerifyJoinProofCheckValue is VerifyJoinProof for the relay, which gets only the check value (64 hex) from the control plane: the control plane
+// never keeps the token, and the check value is the HMAC key of the proof.
+func VerifyJoinProofCheckValue(checkValueHex string, exporter []byte, setFP [32]byte, proof []byte) bool {
+	cv, err := hex.DecodeString(checkValueHex)
+	if err != nil || len(cv) != sha256.Size {
+		return false
+	}
+	return subtle.ConstantTimeCompare(JoinProofMAC(cv, exporter, setFP), proof) == 1
 }

@@ -7,6 +7,13 @@ Versionierung geplant nach [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+### Eigene Compose-Stacks aus Git, Grundlage (ADR-0030 angenommen, 2026-12-09)
+
+- **ADR-0030 angenommen**, mit den Entscheidungen des Betreibers. Verträge in `contracts/nexusd-ops.md` („Eigene Compose-Stacks“): `stack.key.create|rotate|delete`, `stack.inspect`, `stack.approvals.list`, `workload.deploy` mit `stack`, Fehlercodes `stack.*`, Regel-IDs `compose.*`. Dazu die openapi-Schemas `Stack*` und die Texte in vier Sprachen.
+- **Striktes Compose-Modell** (`internal/compose`): Jeder nicht unterstützte Schlüssel ist ein Verstoß. `command`/`entrypoint` gibt es nur als Liste, Healthchecks nur mit `CMD`, Volumes nur benannt und nicht geteilt, höchstens 12 Dienste. `$` ist nur in `environment`-Werten erlaubt. Mit Tabellen- und Fuzz-Tests.
+- **Freigabe je Server** `/etc/opennexus/approved-stacks` (`internal/stackapprove`, root-eigen, fail-closed: eine unlesbare Zeile sperrt die ganze Liste) und der Konsolenbefehl `sudo opennexus stacks approve|revoke|list`. `approve` verlangt die letzten 8 Zeichen des Satz-Hashes. Dazu Deploy-Keys (Ed25519, OpenSSH-Format) mit Fingerabdruck. Gemeinsame Prüfung root-eigener Dateien in `internal/rootfile` (auch für `approved-images`).
+- **Phase-0-Spike** `scripts/spike/compose-spike.sh` misst in einem Lauf: Builder ohne Nesting, lokale Image-Ablage, Stack-Netz mit `host-record`, `oci.entrypoint`, github.com:22 mit gepinntem Host-Key und den Volume-Pfad für restic. Der Deploy auf Incus folgt nach den Messwerten.
+
 ### Weniger Funktionen, alles Nötige, so sicher wie möglich (HP-10, Entscheidungen des Betreibers, 2026-12-06)
 
 - **Modulschalter** (`GET /system/modules`, `PUT /system/modules/{moduleId}`, nur Betreiber, erneute Bestätigung, Audit `module.enabled|disabled`): ein Mechanismus, serverseitig erzwungen. Ein ausgeschaltetes Modul antwortet auf seine API-Routen mit `404 module.disabled`, seine Menüpunkte und Seiten sind verborgen, seine Hintergrundaufträge und Tick-Befehle laufen nicht, seine nexusd-Operationen (`wp.*`, `ai.*`) werden abgelehnt. **Standard an:** Mail/Webmail, Container-Dienste, Monitoring, KI, Integrationen. **Standard aus:** Abrechnung (inkl. Stripe-Webhook), WordPress-Verwaltung, eigener DNS/Nameserver. Daten werden nie gelöscht. Migration `Version20270101000100`: bestehende Installationen behalten ein standardmäßig ausgeschaltetes Modul, das schon Daten hält (Abrechnungsconnector/-kunden, WordPress-Installationen, DNS-Zonen/-Anbieter), eingeschaltet; ungenutzte bleiben aus; ein gespeicherter Entscheid wird nie überschrieben. Neu: Einstellungen › Module. `nexus:dev:seed` schaltet alles ein. Vertrag: `Me.modules`, Fehler `module.disabled|module.not_found`, `contracts/audit-events.md`.
@@ -17,6 +24,16 @@ Versionierung geplant nach [Semantic Versioning](https://semver.org/lang/de/).
 - **Passkey-Pflicht für Betreiber:** ein Betreiber ohne Passkey darf nach der ersten Anmeldung nur noch einen einrichten (`403 auth.passkey_enrolment_required` für alles andere; `Me.security.passkeyEnrolmentRequired`; Panel-Seite `/enrol-passkey` mit Erklärung). Betreiber mit Passkey merken nichts; der letzte Passkey eines Betreibers lässt sich nicht löschen (`409 auth.operator_passkey_required`). Abschaltbar nur per Umgebung `NEXUS_OPERATOR_PASSKEY_REQUIRED=0` (Dev-Stack, Tests). Der Anmeldebildschirm erklärt die zwei Aufgaben eines Passkeys (Passwort ersetzen / zweiter Nachweis).
 - **Bedienung:** Domain-Assistent nennt den Grund, wenn der Eigentumsnachweis fehlt (Job-Ergebnis `result.reason`: `txt_missing|txt_mismatch|expired`) und fragt den Zertifikatsstatus selbst ab; deutsche Begriffe vereinheitlicht („Dienst“, „Abo“, „Store“, kein „Zelle“ in Kundentexten, durchgehend „Sie“; Schlüssel unverändert, en/fr/es vollständig). Die Navigation „Monitoring“ und „Auslastung“ wurde **nicht** zusammengelegt: es sind zwei verschiedene Ansichten (Verbrauch nach Kunden/Abos bzw. Diagramme und Schwellen), keine reine Doppelung.
 - Tests: PHPUnit `ModulesTest`, `OperatorRolesTest`, `OperatorRolesMigrationTest`, `OperatorPasskeyGateTest`, `ServiceFlowTest`, `DomainTest`, `ContractTest` (714 Operationen); Vitest `modules`, `operatorroles`, `passkeyenrol`, `imageapproval`, `systemshell`.
+
+### Multi-Node sicher: Phase 4 (ADR-0029, MN-40 bis MN-42, 2026-12-09)
+
+- Neue Node-Identitäten sind hybrid `{Ed25519, ML-DSA-65}` (`node.mldsa.key`, `0600`); das Relay hat `relay-tls.key.mldsa`, `GET /v1/transport-key` und `nexus-relay tls-key` nennen beide Schlüssel. Bestehende Nodes werden mit `opennexus node rekey` hybrid.
+- Kanalgebundener ML-DSA-65-Zweitnachweis je Verbindung Relay ↔ Worker (`internal/chanbind`, ALPN `opennexus-pq1`, Exporter `EXPORTER-opennexus-pq-v1`), in beide Richtungen, Pflicht sobald ein ML-DSA-65-Schlüssel gepinnt ist, kein Rückfall; auch beim Erstkontakt (Beitritt, Schlüsseltausch). Schlüsseltausch-Nachweis mit `signaturePQ`.
+- Relay reicht `X-Nexus-Signature-PQ` an Worker weiter (Prüfung über P7). Control Plane akzeptiert ML-DSA-65 in Schlüsselsätzen (`KeySets::validSet`). Risiko R-49 gemindert.
+
+### Multi-Node sicher: Phase 3 (ADR-0029, MN-30 bis MN-33, 2026-12-09)
+
+- Umzug zwischen Servern über das Relay (`cell.import.prepare`, `PUT /v1/imports/{ticket}`, `POST /v1/transfers`; Größe und SHA-256 doppelt geprüft, `transfer.busy`, `transfer.integrity`), Schlüsseltausch eines Workers (`opennexus node rekey`, Nachweis der alten Identität, erneute Aufnahme mit zweiter Signatur; `POST /system/nodes/{id}/rekey`), `host.keys.rotate kind: transport` und Relay-Schlüsseltausch (`nexus-relay tls-key --next|--activate|--drop-old`), `opennexus node panel-address`, Worker-Update auf die Version des Hauptservers (`POST /system/nodes/{id}/update`, Sperre bei Versionsabstand `node.api_skew`, Basisprüfung nach Neustart), Checkliste nach dem Sperren (`GET /system/nodes/{id}/revoke-checklist`). Weiterhin **gesperrt** hinter `NEXUS_MULTI_NODE_ENABLED`. Behoben: Relay-Erstkontakt erwartete `token` statt `checkValue`.
 
 ### Multi-Node sicher: Phase 2 (ADR-0029, MN-20 bis MN-25, 2026-12-06)
 

@@ -32,7 +32,14 @@ expect_out "restart panel"      'systemctl restart php8.4-fpm opennexus-worker' 
 expect_fail "restart unbekannt" bash "$CLI" --dry-run restart foo
 expect_out "approver add Pfade" 'approver add --approvers /etc/x/approvers.json --state-dir /var/lib/x --login-origin https://panel.example.com --name N' bash "$CLI" --dry-run approver add --name N
 expect_out "images approve Pfade" 'images approve --file /etc/opennexus/approved-images --state-dir /var/lib/x ghcr.io/a/b@sha256:abc' bash "$CLI" --dry-run images approve ghcr.io/a/b@sha256:abc
+expect_out "stacks approve Pfade" 'stacks approve --file /etc/opennexus/approved-stacks --keys-dir /var/lib/x/stacks --state-dir /var/lib/x st-01 --repo git@github.com:a/b.git --ref refs/heads/main' bash "$CLI" --dry-run stacks approve st-01 --repo git@github.com:a/b.git --ref refs/heads/main
+expect_fail "stacks unbekannt" bash "$CLI" --dry-run stacks frobnicate
 expect_out "approver list ohne login-origin" 'approver list --approvers' bash "$CLI" --dry-run approver list
+expect_out "node rekey Pfade" 'node rekey --state-dir /var/lib/x' bash "$CLI" --dry-run node rekey
+expect_out "node rekey startet nexusd neu" 'systemctl restart nexusd.service' bash "$CLI" --dry-run node rekey
+expect_out "node panel-address schreibt die Mengen" 'add element inet opennexus_host worker_panel6 \{ 2001:db8::9 \}' bash "$CLI" --dry-run node panel-address --set 198.51.100.9,2001:db8::9
+expect_out "node panel-address laedt die Firewall" 'nft -f /etc/opennexus/worker-panel.nft' bash "$CLI" --dry-run node panel-address --set 198.51.100.9
+expect_out "node ohne Unterbefehl" 'node: rekey' bash "$CLI" --dry-run node
 expect_out "cell exec"          'incus exec p-edge -- bash -l' bash "$CLI" --dry-run cell exec p-edge
 expect_out "cell exec Befehl"   'incus exec p-edge -- ls /' bash "$CLI" --dry-run cell exec p-edge -- ls /
 expect_fail "cell exec ungueltig" bash "$CLI" --dry-run cell exec 'x y'

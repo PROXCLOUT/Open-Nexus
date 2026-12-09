@@ -19,7 +19,7 @@ final readonly class NodeJobs implements JobAction
 
     public static function types(): array
     {
-        return ['node.connect', 'node.approve', 'node.revoke'];
+        return ['node.connect', 'node.approve', 'node.revoke', 'node.rekey'];
     }
 
     public function run(Job $job): ?array
@@ -30,6 +30,7 @@ final readonly class NodeJobs implements JobAction
         match ($job->getType()) {
             'node.connect' => $this->join->connect($node),
             'node.approve' => $this->join->admit($node, $payload['approval'] ?? null, $job->getId()),
+            'node.rekey' => $this->join->rekey($node),
             default => $this->join->revoke($node, $job->getId()),
         };
 
