@@ -21,7 +21,7 @@ Der Server braucht eine **öffentliche IP-Adresse**, auf der Port 25 offen ist. 
 
 ### Öffentliche Adresse des Servers
 
-Mail (Ports 25, 465, 587, 993) und DNS (Port 53) brauchen die **öffentliche Adresse** des Servers; Webseiten laufen über den Cloudflare Tunnel und brauchen sie nicht. Tragen Sie die Adresse auf der Server-Seite ein (**System → Server → Ihr Server → Öffentliche Adresse**): IPv4, optional IPv6 und den öffentlichen Hostnamen, zum Beispiel `mail.pipercode.dev`. Private Adressen wie 192.168.x.x werden abgelehnt. Mit **Prüfen** vergleicht das System per DNS, ob der Hostname auf die Adresse zeigt und ob der Rückwärtseintrag (PTR) auf den Hostnamen zurückzeigt; es fragt dafür nur DNS, keinen anderen Dienst.
+Mail (Ports 25, 465, 587, 993) und DNS (Port 53) brauchen die **öffentliche Adresse** des Servers; Webseiten brauchen sie im Direktbetrieb (Standard) ebenfalls, nur im Tunnel-Modus laufen sie über Cloudflare. Tragen Sie die Adresse auf der Server-Seite ein (**System → Server → Ihr Server → Öffentliche Adresse**): IPv4, optional IPv6 und den öffentlichen Hostnamen, zum Beispiel `mail.pipercode.dev`. Private Adressen wie 192.168.x.x werden abgelehnt. Mit **Prüfen** vergleicht das System per DNS, ob der Hostname auf die Adresse zeigt und ob der Rückwärtseintrag (PTR) auf den Hostnamen zurückzeigt; es fragt dafür nur DNS, keinen anderen Dienst.
 
 Das System nutzt die Adresse an mehreren Stellen: als Vorgabe für den Mail-Hostnamen beim Einrichten, für die A- und AAAA-Einträge des Mail-Hostnamens in Ihrer eigenen Zone, im SPF-Eintrag der Mail-Domains (`ip4:`/`ip6:`) und als Ziel eigener Domains im direkten Modus. Bei Cloudflare als DNS-Anbieter steht der Mail-Eintrag auf **Nur DNS** (ohne Proxy), weil Mail nicht durch den Cloudflare-Proxy läuft.
 
@@ -51,7 +51,7 @@ Beim Mail-Server (Bearbeiten, oder Details) gibt es den Abschnitt **Ausgehendes 
 
 ## Replikation
 
-Ein Standby-Server spiegelt die Postfächer der Domain per Dovecot-Replikation über einen verschlüsselten WireGuard-Tunnel. Die DKIM-Schlüssel wandern direkt zwischen den Servern, nie über die Control Plane.
+Ein Standby-Server spiegelt die Postfächer der Domain per Dovecot-Replikation (`dsync`, TLS). WireGuard gibt es nicht mehr ([ADR-0029](../../decisions/adr-0029-multi-node-sicher.md)); der Übertragungsweg zwischen Servern kommt mit Phase 3 des Mehrknotenbetriebs, bis dahin ist die Replikation nicht nutzbar. Die DKIM-Schlüssel wandern direkt zwischen den Servern, nie über die Control Plane.
 
 1. Öffnen Sie den aktiven Mailserver und wählen Sie **Replikation**.
 2. Wählen Sie den Standby-Server und die Domains. Bestätigen Sie den Plan.

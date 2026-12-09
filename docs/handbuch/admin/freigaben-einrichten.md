@@ -24,7 +24,7 @@ Sie brauchen: root auf dem Server, die Domain `<domain>` mit Cloudflare als DNS,
 
    Danach `sudo systemctl daemon-reload && sudo systemctl restart nexusd`. nexusd startet nicht, wenn `--approval-origin` gleich oder verwandt mit der Anmelde-Herkunft ist (zum Beispiel `approve.panel.<domain>` unter `panel.<domain>`): nehmen Sie einen **eigenen** Hostnamen.
 
-2. **Hostname im Cloudflare-Tunnel anlegen.** Zero Trust, Netzwerke, Tunnels, Ihr Tunnel, Public Hostname hinzufügen: Hostname `approve.<domain>`, Dienst `HTTP`, URL `http://127.0.0.1:18730`. Der Tunnel muss auf demselben Server laufen wie nexusd.
+2. **Erreichbar machen.** *Direktbetrieb (Standard):* nexusd liefert die Seite selbst mit TLS aus (`--approval-listen 0.0.0.0:18730 --approval-tls-cert … --approval-tls-key …`), DNS-Eintrag `approve.<domain>` auf die Server-IP, Port in der Anbieter-Firewall **nur für Ihre Admin-Adressen** öffnen ([Hetzner-Runbook](../../betrieb/hetzner.md), Abschnitt 5 und 7). *Nur im Tunnel-Modus:* Hostname im Cloudflare-Tunnel anlegen. Zero Trust, Netzwerke, Tunnels, Ihr Tunnel, Public Hostname hinzufügen: Hostname `approve.<domain>`, Dienst `HTTP`, URL `http://127.0.0.1:18730`. Der Tunnel muss auf demselben Server laufen wie nexusd.
 
    Wichtig: Der Port muss im Bereich **18000-18999** liegen (die Host-Firewall lässt cloudflared nur dort auf Loopback zu; sonst: `dial tcp 127.0.0.1:…: i/o timeout`). Nehmen Sie `127.0.0.1`, nicht `localhost` (das wird zu `::1` aufgelöst). Der Public Hostname `approve.<domain>` muss in der Liste **über** einem Wildcard-Eintrag `*.<domain>` stehen, sonst fängt dieser die Anfragen ab.
 
