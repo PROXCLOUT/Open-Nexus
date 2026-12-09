@@ -16,7 +16,7 @@ Open-Source-Hosting-Distribution: Panel wie Plesk (Kunden, Abos, Servicepläne, 
 | UI | `components/ui` | Vue 3, TypeScript, Vite | Kunden- und Betreiberoberfläche |
 | CLI | `components/cli` | Go | 92 Befehle gegen den Vertrag |
 | Verträge | `contracts/` | OpenAPI (`openapi.yaml`, 715 Operationen), `nexusd-ops.md`, `i18n.md`, `audit-events.md` | **contract-first**: erst Vertrag, dann Code |
-| Entscheidungen | `docs/decisions/` | ADR-0001 … ADR-0029 | verbindlich |
+| Entscheidungen | `docs/decisions/` | ADR-0001 … ADR-0029 verbindlich, ADR-0030 vorgeschlagen |
 
 ## 2. Zahlen
 
