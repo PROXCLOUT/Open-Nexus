@@ -26,6 +26,8 @@
 "nexusd.unavailable": "L'agent de l'hôte est injoignable."
 "nexusd.op_timeout": "L'opération a duré plus de 140 s et a été interrompue par l'agent de l'hôte. Les opérations longues s'exécutent en arrière-plan ; relancez la tâche et consultez son journal."
 "nexusd.key_missing": "La clé de signature de l'agent de l'hôte est manquante."
+"nexusd.pq_key_missing": "La clé de signature ML-DSA-65 de l'agent de l'hôte est manquante ou n'est pas une clé ML-DSA-65."
+"nexusd.pq_key_unusable": "La clé ML-DSA-65 ne peut pas signer (OpenSSL 3.5 ou plus récent requis)."
 "nexusd.error": "L'agent de l'hôte n'a pas pu exécuter l'action."
 "window.weekday": "Le jour de la semaine doit être compris entre 1 et 7."
 "window.start": "L'heure de début doit être indiquée au format HH:MM."

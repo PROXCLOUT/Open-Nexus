@@ -49,6 +49,7 @@ DB_NAME=nexus
 CELL=p-panel
 EDGE=p-edge
 CP_DIR="${OPENNEXUS_CP_DIR:-/etc/opennexus-cp}"   # nur fuer Tests ueberschreibbar
+PQ_KEY_NAME=nexusd-client-mldsa.key               # ML-DSA-65-Schluessel der Control Plane (HP-08), neben nexusd-client.key
 CP_UID=2000               # Benutzer nexus-cp in der Zelle = Besitzer der Schluessel auf dem Host (nexusd, panel.go)
 CONF_DIR=/etc/opennexus
 APP_DIR=/opt/opennexus-panel
@@ -151,22 +152,28 @@ env_value() { grep -E "^[[:space:]]*(export[[:space:]]+)?$1=" <<<"$cur" | tail -
 FEED_ENV_CHANGED=0
 FEED_TMP=""
 ensure_feed_env() {
-  [ -n "$UPDATE_FEED" ] && [ -n "$UPDATE_PUBKEY" ] || return 0
-  local add=() cur pubfile="$CP_DIR/update.pub" cur_pub
+  local add=() cur pubfile="$CP_DIR/update.pub" cur_pub feed=0 pq=0
+  [ -n "$UPDATE_FEED" ] && [ -n "$UPDATE_PUBKEY" ] && feed=1
+  # HP-08: gibt es den ML-DSA-65-Schluessel (keygen), signiert das Panel zusaetzlich damit (NEXUSD_PQ_KEY). Die Zeile kommt VOR dem
+  # Eintrag des Schluessels in trusted-keys.pem: nexusd wertet die zweite Signatur erst aus, wenn es den Schluessel kennt.
+  [ -f "$CP_DIR/$PQ_KEY_NAME" ] && pq=1
+  [ "$feed" = 1 ] || [ "$pq" = 1 ] || return 0
   if [ "$DRY_RUN" = 1 ]; then
-    note "wuerde fehlende Zeilen NEXUS_UPDATE_FEED/NEXUS_UPDATE_PUBKEY in $ENV_IN/panel.env ergaenzen (sonst unveraendert), $pubfile aus dem Release erneuern (Schluesselrotation) und bei Aenderung php-fpm/Worker neu starten"
+    [ "$feed" = 0 ] || note "wuerde fehlende Zeilen NEXUS_UPDATE_FEED/NEXUS_UPDATE_PUBKEY in $ENV_IN/panel.env ergaenzen (sonst unveraendert), $pubfile aus dem Release erneuern (Schluesselrotation) und bei Aenderung php-fpm/Worker neu starten"
+    [ "$pq" = 0 ] || note "wuerde NEXUSD_PQ_KEY=$CP_DIR/$PQ_KEY_NAME in $ENV_IN/panel.env ergaenzen, falls die Zeile fehlt (HP-08)"
     return 0
   fi
   cur="$(cexec cat "$ENV_IN/panel.env")" || die "$ENV_IN/panel.env nicht lesbar"
-  env_has NEXUS_UPDATE_FEED || add+=("$(envline NEXUS_UPDATE_FEED "$UPDATE_FEED")")
-  if env_has NEXUS_UPDATE_PUBKEY; then cur_pub="$(env_value NEXUS_UPDATE_PUBKEY)"; else cur_pub="$pubfile"; add+=("$(envline NEXUS_UPDATE_PUBKEY "$pubfile")"); fi
-  if [ "$cur_pub" = "$pubfile" ] && ! cmp -s "$UPDATE_PUBKEY" "$pubfile" 2>/dev/null; then
+  [ "$pq" = 0 ] || env_has NEXUSD_PQ_KEY || add+=("$(envline NEXUSD_PQ_KEY "$CP_DIR/$PQ_KEY_NAME")")
+  [ "$feed" = 0 ] || env_has NEXUS_UPDATE_FEED || add+=("$(envline NEXUS_UPDATE_FEED "$UPDATE_FEED")")
+  if [ "$feed" = 0 ]; then cur_pub=""; elif env_has NEXUS_UPDATE_PUBKEY; then cur_pub="$(env_value NEXUS_UPDATE_PUBKEY)"; else cur_pub="$pubfile"; add+=("$(envline NEXUS_UPDATE_PUBKEY "$pubfile")"); fi
+  if [ "$feed" = 1 ] && [ "$cur_pub" = "$pubfile" ] && ! cmp -s "$UPDATE_PUBKEY" "$pubfile" 2>/dev/null; then
     # der Schluesselordner ist in der Zelle nur lesbar: die Datei liegt auf dem Host
     run install -m 0644 -o "$CP_UID" -g "$CP_UID" "$UPDATE_PUBKEY" "$pubfile"
     note "$pubfile aus dem Release erneuert"
     FEED_ENV_CHANGED=1
   fi
-  if [ ${#add[@]} -eq 0 ]; then note "panel.env enthaelt den Update-Feed schon: unveraendert"; return 0; fi
+  if [ ${#add[@]} -eq 0 ]; then note "panel.env enthaelt die Zeilen schon: unveraendert"; return 0; fi
   # die Kopie enthaelt APP_SECRET: auf jedem Ausgang (auch bei einem Fehler oder Signal) entfernen
   trap 'rm -f "$FEED_TMP"' EXIT
   trap 'exit 143' TERM; trap 'exit 130' INT
@@ -182,8 +189,14 @@ ensure_feed_env() {
 # ensure-env: nur die Update-Feed-Zeilen einer vorhandenen panel.env
 # --------------------------------------------------------------------------
 if [ "$MODE" = ensure-env ]; then
-  step "Update-Feed in $ENV_IN/panel.env ergaenzen (nur fehlende Zeilen)"
-  [ -n "$UPDATE_FEED" ] && [ -n "$UPDATE_PUBKEY" ] || die "--update-feed und --update-pubkey sind Pflicht"
+  step "Update-Feed und NEXUSD_PQ_KEY in $ENV_IN/panel.env ergaenzen (nur fehlende Zeilen)"
+  if [ -z "$UPDATE_FEED" ] && [ -z "$UPDATE_PUBKEY" ] && [ -f "$CP_DIR/$PQ_KEY_NAME" ]; then
+    [ "$DRY_RUN" = 1 ] || [ "$(id -u)" = 0 ] || die "als root ausfuehren: sudo bash $0 ensure-env"
+    ensure_feed_env
+    if [ "$FEED_ENV_CHANGED" = 1 ]; then crun systemctl restart php8.4-fpm opennexus-worker.service; fi
+    exit 0
+  fi
+  [ -n "$UPDATE_FEED" ] && [ -n "$UPDATE_PUBKEY" ] || die "--update-feed und --update-pubkey sind Pflicht (ohne sie nur, wenn $CP_DIR/$PQ_KEY_NAME existiert)"
   [[ "$UPDATE_FEED" =~ ^https://[A-Za-z0-9._~:/?#@!\&\'()*+,\;=%-]+$ ]] || die "--update-feed: https-URL erwartet"
   [ -f "$UPDATE_PUBKEY" ] && grep -q 'BEGIN PUBLIC KEY' "$UPDATE_PUBKEY" || die "--update-pubkey: oeffentliche PEM-Datei erwartet"
   grep -q 'PRIVATE KEY' "$UPDATE_PUBKEY" && die "$UPDATE_PUBKEY enthaelt einen PRIVATEN Schluessel"
@@ -212,10 +225,23 @@ if [ "$MODE" = keygen ]; then
   }
   gen nexusd-client.key
   gen audit.key
-  if [ ! -e "$CP_DIR/nexusd-client.pub" ]; then
-    run openssl pkey -in "$CP_DIR/nexusd-client.key" -pubout -out "$CP_DIR/nexusd-client.pub"
-    run chmod 0644 "$CP_DIR/nexusd-client.pub"
-    run chown "$CP_UID:$CP_UID" "$CP_DIR/nexusd-client.pub"
+  # HP-08: zweiter Signierschluessel ML-DSA-65 (FIPS 204), Seed-Form (Go liest nur sie; PHP/OpenSSL lesen beide). OpenSSL >= 3.5 noetig.
+  if [ -e "$CP_DIR/$PQ_KEY_NAME" ]; then note "vorhanden, bleibt: $CP_DIR/$PQ_KEY_NAME"
+  else
+    openssl list -signature-algorithms 2>/dev/null | grep -qi 'ML-DSA-65' || die "openssl $(openssl version 2>/dev/null | cut -d' ' -f2) kennt ML-DSA-65 nicht (OpenSSL >= 3.5 noetig, Debian 13)"
+    run openssl genpkey -provparam ml-dsa.output_formats=seed-only -algorithm ML-DSA-65 -out "$CP_DIR/$PQ_KEY_NAME"
+    run chmod 0400 "$CP_DIR/$PQ_KEY_NAME"
+    run chown "$CP_UID:$CP_UID" "$CP_DIR/$PQ_KEY_NAME"
+  fi
+  # nexusd-client.pub = Schluesselsatz (Ed25519, dann ML-DSA-65): immer aus den privaten Schluesseln neu abgeleitet (deterministisch).
+  # Mit dem ML-DSA-Block verlangt nexusd beide Signaturen; der Eintrag beim Host folgt mit host-setup.sh --trust-key ... [--replace-trust-key].
+  if [ "$DRY_RUN" = 1 ]; then note "+ openssl pkey -pubout (Ed25519 + ML-DSA-65) > $CP_DIR/nexusd-client.pub"
+  else
+    pubtmp="$(mktemp)"
+    openssl pkey -in "$CP_DIR/nexusd-client.key" -pubout >"$pubtmp" || die "nexusd-client.key unlesbar"
+    openssl pkey -in "$CP_DIR/$PQ_KEY_NAME" -pubout >>"$pubtmp" || die "$PQ_KEY_NAME unlesbar"
+    cmp -s "$pubtmp" "$CP_DIR/nexusd-client.pub" 2>/dev/null && note "unveraendert: $CP_DIR/nexusd-client.pub" || note "geschrieben: $CP_DIR/nexusd-client.pub (Ed25519 + ML-DSA-65)"
+    install -m 0644 -o "$CP_UID" -g "$CP_UID" "$pubtmp" "$CP_DIR/nexusd-client.pub"; rm -f "$pubtmp"
   fi
   cat <<EOF
 
@@ -224,7 +250,11 @@ Weiter:
     --approval-listen 0.0.0.0:18730 --approval-origin https://freigabe.<domain> --edge-caddy <caddy> --edge-caddy-pubkey <store-pubkey.pem> [--ingress tunnel] [--panel-egress smtp.example.com:587] ...
   sudo bash scripts/install-panel.sh --release <release.tar.gz> --pubkey <store-pubkey.pem> --domain <domain> --operator-email <e-mail>
 
-Sichere $CP_DIR/audit.key und nexusd-client.key ausserhalb dieses Servers (Passwortmanager): ohne sie ist die Kette der
+Bestehender Host (Umstieg auf die hybride Signatur, HP-08), in DIESER Reihenfolge:
+  1. sudo bash scripts/install-panel.sh ensure-env: traegt NEXUSD_PQ_KEY in panel.env ein und startet php-fpm/Worker neu, das Panel signiert doppelt
+  2. sudo bash scripts/host-setup.sh --trust-key $CP_DIR/nexusd-client.pub --replace-trust-key ...  (nexusd und Relay verlangen ab dann beide)
+
+Sichere $CP_DIR/audit.key, nexusd-client.key und $PQ_KEY_NAME ausserhalb dieses Servers (Passwortmanager): ohne sie ist die Kette der
 Audit-Pruefpunkte nicht mehr beweisbar und der Host vertraut einer anderen Control Plane nicht.
 EOF
   exit 0
@@ -291,6 +321,13 @@ if [ "$DRY_RUN" = 0 ]; then
   want="$(openssl pkey -in "$CP_DIR/nexusd-client.key" -pubout 2>/dev/null | grep -v '^-' | tr -d '\n')"
   have_keys="$(grep -v '^-' /var/lib/opennexus/nexusd/trusted-keys.pem 2>/dev/null | tr -d '\n' || true)"
   case "$have_keys" in *"$want"*) ;; *) die "nexusd vertraut dem Schluessel $CP_DIR/nexusd-client.pub nicht (/var/lib/opennexus/nexusd/trusted-keys.pem): host-setup.sh --trust-key $CP_DIR/nexusd-client.pub [--replace-trust-key]" ;; esac
+  # HP-08: nexusd verlangt die ML-DSA-65-Signatur erst, wenn trusted-keys.pem den Schluessel enthaelt (Schritt 2 des Umstiegs)
+  if [ -f "$CP_DIR/$PQ_KEY_NAME" ]; then
+    want_pq="$(openssl pkey -in "$CP_DIR/$PQ_KEY_NAME" -pubout 2>/dev/null | grep -v '^-' | tr -d '\n')"
+    [ -n "$want_pq" ] || die "$CP_DIR/$PQ_KEY_NAME unlesbar (OpenSSL >= 3.5 noetig)"
+    case "$have_keys" in *"$want_pq"*) note "nexusd verlangt beide Signaturen (Ed25519 + ML-DSA-65)" ;;
+      *) note "HINWEIS: nexusd kennt den ML-DSA-65-Schluessel noch nicht (nur Ed25519 wird geprueft). Nach diesem Lauf: host-setup.sh --trust-key $CP_DIR/nexusd-client.pub --replace-trust-key" ;; esac
+  fi
 fi
 [ -n "$APPROVAL_ORIGIN" ] || note "Hinweis: keine Freigabeseite bekannt (--approval-origin): Freigaben koennen dem Menschen nicht zeigen, was er signiert (B-04)."
 [ -z "$APPROVAL_ORIGIN" ] || [ "${APPROVAL_ORIGIN#https://}" != "$PANEL_HOST" ] || die "die Freigabeseite braucht einen EIGENEN Hostnamen, nicht $PANEL_HOST (ADR-0017)"
@@ -368,6 +405,7 @@ else
     envline MESSENGER_TRANSPORT_DSN "doctrine://default?auto_setup=0"
     envline NEXUSD_URL "unix:///run/nexusd/nexusd.sock"
     envline NEXUSD_KEY "$CP_DIR/nexusd-client.key"
+    if [ -f "$CP_DIR/$PQ_KEY_NAME" ] || [ "$DRY_RUN" = 1 ]; then envline NEXUSD_PQ_KEY "$CP_DIR/$PQ_KEY_NAME"; fi
     envline NEXUS_AUDIT_KEY "$CP_DIR/audit.key"
     envline DEFAULT_URI "$PANEL_ORIGIN"
     envline NEXUS_ORIGIN "$PANEL_ORIGIN"

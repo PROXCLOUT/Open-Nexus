@@ -26,6 +26,8 @@
 "nexusd.unavailable": "El agente del host no está accesible."
 "nexusd.op_timeout": "La operación tardó más de 140 s y el agente del host la interrumpió. Las operaciones largas se ejecutan en segundo plano; inicie la tarea de nuevo y revise su registro."
 "nexusd.key_missing": "Falta la clave de firma del agente del host."
+"nexusd.pq_key_missing": "Falta la clave de firma ML-DSA-65 del agente del host o no es una clave ML-DSA-65."
+"nexusd.pq_key_unusable": "La clave ML-DSA-65 no puede firmar (se requiere OpenSSL 3.5 o superior)."
 "nexusd.error": "El agente del host no pudo ejecutar la acción."
 "window.weekday": "El día de la semana debe estar entre 1 y 7."
 "window.start": "La hora de inicio debe indicarse en formato HH:MM."

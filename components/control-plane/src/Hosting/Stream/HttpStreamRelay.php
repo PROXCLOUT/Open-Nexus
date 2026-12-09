@@ -53,8 +53,7 @@ final class HttpStreamRelay implements StreamRelay
                     'Content-Type' => 'application/json',
                     'X-Nexus-Timestamp' => $timestamp,
                     'X-Nexus-Actor' => $actor,
-                    'X-Nexus-Signature' => $this->signer->sign($timestamp."\n".$actor."\n".$body),
-                ],
+                ] + $this->signer->headers($timestamp."\n".$actor."\n".$body),
             ]);
             $status = $response->getStatusCode();
         } catch (\Throwable) {

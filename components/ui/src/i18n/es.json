@@ -808,6 +808,8 @@
   "nav.updates": "Actualizaciones de la plataforma",
   "nexusd.error": "El agente del host no pudo ejecutar la acción.",
   "nexusd.key_missing": "Falta la clave de firma del agente del host.",
+  "nexusd.pq_key_missing": "Falta la clave de firma ML-DSA-65 del agente del host o no es una clave ML-DSA-65.",
+  "nexusd.pq_key_unusable": "La clave ML-DSA-65 no puede firmar (se requiere OpenSSL 3.5 o superior).",
   "nexusd.unavailable": "El agente del host no está disponible.",
   "node.address_invalid": "Esta dirección no está permitida para un servidor (solo una IP pública o privada con el puerto 7701, no la red de celdas).",
   "node.join_proof_failed": "La prueba del servidor nuevo no coincide.",

@@ -67,7 +67,7 @@ final class NexusdClient implements NexusdClientInterface
         $nodeId = $this->nodeId();
         $timestamp = (string) time();
         $actor = 'system:ingest';
-        $headers = ['X-Nexus-Timestamp' => $timestamp, 'X-Nexus-Actor' => $actor, 'X-Nexus-Signature' => $this->signer->sign(self::material($timestamp, $actor, $nodeId).$uri)];
+        $headers = ['X-Nexus-Timestamp' => $timestamp, 'X-Nexus-Actor' => $actor] + $this->signer->headers(self::material($timestamp, $actor, $nodeId).$uri);
         $nodeId === null || $headers['X-Nexus-Node'] = $nodeId;
         try {
             $response = $this->http->request('GET', $this->boundNodeId === null ? $uri : '/v1/nodes/'.$this->boundNodeId.'/events?after='.max(0, $after).'&limit='.$limit, ['headers' => $headers]);
@@ -125,8 +125,7 @@ final class NexusdClient implements NexusdClientInterface
         );
         $timestamp = (string) time();
         $actor = $this->actor->current();
-        $signature = $this->signer->sign(self::material($timestamp, $actor, $nodeId).$body);
-        $headers = ['Content-Type' => 'application/json', 'X-Nexus-Timestamp' => $timestamp, 'X-Nexus-Actor' => $actor, 'X-Nexus-Signature' => $signature];
+        $headers = ['Content-Type' => 'application/json', 'X-Nexus-Timestamp' => $timestamp, 'X-Nexus-Actor' => $actor] + $this->signer->headers(self::material($timestamp, $actor, $nodeId).$body);
         $nodeId === null || $headers['X-Nexus-Node'] = $nodeId;
 
         $begun = ($this->clock)();

@@ -808,6 +808,8 @@
   "nav.updates": "Platform updates",
   "nexusd.error": "The host agent could not perform the action.",
   "nexusd.key_missing": "The signing key for the host agent is missing.",
+  "nexusd.pq_key_missing": "The ML-DSA-65 signing key for the host agent is missing or is not an ML-DSA-65 key.",
+  "nexusd.pq_key_unusable": "The ML-DSA-65 key cannot sign (OpenSSL 3.5 or newer required).",
   "nexusd.unavailable": "The host agent is unreachable.",
   "node.address_invalid": "This address is not allowed for a server (a public or private IP address with port 7701 only, not the cell network).",
   "node.join_proof_failed": "The proof of the new server does not match.",

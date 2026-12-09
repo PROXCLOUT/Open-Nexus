@@ -6,18 +6,21 @@
 #
 #   NEXUSD_SOCK   socket (default /run/nexusd/nexusd.sock)
 #   NEXUSD_KEY    PKCS#8 PEM private key (default /etc/opennexus-cp/nexusd-client.key)
+#   NEXUSD_PQ_KEY ML-DSA-65 private key (default /etc/opennexus-cp/nexusd-client-mldsa.key, used if present): second signature
+#                 X-Nexus-Signature-PQ over the same bytes (HP-08; nexusd requires it once trusted-keys.pem holds the key)
 #   nexusd_call <op> [<args-json>] [<request-id>]   prints the "result" object; returns 1 and prints the error code on failure
 #
 # The key never leaves the file; the signature is made by openssl. No shell string ever contains a secret.
 
 NEXUSD_SOCK="${NEXUSD_SOCK:-/run/nexusd/nexusd.sock}"
 NEXUSD_KEY="${NEXUSD_KEY:-/etc/opennexus-cp/nexusd-client.key}"
+NEXUSD_PQ_KEY="${NEXUSD_PQ_KEY:-/etc/opennexus-cp/nexusd-client-mldsa.key}"
 NEXUSD_ACTOR="${NEXUSD_ACTOR:-system:install-panel}"
 _NEXUSD_NODE=""
 
 # _nx_post <body-file> <node-id|"">  -> response body on stdout
 _nx_post() {
-  local body="$1" node="$2" ts msg sig
+  local body="$1" node="$2" ts msg sig pqsig=""
   ts="$(date +%s)"
   msg="$(mktemp)"
   {
@@ -26,8 +29,12 @@ _nx_post() {
     cat "$body"
   } >"$msg"
   sig="$(openssl pkeyutl -sign -inkey "$NEXUSD_KEY" -rawin -in "$msg" | base64 -w0)"
+  if [ -f "$NEXUSD_PQ_KEY" ]; then
+    pqsig="$(openssl pkeyutl -sign -inkey "$NEXUSD_PQ_KEY" -rawin -in "$msg" | base64 -w0)" || { rm -f "$msg"; echo "ML-DSA-65-Signatur fehlgeschlagen ($NEXUSD_PQ_KEY)" >&2; return 1; }
+  fi
   rm -f "$msg"
   local -a hdr=(-H 'Content-Type: application/json' -H "X-Nexus-Timestamp: $ts" -H "X-Nexus-Actor: $NEXUSD_ACTOR" -H "X-Nexus-Signature: $sig")
+  [ -z "$pqsig" ] || hdr+=(-H "X-Nexus-Signature-PQ: $pqsig")
   [ -z "$node" ] || hdr+=(-H "X-Nexus-Node: $node")
   curl -sS --max-time 900 --unix-socket "$NEXUSD_SOCK" "${hdr[@]}" --data-binary @"$body" http://localhost/v1/ops
 }

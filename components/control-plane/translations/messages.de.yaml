@@ -26,6 +26,8 @@
 "nexusd.unavailable": "Der Host-Agent ist nicht erreichbar."
 "nexusd.op_timeout": "Der Vorgang dauerte länger als 140 s und wurde vom Host-Agenten abgebrochen. Lange Vorgänge laufen im Hintergrund; bitte den Auftrag erneut starten und im Protokoll nachsehen."
 "nexusd.key_missing": "Der Signaturschlüssel für den Host-Agenten fehlt."
+"nexusd.pq_key_missing": "Der ML-DSA-65-Signaturschlüssel für den Host-Agenten fehlt oder ist kein ML-DSA-65-Schlüssel."
+"nexusd.pq_key_unusable": "Mit dem ML-DSA-65-Schlüssel kann nicht signiert werden (OpenSSL ab 3.5 nötig)."
 "nexusd.error": "Der Host-Agent konnte die Aktion nicht ausführen."
 "window.weekday": "Der Wochentag muss zwischen 1 und 7 liegen."
 "window.start": "Die Startzeit muss im Format HH:MM angegeben werden."
