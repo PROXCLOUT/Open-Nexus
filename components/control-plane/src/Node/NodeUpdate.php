@@ -44,7 +44,8 @@ final readonly class NodeUpdate implements JobAction
     {
         $node->isLocal() && throw ProblemException::conflict('node.local');
         $node->isOnline() || throw ProblemException::conflict('node.offline');
-        $main = $this->nodes->local()->version();
+        // the managed row, not the instance Nodes cached: the monitor may have recorded a newer node.info since (long-running worker, cleared manager)
+        $main = $this->em->find(Node::class, $this->nodes->local()->getId())?->version();
         $run = $this->run->current();
         // the main server first: its version is known and no update of it is running
         ($main === null || ($run['state'] ?? null) === 'running') && throw ProblemException::conflict('node.update_order', ['main' => $main]);

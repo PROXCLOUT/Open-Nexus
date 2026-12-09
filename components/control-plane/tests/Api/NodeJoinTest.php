@@ -356,7 +356,7 @@ final class NodeJoinTest extends ApiTestCase
         $monitor->poll();
 
         $plan = $this->api('POST', "/system/nodes/{$id}/update", $operator, []);
-        self::assertSame('node.update', $plan['action']);
+        self::assertSame('node.update', $plan['action'] ?? null, (string) json_encode($plan));
         $this->api('POST', "/system/nodes/{$id}/update", $operator, ['confirm' => true]);
         self::assertSame(202, $this->statusCode());
         $apply = array_search('system.update.apply', $this->worker()->log, true);
