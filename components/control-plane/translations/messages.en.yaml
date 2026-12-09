@@ -1538,3 +1538,13 @@
 "notification.image.approval_missing.body": "A customer job ({job}) failed because the image of a store template is not approved on this server. Please approve it under Store administration."
 "auth.passkey_enrolment_required": "As an operator you must set up a passkey first."
 "auth.operator_passkey_required": "Operators need at least one passkey. Set up a new one first, then you can remove this one."
+# Own compose stacks from Git (ADR-0030)
+"stack.operator_only": "Own compose stacks are available to operators only."
+"stack.not_approved": "This stack is not approved on this server. Approve it on the server: sudo opennexus stacks approve."
+"stack.ref_not_allowed": "This branch, tag or commit is not approved for the stack."
+"stack.commit_unsigned": "The commit is not signed with an approved key."
+"stack.host_key_mismatch": "The server key of github.com does not match the pinned one. The fetch was aborted."
+"stack.fetch_failed": "The repository could not be fetched. Check that the deploy key is added on GitHub."
+"stack.fetch_too_large": "The repository is too large to fetch."
+"stack.key_missing": "This stack has no deploy key yet. Create one first."
+"stack.not_found": "The stack was not found."

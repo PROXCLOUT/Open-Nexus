@@ -112,7 +112,7 @@ Pro Projekt gibt es **eine Zelle je Umgebung** (Produktion, Staging, Vorschau); 
 | `cell.export` | `{name, snapshotId}` | `{exportId, sizeBytes, sha256, transferToken, expiresAt}` |
 | `cell.import` | `{name, label?, isolation, limits:{cpu, memoryMB, diskGB}, from:{address, exportId, transferToken, sha256}}` | `Cell` |
 | `build.run` | `{buildId, cell, source:{git, ref}, dockerfile?, limits:{cpu, memoryMB, diskGB, timeoutSeconds}}` | `{buildId, outcome:"succeeded"\|"failed"\|"timeout"\|"oom", imageDigest\|null, sbomRef\|null, durationSeconds}` |
-| `compose.check` | `{spec: string (Compose-YAML, ≤ 256 KiB), exceptions:[ruleId]}` | `{ok, violations:[{rule, service, path}]}` |
+| `compose.check` | `{spec: string (Compose-YAML, ≤ 256 KiB), exceptions:[ruleId], profile?:"catalog"\|"stack"}` | `{ok, violations:[{rule, service, path}]}` (`profile: "stack"`: striktes Modell aus ADR-0030, `exceptions` muss leer sein, siehe „Eigene Compose-Stacks“; Umstellung der Operation folgt mit Phase 1 des Backends) |
 | `workload.deploy` | `{cell, service, label?, kind, runtime, source:{git, ref}\|null, image:{name, tag?, digest}\|null (bei `runtime: image` Digest Pflicht, weitere Felder siehe „Container-Dienste“), catalog:{id, inputs}\|null, port (1–65535)\|null, env:{KEY:value}, healthCheck:{path, expectedStatus, timeoutSeconds, observeSeconds}\|null, exclusiveVolume:bool, policyExceptions:[ruleId], documentRoot?:string, nur bei `runtime: image`: ports, volumes, limits, egress, upstream, tlsInsecureInternal?, runAsNonRoot?}` | `{revision, startedAt, finishedAt, outcome:"switched"\|"rolled_back", verified:bool, observedFor, restarts}` |
 | `workload.logs` | `{cell, service, lines (1–1000), since?}` | `{lines:[{time, stream, text}]}` |
 | `workload.start` / `workload.stop` | `{cell, service}` | `WorkloadStatus` |
@@ -751,6 +751,115 @@ Status: Phase 1–3 freigegeben, **Mock-getestet, auf echtem Host ungetestet** (
 **Mock-getestet, teils auf Incus 7.0.2 gemessen:** Erkennung (`instance_oci`), Digest-Feld (`id`), die Einzelwerte der Reduktion (Capabilities, Seccomp, `max_user_namespaces`; das Zusammenspiel V7 ist noch nicht gemessen) und die ausdrückliche Gruppe bei Exec sind auf Incus 7.0.2 gemessen (ADR-0028, Phase-0-Ergebnisse). Die übrigen Aussagen zum Incus-Backend (Pull-Grenzen, nft-Transaktion, Volumes, Update) sind bis zum Abschluss von Phase 0 nur gegen Mock und Fake-Backend geprüft.
 
 **Vorläufige Werte der Umsetzung (Prüfpunkt B, keine Formänderung):** `limits.processes` 2048, `limits.memory.enforce=hard` ohne Swap, Neustartgrenze 5 Starts in 10 Minuten je Dienst (`workload.busy`), Mindest-Freiplatz vor einem Pull 5 GiB plus das Doppelte der komprimierten Größe, Pull-Timeout 20 Minuten. Die feste **Reduktion** (ADR-0028 1.2; Einzelwerte auf Incus 7.0.2 gemessen, Varianten V2, V4, V5 der Reduktionsprobe; **Zielbild V7: gemessen 2026-12-06 (ADR-0028)**) setzt ausschließlich nexusd mit drei festen Werten: `raw.lxc = lxc.cap.keep = audit_write chown dac_override fowner fsetid kill net_bind_service setfcap setgid setpcap setuid sys_chroot` (Allowlist, ergibt `CapBnd` `0xa00405fb`; neue Kernel-Capabilities bleiben von selbst draußen), `raw.seccomp` (Version 2, `denylist`, Abschnitt `[all]`, jede Regel mit ausdrücklicher Aktion `errno`: Syscall-Sperrliste inklusive der Incus-Standardsperren `kexec_load`, `open_by_handle_at`, `init_module`, `finit_module`, `delete_module`, `io_uring_*`, `clone` mit `CLONE_NEW*`-Flags (`clone3` mit ENOSYS), Socket-Familien als **Erlaubnisliste** (erlaubt bleiben nur `AF_UNIX`, `AF_INET`, `AF_INET6`, `AF_NETLINK`; alle anderen Nummern, auch künftige, antworten `EAFNOSUPPORT`: 3–9 und 11–15 einzeln, ab 17 mit einer `>=`-Regel; `AF_PACKET` ist zu, weil `net_raw` fehlt), dazu die Incus-Standardzeile `reject_force_umount`) und `linux.sysctl.user.max_user_namespaces=0`. `security.syscalls.deny`, `deny_default` und `deny_compat` werden **nicht** gesetzt (gemessen: Incus nimmt dort nur reine Namen, lehnt `[all]` und Argumentregeln ab, und mit seiner Deny-Aktion beendet sich der OCI-Init, Crafty startet nicht). Die Schlüsselfamilien `raw.*`, `linux.*` und `security.syscalls.*` bleiben für Aufrufer verboten; die Instanz-Allowlist und die Abweichungsprüfung vergleichen die drei Werte exakt und lehnen jeden anderen `raw.*`-/`linux.*`-/`security.syscalls.*`-Schlüssel und jeden anderen Wert ab; einzige Toleranz: `raw.seccomp` darf von Incus mit oder ohne **genau ein** abschließendes Zeilenende zurückkommen (BC-37), alles andere bleibt bytegenau. Die Abweichungsprüfung liest die **erweiterte** Konfiguration (`expanded_config`, also auch was ein angehängtes Profil bringt) und die Profilliste: ein Dienst-Instanz trägt **kein** Profil, jedes angehängte Profil und jeder fremde Schlüssel daraus (`raw.apparmor`, `raw.idmap`, `security.syscalls.intercept.*`, `limits.kernel.*`, `security.idmap.base` …) ist Abweichung (BC-34). **32-Bit-Grenze (BC-30, BC-33, BC-36), Ursache bestätigt:** liblxc löst den Namen je Kompat-ABI mit `seccomp_syscall_resolve_name_arch()` auf und legt die Regel nicht an, wenn das Ergebnis negativ ist; libseccomp 2.6.0 liefert auf x86 für `socket` die Pseudo-Nummer -101 (socketcall-Multiplexer), `socketcall` selbst ist auf dem x86-64-Host kein Name. Darum gibt es für i386 **keine** Socket-Regel, weder für den direkten Aufruf (359) noch über `socketcall`; auch kein Abschnitt `[x86]`, keine Nummer und kein anderer Vergleichsoperator hilft (liblxc nimmt nur Namen und wendet jeden Abschnitt auf alle Kontexte an). Die Argumente von `socketcall` sind ein Zeiger, eine Familienprüfung ist dort unmöglich. 32-Bit-Programme bleiben erlaubt (Messung 2026-12-06: i386 `AF_ALG`/`AF_VSOCK` = 0, x86-64 = 97; `clone`/`unshare`/`mount`/`io_uring` greifen auf i386). Die Lücke schließt der Host: `scripts/host-setup.sh` sperrt per `/etc/modprobe.d/opennexus-blocklist.conf` (`install <modul> /bin/false`) das Nachladen seltener Socket-/Protokollmodule (AF_ALG, vsock, RDS, TIPC, SCTP, DCCP, L2TP, X.25, AX.25, AppleTalk, CAN, ATM, PHONET, IEEE 802.15.4, CAIF, NFC, KCM, SMC, RXRPC, QRTR, MCTP, PPPoE, Bluetooth u. a.) für jede ABI und jede Zelle. Die Werte stehen in `internal/backend/incus/ocicfg.go` und sind in den Tests wörtlich festgehalten (`testdata/raw_seccomp.golden`). Kennt der Kernel mehr Capabilities als die Liste (`/proc/sys/kernel/cap_last_cap` über 40), warnt nexusd nur (BC-12 entschärft, die Allowlist schließt neue Capabilities aus). Beim Start von nexusd wird jede Dienst-Instanz abgeglichen: Instanzen, die kein Dienstdatensatz nennt, und Instanzen mit Konfigurationsabweichung (volle Allowlist) werden gestoppt und vom Autostart ausgenommen, nie gelöscht. `runAsNonRoot` verlangt eine numerische uid ungleich 0 im Image, wird an der Instanz vermerkt und gegen `oci.uid` geprüft (bei Anlage und jedem Start). **Herkunft „Betreiber-Vorlage“:** nexusd kennt kein Vertragsfeld dafür; bis eines definiert ist, nimmt nexusd `image.resolve` und `workload.deploy` mit `runtime: image` nur von den Akteurtypen `system` und `automation` an (sonst `image.operator_only`, 403). Export, Klon, Restic-Sicherung und `snapshot.restore` einer Zelle mit Container-Diensten werden abgelehnt (`op.invalid`), weil sie Volumes nicht einschließen; Volumes eines bereinigten Dienstes bleiben mit Schlusssnapshot für `ProtectedGrace` erhalten und werden von `snapshot.expire` entfernt.
+
+### Eigene Compose-Stacks (`runtime: compose` mit `stack`, ADR-0030, verbindlich ab 2026-12-09)
+
+Stand: Vertrag angenommen. Umgesetzt sind das strikte Compose-Modell (`internal/compose`), die Server-Freigabe (`internal/stackapprove`) und der Konsolenbefehl `nexusd stacks`. Die Operationen `stack.*` und der Deploy auf Incus (Stack-Netz, Build, Instanzen) folgen nach dem Phase-0-Spike (`scripts/spike/compose-spike.sh`). Bis dahin sind sie nicht registriert (`op.unknown`), und das Incus-Backend antwortet für `runtime: compose` wie bisher mit `backend.unsupported`. Alles hier gilt nur für **Betreiberrollen**: Kunden erreichen nichts davon (`stack.operator_only`), denn die Control Plane lehnt ab, bevor sie nexusd fragt. Ist das Modul `stacks` aus, verweigert die Control Plane die Familie `stack.*` und `workload.deploy` mit `stack`.
+
+**Kennungen:** Ein Stack heißt in nexusd `st-<ulid>`, also die ULID des Stacks in der Control Plane, kleingeschrieben (Muster `^st-[0-9a-hjkmnp-tv-z]{26}$`). Instanzen, Netze und Volumes eines Stacks tragen opake Namen, die nexusd erzeugt. Der Compose-Dienstname erscheint nur in DNS, in `user.opennexus.compose_service` und in Anzeigen, nie in einer Berechtigung.
+
+**Vertrauensanker (root-eigene Datei `/etc/opennexus/approved-stacks`, wie BC-04):** eine Zeile je Stack, die Wörter in fester Reihenfolge:
+
+`stack <stackId> repo ssh://git@github.com/<owner>/<repo>.git ref <regel> key SHA256:<fingerabdruck> [signers /etc/opennexus/stack-signers/<stackId>]  # Kommentar`
+
+- `repo`: nur `github.com` über SSH, in der kanonischen Form oben. Der Konsolenbefehl schreibt `git@github.com:<owner>/<repo>.git` in diese Form um. Andere Hosts kommen erst mit einer eigenen gepinnten Host-Key-Zeile (Entscheidung 6).
+- `ref`: genau eine Regel. Möglich sind `refs/heads/<branch>` (folgt dem Branch), `refs/tags/<muster>` (`*` innerhalb eines Pfadteils) oder eine feste Commit-SHA (40 Hex).
+- `key`: der OpenSSH-SHA256-Fingerabdruck des Deploy-Keys **dieses Servers**. Der Konsolenbefehl liest ihn aus der Schlüsseldatei, nie aus dem Panel.
+- `signers` (optional, Phase 3): Commits müssen mit einem Schlüssel aus dieser root-eigenen `allowed_signers`-Datei signiert sein. Nur genau dieser Pfad ist erlaubt.
+- Datei und Verzeichnis gehören root, sind für Gruppe und andere nicht schreibbar, kein Symlink, ≤ 1 MiB. **Strenger als `approved-images`:** Schon eine einzige unlesbare Zeile, ein unbekanntes Wort, ein NUL-Byte oder eine doppelte `stackId` macht die **ganze** Liste unbrauchbar (`state: insecure`); dann ist nichts freigegeben. Jede Prüfung liest die Datei neu.
+- Prüfung: Fehlt der Stack, fehlt die Liste oder ist sie unbrauchbar, oder passen Repository oder Schlüssel nicht, antwortet nexusd mit `stack.not_approved` (403, `params.stackId`, `params.reason` = `not_listed|list_missing|list_insecure|repo_mismatch|key_mismatch`). Passt die Ref nicht zur Regel, antwortet nexusd mit `stack.ref_not_allowed` (403, `params.ref`, `params.rule`). Ob der Commit von der Ref aus erreichbar und signiert ist, prüft nexusd in der Build-Instanz, weil dort Git läuft.
+- Geschrieben wird die Liste **nur** über die Konsole:
+  - `sudo opennexus stacks approve <stackId> --repo <url> --ref <regel> [--signers] [--comment TEXT] [--yes]`
+  - `sudo opennexus stacks revoke <stackId>`
+  - `opennexus stacks list`
+
+  Das sind Wrapper um `nexusd stacks …`. `approve` zeigt Stack, Repository, Ref-Regel, Fingerabdruck und den **Satz-Hash** (SHA-256 über die kanonische Zeile ohne Kommentar) und verlangt dessen **letzte acht Zeichen** (`--yes` für Skripte). Geschrieben wird atomar unter einer Sperre: Temporärdatei, Rücklesen durch den Lader von nexusd, `rename`, `fsync`. Ereignisse `nexusd.stack.approved` / `nexusd.stack.revoked` (Kategorie `security`; `metadata`: `stackId`, `repo`, `ref`, `key`, `signed`, `operator`). Nach `revoke` hält nexusd laufende Stack-Instanzen beim nächsten Abgleich an (≤ 5 Minuten, `boot.autostart=false`, nie löschen).
+
+**Deploy-Key:** je Stack ein Ed25519-Schlüssel, erzeugt **auf dem Server** (`stack.key.create`). Der private Teil liegt im OpenSSH-Format unter `<state-dir>/stacks/<stackId>/deploy_key` (Standard `/var/lib/opennexus/nexusd/stacks/…`; Eigentümer root, Datei `0600`, Verzeichnis `0700`). Er liegt unter dem Zustandsverzeichnis, weil nexusd nur dort schreiben darf. Er verlässt den Server nie: Antworten, Ereignisse und Logs enthalten nur den öffentlichen Schlüssel und den Fingerabdruck. In die Build-Instanz kommt er über die Incus-Datei-API mit `0400` und wird mit ihr vernichtet.
+
+**Git-Zugang (nur in der Wegwerf-Build-Instanz, nie auf dem Host, nie in nexusd):**
+
+- Fester Vektor: `git -c protocol.allow=never -c protocol.ssh.allow=always -c core.hooksPath=/dev/null -c submodule.recurse=false fetch --depth=1 --no-tags origin <commit>` mit `GIT_SSH_COMMAND=ssh -i <key> -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=<pin> -o KexAlgorithms=<liste>`.
+- Der Pin ist die in nexusd eingebaute Ed25519-Zeile von github.com (Fingerabdruck `SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU`). Es gibt kein TOFU und kein `accept-new`. Bei einer Abweichung antwortet nexusd mit `stack.host_key_mismatch` (502) und schreibt ein Ereignis der Kategorie `security`.
+- Phase 0 misst die Kex-Liste und ob `parseAllow` für die Adressen von github.com reicht (Abschnitt E des Spikes).
+- Kein Submodul, kein LFS. Der Fetch ist standardmäßig auf 200 MB begrenzt, höchstens auf 1 GB (`stack.fetch_too_large`, 413).
+
+**Operationen** (alle nur über die signierte Schnittstelle, als Betreiber-Aufträge der Control Plane):
+
+| op | args | result |
+|---|---|---|
+| `stack.key.create` | `{stackId}` | `{publicKey:"ssh-ed25519 AAAA… opennexus-<stackId>", fingerprint:"SHA256:…"}` (legt den Schlüssel an; gibt es schon einen, kommt derselbe zurück, idempotent) |
+| `stack.key.rotate` | `{stackId}` | `{publicKey, fingerprint, pending:true}` (legt einen neuen Schlüssel als `deploy_key.next` an. Der alte bleibt gültig, bis ein zweiter Aufruf mit bestandenem Probe-Fetch ihn ersetzt. Die Freigabezeile muss mit dem neuen Fingerabdruck neu bestätigt werden) |
+| `stack.key.delete` | `{stackId}` | `{}` (zerstörend: löscht Schlüssel und Verzeichnis. Die Freigabezeile bleibt bis `revoke` stehen, passt aber zu keinem Schlüssel mehr) |
+| `stack.inspect` | `{cell, stackId, repo, ref}` | `{commit, composeSha256, compose (normalisiertes Modell), violations:[{rule, service, path}], images:[{service, ref, digest, approved}], builds:[{service, context, dockerfile}], warnings:[…]}` (holt die Ref in einer Wegwerf-Build-Instanz, löst sie zur Commit-SHA auf, parst die Compose-Datei streng und löst Tags zu Digests auf. Ändert nichts. `warnings` enthält u. a. `env_file_in_repo`, `dotenv_in_repo`, `ignored_keys`) |
+| `stack.approvals.list` | `{}` | `{path, state:"ok"\|"missing"\|"insecure", entries:[{stackId, repo, ref, key, signers?, comment?}]}` (nur lesend; es gibt **keine** Operation, die die Liste ändert) |
+
+`stack.key.*` und `stack.inspect` verlangen eine gültige `stackId`. Fehlt der Schlüssel, antworten sie mit `stack.key_missing` (409). `stack.inspect` und `workload.deploy` mit `stack` prüfen in dieser Reihenfolge:
+
+1. die Freigabe (`stack.not_approved`, `stack.ref_not_allowed`);
+2. die Basisprüfung (`host.modules_not_blocked`);
+3. den Fetch (`stack.fetch_failed` 502, `stack.host_key_mismatch` 502, `stack.fetch_too_large` 413);
+4. bei Signaturpflicht die Signatur (`stack.commit_unsigned`, 403).
+
+**`workload.deploy` mit Stack** (`kind: app`, `runtime: compose`; es gibt keinen parallelen Weg). Zusätzliche Felder:
+
+| Feld | Regel |
+|---|---|
+| `source` | `{git: <repo wie in der Freigabe>, ref: <Commit-SHA, 40 Hex>}`; Ref-Regel und Ref-Name stehen in `stack.ref` |
+| `stack` | `{id, ref (Ref-Name, aus dem der Commit stammt), commit, composeSha256, services:{<name>:{limits:{cpu, memoryMB, diskGB}, routePort?, publicPorts?:[{containerPort, publicPort, proto}], health?}}, volumes:{<name>:{sizeGB}}, egress:["host:port"], buildHosts:["host"]}` |
+| `env` | je Dienst verschachtelt: `{"<dienst>": {KEY: wert}}` (wie heute für Compose); Werte nie in Ereignissen, Logs oder Antworten |
+| `policyExceptions` | muss leer sein (`op.invalid`) |
+| Ergebnis | zusätzlich `services:[{name, instance, digest, healthy}]` |
+
+nexusd holt die Compose-Datei **selbst** aus dem Commit, nie aus dem Aufruf. Dann prüft es `composeSha256`, parst die Datei mit dem strikten Modell und vergleicht `stack.services` und `stack.volumes` mit den Diensten und Volumes der Datei; fehlende oder zusätzliche Namen ergeben `args.invalid`. `workload.status|logs|start|stop|restart|delete` nehmen optional `composeService` (Name des Compose-Dienstes im Stack `service`). Abfolge, Rückfall, Volumes, Quarantäne und Neustartgrenzen stehen in ADR-0030, Abschnitte 6 und 7.
+
+**Strikte Compose-Teilmenge** (gilt für `compose.check` mit `profile: "stack"` und für jeden Deploy eines Stacks; beide nutzen dieselbe Go-Funktion `compose.Parse`):
+
+- **YAML-Regeln** wie bisher: ≤ 256 KiB, UTF-8. Anker, Aliase, Merge-Keys, Tags, Duplikate, Tabs und Mehrfachdokumente ergeben `args.invalid`.
+- **Verstöße:** Jeder nicht ausdrücklich unterstützte Schlüssel ist ein Verstoß (`policy.violation`, 400). `params.rules` ist sortiert und eindeutig, `params.violations:[{rule, service, path}]` nennt **alle** Verstöße auf einmal.
+- **Fehlerhafte Werte:** ergeben `args.invalid` mit `params.path`, bzw. `image.registry_forbidden` oder `container.volume_invalid`.
+- **Ausnahmen gibt es keine.**
+
+- Oberste Ebene: `services` (1 bis **12**, Name `^[a-z][a-z0-9-]{0,30}$`), `volumes`, `networks` (höchstens eines) und `x-opennexus`. `version` und `name` werden ignoriert, andere `x-*` werden nicht gelesen. `secrets`, `configs`, `include` und alles andere ergeben `compose.unsupported_key`.
+- Dienst, unterstützte Schlüssel:
+  - `image`: Registry-Allowlist von ADR-0028; ohne Tag gilt `latest`; der Tag wird beim Deploy zum Digest.
+  - `build`: Pfad oder `{context, dockerfile, args, target}`; relativ, normalisiert, kein `..`, keine URL.
+  - `command`/`entrypoint`: **nur als Liste**, ≤ 256 Argumente, ≤ 64 KiB.
+  - `environment`: Map oder Liste. Name `^[A-Z_][A-Z0-9_]{0,63}$`, Wert ≤ 4096 Byte ohne NUL/CR/LF, ≤ 128 Variablen. Die Listenform `- NAME` ohne `=` meint die Variable gleichen Namens aus dem Variablenspeicher.
+  - `env_file`: nur der Name eines Variablensatzes; die Datei wird nie gelesen.
+  - `ports`: nur Deklaration. Form `[[ip:]host:]container[/tcp|udp]`, Bereiche ≤ 1024, IPv4; `127.0.0.1` heißt nur intern.
+  - `expose`.
+  - `volumes`: nur benannte Volumes, `name:/pfad[:ro|rw]` oder Langform `type: volume`; Pfadregeln wie ADR-0028 2.1.
+  - `depends_on`: Liste oder `condition: service_started|service_healthy`. `service_healthy` verlangt am Ziel einen `healthcheck` oder `x-opennexus…health`.
+  - `healthcheck`: `test: ["CMD", …]` oder `["NONE"]`; `interval` 1 s–10 min, `timeout` 1 s–5 min, `start_period` ≤ 30 min, `retries` 1–50; `disable`.
+  - `restart`: `no|always|on-failure[:1–100]|unless-stopped`.
+  - `user`: nur numerisch, `uid[:gid]` ≤ 65535.
+  - `working_dir`: absolut, normalisiert.
+  - `networks`: ein Netz, nur `aliases`; DNS-Namen, eindeutig im Stack.
+  - Ressourcen: `deploy.resources.limits.{cpus, memory}`, `mem_limit`, `cpus`. CPUs 0,01–64, Speicher 16 MiB–256 GiB; die Angaben dürfen sich nicht widersprechen.
+  - `stop_grace_period` (≤ 120 s) und `stop_signal` (`SIGTERM|SIGINT|SIGQUIT|SIGHUP|SIGUSR1|SIGUSR2|SIGWINCH`).
+  - Nur mit genau diesem Wert erlaubt: `deploy.replicas: 1`, `platform: linux/amd64`, `privileged: false`, `cap_add: []`, `scale: 1`.
+  - Ignoriert (im Panel als „ignoriert“ angezeigt): `labels`, `container_name`, `pull_policy`, `tty`, `stdin_open`, `init`.
+- Regel-IDs:
+  - `compose.no_privileged`, `compose.no_added_caps`.
+  - `compose.no_host_network`: `network_mode` jeder Art.
+  - `compose.host_namespace`: `pid`, `ipc`, `uts`, `userns_mode`, `cgroup`.
+  - `compose.no_host_mounts`: Bind-Mounts mit Host- oder relativem Pfad, Docker-Socket, `tmpfs`, `devices`, `device_cgroup_rules`, `gpus`, `volumes_from`, `driver_opts.device`.
+  - `compose.security_override`: `security_opt`, `sysctls`, `ulimits`, `oom_kill_disable`, `oom_score_adj`, `cgroup_parent`, `runtime`, `isolation`, `storage_opt`, `shm_size`.
+  - `compose.network_override`: `extra_hosts`, `dns*`, `mac_address`, `hostname`, `domainname`, `links`, `external_links`, mehrere Netze, Netz-Optionen außer `aliases`.
+  - `compose.build_override`: `build.network|ssh|secrets|additional_contexts|extra_hosts|privileged|entitlements`; Remote-Kontext, absoluter oder hinausführender Kontext- oder Dockerfile-Pfad.
+  - `compose.platform`.
+  - `compose.replicas`: `deploy.replicas` ≠ 1, `scale` ≠ 1.
+  - `compose.volume_shared`: ein Volume in zwei Diensten.
+  - `compose.dependency_cycle`.
+  - `compose.command_string`: String-Form von `command`/`entrypoint`.
+  - `compose.healthcheck_shell`: `CMD-SHELL` oder String-Form.
+  - `compose.interpolation_forbidden`: `$` außerhalb von `environment`-Werten. Dort sind nur `${NAME}`, `${NAME:-default}` und `$$` erlaubt.
+  - `compose.no_public_db_ports`: Datenbank-Port in `ports` ohne `127.0.0.1`.
+  - `compose.unsupported_key`: alles andere, u. a. `secrets`, `configs`, `profiles`, `extends`, `cap_drop`, `read_only`, `deploy.*` außer `resources.limits`/`replicas`, `healthcheck.start_interval`, `depends_on.*.restart|required`, `condition: service_completed_successfully`, `build.dockerfile_inline` und Dienst-`x-*`.
+- `x-opennexus`: `{volumes:{<name>:{size:"10GiB"}}, services:{<name>:{health:{http:"/pfad", port} | {tcp: port}, web:{port}}}}`. Größe 1–4096 GiB, Standard 5. Alles andere ergibt `compose.unsupported_key`; die genannten Namen müssen existieren (`args.invalid`).
+
+**Fehlercodes:** `stack.operator_only` (403), `stack.not_approved` (403), `stack.ref_not_allowed` (403), `stack.commit_unsigned` (403), `stack.host_key_mismatch` (502), `stack.fetch_failed` (502), `stack.fetch_too_large` (413), `stack.key_missing` (409), `stack.not_found` (404).
 
 ### Relay als Node-Verbinder (ADR-0029, Phase 2, MN-21)
 

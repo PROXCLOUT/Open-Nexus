@@ -1538,3 +1538,13 @@
 "notification.image.approval_missing.body": "Ein Kunden-Auftrag ({job}) ist gescheitert, weil das Image einer Store-Vorlage auf diesem Server nicht freigegeben ist. Bitte geben Sie es unter Store-Verwaltung frei."
 "auth.passkey_enrolment_required": "Als Betreiber müssen Sie zuerst einen Passkey einrichten."
 "auth.operator_passkey_required": "Betreiber brauchen mindestens einen Passkey. Richten Sie zuerst einen neuen ein, dann können Sie diesen entfernen."
+# Eigene Compose-Stacks aus Git (ADR-0030)
+"stack.operator_only": "Eigene Compose-Stacks stehen nur Betreibern zur Verfügung."
+"stack.not_approved": "Dieser Stack ist auf diesem Server nicht freigegeben. Freigabe auf dem Server: sudo opennexus stacks approve."
+"stack.ref_not_allowed": "Dieser Branch, Tag oder Commit ist für den Stack nicht freigegeben."
+"stack.commit_unsigned": "Der Commit ist nicht mit einem freigegebenen Schlüssel signiert."
+"stack.host_key_mismatch": "Der Server-Schlüssel von github.com stimmt nicht mit dem hinterlegten überein. Der Abruf wurde abgebrochen."
+"stack.fetch_failed": "Das Repository konnte nicht abgerufen werden. Prüfen Sie, ob der Deploy-Key bei GitHub eingetragen ist."
+"stack.fetch_too_large": "Das Repository ist für einen Abruf zu groß."
+"stack.key_missing": "Für diesen Stack gibt es noch keinen Deploy-Key. Erzeugen Sie zuerst einen."
+"stack.not_found": "Der Stack wurde nicht gefunden."

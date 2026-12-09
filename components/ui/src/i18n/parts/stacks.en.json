@@ -1,0 +1,19 @@
+{
+  "stacks.rule.compose.unsupported_key": "Unsupported Compose key",
+  "stacks.rule.compose.interpolation_forbidden": "Variables ($) only in environment values",
+  "stacks.rule.compose.command_string": "command and entrypoint only as a list",
+  "stacks.rule.compose.healthcheck_shell": "Healthcheck only with CMD, no shell",
+  "stacks.rule.compose.host_namespace": "No host namespaces",
+  "stacks.rule.compose.security_override": "No changes to security settings",
+  "stacks.rule.compose.network_override": "No custom network settings",
+  "stacks.rule.compose.build_override": "No extra privileges or foreign sources during build",
+  "stacks.rule.compose.volume_shared": "A volume belongs to exactly one service",
+  "stacks.rule.compose.replicas": "Exactly one instance per service",
+  "stacks.rule.compose.platform": "linux/amd64 only",
+  "stacks.rule.compose.dependency_cycle": "Circular dependency between services",
+  "stacks.reason.not_listed": "Stack is not in the server's approval list",
+  "stacks.reason.list_missing": "The server's approval list is missing",
+  "stacks.reason.list_insecure": "The server's approval list is unusable or insecure",
+  "stacks.reason.repo_mismatch": "Repository differs from the approval",
+  "stacks.reason.key_mismatch": "Deploy key differs from the approval"
+}

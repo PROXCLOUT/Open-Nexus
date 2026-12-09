@@ -1532,3 +1532,13 @@
 "notification.image.approval_missing.body": "Une tâche client ({job}) a échoué car l'image d'un modèle du store n'est pas approuvée sur ce serveur. Veuillez l'approuver dans l'administration du store."
 "auth.passkey_enrolment_required": "En tant qu’opérateur, vous devez d’abord configurer une clé d’accès."
 "auth.operator_passkey_required": "Les opérateurs ont besoin d’au moins une clé d’accès. Configurez d’abord une nouvelle clé, vous pourrez ensuite supprimer celle-ci."
+# Stacks Compose propres depuis Git (ADR-0030)
+"stack.operator_only": "Les stacks Compose propres sont réservés aux opérateurs."
+"stack.not_approved": "Ce stack n'est pas approuvé sur ce serveur. Approbation sur le serveur : sudo opennexus stacks approve."
+"stack.ref_not_allowed": "Cette branche, ce tag ou ce commit n'est pas approuvé pour le stack."
+"stack.commit_unsigned": "Le commit n'est pas signé avec une clé approuvée."
+"stack.host_key_mismatch": "La clé serveur de github.com ne correspond pas à celle enregistrée. La récupération a été interrompue."
+"stack.fetch_failed": "Le dépôt n'a pas pu être récupéré. Vérifiez que la clé de déploiement est ajoutée sur GitHub."
+"stack.fetch_too_large": "Le dépôt est trop volumineux pour être récupéré."
+"stack.key_missing": "Ce stack n'a pas encore de clé de déploiement. Créez-en une d'abord."
+"stack.not_found": "Le stack est introuvable."

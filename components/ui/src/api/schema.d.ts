@@ -12576,6 +12576,91 @@ export interface components {
             /** @default latest */
             tag: string;
         };
+        /**
+         * @description Genau eine Regel: Branch (`refs/heads/…`), Tag-Muster (`refs/tags/…`, `*` innerhalb eines Pfadteils) oder feste Commit-SHA
+         * @example refs/heads/main
+         */
+        StackRefRule: string;
+        Stack: {
+            /** @description ULID; in nexusd `st-<ulid klein>` */
+            id: string;
+            projectId: string;
+            name: string;
+            /** @description Nur github.com über SSH (Entscheidung 6) */
+            repo: string;
+            refRule: components["schemas"]["StackRefRule"];
+            /**
+             * @description relativ zum Repository, normalisiert, kein `..`
+             * @default compose.yaml
+             */
+            composeFile: string;
+            /** @description Projektschalter (einer der vier Schlüssel) */
+            enabled: boolean;
+            deployKey?: null | components["schemas"]["StackDeployKey"];
+            approval: components["schemas"]["StackApprovalStatus"];
+            currentRevision?: null | components["schemas"]["StackRevision"];
+        };
+        /** @description Öffentlicher Teil des Deploy-Keys; der private Teil verlässt den Server nie */
+        StackDeployKey: {
+            /** @example ssh-ed25519 AAAAC3Nza… opennexus-st-01hx… */
+            publicKey: string;
+            fingerprint: string;
+            /** @description Rotation begonnen, neuer Schlüssel noch nicht bestätigt */
+            pending?: boolean;
+        };
+        /** @description Freigabe je Server aus `stack.approvals.list` (nur lesend; geschrieben wird per `sudo opennexus stacks approve`) */
+        StackApprovalStatus: {
+            /** @enum {string} */
+            state: "approved" | "pending" | "mismatch" | "unreachable" | "insecure";
+            /** @enum {string} */
+            reason?: "not_listed" | "list_missing" | "list_insecure" | "repo_mismatch" | "key_mismatch";
+            /** @description Fertiger Befehl für den Betreiber, z. B. `sudo opennexus stacks approve st-… --repo … --ref …` */
+            command?: string;
+        };
+        StackRevision: {
+            ref?: string;
+            commit: string;
+            composeSha256: string;
+            /** @enum {string} */
+            outcome: "switched" | "rolled_back";
+            services?: {
+                name: string;
+                digest?: string;
+                healthy?: boolean;
+            }[];
+        };
+        /** @description Ergebnis von `stack.inspect` (ändert nichts) */
+        StackInspection: {
+            commit: string;
+            composeSha256: string;
+            violations: {
+                /** @example compose.unsupported_key */
+                rule: string;
+                service?: string;
+                path?: string;
+            }[];
+            images?: {
+                service?: string;
+                ref?: string;
+                digest?: string;
+                approved?: boolean;
+            }[];
+            builds?: {
+                service?: string;
+                context?: string;
+                dockerfile?: string;
+            }[];
+            warnings?: ("env_file_in_repo" | "dotenv_in_repo" | "ignored_keys")[];
+        };
+        /** @description Variablen je Compose-Dienst; Werte werden nie zurückgegeben (nur Namen und `set`) */
+        StackVariables: {
+            [key: string]: {
+                [key: string]: {
+                    set?: boolean;
+                    secret?: boolean;
+                };
+            };
+        };
         AppSource: components["schemas"]["GitSource"] | components["schemas"]["ImageSource"];
         WebsiteSpec: {
             runtime: components["schemas"]["WebsiteRuntime"];
