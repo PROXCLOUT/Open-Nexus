@@ -356,6 +356,18 @@ step "Voraussetzungen pruefen"
 # shellcheck disable=SC1091
 [ "$(. /etc/os-release; printf '%s %s' "${ID:-}" "${VERSION_ID:-}")" = "debian 13" ] || die "nur Debian 13 wird unterstuetzt (gefunden: $(. /etc/os-release; printf %s "${PRETTY_NAME:-unbekannt}"))"
 [ -d /run/systemd/system ] || die "systemd laeuft nicht"
+# Fremde Drop-ins, die ExecStart oder die Haertung von nexusd/nexus-relay ersetzen, wuerden alles, was dieses Skript schreibt,
+# stillschweigend ueberstimmen. Deshalb Abbruch, bevor etwas geaendert wird. Im Trockenlauf gibt es nur eine Warnung.
+# host-shell.conf ist die bekannte Altlast (Abschnitt 7d). restart.conf (nur Restart=) ist harmlos und wird nicht beanstandet.
+for _unit in nexusd nexus-relay; do
+  for _d in /etc/systemd/system/"$_unit".service.d/*.conf; do
+    [ -f "$_d" ] && [ "$(basename "$_d")" != host-shell.conf ] || continue
+    if grep -qE '^[[:space:]]*(ExecStart|NoNewPrivileges|ProtectSystem|ProtectHome|ReadWritePaths|RestrictNamespaces|RestrictAddressFamilies|SystemCallArchitectures|CapabilityBoundingSet|User)=' "$_d"; then
+      _msg="$_d ueberschreibt ExecStart oder die Haertung von $_unit.service: die Einstellungen dieses Skripts wuerden nicht wirken. Inhalt pruefen, dann entfernen (sudo mv $_d /root/) und erneut starten."
+      if [ "$DRY_RUN" = 1 ]; then note "WARNUNG: $_msg"; else die "$_msg"; fi
+    fi
+  done
+done
 if [ "$WORKER" = 1 ]; then
   # Worker (ADR-0029): der Schluessel der Control Plane und der des Relays kommen aus der Beitrittsdatei (nexusd join --file), nicht von hier.
   [ -n "$WORKER_FROM" ] || die "--worker braucht --worker-from <Adresse des Hauptservers>: ohne sie bliebe Port 7701 zu und der Server unerreichbar"
