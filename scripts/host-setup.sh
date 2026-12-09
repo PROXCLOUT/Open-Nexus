@@ -1043,6 +1043,14 @@ if [ ! -e "$CONF_DIR/approved-images" ]; then
 # Nur root aendert diese Datei: sudo opennexus images approve|revoke|list. nexusd liest sie, ohne Eintrag startet kein Image-Dienst.
 EOF_IMAGES
 fi
+# Freigabe eigener Compose-Stacks (ADR-0030 2.4): gleiche Klasse wie approved-images, root:root 0644, nur der Betreiber schreibt sie
+# (sudo opennexus stacks approve <stackId> --repo ... --ref ...). Eine vorhandene Liste wird nie ueberschrieben; leer = kein Stack laeuft.
+if [ ! -e "$CONF_DIR/approved-stacks" ]; then
+  write_file "$CONF_DIR/approved-stacks" 0644 root:root <<'EOF_STACKS'
+# OpenNexus: freigegebene Compose-Stacks DIESES Servers (eine Zeile je Stack: stack <id> repo <url> ref <regel> key <fingerabdruck>).
+# Nur root aendert diese Datei: sudo opennexus stacks approve|revoke|list. nexusd liest sie, ohne Eintrag laeuft kein Stack.
+EOF_STACKS
+fi
 [ -f "$CONF_DIR/approvers.json" ] || { [ "$DRY_RUN" = 1 ] || { echo '[]' >"$CONF_DIR/approvers.json"; chmod 0644 "$CONF_DIR/approvers.json"; }; }
 
 # Installationsvermerk fuer system.update.apply im Installer-Modus (nexusd liest ihn; scripts/lib/install-record.sh): nur auf einem

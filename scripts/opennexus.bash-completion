@@ -5,7 +5,7 @@ _opennexus() {
   local cur prev words cword
   if declare -F _init_completion >/dev/null 2>&1; then _init_completion || return
   else cur="${COMP_WORDS[COMP_CWORD]}"; prev="${COMP_WORDS[COMP_CWORD-1]}"; words=("${COMP_WORDS[@]}"); cword=$COMP_CWORD; fi
-  local cmds="status logs restart update diag approver images cell backup version completion help"
+  local cmds="status logs restart update diag approver images stacks cell backup version completion help"
   local sub="${words[1]:-}"
   if [ "$cword" -le 1 ]; then COMPREPLY=($(compgen -W "$cmds --dry-run" -- "$cur")); return; fi
   case "$sub" in
@@ -23,6 +23,7 @@ _opennexus() {
       case "$prev" in --public-key) COMPREPLY=($(compgen -f -- "$cur")); return ;; esac
       COMPREPLY=($(compgen -W "--name --credential-id --public-key --rp-id --origin" -- "$cur")) ;;
     images) COMPREPLY=($(compgen -W "approve revoke list" -- "$cur")) ;;
+    stacks) COMPREPLY=($(compgen -W "approve revoke list" -- "$cur")) ;;
     cell)
       if [ "$cword" -eq 2 ]; then COMPREPLY=($(compgen -W "exec" -- "$cur")); return; fi
       if [ "$cword" -eq 3 ]; then COMPREPLY=($(compgen -W "$(_opennexus_cells)" -- "$cur")); fi ;;

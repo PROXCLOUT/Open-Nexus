@@ -70,6 +70,8 @@ func main() {
 		err = updateRun(os.Args[2:])
 	case len(os.Args) > 1 && os.Args[1] == "images":
 		err = imagesCmd(os.Args[2:])
+	case len(os.Args) > 1 && os.Args[1] == "stacks":
+		err = stacksCmd(os.Args[2:])
 	case len(os.Args) > 1 && os.Args[1] == "firewall":
 		err = firewallCmd(os.Args[2:])
 	default:
