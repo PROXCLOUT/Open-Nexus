@@ -159,7 +159,8 @@ final class PackageIngressTest extends HostingTestCase
         $this->assertProblem(409, 'ingress.switch_needs_confirm');
         $direct = $this->api('PUT', '/system/ingress', $this->operator, ['mode' => 'direct', 'publicIPv4' => '198.51.100.7', 'confirm' => true]);
         self::assertSame(['direct', '198.51.100.7'], [$direct['mode'], $direct['publicIPv4']]);
-        self::assertCount(3, $this->nexusd->hosting->ports);
+        // tcp 80 and tcp 443 only: no udp 443, HTTP/3 is off at the edge (HP-01, operator decision 2026-12-06)
+        self::assertSame([['tcp', 80], ['tcp', 443]], array_map(static fn (array $f) => [$f['proto'], $f['hostPort']], $this->nexusd->hosting->ports));
     }
 
     public function testIngressTest(): void

@@ -211,6 +211,7 @@ final class CapacityTest extends ApiTestCase
 
         // a node that has not reported its hardware has no known capacity: moving there is only planned
         $other = new \App\Entity\Node('worker-2', ['web'], 'http://fake-2:7701');
+        $other->recordBaseline(['ok' => true, 'checks' => []]); // ADR-0029: a worker takes placements only with a green baseline
         $this->em->persist($other);
         $this->em->flush();
         $this->api('POST', "/projects/{$this->project->getId()}/move", $this->operator, ['nodeId' => $other->getId()]);

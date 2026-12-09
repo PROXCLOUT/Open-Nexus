@@ -17,7 +17,7 @@ final class PanelCspTest extends ApiTestCase
     private function send(string $mode, ?Response $response = null): Response
     {
         $response ??= new Response('{}', 200, ['Content-Type' => 'application/json']);
-        (new PanelCsp($mode))(new ResponseEvent($this->createMock(HttpKernelInterface::class), new Request(), HttpKernelInterface::MAIN_REQUEST, $response));
+        (new PanelCsp($mode))(new ResponseEvent($this->createStub(HttpKernelInterface::class), new Request(), HttpKernelInterface::MAIN_REQUEST, $response));
 
         return $response;
     }
