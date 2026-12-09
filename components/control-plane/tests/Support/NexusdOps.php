@@ -45,7 +45,7 @@ final class NexusdOps
             'cell.import' => $cell + ['label?' => 'label', 'isolation' => self::ISOLATION, 'limits' => self::LIMITS, 'from' => ['address?' => 'str', 'exportId?' => 'str', 'transferToken?' => 'str', 'importId?' => 'str', 'sha256' => 'str']],
             'cell.import.prepare' => ['sha256' => 'str', 'sizeBytes' => 'int'],
             'build.run' => ['buildId' => 'build', 'cell' => 'cell', 'source' => ['git' => 'str', 'ref' => 'str'], 'dockerfile?' => 'str', 'limits' => ['cpu' => 'num', 'memoryMB' => 'int', 'diskGB' => 'int', 'timeoutSeconds' => 'int']],
-            'compose.check' => ['spec' => 'str', 'exceptions' => 'list'],
+            'compose.check' => ['spec' => 'str', 'exceptions' => 'list', 'profile?' => 'enum:catalog|stack'],
             'workload.deploy' => $service + [
                 'label?' => 'label', 'kind' => 'enum:website|app|catalog', 'runtime' => 'str',
                 'source' => ['git' => 'str', 'ref' => 'str', '|null' => true],
@@ -66,6 +66,8 @@ final class NexusdOps
             ],
             'image.resolve' => ['name' => 'str', 'tag?' => 'str', 'digest?' => 'str'],
             'image.approvals.list' => [],
+            'stack.key.create' => ['stackId' => 'str'], 'stack.key.rotate' => ['stackId' => 'str'], 'stack.key.delete' => ['stackId' => 'str'],
+            'stack.inspect' => ['cell' => 'cell', 'stackId' => 'str', 'repo' => 'str', 'ref' => 'str'], 'stack.approvals.list' => [],
             'workload.logs' => $service + ['lines' => 'int', 'since?' => 'str'],
             'workload.start' => $service, 'workload.stop' => $service, 'workload.status' => $service,
             'workload.restart' => $service + ['env?' => 'map', 'documentRoot?' => 'str'],
