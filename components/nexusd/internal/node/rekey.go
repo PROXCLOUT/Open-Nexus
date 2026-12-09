@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/fsutil"
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/pqsig"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/pubkey"
 )
 
@@ -68,12 +69,20 @@ func Rekey(dir string, now time.Time) (*RekeyResult, error) {
 		if err := fsutil.WriteAtomic(prev, raw, 0o600); err != nil {
 			return nil, err
 		}
+		// the ML-DSA-65 half of the admitted identity signs the proof too (MN-41: hybrid once the set has one)
+		if raw, err := os.ReadFile(filepath.Join(dir, PQKeyFile)); err == nil {
+			if err := fsutil.WriteAtomic(filepath.Join(dir, PrevPQKeyFile), raw, 0o600); err != nil {
+				return nil, err
+			}
+		} else if !errors.Is(err, os.ErrNotExist) {
+			return nil, err
+		}
 	} else if err != nil {
 		return nil, err
 	} else if st, err := loadRekey(dir); err == nil {
 		prevFP = st.PreviousFingerprint // a second rekey before the admission: the admitted identity is still the one that proves
 	}
-	for _, f := range []string{KeyFile, PubFile, CertFile} {
+	for _, f := range []string{KeyFile, PubFile, CertFile, PQKeyFile} {
 		if err := os.Remove(filepath.Join(dir, f)); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return nil, err
 		}
@@ -117,7 +126,8 @@ func RekeyMessage(nodeID string, exporter []byte, newSetFP [32]byte) []byte {
 type RekeyAnswer struct {
 	Keys        []string `json:"keys"`
 	Fingerprint string   `json:"fingerprint"`
-	Signature   []byte   `json:"signature"` // Ed25519 of the previous identity over RekeyMessage
+	Signature   []byte   `json:"signature"`             // Ed25519 of the previous identity over RekeyMessage
+	SignaturePQ []byte   `json:"signaturePQ,omitempty"` // ML-DSA-65 of the previous identity (MN-41), when it had one
 }
 
 // AnswerRekeyProof signs the rekey proof with the previous key (counted before it is given; at most MaxProofAnswers, only within the lifetime).
@@ -156,27 +166,46 @@ func AnswerRekeyProof(dir string, now time.Time, exporter []byte) (*RekeyAnswer,
 	for i, k := range id.Keys {
 		keys[i] = string(k.PEM())
 	}
-	return &RekeyAnswer{Keys: keys, Fingerprint: id.Fingerprint(), Signature: ed25519.Sign(prev, RekeyMessage(j.NodeID, exporter, id.SetFP))}, nil
-}
-
-// VerifyRekeyProof checks the signature with the ADMITTED (old) key set: any of its Ed25519 keys may have signed. The new set must differ.
-func VerifyRekeyProof(old []pubkey.Key, nodeID string, exporter []byte, newSetFP [32]byte, sig []byte) bool {
-	if pubkey.SetFingerprint(old) == newSetFP || len(sig) != ed25519.SignatureSize {
-		return false
+	msg := RekeyMessage(j.NodeID, exporter, id.SetFP)
+	ans := &RekeyAnswer{Keys: keys, Fingerprint: id.Fingerprint(), Signature: ed25519.Sign(prev, msg)}
+	prevPQ, err := loadPQ(filepath.Join(dir, PrevPQKeyFile))
+	if err != nil {
+		return nil, fmt.Errorf("%w: previous ML-DSA-65 key unreadable", ErrProofRefused)
 	}
-	msg := RekeyMessage(nodeID, exporter, newSetFP)
-	ok := false
-	for _, k := range old {
-		if p, isEd := k.Ed25519(); isEd && ed25519.Verify(p, msg, sig) {
-			ok = true
+	if prevPQ != nil {
+		if ans.SignaturePQ, err = pqsig.Sign(prevPQ, msg); err != nil {
+			return nil, err
 		}
 	}
-	return ok
+	return ans, nil
+}
+
+// VerifyRekeyProof checks the proof with the ADMITTED (old) key set, hybrid (pqsig): an Ed25519 signature always, and an ML-DSA-65 signature as
+// soon as the old set holds an ML-DSA-65 key. The new set must differ, and it must not drop the ML-DSA-65 half the old set had (no downgrade).
+func VerifyRekeyProof(old, next []pubkey.Key, nodeID string, exporter []byte, sig, sigPQ []byte) bool {
+	newSetFP := pubkey.SetFingerprint(next)
+	if pubkey.SetFingerprint(old) == newSetFP || (hasPQ(old) && !hasPQ(next)) {
+		return false
+	}
+	v, err := pqsig.NewVerifier(old)
+	if err != nil {
+		return false
+	}
+	return v.Verify(RekeyMessage(nodeID, exporter, newSetFP), sig, sigPQ) == nil
+}
+
+func hasPQ(keys []pubkey.Key) bool {
+	for _, k := range keys {
+		if k.Algorithm == pubkey.MLDSA65 {
+			return true
+		}
+	}
+	return false
 }
 
 // clearRekey removes the previous key and the rekey state (node.activate: the new identity has been admitted).
 func clearRekey(dir string) error {
-	for _, f := range []string{PrevKeyFile, RekeyFile} {
+	for _, f := range []string{PrevKeyFile, PrevPQKeyFile, RekeyFile} {
 		if err := os.Remove(filepath.Join(dir, f)); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return err
 		}

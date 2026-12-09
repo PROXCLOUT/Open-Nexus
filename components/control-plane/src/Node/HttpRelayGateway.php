@@ -95,16 +95,10 @@ final class HttpRelayGateway implements RelayGateway
         return ['keys' => $valid ? $keys : [], 'fingerprint' => $valid ? $fingerprint : '', 'proofValid' => $valid];
     }
 
-    /** @param list<mixed> $keys */
+    /** @param list<mixed> $keys {Ed25519, ML-DSA-65} sets (MN-40) */
     private static function validKeys(array $keys): bool
     {
-        foreach ($keys as $key) {
-            if (!is_string($key) || !KeySets::isEd25519Pem($key)) {
-                return false;
-            }
-        }
-
-        return true;
+        return KeySets::validSet($keys);
     }
 
     /** @return array<string, mixed> */

@@ -18,6 +18,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/ed25519"
+	"crypto/mldsa"
 	"crypto/sha256"
 	"crypto/tls"
 	"encoding/base64"
@@ -93,6 +94,9 @@ type Config struct {
 	TLSCert tls.Certificate
 	// TLSKeyPath is the file of TLSCert's key; GET /v1/transport-key also names `<path>.next` and `<path>.old` while a key change runs (MN-31).
 	TLSKeyPath string
+	// PQKey is the ML-DSA-65 half of the transport identity (MN-40): it signs the channel proof towards workers (MN-41) and is listed in
+	// GET /v1/transport-key next to the Ed25519 key. nil: classical only (a worker that pins an ML-DSA-65 relay key then refuses the relay).
+	PQKey *mldsa.PrivateKey
 	// Bridge is the cell bridge of this host; worker addresses inside it are refused (default 10.77.0.0/24).
 	Bridge netip.Prefix
 	// DevPlainLoopback accepts `http://127.0.0.1:<port>` stream targets (the fake stack of the development host and tests only; never set in
@@ -203,12 +207,20 @@ type target struct {
 	tls     *tls.Config // worker only (http/1.1 for the WebSocket)
 	ref     nodeRef
 	client  *http.Client // worker only
+	relay   *Relay       // worker only: TLS plus the channel proof (MN-41)
 }
 
 func (t *target) dial(ctx context.Context) (net.Conn, error) {
 	c, err := (&net.Dialer{Timeout: 5 * time.Second}).DialContext(ctx, t.network, t.addr)
 	if err != nil || t.tls == nil {
 		return c, err
+	}
+	if t.relay != nil {
+		tc, _, err := t.relay.secure(ctx, c, t.tls, t.ref.id, t.ref.keys)
+		if err != nil {
+			return nil, err // never a typed nil inside the interface
+		}
+		return tc, nil
 	}
 	tc := tls.Client(c, t.tls)
 	if err := tc.HandshakeContext(ctx); err != nil {

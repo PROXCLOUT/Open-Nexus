@@ -3,10 +3,8 @@ package relay
 import (
 	"bytes"
 	"context"
-	"crypto/tls"
 	"encoding/json"
 	"io"
-	"net"
 	"net/http"
 	"time"
 
@@ -79,17 +77,13 @@ func (r *Relay) handleRekeyProof(w http.ResponseWriter, req *http.Request) {
 func (r *Relay) askRekeyProof(ctx context.Context, ref nodeRef) ([]pubkey.Key, bool, *relayErr) {
 	ctx, cancel := context.WithTimeout(ctx, proofTimeout)
 	defer cancel()
-	raw, err := (&net.Dialer{Timeout: dialTimeout}).DialContext(ctx, "tcp", ref.addr)
+	cfg := tlspolicy.ClientFirstContact(r.cfg.TLSCert)
+	cfg.NextProtos = []string{"http/1.1"}
+	conn, chres, err := r.dialSecure(ctx, ref.addr, cfg, ref.id, nil) // the NEW key signs this channel: checked once the worker named it
 	if err != nil {
 		return nil, false, &relayErr{502, codeUnreachable}
 	}
-	cfg := tlspolicy.ClientFirstContact(r.cfg.TLSCert)
-	cfg.NextProtos = []string{"http/1.1"}
-	conn := tls.Client(raw, cfg)
 	defer conn.Close()
-	if err := conn.HandshakeContext(ctx); err != nil {
-		return nil, false, &relayErr{502, codeUnreachable}
-	}
 	_ = conn.SetDeadline(time.Now().Add(proofTimeout))
 	hreq, _ := http.NewRequestWithContext(ctx, http.MethodPost, "https://"+ref.addr+"/v1/rekey-proof", nil)
 	hreq.Header.Set("Content-Length", "0")
@@ -134,7 +128,7 @@ func (r *Relay) askRekeyProof(ctx context.Context, ref nodeRef) ([]pubkey.Key, b
 	if err != nil {
 		return nil, false, &relayErr{502, codeUnreachable}
 	}
-	if !node.VerifyRekeyProof(ref.keys, ref.id, exporter, setFP, ans.Signature) {
+	if !node.VerifyRekeyProof(ref.keys, keys, ref.id, exporter, ans.Signature, ans.SignaturePQ) || !firstContactProof(keys, ref.id, chres) {
 		return nil, false, nil
 	}
 	return keys, true, nil

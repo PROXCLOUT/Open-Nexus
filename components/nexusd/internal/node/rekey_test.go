@@ -52,17 +52,19 @@ func TestRekeyProof(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !VerifyRekeyProof(old.Keys, "node_worker1", exp, cur.SetFP, ans.Signature) {
+	if !VerifyRekeyProof(old.Keys, cur.Keys, "node_worker1", exp, ans.Signature, ans.SignaturePQ) {
 		t.Fatal("valid proof refused")
 	}
 	other := make([]byte, 32)
 	rand.Read(other)
 	for name, ok := range map[string]bool{
-		"other connection": VerifyRekeyProof(old.Keys, "node_worker1", other, cur.SetFP, ans.Signature),
-		"other node":       VerifyRekeyProof(old.Keys, "node_other", exp, cur.SetFP, ans.Signature),
-		"other new set":    VerifyRekeyProof(old.Keys, "node_worker1", exp, old.SetFP, ans.Signature),
-		"signed by new":    VerifyRekeyProof(cur.Keys, "node_worker1", exp, cur.SetFP, ans.Signature),
-		"truncated":        VerifyRekeyProof(old.Keys, "node_worker1", exp, cur.SetFP, ans.Signature[:10]),
+		"other connection":  VerifyRekeyProof(old.Keys, cur.Keys, "node_worker1", other, ans.Signature, ans.SignaturePQ),
+		"other node":        VerifyRekeyProof(old.Keys, cur.Keys, "node_other", exp, ans.Signature, ans.SignaturePQ),
+		"other new set":     VerifyRekeyProof(old.Keys, old.Keys, "node_worker1", exp, ans.Signature, ans.SignaturePQ),
+		"signed by new":     VerifyRekeyProof(cur.Keys, cur.Keys, "node_worker1", exp, ans.Signature, ans.SignaturePQ),
+		"truncated":         VerifyRekeyProof(old.Keys, cur.Keys, "node_worker1", exp, ans.Signature[:10], ans.SignaturePQ),
+		"without ML-DSA-65": VerifyRekeyProof(old.Keys, cur.Keys, "node_worker1", exp, ans.Signature, nil), // MN-41: the old set is hybrid
+		"downgrade":         VerifyRekeyProof(old.Keys, cur.Keys[:1], "node_worker1", exp, ans.Signature, ans.SignaturePQ),
 	} {
 		if ok {
 			t.Errorf("%s: accepted", name)
@@ -74,7 +76,7 @@ func TestRekeyProof(t *testing.T) {
 	}
 	third, _ := EnsureIdentity(dir)
 	ans, err = AnswerRekeyProof(dir, now, exp)
-	if err != nil || !VerifyRekeyProof(old.Keys, "node_worker1", exp, third.SetFP, ans.Signature) {
+	if err != nil || !VerifyRekeyProof(old.Keys, third.Keys, "node_worker1", exp, ans.Signature, ans.SignaturePQ) {
 		t.Fatalf("second rekey: %v", err)
 	}
 	// limits: answers and lifetime

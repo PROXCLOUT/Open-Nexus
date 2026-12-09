@@ -96,6 +96,8 @@ Wenn Sie den Schlüssel eines Servers erneuern wollen (etwa nach Wartung durch D
 
 Der Tausch muss innerhalb von 24 Stunden abgeschlossen werden. Scheitert Schritt 2, ändert sich nichts; prüfen Sie den Server und [sperren](server-sperren.md) Sie ihn bei Verdacht.
 
+Seit Phase 4 bekommt ein Server beim Tausch (und bei jedem neuen Beitritt) zusätzlich einen **ML-DSA-65-Schlüssel**: Der Fingerabdruck umfasst dann beide Schlüssel, und jede Verbindung zwischen Hauptserver und Server wird zusätzlich mit diesem Schlüssel bestätigt. Ältere Server bleiben klassisch, bis Sie den Schlüssel einmal tauschen; wir empfehlen das für jeden Server, der vor Phase 4 verbunden wurde.
+
 ## Adresse des Hauptservers ändert sich
 
 Port 7701 eines Servers ist nur für die Adressen des Hauptservers offen. Ändern sich diese, auf **jedem** Server:

@@ -15,6 +15,7 @@
 # Das Skript legt A5/A8-Gegenproben (Sperren, wg-Schnittstelle) an und stellt nichts wieder her: danach VMs verwerfen.
 # A13 (unabhaengiger Pruefpunkt MN-26) ist kein Messwert und wird nur abgefragt.
 # P3a..P3d pruefen Phase 3 (Umzug, panel-address, rekey, Worker-Update); sie laufen vor A8.
+# P4a/P4b pruefen Phase 4 (hybride Identitaet, kanalgebundener Nachweis) nach P3c.
 set -uo pipefail
 
 CONFIRMED=0; WORKER=""; WIP=""; THIRD=""; ONLY=""
@@ -135,6 +136,21 @@ if want P3d; then
   echo "    P3d: zuerst A aktualisieren (System -> Updates), dann B: Server -> B -> 'Auf Version des Hauptservers aktualisieren'."
   read -r -p "    B laeuft danach mit der Version von A und die Basispruefung ist frisch (j/N)? " a
   [ "$a" = j ] && ok P3d "Worker-Update nach dem Hauptserver" || fail P3d "nicht bestaetigt"
+fi
+
+echo "== P4 (Phase 4): hybride Identitaet und kanalgebundener ML-DSA-65-Nachweis (nach P3c: B ist neu verschluesselt)"
+if want P4a; then
+  nb="$(B 'grep -c "BEGIN PUBLIC KEY" /var/lib/opennexus/nexusd/node.pub' 2>/dev/null || echo 0)"
+  mk="$(B 'stat -c %a /var/lib/opennexus/nexusd/node.mldsa.key' 2>/dev/null || echo fehlt)"
+  rk="$(stat -c %a /var/lib/nexus-relay/relay-tls.key.mldsa 2>/dev/null || echo fehlt)"
+  pp="$(B 'grep -c "BEGIN PUBLIC KEY" /var/lib/opennexus/nexusd/peer-tls.pem' 2>/dev/null || echo 0)"
+  if [ "$nb" = 2 ] && [ "$mk" = 600 ] && [ "$rk" = 600 ]; then ok P4a "B hat {Ed25519, ML-DSA-65} (node.mldsa.key 0600), Relay hat relay-tls.key.mldsa; B pinnt $pp Relay-Schluessel"; else fail P4a "node.pub=$nb Bloecke, node.mldsa.key=$mk, relay-tls.key.mldsa=$rk"; fi
+fi
+if want P4b; then
+  # B ist online, also halten TLS UND Zweitnachweis; eine Verbindung ohne den Nachweis (fremder Schluessel, altes Relay) schliesst B vor HTTP
+  refused="$(B "journalctl -u nexusd --since '-15 min' --no-pager 2>/dev/null | grep -c 'worker connection refused' || true")"
+  read -r -p "    Panel: B ist online und Projekte auf B antworten (j/N)? " a
+  if [ "$a" = j ]; then ok P4b "Relay <-> B mit ALPN opennexus-pq1 und ML-DSA-65 in beide Richtungen (abgewiesene Verbindungen in 15 min: ${refused:-0})"; else fail P4b "B nicht erreichbar trotz hybridem Satz (abgewiesen: ${refused:-0})"; fi
 fi
 
 echo "== A6/A7/A8: Aufnahme, Token, Sperren (Handarbeit im Panel, dann Messung)"

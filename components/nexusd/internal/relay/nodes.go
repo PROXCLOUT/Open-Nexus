@@ -15,7 +15,6 @@ package relay
 import (
 	"bytes"
 	"context"
-	"crypto/tls"
 	"crypto/x509"
 	"encoding/base64"
 	"encoding/json"
@@ -31,6 +30,7 @@ import (
 	"time"
 
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/admitted"
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/chanbind"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/node"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/pubkey"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/tlspolicy"
@@ -200,10 +200,16 @@ func (r *Relay) workerClient(ref nodeRef) *http.Client {
 			Proxy:             nil,
 			TLSClientConfig:   cfg,
 			ForceAttemptHTTP2: true,
-			DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
-				return (&net.Dialer{Timeout: dialTimeout}).DialContext(ctx, "tcp", ref.addr)
+			// TLS and the channel proof (MN-41) in one step: a connection reaches the pool only after both
+			DialTLSContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+				ctx, cancel := context.WithTimeout(ctx, dialTimeout+chanbind.Timeout)
+				defer cancel()
+				tc, _, err := r.dialSecure(ctx, ref.addr, cfg, ref.id, ref.keys)
+				if err != nil {
+					return nil, err // never a typed nil inside the interface
+				}
+				return tc, nil
 			},
-			TLSHandshakeTimeout:   dialTimeout,
 			ResponseHeaderTimeout: opsTimeout,
 			MaxIdleConnsPerHost:   maxNodeConnsIdle,
 			IdleConnTimeout:       30 * time.Second,
@@ -233,12 +239,17 @@ func (r *Relay) workerTarget(id string) (*target, *relayErr) {
 	}
 	cfg := tlspolicy.ClientPinned(r.cfg.TLSCert, pinsOf(ref.keys))
 	cfg.NextProtos = []string{"http/1.1"}
-	return &target{u: &url.URL{Scheme: "https", Host: ref.addr}, network: "tcp", addr: ref.addr, tls: cfg, ref: ref, client: r.workerClient(ref)}, nil
+	return &target{u: &url.URL{Scheme: "https", Host: ref.addr}, network: "tcp", addr: ref.addr, tls: cfg, ref: ref, client: r.workerClient(ref), relay: r}, nil
 }
 
 // unreachable classifies a transport error: a key that is not the pinned one is node.pin_mismatch (never adopted, the control plane raises the
 // alarm), anything else node.unreachable.
 func (r *Relay) classify(id string, err error) *relayErr {
+	if errors.Is(err, chanbind.ErrRequired) || errors.Is(err, chanbind.ErrInvalid) {
+		// MN-41: the admitted key set holds an ML-DSA-65 key and the peer did not prove it on this channel: not the admitted node
+		r.cfg.Log.Warn("node did not prove its ML-DSA-65 key", "node", id, "err", err)
+		return &relayErr{409, codePinMismatch}
+	}
 	if errors.Is(err, tlspolicy.ErrPeerNotPinned) || strings.Contains(err.Error(), tlspolicy.ErrPeerNotPinned.Error()) {
 		r.cfg.Log.Warn("node key does not match the admitted key", "node", id)
 		return &relayErr{409, codePinMismatch}
@@ -390,9 +401,13 @@ func (r *Relay) candidateClient(ref nodeRef) *http.Client {
 	return &http.Client{
 		Timeout: opsTimeout,
 		Transport: &http.Transport{
-			Proxy: nil, TLSClientConfig: cfg, ForceAttemptHTTP2: true, DisableKeepAlives: true, TLSHandshakeTimeout: dialTimeout,
-			DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
-				return (&net.Dialer{Timeout: dialTimeout}).DialContext(ctx, "tcp", ref.addr)
+			Proxy: nil, TLSClientConfig: cfg, ForceAttemptHTTP2: true, DisableKeepAlives: true,
+			DialTLSContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+				tc, _, err := r.dialSecure(ctx, ref.addr, cfg, ref.id, ref.keys) // the candidate set: hybrid candidates prove on the channel too
+				if err != nil {
+					return nil, err // never a typed nil inside the interface
+				}
+				return tc, nil
 			},
 		},
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
@@ -445,7 +460,7 @@ func (r *Relay) handleJoinProof(w http.ResponseWriter, req *http.Request) {
 	r.ns.tries[id]++
 	r.ns.mu.Unlock()
 
-	keys, valid, perr := r.askJoinProof(req.Context(), addr, in.CheckValue)
+	keys, valid, perr := r.askJoinProof(req.Context(), id, addr, in.CheckValue)
 	if perr != nil {
 		fail(w, perr.status, perr.code)
 		return
@@ -468,20 +483,16 @@ func (r *Relay) handleJoinProof(w http.ResponseWriter, req *http.Request) {
 }
 
 // askJoinProof is the first contact: one connection, any server key accepted at the handshake, then the checks that give the answer its worth.
-func (r *Relay) askJoinProof(ctx context.Context, addr, checkValue string) ([]pubkey.Key, bool, *relayErr) {
+func (r *Relay) askJoinProof(ctx context.Context, id, addr, checkValue string) ([]pubkey.Key, bool, *relayErr) {
 	ctx, cancel := context.WithTimeout(ctx, proofTimeout)
 	defer cancel()
-	raw, err := (&net.Dialer{Timeout: dialTimeout}).DialContext(ctx, "tcp", addr)
+	cfg := tlspolicy.ClientFirstContact(r.cfg.TLSCert)
+	cfg.NextProtos = []string{"http/1.1"}
+	conn, chres, err := r.dialSecure(ctx, addr, cfg, id, nil) // keys unknown yet: the worker's channel signature is checked below
 	if err != nil {
 		return nil, false, &relayErr{502, codeUnreachable}
 	}
-	cfg := tlspolicy.ClientFirstContact(r.cfg.TLSCert)
-	cfg.NextProtos = []string{"http/1.1"}
-	conn := tls.Client(raw, cfg)
 	defer conn.Close()
-	if err := conn.HandshakeContext(ctx); err != nil {
-		return nil, false, &relayErr{502, codeUnreachable}
-	}
 	_ = conn.SetDeadline(time.Now().Add(proofTimeout))
 	hreq, _ := http.NewRequestWithContext(ctx, http.MethodPost, "https://"+addr+"/v1/join-proof", nil)
 	hreq.Header.Set("Content-Length", "0")
@@ -537,6 +548,9 @@ func (r *Relay) askJoinProof(ctx context.Context, addr, checkValue string) ([]pu
 	if !node.VerifyJoinProofCheckValue(checkValue, exporter, setFP, proof) {
 		return nil, false, nil
 	}
+	if !firstContactProof(keys, id, chres) { // MN-41: a hybrid key set is only worth something if its ML-DSA-65 key signed this channel
+		return nil, false, nil
+	}
 	return keys, true, nil
 }
 
@@ -559,7 +573,15 @@ func (r *Relay) handleTransportKey(w http.ResponseWriter, _ *http.Request) {
 		fail(w, 500, "backend.error")
 		return
 	}
-	resp := map[string]any{"keys": []string{string(k.PEM())}, "fingerprint": pubkey.Hex(pubkey.SetFingerprint([]pubkey.Key{k})), "next": nil, "previous": nil}
+	set := []pubkey.Key{k}
+	if ml, ok := pqPublic(r.cfg.PQKey); ok { // MN-40: the transport identity is {Ed25519, ML-DSA-65}; workers pin both
+		set = append(set, ml)
+	}
+	pems := make([]string, len(set))
+	for i, s := range set {
+		pems[i] = string(s.PEM())
+	}
+	resp := map[string]any{"keys": pems, "fingerprint": pubkey.Hex(pubkey.SetFingerprint(set)), "next": nil, "previous": nil}
 	if p := r.cfg.TLSKeyPath; p != "" { // a key change in progress (MN-31): the control plane hands `next` to the workers, later removes `previous`
 		if s := publicOf(p+NextSuffix, r.cfg.Now()); s != "" {
 			resp["next"] = s
