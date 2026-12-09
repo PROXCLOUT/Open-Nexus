@@ -15,6 +15,14 @@ Versionierung geplant nach [Semantic Versioning](https://semver.org/lang/de/).
 - **Doku:** [installation.md](docs/betrieb/installation.md) Normalfall zuerst, Sonderfälle (Tunnel, Zabbly, Kernelmodule, LUKS) getrennt, `GH_ORG`/`GH_REPO` gesetzt statt „TODO“; Handbuch-Installation mit `install.sh` als Normalfall; Glossar und FAQ: Modul, feste Rollen, Passkey-Pflicht, Worker/Hauptserver, Beitrittsdatei, Modulsperre; Kundenhandbuch „Dienst“ statt „Service“, „Container“ statt „Zelle“; Status, Sicherheitsmodell, ADR-0021/0029-Status.
 - **Texte (de/en/fr/es):** Grammatik nach der Begriffsumstellung (Genitiv/Dativ von „Dienst“), Automatisierungen wieder „Katalog“ statt „Store“, Ereignis-Abos der Integrationen nicht mehr mit Hosting-Abos verwechselbar, kundensichtbare „Zelle“ → „Container“, Kunden-Terminal in fr/es förmlich (vous/usted), Leerhinweis der Dienste ohne „Docker-Image“.
 
+### Sicherheit: Rest der Härtung (HP-04, HP-07, HP-08, HP-09, HP-19, BC-42, 2026-12-09)
+
+- **HP-04 Sitzung:** Die Anmeldung liegt im HttpOnly-Cookie `__Host-nexus_session`; zustandsändernde Anfragen brauchen den CSRF-Kopf `X-Nexus-Csrf` (ohne ihn laufen sie anonym). Content-Security-Policy ist standardmäßig erzwungen.
+- **HP-07 Schlüssel:** je Zweck ein Schlüssel im Schlüsselbund `/etc/opennexus-cp/keyring/`, Schlüssel-ID und Zusatzdaten (AAD) in den Chiffraten; `install-panel.sh keygen|ensure-env|rotate-key`, ältere Geheimnisse mit `nexus:secrets:rewrap` umschlüsseln.
+- **HP-08 zweite Signatur:** ML-DSA-65 neben Ed25519 für Release, Store-Einträge, Update- und Schwachstellen-Feeds sowie die Anfragen der Control Plane an nexusd (`X-Nexus-Signature-PQ`). Schlüssel und Secrets: [release-signieren.md](docs/betrieb/release-signieren.md), Abschnitt 8.
+- **HP-19:** Argon2id mit 64 MiB und 4 Durchgängen.
+- **HP-09 und BC-42:** Plattenverschlüsselung bleibt Betreibersache (Entscheidung in [installation.md](docs/betrieb/installation.md)); MPTCP-Sockets werden in Container-Diensten abgelehnt.
+
 ### Eigene Compose-Stacks aus Git, Grundlage (ADR-0030 angenommen, 2026-12-09)
 
 - **ADR-0030 angenommen**, mit den Entscheidungen des Betreibers. Verträge in `contracts/nexusd-ops.md` („Eigene Compose-Stacks“): `stack.key.create|rotate|delete`, `stack.inspect`, `stack.approvals.list`, `workload.deploy` mit `stack`, Fehlercodes `stack.*`, Regel-IDs `compose.*`. Dazu die openapi-Schemas `Stack*` und die Texte in vier Sprachen.
@@ -41,7 +49,7 @@ Versionierung geplant nach [Semantic Versioning](https://semver.org/lang/de/).
 
 ### Multi-Node sicher: Phase 3 (ADR-0029, MN-30 bis MN-33, 2026-12-09)
 
-- Umzug zwischen Servern über das Relay (`cell.import.prepare`, `PUT /v1/imports/{ticket}`, `POST /v1/transfers`; Größe und SHA-256 doppelt geprüft, `transfer.busy`, `transfer.integrity`), Schlüsseltausch eines Workers (`opennexus node rekey`, Nachweis der alten Identität, erneute Aufnahme mit zweiter Signatur; `POST /system/nodes/{id}/rekey`), `host.keys.rotate kind: transport` und Relay-Schlüsseltausch (`nexus-relay tls-key --next|--activate|--drop-old`), `opennexus node panel-address`, Worker-Update auf die Version des Hauptservers (`POST /system/nodes/{id}/update`, Sperre bei Versionsabstand `node.api_skew`, Basisprüfung nach Neustart), Checkliste nach dem Sperren (`GET /system/nodes/{id}/revoke-checklist`). Weiterhin **gesperrt** hinter `NEXUS_MULTI_NODE_ENABLED`. Behoben: Relay-Erstkontakt erwartete `token` statt `checkValue`.
+- Umzug zwischen Servern über das Relay (`cell.import.prepare`, `PUT /v1/imports/{ticket}`, `POST /v1/transfers`; Größe und SHA-256 doppelt geprüft, `transfer.busy`, `transfer.integrity`), Schlüsseltausch eines Workers (`opennexus node rekey`, Nachweis der alten Identität, erneute Aufnahme mit zweiter Signatur; `POST /system/nodes/{id}/rekey`), `host.keys.rotate kind: transport` und Relay-Schlüsseltausch (`nexus-relay tls-key --next|--activate|--drop-old`), `opennexus node panel-address`, Worker-Update auf die Version des Hauptservers (`POST /system/nodes/{id}/update`, Sperre bei Versionsabstand `node.api_skew`, Basisprüfung nach Neustart), Checkliste nach dem Sperren (`GET /system/nodes/{id}/revoke-checklist`). Die doppelte `operationId` `updateNode` für das Worker-Update heißt jetzt `upgradeNode`; PATCH `/system/nodes/{id}` bleibt `updateNode`. Weiterhin **gesperrt** hinter `NEXUS_MULTI_NODE_ENABLED`. Behoben: Relay-Erstkontakt erwartete `token` statt `checkValue`.
 
 ### Multi-Node sicher: Phase 2 (ADR-0029, MN-20 bis MN-25, 2026-12-06)
 
