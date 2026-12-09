@@ -58,6 +58,10 @@ test-scripts: ## Shell-Skripte: bash -n und Tests von `opennexus`
 	bash scripts/tests/host-setup-dryrun-test.sh
 	bash scripts/tests/install-record-test.sh
 	bash scripts/tests/install-direct-dryrun-test.sh
+	bash scripts/tests/install-join-dryrun-test.sh
+	bash scripts/tests/release-hardening-test.sh
+	bash scripts/tests/update-feeds-test.sh
+	bash scripts/tests/pqsig-openssl-interop.sh
 
 lint: lint-sh lint-go lint-ui lint-php ## alle Pruefungen ohne Tests
 
