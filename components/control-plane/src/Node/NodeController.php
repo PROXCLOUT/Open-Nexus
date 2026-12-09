@@ -258,7 +258,7 @@ final class NodeController extends ApiController
     }
 
     /** Update of a worker to the version of the main server (ADR-0029, MN-32): main server first, then the workers one by one. */
-    #[Op('POST', '/system/nodes/{nodeId}/update', 'updateNode', 'system.update')]
+    #[Op('POST', '/system/nodes/{nodeId}/update', 'upgradeNode', 'system.update')]
     public function updateWorker(string $nodeId, Request $request, #[CurrentUser] User $user): JsonResponse
     {
         $node = $this->access->load(Node::class, $nodeId);

@@ -3686,7 +3686,7 @@ paths:
         `apiLevel` mehr als eine Stufe von dem der Control Plane abweicht, bekommt bis dahin nur `node.info`, `node.baseline`,
         `host.health`, `host.info` und `system.update.*` (sonst `409 node.api_skew`).
         **Hinter dem Schalter `NEXUS_MULTI_NODE_ENABLED`: ausgeschaltet `409 node.multi_disabled`.**
-      operationId: updateNode
+      operationId: upgradeNode
       x-capability: system.update
       requestBody: { $ref: '#/components/requestBodies/Confirm' }
       responses:
