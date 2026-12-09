@@ -21,6 +21,37 @@ final class FakeRelayGateway implements RelayGateway
     /** @var list<string> check values asked, in order */
     public array $asked = [];
     public bool $reachable = true;
+    /** @var array<string, list<string>> node address => NEW key set a worker proves with its old identity after `opennexus node rekey` (MN-31) */
+    public array $rekeyed = [];
+    /** @var list<array{source: string, target: string, exportId: string}> transfers carried (MN-30) */
+    public array $transfers = [];
+
+    public function __construct(private readonly ?FakeFleet $fleet = null)
+    {
+    }
+
+    public function rekeyProof(Node $node): array
+    {
+        $address = (string) $node->address();
+        $this->reachable || throw new NexusdException('node.unreachable', 502);
+        $node->getFingerprint() !== null || throw new NexusdException('node.not_admitted', 409);
+        if (!isset($this->rekeyed[$address])) {
+            return ['keys' => [], 'fingerprint' => '', 'proofValid' => false]; // no rekey on that server, or the old identity cannot sign
+        }
+
+        return ['keys' => $this->rekeyed[$address], 'fingerprint' => KeySets::fingerprint($this->rekeyed[$address]), 'proofValid' => true];
+    }
+
+    public function transfer(Node $source, Node $target, array $export, string $ticket): void
+    {
+        $this->reachable || throw new NexusdException('node.unreachable', 502);
+        $this->fleet !== null || throw new NexusdException('node.move_unsupported', 409);
+        $from = $this->fleet->at($source->getEndpoint());
+        $data = $from->exports[$export['exportId']] ?? throw new NexusdException('export.not_found', 404);
+        unset($from->exports[$export['exportId']]); // the transfer token is single-use
+        $this->fleet->at($target->getEndpoint())->receive($ticket, $data, $export['sha256']);
+        $this->transfers[] = ['source' => $source->getId(), 'target' => $target->getId(), 'exportId' => $export['exportId']];
+    }
 
     public static function key(): string
     {

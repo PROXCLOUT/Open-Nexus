@@ -28,4 +28,26 @@ interface RelayGateway
      * @throws NexusdException node.unreachable|node.join_proof_failed|…
      */
     public function joinProof(Node $node, string $checkValue): array;
+
+    /**
+     * Re-admission after `opennexus node rekey` on the worker (ADR-0029, MN-31): the relay connects to the ADMITTED address, the worker answers with
+     * its new key set and a signature of its OLD (admitted) identity over the TLS exporter of this connection and the new set. Valid = the new key
+     * set becomes a candidate (node.info / node.baseline only) until the human admits it again with the second signature.
+     *
+     * @return array{keys: list<string>, fingerprint: string, proofValid: bool}
+     *
+     * @throws NexusdException node.not_admitted|node.unreachable|node.join_proof_failed|…
+     */
+    public function rekeyProof(Node $node): array;
+
+    /**
+     * Moves an export from one node to another through the relay (ADR-0029, MN-30): the relay reads `GET /v1/exports/{exportId}` at the source and
+     * writes `PUT /v1/imports/{ticket}` at the target, streaming. A worker is named by its id (the relay takes address and key from its list), the
+     * local node by its socket.
+     *
+     * @param array{exportId: string, transferToken: string, sha256: string, sizeBytes: int} $export result of `cell.export` at the source
+     *
+     * @throws NexusdException node.not_admitted|node.unreachable|transfer.integrity|…
+     */
+    public function transfer(Node $source, Node $target, array $export, string $ticket): void;
 }

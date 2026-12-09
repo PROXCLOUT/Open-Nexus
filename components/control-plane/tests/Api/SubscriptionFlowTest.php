@@ -326,6 +326,10 @@ final class SubscriptionFlowTest extends ApiTestCase
             self::assertSame('pending_deletion', $this->nexusd->cells[$environment->cellId()]['state'], 'the old cell is only marked');
         }
         self::assertContains('cell.import', $target->log);
+        // ADR-0029 MN-30: the worker has no route to the main server; the relay carried each export into its staging area
+        self::assertContains('cell.import.prepare', $target->log);
+        self::assertCount(2, static::getContainer()->get(\App\Tests\Support\FakeRelayGateway::class)->transfers);
+        self::assertArrayHasKey('importId', $target->args[array_search('cell.import', $target->log, true)]['from']);
 
         // drain moves everything back to the only other online node
         self::assertSame(2, $this->api('GET', "/system/nodes/{$worker->getId()}", $operator)['cells']);
