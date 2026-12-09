@@ -32,7 +32,7 @@ for (const [role, [email, password]] of Object.entries(users)) {
   const { token } = await res.json()
   for (const scheme of ['light', 'dark']) {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, colorScheme: scheme })
-    await ctx.addInitScript((t) => { localStorage.setItem('nexus.token', t); localStorage.setItem('nexus.locale', 'de') }, token)
+    await ctx.addInitScript((t) => { sessionStorage.setItem('nexus.token', t); localStorage.setItem('nexus.locale', 'de') }, token)
     const page = await ctx.newPage()
     for (const path of paths[role]) {
       await page.goto(base + path, { waitUntil: 'networkidle' }).catch(() => {})

@@ -1,5 +1,5 @@
 import { ApiError } from '@/composables/useApi'
-import { getToken } from '@/api/client'
+import { authHeaders } from '@/api/client'
 import type { S } from '@/api/types'
 
 /** A `mentions` entry of the question (the server loads its data only if the person may read it). */
@@ -29,8 +29,7 @@ export interface StreamOptions { signal?: AbortSignal; onDelta: (text: string) =
  */
 export async function streamAsk(body: AskBody, { signal, onDelta, fetcher = (...a) => globalThis.fetch(...a) }: StreamOptions): Promise<S['AssistantAnswer']> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json', Accept: 'text/event-stream, application/json, application/problem+json' }
-  const token = getToken()
-  if (token) headers.Authorization = `Bearer ${token}`
+  Object.assign(headers, authHeaders())
   const response = await fetcher('/api/v1/assistant/ask/stream', { method: 'POST', headers, body: JSON.stringify(body), signal })
   if (!response.ok) throw await problemOf(response)
   const type = response.headers.get('Content-Type') ?? ''

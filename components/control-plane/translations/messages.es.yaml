@@ -1,5 +1,6 @@
 "auth.invalid_credentials": "El correo electrónico o la contraseña no son correctos."
 "auth.unauthorized": "Por favor, inicie sesión."
+"auth.csrf_failed": "La solicitud no procede del panel (protección contra solicitudes entre sitios). Recargue la página."
 "auth.forbidden": "No tiene permiso para realizar esta acción."
 "auth.too_many_attempts": "Demasiados intentos. Vuelva a intentarlo dentro de un minuto."
 "validation.failed": "Entrada no válida: {field}."

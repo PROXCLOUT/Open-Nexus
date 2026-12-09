@@ -199,6 +199,7 @@
   "auth.password": "Mot de passe",
   "auth.too_many_attempts": "Trop de tentatives de connexion. Veuillez réessayer dans une minute.",
   "auth.unauthorized": "Veuillez vous connecter.",
+  "auth.csrf_failed": "La requête ne provient pas du panneau (protection contre les requêtes intersites). Veuillez recharger la page.",
   "automation.approval_required": "Une action destructrice nécessite d’abord une validation.",
   "automation.http_url_forbidden": "Cette adresse n’est pas autorisée (https uniquement, pas d’adresses internes).",
   "automation.invalid": "L’automatisation n’est pas valide (étape {stepId} : {reason}).",

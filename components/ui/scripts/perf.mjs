@@ -14,7 +14,7 @@ const median = (a) => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)]
 async function once(path, login) {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } })
   const page = await ctx.newPage()
-  if (login) await page.addInitScript((t) => localStorage.setItem('nexus.token', t), token)
+  if (login) await page.addInitScript((t) => sessionStorage.setItem('nexus.token', t), token)
   let js = 0, jsGz = 0
   const files = new Set()
   page.on('response', async (r) => {

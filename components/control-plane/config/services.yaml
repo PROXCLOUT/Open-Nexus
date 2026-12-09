@@ -42,7 +42,7 @@ parameters:
     # KI: the AI cell (an Ollama provider without its own URL), and more non-public targets the operator allows explicitly (`host:port`, comma separated)
     # empty = the address nexusd reports for p-ai (ADR-0026); set it only for an Ollama the operator runs elsewhere
     # Content-Security-Policy of the API responses (ST-13): report-only (default) | enforce | off. The panel's own pages get theirs from the Caddy of p-panel (PANEL_CSP_HEADER).
-    env(NEXUS_CSP): 'report-only'
+    env(NEXUS_CSP): 'enforce'
     # Assistant knowledge: the repository's docs directory (handbook); empty = <project>/../../docs. Without it the assistant has no documentation.
     env(NEXUS_DOCS_DIR): ''
     env(NEXUS_AI_OLLAMA_URL): ''

@@ -1,5 +1,6 @@
 "auth.invalid_credentials": "E-mail or password is incorrect."
 "auth.unauthorized": "Please sign in."
+"auth.csrf_failed": "The request did not come from the panel (cross-site request protection). Please reload the page."
 "auth.forbidden": "You do not have permission for this."
 "auth.too_many_attempts": "Too many attempts. Please try again in a minute."
 "validation.failed": "Invalid input: {field}."

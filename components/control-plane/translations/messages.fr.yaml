@@ -1,5 +1,6 @@
 "auth.invalid_credentials": "L'adresse e-mail ou le mot de passe est incorrect."
 "auth.unauthorized": "Veuillez vous connecter."
+"auth.csrf_failed": "La requête ne provient pas du panneau (protection contre les requêtes intersites). Veuillez recharger la page."
 "auth.forbidden": "Vous n'êtes pas autorisé à effectuer cette action."
 "auth.too_many_attempts": "Trop de tentatives. Veuillez réessayer dans une minute."
 "validation.failed": "Saisie non valide : {field}."

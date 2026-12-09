@@ -12,6 +12,7 @@ use App\Entity\PasswordLink;
 use App\Entity\User;
 use App\Entity\Wire;
 use App\Security\SecuritySettings;
+use App\Security\SessionCookie;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -33,6 +34,7 @@ final class PasswordLinkController
         private readonly Authentication $auth,
         private readonly SecuritySettings $settings,
         private readonly EventDispatcherInterface $events,
+        private readonly SessionCookie $cookie,
     ) {
     }
 
@@ -78,7 +80,7 @@ final class PasswordLinkController
         }
         $issued = $this->auth->startSession($user, $purpose === PasswordLink::INVITE ? 'invitation' : 'password', false, 'password');
 
-        return new JsonResponse(['token' => $issued['token'], 'expiresAt' => Wire::iso($issued['expiresAt'])]);
+        return $this->cookie->attach(new JsonResponse(['token' => $issued['token'], 'expiresAt' => Wire::iso($issued['expiresAt'])]), $issued['token'], $issued['expiresAt']); // HP-04
     }
 
     /** "Forgot password": always the same answer, whether the address belongs to an account or not; the mail goes out after the response. */

@@ -199,6 +199,7 @@
   "auth.password": "Passwort",
   "auth.too_many_attempts": "Zu viele Anmeldeversuche. Bitte versuchen Sie es in einer Minute erneut.",
   "auth.unauthorized": "Bitte melden Sie sich an.",
+  "auth.csrf_failed": "Die Anfrage kam nicht aus dem Panel (Schutz vor Fremdanfragen). Bitte laden Sie die Seite neu.",
   "automation.approval_required": "Eine zerstörende Aktion braucht vorher eine Freigabe.",
   "automation.http_url_forbidden": "Diese Adresse ist nicht erlaubt (nur https, keine internen Adressen).",
   "automation.invalid": "Die Automatisierung ist nicht gültig (Schritt {stepId}: {reason}).",

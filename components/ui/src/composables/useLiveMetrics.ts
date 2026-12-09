@@ -1,6 +1,6 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { api, unwrap, query } from './useApi'
-import { getToken } from '@/api/client'
+import { authHeaders } from '@/api/client'
 import type { S } from '@/api/types'
 
 export type MetricId = 'cpu' | 'memory' | 'disk'
@@ -91,10 +91,9 @@ export function useLiveMetrics() {
   /** Reads the SSE stream with fetch (EventSource cannot send the bearer token). Resolves false when the stream is unavailable. */
   async function stream(): Promise<boolean> {
     abort = new AbortController()
-    const token = getToken()
     try {
       const res = await fetch('/api/v1/metrics/live?scope=node&metrics=cpu,memory,disk&intervalSeconds=5', {
-        headers: { Accept: 'text/event-stream', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, signal: abort.signal,
+        headers: { Accept: 'text/event-stream', ...authHeaders() }, signal: abort.signal,
       })
       if (!res.ok || !res.body || !(res.headers.get('content-type') ?? '').includes('text/event-stream')) return false
       source.value = 'sse'

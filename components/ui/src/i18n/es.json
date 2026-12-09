@@ -199,6 +199,7 @@
   "auth.password": "Contraseña",
   "auth.too_many_attempts": "Demasiados intentos de inicio de sesión. Inténtelo de nuevo en un minuto.",
   "auth.unauthorized": "Por favor, inicie sesión.",
+  "auth.csrf_failed": "La solicitud no procede del panel (protección contra solicitudes entre sitios). Recargue la página.",
   "automation.approval_required": "Una acción destructiva necesita aprobación antes.",
   "automation.http_url_forbidden": "Esta dirección no está permitida (solo https, sin direcciones internas).",
   "automation.invalid": "La automatización no es válida (paso {stepId}: {reason}).",

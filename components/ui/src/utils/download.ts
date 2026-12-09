@@ -1,4 +1,4 @@
-import { getToken } from '@/api/client'
+import { authHeaders } from '@/api/client'
 import { errorMessage } from '@/composables/useApi'
 import { i18n } from '@/i18n'
 
@@ -17,8 +17,7 @@ export function fileNameOf(header: string | null, fallback: string): string {
  * Returns the file name; throws with the problem `code` of the server answer.
  */
 export async function saveDownload(url: string, fallbackName: string, fetchFn: typeof fetch = (...a) => fetch(...a), picker: SaveFilePicker | undefined = (globalThis as { showSaveFilePicker?: SaveFilePicker }).showSaveFilePicker): Promise<string> {
-  const token = getToken()
-  const res = await fetchFn(url, { headers: token ? { Authorization: `Bearer ${token}` } : {} })
+  const res = await fetchFn(url, { headers: authHeaders() })
   if (!res.ok || !res.body) {
     let code = 'download.unavailable'
     try { code = ((await res.json()) as { code?: string }).code ?? code } catch { /* not json */ }

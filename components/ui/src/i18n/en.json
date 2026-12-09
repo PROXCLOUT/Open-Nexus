@@ -199,6 +199,7 @@
   "auth.password": "Password",
   "auth.too_many_attempts": "Too many sign-in attempts. Please try again in a minute.",
   "auth.unauthorized": "Please sign in.",
+  "auth.csrf_failed": "The request did not come from the panel (cross-site request protection). Please reload the page.",
   "automation.approval_required": "A destructive action needs an approval first.",
   "automation.http_url_forbidden": "This address is not allowed (https only, no internal addresses).",
   "automation.invalid": "The automation is not valid (step {stepId}: {reason}).",
