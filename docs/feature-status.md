@@ -1,6 +1,6 @@
 # Feature-Status OpenNexus OS
 
-> Erzeugt am 2026-12-02 aus dem Stand von `main` mit `node scripts/feature-status.mjs`. Nicht von Hand ändern: Die Tabellen kommen aus dem Code (Vertrag, Control-Plane-Routen, PHPUnit-Tests, nexusd-Backends, UI-Router, CLI-README). Nur die Testlauf-Zeilen werden nach einem Lauf im Skript nachgetragen.
+> Erzeugt am 2026-12-09 aus dem Stand von `main` mit `node scripts/feature-status.mjs`. Nicht von Hand ändern: Die Tabellen kommen aus dem Code (Vertrag, Control-Plane-Routen, PHPUnit-Tests, nexusd-Backends, UI-Router, CLI-README). Nur die Testlauf-Zeilen werden nach einem Lauf im Skript nachgetragen.
 
 ## Kurzfazit
 
@@ -8,19 +8,17 @@
 
 Alles andere läuft weiterhin nur gegen das *Fake*-Backend von nexusd oder gegen den nachgebauten Incus-Mock. Der Dichte-Test mit 100 Zellen steht aus; es gibt keine Messung unter Last. Beim Host-Lauf gefundene und behobene Fehler (Auswahl): `br_netfilter` für die Adressfilter der Zellen; Caddy-Konfiguration nach `--resume`; Caddy-Admin-Socket nach nexusd-Neustart (`RuntimeDirectoryPreserve`); Schutzroute bei leerer Routenliste (Caddy 2.6); Tunnel-Ziel 127.0.0.1:18080; DNS-Abfragen von cloudflared an die Resolver des Hosts; CNAME-Ziel `<Tunnel-ID>.cfargotunnel.com`; cloudflared-Neustart ohne Warten; Server-Domains hinter dem Tunnel ohne Edge-Zertifikat.
 
-**Nachtrag 2026-12-05, Container-Dienste aus Images ([ADR-0028](decisions/adr-0028-container-workloads.md), Phase 3: Control Plane und Panel):** Betreiber pflegen Store-Vorlagen der Quelle `image` (fester Digest, Registry-Allowlist, getypte Ports, Datenträger mit Größe, exakte Egress-Ziele), lösen den Digest im Editor auf (`POST /images/resolve`) und legen die erlaubten Registries fest (`/system/store/sources/registries`); Kunden installieren nur diese Vorlagen (`runtime: image` direkt: `403 image.operator_only`), mit Plan, Kontingentprüfung (Zelle, Dienste, Datenträger) und Balken. Logs als Text, Terminal in den Container (`TerminalSession.target`, Audit `terminal.session.*`, Betreiberzugriff über `content.access`). **Simuliert getestet (Fake-Backend, Mock), auf echtem Host ungetestet**; Handbuch: [Container-Dienste aus Images](handbuch/admin/container-dienste-aus-images.md).
-
-**Noch offen:** 4 Operationen antworten 501: `listSignupPlans`, `startSignup`, `verifySignup`, `getSignupStatus`. Das ist die Selbstregistrierung für die Beta (Backlog B1, Servicepläne veröffentlichen). Alle übrigen Operationen sind umgesetzt.
+**Alle Operationen des Vertrags sind umgesetzt** (keine antwortet 501). Die Selbstregistrierung ist seit 2026-12-06 entfernt (HP-10), nicht offen.
 
 | Kennzahl | Wert |
 |---|---|
-| Operationen im API-Vertrag (`contracts/openapi.yaml`) | **705** |
-| davon umgesetzt in der Control Plane (nicht 501) | **701** (99 %) |
-| davon getestet (PHPUnit fragt den Pfad an) | **692** (99 % der umgesetzten) |
+| Operationen im API-Vertrag (`contracts/openapi.yaml`) | **718** |
+| davon umgesetzt in der Control Plane (nicht 501) | **718** (100 %) |
+| davon getestet (PHPUnit fragt den Pfad an) | **707** (98 % der umgesetzten) |
 | davon mit echter nexusd getestet (`RealNexusdTest`, nexusd mit Fake-Backend als echter Prozess) | **17** |
-| im Vertrag geplant, antwortet 501 `feature.not_available` | **4** |
-| nexusd-Operationen im Vertrag / im Code | 146 / 143 |
-| UI-Seiten (Routen) / davon mit echten Daten / nur Platzhalter oder Demo | 47 / 41 / 3 |
+| im Vertrag geplant, antwortet 501 `feature.not_available` | **0** |
+| nexusd-Operationen im Vertrag / im Code | 164 / 154 |
+| UI-Seiten (Routen) / davon mit echten Daten / nur Platzhalter oder Demo | 45 / 42 / 0 |
 | CLI-Befehle (README) / davon gegen den aktuellen Vertrag auflösbar | 92 / 89 |
 
 Testläufe auf `main` (2026-11-29):
@@ -32,7 +30,7 @@ Testläufe auf `main` (2026-11-29):
 | nexusd (Go) | `make -C components/nexusd test` | go vet ohne Befund, Tests grün (Lauf 2026-11-29) |
 | CLI (Go) | `make -C components/cli test` | go vet + 58 Go-Tests grün (inkl. Vertragsprüfung; Lauf 2026-11-24) |
 
-Statisch gezählte Testfälle im Quelltext: Control Plane 1062 Testmethoden, nexusd 687 Go-Tests/Fuzz-Ziele, UI 633 `it/test`-Blöcke, CLI 58 Go-Tests.
+Statisch gezählte Testfälle im Quelltext: Control Plane 1270 Testmethoden, nexusd 990 Go-Tests/Fuzz-Ziele, UI 702 `it/test`-Blöcke, CLI 58 Go-Tests.
 
 **Wie „getestet“ gezählt wird:** Eine Operation gilt als getestet, wenn ein PHPUnit-Test (außer `ContractTest`) ihren Pfad mit passender Methode anfragt. Tests, die nur die 501-Antwort prüfen, zählen nicht, weil 501-Operationen ohnehin nicht als umgesetzt gelten. Das Skript erkennt Pfade aus `api(...)`-Aufrufen inklusive zusammengesetzter Pfade; dynamisch aufgebaute Pfade können übersehen werden (dann wird eher zu wenig als zu viel gezählt). „Getestet“ heißt: der Pfad wird angesprochen und seine Antwort geprüft, nicht, dass jeder Fehlerfall abgedeckt ist.
 
@@ -54,16 +52,16 @@ Die Spalte „Ebenen“ nennt je Ebene den Stand: **API** = umgesetzte von allen
 |---|---|---|---|
 | Anmeldung, MFA, Passkeys, Sitzungen, Tokens | ✅ umgesetzt + getestet | API 34/34 · UI ✓ (22) · nexusd – · CLI ✓ (7) | 33 von 34 umgesetzten Operationen getestet; 1 mit echter nexusd (Fake-Backend) |
 | Grundlagen: Übersicht, Suche, Jobs, Benachrichtigungen, Hilfeanfragen | ✅ umgesetzt + getestet | API 14/14 · UI ✓ (9) · nexusd – · CLI ✓ (7) | 14 von 14 umgesetzten Operationen getestet; 2 mit echter nexusd (Fake-Backend) |
-| Kunden & Abonnements (inkl. Servicepläne) | ✅ umgesetzt + getestet | API 36/36 · UI ✓ (32) · nexusd – · CLI ✓ (9) | 36 von 36 umgesetzten Operationen getestet; 1 mit echter nexusd (Fake-Backend) |
+| Kunden & Abonnements (inkl. Servicepläne) | ✅ umgesetzt + getestet | API 38/38 · UI ✓ (34) · nexusd – · CLI ✓ (9) | 38 von 38 umgesetzten Operationen getestet; 1 mit echter nexusd (Fake-Backend) |
 | Projekte & Umgebungen | 🧪 simuliert, teils auf echtem Host geprüft | API 28/28 · UI ✓ (28) · nexusd cell.*, route.* · CLI ✓ (11) | 26 von 28 umgesetzten Operationen getestet; 6 mit echter nexusd (Fake-Backend); auf echtem Host geprüft: Projektzellen angelegt, Startverzeichnis, Standardseite bei leerer Website, Snapshots anlegen/wiederherstellen |
-| Services & Deployments (Websites, Apps, Datenbanken) | 🧪 simuliert, teils auf echtem Host geprüft | API 28/28 · UI ✓ (23) · nexusd workload.*, database.*, build.run, compose.check · CLI ✓ (13) | 27 von 28 umgesetzten Operationen getestet; 4 mit echter nexusd (Fake-Backend); auf echtem Host geprüft: Website-Deploys (statisch, PHP), MariaDB inkl. Passwortwechsel, Contao-Vorlage installiert und erreichbar |
+| Services & Deployments (Websites, Apps, Datenbanken) | 🧪 simuliert, teils auf echtem Host geprüft | API 31/31 · UI ✓ (26) · nexusd workload.*, database.*, build.run, compose.check · CLI ✓ (13) | 27 von 31 umgesetzten Operationen getestet; 4 mit echter nexusd (Fake-Backend); auf echtem Host geprüft: Website-Deploys (statisch, PHP), MariaDB inkl. Passwortwechsel, Contao-Vorlage installiert und erreichbar |
 | Domains | 🧪 simuliert, teils auf echtem Host geprüft | API 9/9 · UI ✓ (9) · nexusd route.*, ingress.tunnel.*, edge.route.set · CLI ✓ (7) | 9 von 9 umgesetzten Operationen getestet; auf echtem Host geprüft: Cloudflare Tunnel, Edge-Route (p-edge), Server-Domain pipercode.dev, temporäre Adressen automatisch |
 | DNS (Zonen, Anbieter, Einträge) | 🧪 nur simuliert (Fake-Backend) | API 43/43 · UI ✓ (23) · nexusd dns.* (Fake und Incus-Mock) · CLI ✓ (4) | 43 von 43 umgesetzten Operationen getestet |
 | Zertifikate (Let's Encrypt, eigene) | 🧪 nur simuliert (Fake-Backend) | API 7/7 · UI ✓ (1) · nexusd edge.cert.*, edge.acme.* (Incus-Mock) · CLI – | 7 von 7 umgesetzten Operationen getestet |
 | Mail (Server, Domains, Postfächer, Spam) | 🧪 nur simuliert (Fake-Backend) | API 52/52 · UI ✓ (37) · nexusd mail.webmail.* (Fake); übrige mail.* nur Vertrag · CLI – | 52 von 52 umgesetzten Operationen getestet |
 | Sicherungen & Wiederherstellen | 🧪 nur simuliert (Fake-Backend) | API 10/10 · UI ✓ (6) · nexusd snapshot.*, cell.export/import · CLI ✓ (4) | 10 von 10 umgesetzten Operationen getestet; 3 mit echter nexusd (Fake-Backend) |
 | Sicherungsziele & Richtlinien (restic, 3-2-1) | 🧪 nur simuliert (Fake-Backend) | API 20/20 · UI – · nexusd backup.restic.*, backup.target.test (Fake) · CLI ✓ (6) | 20 von 20 umgesetzten Operationen getestet |
-| Server (Nodes) & Zellen | 🧪 simuliert, teils auf echtem Host geprüft | API 21/21 · UI ✓ (12) · nexusd host.*, node.*, cell.*, platform.cell.* · CLI ✓ (2) | 20 von 21 umgesetzten Operationen getestet; auf echtem Host geprüft: Host-Setup, Edge-Zelle p-edge, Relay-Dienst, node.ports.set |
+| Server (Nodes) & Zellen | 🧪 simuliert, teils auf echtem Host geprüft | API 24/24 · UI ✓ (17) · nexusd host.*, node.*, cell.*, platform.cell.* · CLI ✓ (2) | 24 von 24 umgesetzten Operationen getestet; auf echtem Host geprüft: Host-Setup, Edge-Zelle p-edge, Relay-Dienst, node.ports.set |
 | Sicherheit: Regeln, Befunde, Ausnahmen, Beweise | ✅ umgesetzt + getestet | API 20/20 · UI ✓ (15) · nexusd – · CLI – | 20 von 20 umgesetzten Operationen getestet |
 | Sicherheit: Quarantäne | 🧪 nur simuliert (Fake-Backend) | API 9/9 · UI ✓ (9) · nexusd cell.quarantine/release, node.isolate · CLI – | 9 von 9 umgesetzten Operationen getestet |
 | Sicherheit: Support-Zugriff & „Als Kunde ansehen“ | ✅ umgesetzt + getestet | API 8/8 · UI ✓ (4) · nexusd – · CLI – | 8 von 8 umgesetzten Operationen getestet |
@@ -75,9 +73,9 @@ Die Spalte „Ebenen“ nennt je Ebene den Stand: **API** = umgesetzte von allen
 | WordPress-Toolkit | 🧪 nur simuliert (Fake-Backend) | API 11/11 · UI ✓ (3) · nexusd wp.* (Fake und Incus-Mock) · CLI – | 11 von 11 umgesetzten Operationen getestet |
 | Updates & Wartung (Plattform) | 🧪 nur simuliert (Fake-Backend) | API 12/12 · UI ✓ (1) · nexusd system.update.apply (Fake; Incus: Stub) · CLI ✓ (6) | 12 von 12 umgesetzten Operationen getestet |
 | Software-Update-Center (Bestand, Richtlinien) | 🧪 nur simuliert (Fake-Backend) | API 8/8 · UI ✓ (6) · nexusd workload.* · CLI – | 8 von 8 umgesetzten Operationen getestet |
-| Einstellungen (global, Branding) | ✅ umgesetzt + getestet | API 10/10 · UI ✓ (2) · nexusd – · CLI ✓ (3) | 10 von 10 umgesetzten Operationen getestet |
+| Einstellungen (global, Branding) | ✅ umgesetzt + getestet | API 12/12 · UI ✓ (2) · nexusd – · CLI ✓ (3) | 12 von 12 umgesetzten Operationen getestet |
 | Massenaktionen | ✅ umgesetzt + getestet | API 9/9 · UI ✓ (9) · nexusd – · CLI – | 8 von 9 umgesetzten Operationen getestet |
-| Abrechnung (Stripe-Connector, Selbstregistrierung) | ✅ umgesetzt + getestet (15/19) | API 15/19 · UI ✓ (14) · nexusd – · CLI – | 15 von 15 umgesetzten Operationen getestet; 4 noch 501 |
+| Abrechnung (Stripe-Connector, Selbstregistrierung) | ✅ umgesetzt + getestet | API 15/15 · UI ✓ (14) · nexusd – · CLI – | 15 von 15 umgesetzten Operationen getestet |
 | Integrationen & Dienstkonten | ✅ umgesetzt + getestet | API 50/50 · UI ✓ (23) · nexusd – · CLI – | 50 von 50 umgesetzten Operationen getestet |
 | Webhooks (ausgehend/eingehend) | ✅ umgesetzt + getestet | API 7/7 · UI ✓ (6) · nexusd – · CLI – | 7 von 7 umgesetzten Operationen getestet |
 | Metriken (Verlauf, live) | 🧪 simuliert, teils auf echtem Host geprüft | API 5/5 · UI ✓ (1) · nexusd metrics.sample · CLI – | 5 von 5 umgesetzten Operationen getestet; auf echtem Host geprüft: metrics.sample |
@@ -85,7 +83,7 @@ Die Spalte „Ebenen“ nennt je Ebene den Stand: **API** = umgesetzte von allen
 | KI & Assistent (Anbieter, Zuweisung, Gateway, Diagnose) | ✅ umgesetzt + getestet | API 37/37 · UI ✓ (13) · nexusd – · CLI – | 37 von 37 umgesetzten Operationen getestet |
 | Automatisierungen & Freigaben | ✅ umgesetzt + getestet | API 18/18 · UI ✓ (17) · nexusd – · CLI – | 18 von 18 umgesetzten Operationen getestet |
 | Store & Erweiterungen (App-Vorlagen) | 🧪 nur simuliert (Fake-Backend) | API 9/9 · UI ✓ (8) · nexusd workload.deploy (catalog) · CLI ✓ (3) | 9 von 9 umgesetzten Operationen getestet |
-| Erweiterungsbibliothek (Pakete npm/apt, Quellen) | 🧪 nur simuliert (Fake-Backend) | API 12/12 · UI – · nexusd package.* (nur Vertrag) · CLI – | 12 von 12 umgesetzten Operationen getestet |
+| Erweiterungsbibliothek (Pakete npm/apt, Quellen) | 🧪 nur simuliert (Fake-Backend) | API 15/15 · UI ✓ (1) · nexusd package.* (nur Vertrag) · CLI – | 15 von 15 umgesetzten Operationen getestet |
 | Dateien, Terminal, SSH/SFTP, Laufzeiten | 🧪 simuliert, teils auf echtem Host geprüft | API 25/25 · UI ✓ (13) · nexusd files.*, terminal.open, ssh.* (Fake und Incus-Mock); runtime.install (nur Vertrag) · CLI ✓ (7) | 24 von 25 umgesetzten Operationen getestet; auf echtem Host geprüft: Dateimanager binär (hoch/runter, umbenennen, löschen mit Schutz-Snapshot), Web-Terminal über Relay, Cron |
 
 Weitere Bereiche ohne eigene API-Operationen:
@@ -95,15 +93,15 @@ Weitere Bereiche ohne eigene API-Operationen:
 | Docs (Handbuch, ADRs, Verträge) | ✅ umgesetzt | UI ✓ (/docs) · `scripts/build-docs.mjs` baut Index/Volltext | Ein Inhaltsprüfer der Stand-Kennzeichnung im Handbuch fehlt. |
 | Welt / Lagezentrale (Topologie, Live-Karte) | ✅ umgesetzt | UI ✓ (/world): echte Daten | Jedes Widget nutzt echte Daten, sobald der Endpunkt antwortet; sonst „Daten folgen“ (501) oder, nur mit `?demo=1`, synthetische Daten. |
 | CLI `nexus` | ✅ umgesetzt + getestet | CLI: 92 Befehle in der README, 89 davon passen auf den aktuellen Vertrag | Die Befehlstabelle in `internal/cli/spec.go` wird in `make test` gegen `openapi.yaml` geprüft (operationId, Methode, Pfad); jede Anfrage der CLI-Tests löst auf den Vertrag auf. Passkey-Anmeldung und zweite Signatur gehen nur im Panel (siehe Anhang D). |
-| Plattform-Image (OS) | 🗺️ Konzept/Roadmap | – | Nur README in `components/os-image` (51 weitere Dateien). |
+| Plattform-Image (OS) | 🗺️ Konzept/Roadmap | – | Nur README in `components/os-image` (49 weitere Dateien). |
 | Fachsystem-Connectoren | 🗺️ Konzept/Roadmap | – | Nur README in `components/connectors` (0 weitere Dateien). |
 
 ## Größte Lücken (Kurzliste)
 
 Aus den Zahlen abgeleitet; Reihenfolge nach Gewicht für den Weg zum ersten echten Einsatz.
 
-1. Nur die im Kurzfazit genannten Pfade sind auf dem echten Host gelaufen. Im Incus-Backend sind 129 nexusd-Operationen umgesetzt, 10 Stub und 3 nur im Vertrag; der Rest ist nur gegen Fake oder Incus-Mock getestet.
-2. 4 von 705 API-Operationen (1 %) antworten noch 501 (Selbstregistrierung, Beta, Backlog B1).
+1. Nur die im Kurzfazit genannten Pfade sind auf dem echten Host gelaufen. Im Incus-Backend sind 136 nexusd-Operationen umgesetzt, 10 Stub und 10 nur im Vertrag; der Rest ist nur gegen Fake oder Incus-Mock getestet.
+2. 0 von 718 API-Operationen (0 %) antworten noch 501 (Selbstregistrierung, Beta, Backlog B1).
 3. Bereiche ohne eine einzige umgesetzte Operation: keine.
 4. OS-Image (Debian 13, mkosi, A/B-Updates) ist im Repo, aber auf dem Host nicht als Update- und Rollback-Lauf dokumentiert; dm-verity ist nicht umgesetzt (Stufe 0 der Roadmap).
 5. Mail (Stufe 3): Postfächer, Queue und Spam sind nur im Vertrag bzw. gegen Fake getestet (52 von 52 umgesetzte Operationen getestet). DNS (43 von 43) und Zertifikate sind umgesetzt, auf dem Host nicht verifiziert.
@@ -111,7 +109,7 @@ Aus den Zahlen abgeleitet; Reihenfolge nach Gewicht für den Weg zum ersten echt
 7. KI (37 von 37 getestet) und Automatisierungen (18 von 18 getestet) sind umgesetzt; auf dem Host nicht geprüft.
 8. Dateimanager, Web-Terminal und SSH sind umgesetzt und gegen Fake oder Incus-Mock getestet; Laufzeiten (`runtime.install`) und Paketverwaltung (`package.*`) nur im Vertrag.
 9. MCP-Server, Terraform-Provider und `nexus.yaml` fehlen (die CLI selbst passt zum aktuellen Vertrag).
-10. Plesk-Importer, Fachsystem-Connectoren, VMs/GPU, Multi-Node-Failover, KI Ebene C: nur Roadmap; 12 offene Grundsatzentscheidungen (z. B. Rechtsform, Name, Budget).
+10. Plesk-Importer, Fachsystem-Connectoren, VMs/GPU, Multi-Node-Failover, KI Ebene C: nur Roadmap; 13 offene Grundsatzentscheidungen (z. B. Rechtsform, Name, Budget).
 
 ## Geplant / nicht begonnen (aus Roadmap, ADRs, Vision)
 
@@ -130,15 +128,15 @@ Aus den Zahlen abgeleitet; Reihenfolge nach Gewicht für den Weg zum ersten echt
 
 | Punkt | Stufe | Befund im Code | Quelle |
 |---|---|---|---|
-| OS-Image (Debian 13, mkosi, UKI) | Stufe 0 | Dateien außer README in components/os-image: 51; Treffer „mkosi“ im Code: 23 | docs/architecture/os-image.md |
-| A/B-Updates mit Rollback (systemd-sysupdate) | Stufe 0 | Treffer „sysupdate“ im Code: 36; nexusd-Op system.update.apply ist im Incus-Backend ein Stub | ADR-0001 |
+| OS-Image (Debian 13, mkosi, UKI) | Stufe 0 | Dateien außer README in components/os-image: 49; Treffer „mkosi“ im Code: 23 | docs/architecture/os-image.md |
+| A/B-Updates mit Rollback (systemd-sysupdate) | Stufe 0 | Treffer „sysupdate“ im Code: 38; nexusd-Op system.update.apply ist im Incus-Backend ein Stub | ADR-0001 |
 | dm-verity / unveränderliches Root-Dateisystem | Stufe 0 | Treffer „dm-verity“ im Code: 2 | Konzept Kap. 5 |
 | TUF-artige signierte Update-Kanäle (stable/candidate/edge) | Stufe 0–1 | Treffer „tuf“ als Wort im Code: 0; vorhanden ist ein Ed25519-signierter Feed (SignFeedCommand, UpdateChecker) | contracts/update-feed.md |
 | sysext-Rollen / Erweiterungen als Systemabbilder | Stufe 1–4 | Treffer „sysext“ im Code: 2 | ADR-0015 |
 | Dichte-Test mit 100 Zellen (Messbericht) | Stufe 0 | Kein Messbericht im Repository; nichts lief auf echter Hardware | docs/roadmap/first-30-days.md |
 | Betrieb auf echtem Incus-Host (Host-Setup) | Stufe 0 | Debian-13-Host mit Incus, nexusd-Dienst und Cloudflare Tunnel läuft; verifiziert sind Host-Setup, p-edge, Tunnel, Server-Domain, temporäre Adressen, Projektzellen, Website-Deploys, MariaDB, Contao, Dateimanager, Web-Terminal, Cron, Snapshots, metrics.sample und p-scan-Signaturen (siehe Kurzfazit). Übrige Pfade ohne Host-Lauf | ADR-0014 |
 | Plesk-Importer / Migration | Stufe 4 | Treffer „plesk“ im Code: 4 | docs/migration |
-| VMs (Dedicated-Isolation als VM) und GPU-Nodes | Stufe 5 | Treffer „gpu“ im Code: 14 | Konzept Kap. 17 |
+| VMs (Dedicated-Isolation als VM) und GPU-Nodes | Stufe 5 | Treffer „gpu“ im Code: 22 | Konzept Kap. 17 |
 | MCP-Server | Stufe 4 | Treffer „mcp-server“ im Code: 0 | docs/api/README.md |
 | Terraform-Provider / nexus.yaml | Stufe 5 | Treffer „terraform“ im Code: 0 | docs/api/README.md |
 | KI Ebene C (KI als Kundenprodukt, GPU) | Stufe 5 (offen Nr. 7) | KI-Operationen im Vertrag, alle 501; kein Adapter-Code | ADR-0009 |
@@ -171,6 +169,7 @@ Aus den Zahlen abgeleitet; Reihenfolge nach Gewicht für den Weg zum ersten echt
 | 12 | DNS: Standard der Vorlagen-Vererbung | offen |
 | 13 | DNS: Aufbewahrung der Zonen-Sicherungen | offen |
 | 14 | DNS: Zeitplan des Abgleichs mit Cloudflare | offen |
+| 15 | Container-Workloads (ADR-0028): Incus `lts-7.0` aus Zabbly (opt-in) | offen |
 
 ### ADRs
 
@@ -196,13 +195,16 @@ Aus den Zahlen abgeleitet; Reihenfolge nach Gewicht für den Weg zum ersten echt
 | 0018 | Bearbeitbarer Store mit Installationsskripten (inkl. Nachtrag Updates) | angenommen |
 | 0019 | Server-Domains und temporäre Adressen: einstufig `<name>.<Server-Domain>`, Platzhalter-Eintrag und -Zertifikat, Zufallsnamen, Ablauf | angenommen |
 | 0020 | Webmail (Roundcube, nur in `p-mail`, Anmeldung per Einmal-Token ohne Passwort), Kalender und Kontakte (Radicale), Spam- und Virenprüfung (Rspamd + ClamAV) | angenommen |
-| 0021 | Betreiberrollen (Administrator, Support, Techniker, Nur lesen, eigene) und `content.access`: Kundeninhalte ohne Support-Freigabe, jeder Zugriff protokolliert und für den Kunden sichtbar | angenommen, Prüfpunkt ausstehend |
+| 0021 | Betreiberrollen (Administrator, Support, Techniker, Nur lesen, eigene) und `content.access`: Kundeninhalte ohne Support-Freigabe, jeder Zugriff protokolliert und für den Kunden sichtbar | angenommen, eigene Rollen durch feste Rollen abgelöst (HP-10), Prüfpunkt ausstehend |
 | 0022 | Control Plane in Produktion: eigene Plattformzelle `p-panel` (Caddy, PHP-FPM, Worker, Timer), PostgreSQL in derselben Zelle (Unix-Socket, Peer), signiertes Release, Installation und Update mit Rückfall | angenommen, auf echtem Host ungetestet |
 | 0023 | SSH/SFTP-Gateway als Reverse-Proxy: Anmeldung (Schlüssel/Passwort) in `p-ssh`, Sitzung in einem sshd der Projektzelle (nur `project`, nur Gateway-Schlüssel); kein Dateizugriff zwischen Zellen, kein chroot | angenommen, auf echtem Host ungetestet |
 | 0024 | Datenbanken nur lokal erreichbar; Fernzugriff nur mit ausdrücklicher Freigabe je Abonnement | angenommen, auf echtem Host nicht erprobt |
 | 0025 | DNS-Management mit Cloudflare-Anbieter, Vorlagen und Tunnel-Hostnamen | angenommen (Phasen 1–4 umgesetzt) |
 | 0026 | Lokale KI in der Plattformzelle `p-ai` (Ollama nie auf dem Host) | angenommen, auf echtem Host nicht erprobt |
-| 0027 | Break-glass System-Terminal: Root-Shell auf dem Host nur mit zweiter Signatur, aufgezeichnet und befristet | angenommen, auf echtem Host nicht erprobt |
+| 0027 | Break-glass System-Terminal: Root-Shell auf dem Host nur mit zweiter Signatur, aufgezeichnet und befristet | **überholt** (2026-12-06, HP-10: System-Terminal entfernt; `asRoot` in der Zelle bleibt) |
+| 0028 | Container-Workloads (OCI-Images als Dienste) und Terminal in den Container | angenommen, auf echtem Host nicht erprobt |
+| 0029 | Mehrknoten sicher: kein WireGuard, Worker nur über mTLS 1.3 mit `X25519MLKEM768` und gepinnten Schlüsseln, Beitritt per Datei mit Fingerabdruck-Vergleich, Aufnahme nur mit zweiter Signatur | angenommen, Phasen 0 bis 4 umgesetzt (gesperrt bis zur Abnahme) |
+| 0030 | Eigene Compose-Stacks aus privaten Git-Repositories (nur Betreiber): Deploy-Key auf dem Server, gepinnter Host-Key von github.com, root-eigene Freigabe `approved-stacks`, strikte Compose-Teilmenge, ein Netz je Stack, Builds ohne Docker-Daemon | angenommen (2026-12-09), Phase 0 und Phase 1 (reiner Code) begonnen |
 
 Alle ADRs sind Entscheidungen, keine Umsetzungsnachweise. Welche Teile umgesetzt sind, zeigt die Bereichstabelle.
 
@@ -210,7 +212,7 @@ Alle ADRs sind Entscheidungen, keine Umsetzungsnachweise. Welche Teile umgesetzt
 
 Spalten: **Impl.** ✓ = umgesetzt (nicht 501), 501 = Platzhalter, ? = nicht geroutet; **Test** ✓ = PHPUnit fragt den Pfad an; **Echt** ✓ = in `RealNexusdTest`; **UI** ✓ = eine UI-Seite ruft sie auf; **CLI** ✓ = ein CLI-Befehl ruft sie auf.
 
-Achtung: 33 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhpSettings, setPhpVersionEnabled, listPhpPlanPolicies, setPhpPlanPolicy, checkPhpSecurity, upgradePhpServices, applyPhpDefaults, getServicePhp, updateServicePhp, upgradeServicePhp, listStoreUpdates, listStoreItems, createStoreItem, getStoreItemAdmin, updateStoreItem, deleteStoreItem, publishStoreItem, disableStoreItem, enableStoreItem, listStoreItemVersions, getStoreItemVersion, testRunStoreItem, listStoreItemInstallations, checkStoreScripts, listOperatorCapabilities, listOperatorRoles, createOperatorRole, updateOperatorRole, deleteOperatorRole, listOperators, createOperatorPasswordLink, assignOperatorRole).
+Achtung: 37 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhpSettings, setPhpVersionEnabled, listPhpPlanPolicies, setPhpPlanPolicy, checkPhpSecurity, upgradePhpServices, applyPhpDefaults, getServicePhp, updateServicePhp, upgradeServicePhp, listStoreUpdates, listStoreItems, createStoreItem, importStoreItem, exportStoreItem, getStoreItemAdmin, updateStoreItem, deleteStoreItem, publishStoreItem, disableStoreItem, enableStoreItem, getStoreItemImageApproval, listStoreItemVersions, getStoreItemVersion, testRunStoreItem, listStoreItemInstallations, checkStoreScripts, listOperatorCapabilities, listOperatorRoles, updateOperatorRole, listOperators, getOperator, updateOperator, removeOperator, createOperatorPasswordLink, assignOperatorRole).
 
 ### Anmeldung, MFA, Passkeys, Sitzungen, Tokens
 
@@ -298,6 +300,7 @@ Achtung: 33 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 | `updateSubscription` | PATCH `/api/v1/subscriptions/{subscriptionId}` | subscription.update | ✓ | ✓ | – | ✓ | – | Abonnement umbenennen |
 | `deleteSubscription` | DELETE `/api/v1/subscriptions/{subscriptionId}` | subscription.delete | ✓ | ✓ | – | ✓ | ✓ | Abonnement löschen (Plan, dann bestätigen) |
 | `purgeSubscriptionNow` | POST `/api/v1/subscriptions/{subscriptionId}/purge-now` | system.purge | ✓ | ✓ | – | ✓ | – | Abonnement sofort endgültig löschen (Plan, dann bestätigen) |
+| `retrySubscriptionProvision` | POST `/api/v1/subscriptions/{subscriptionId}/retry-provision` | subscription.create | ✓ | ✓ | – | ✓ | – | Einrichtung erneut starten |
 | `changeSubscriptionPlan` | POST `/api/v1/subscriptions/{subscriptionId}/change-plan` | subscription.limits | ✓ | ✓ | – | ✓ | – | Serviceplan wechseln (Plan, dann bestätigen) |
 | `setSubscriptionLimitOverrides` | PUT `/api/v1/subscriptions/{subscriptionId}/limit-overrides` | subscription.limits | ✓ | ✓ | – | ✓ | – | Limits überschreiben (Plan, dann bestätigen) |
 | `setSubscriptionAccessOverrides` | PUT `/api/v1/subscriptions/{subscriptionId}/access-overrides` | subscription.limits | ✓ | ✓ | – | ✓ | – | Zugangsschalter des Abonnements überschreiben |
@@ -306,7 +309,8 @@ Achtung: 33 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 | `listSubscriptionMembers` | GET `/api/v1/subscriptions/{subscriptionId}/members` | subscription.members.manage | ✓ | ✓ | – | ✓ | – | Team des Abonnements auflisten |
 | `addSubscriptionMember` | POST `/api/v1/subscriptions/{subscriptionId}/members` | subscription.members.manage | ✓ | ✓ | – | ✓ | – | Mitglied hinzufügen oder einladen |
 | `createSubscriptionMemberPasswordLink` | POST `/api/v1/subscriptions/{subscriptionId}/members/{userId}/password-link` | subscription.members.manage | ✓ | ✓ | – | ✓ | – | Passwort-Link für ein Teammitglied senden oder kopieren |
-| `updateSubscriptionMember` | PATCH `/api/v1/subscriptions/{subscriptionId}/members/{userId}` | subscription.members.manage | ✓ | ✓ | – | ✓ | – | Rolle eines Mitglieds ändern |
+| `getSubscriptionMember` | GET `/api/v1/subscriptions/{subscriptionId}/members/{userId}` | subscription.members.manage | ✓ | ✓ | – | ✓ | – | Ein Teammitglied ansehen (Rolle, Status, zweiter Faktor, letzte Anmeldung) |
+| `updateSubscriptionMember` | PATCH `/api/v1/subscriptions/{subscriptionId}/members/{userId}` | subscription.members.manage | ✓ | ✓ | – | ✓ | – | Teammitglied ändern: Rolle, deaktivieren / reaktivieren |
 | `removeSubscriptionMember` | DELETE `/api/v1/subscriptions/{subscriptionId}/members/{userId}` | subscription.members.manage | ✓ | ✓ | – | ✓ | – | Mitglied entfernen (Plan, dann bestätigen) |
 | `getSubscriptionSecuritySettings` | GET `/api/v1/subscriptions/{subscriptionId}/security-settings` | subscription.security.manage | ✓ | ✓ | – | – | – | Sicherheitseinstellungen des Abonnements |
 | `setSubscriptionSecuritySettings` | PUT `/api/v1/subscriptions/{subscriptionId}/security-settings` | subscription.security.manage | ✓ | ✓ | – | – | – | Sicherheitseinstellungen setzen |
@@ -372,6 +376,9 @@ Achtung: 33 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 | `rotateDatabasePassword` | POST `/api/v1/services/{serviceId}/database/rotate-password` | service.manage | ✓ | ✓ | – | ✓ | – | Datenbankpasswort erneuern (Plan, dann bestätigen) |
 | `getDatabaseExternalAccess` | GET `/api/v1/services/{serviceId}/database/external-access` | service.read | ✓ | ✓ | – | ✓ | – | Zugriff von außen auf eine Datenbank lesen |
 | `setDatabaseExternalAccess` | PUT `/api/v1/services/{serviceId}/database/external-access` | service.manage | ✓ | ✓ | – | ✓ | – | Zugriff von außen ein- oder ausschalten (Plan, dann bestätigen) |
+| `listServicePorts` | GET `/api/v1/services/{serviceId}/ports` | service.read | ✓ | – | – | ✓ | – | Öffentliche Ports eines Dienstes auflisten |
+| `createServicePort` | POST `/api/v1/services/{serviceId}/ports` | service.manage | ✓ | – | – | ✓ | – | Öffentlichen Port eines Dienstes freigeben |
+| `deleteServicePort` | DELETE `/api/v1/services/{serviceId}/ports/{portId}` | service.manage | ✓ | – | – | ✓ | – | Öffentlichen Port eines Dienstes schließen |
 | `updateServiceDocumentRoot` | PUT `/api/v1/services/{serviceId}/document-root` | service.manage | ✓ | ✓ | – | ✓ | – | Startverzeichnis einer Website ändern (Plan, dann bestätigen) |
 | `getServiceWebSettings` | GET `/api/v1/services/{serviceId}/web-settings` | service.read | ✓ | ✓ | – | ✓ | – | Webserver-Einstellungen eines Services |
 | `updateServiceWebSettings` | PUT `/api/v1/services/{serviceId}/web-settings` | service.manage | ✓ | ✓ | – | ✓ | – | Webserver-Einstellungen ändern (Plan, dann bestätigen) |
@@ -559,7 +566,6 @@ Achtung: 33 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 | `checkServerDomain` | POST `/api/v1/server-domains/{serverDomainId}/check` | node.manage | ✓ | ✓ | – | ✓ | – | Gesundheitsprüfung jetzt (Platzhalter-Eintrag und Zertifikat) |
 | `listNodeServerDomains` | GET `/api/v1/system/nodes/{nodeId}/domains` | system.read | ✓ | ✓ | – | ✓ | – | Mit dem Server verbundene Domains |
 | `connectServerDomain` | POST `/api/v1/system/nodes/{nodeId}/domains` | node.manage | ✓ | ✓ | – | ✓ | – | Domain mit dem Server verbinden (Plan, dann bestätigen) |
-| `registerNode` | POST `/api/v1/nodes/register` | public | ✓ | ✓ | – | – | – | Worker-Node registrieren (Einmal-Token) |
 | `listNodes` | GET `/api/v1/system/nodes` | system.read | ✓ | ✓ | – | ✓ | ✓ | Nodes auflisten |
 | `listJoinTokens` | GET `/api/v1/system/nodes/join-tokens` | node.manage | ✓ | ✓ | – | – | – | Join-Tokens auflisten |
 | `createJoinToken` | POST `/api/v1/system/nodes/join-tokens` | node.manage | ✓ | ✓ | – | – | – | Join-Token erzeugen |
@@ -571,7 +577,11 @@ Achtung: 33 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 | `getNodeCapacity` | GET `/api/v1/system/nodes/{nodeId}/capacity` | system.read | ✓ | ✓ | – | ✓ | – | Kapazität eines Nodes (Zuteilung und Nutzung) |
 | `previewCapacity` | POST `/api/v1/capacity/preview` | subscription.limits \| project.manage \| project.move \| subscription.create \| project.create (je nach change) | ✓ | ✓ | – | – | – | Was-wäre-wenn: Kapazitätsvorschau für eine Änderung |
 | `drainNode` | POST `/api/v1/system/nodes/{nodeId}/drain` | node.manage | ✓ | ✓ | – | – | – | Node leeren (Plan, dann bestätigen) |
-| `createSystemShellSession` | POST `/api/v1/system/nodes/{nodeId}/shell-sessions` | system.shell | ✓ | – | – | – | – | System-Terminal öffnen (Break-glass, Root-Shell auf dem Host) |
+| `approveNode` | POST `/api/v1/system/nodes/{nodeId}/approve` | node.manage | ✓ | ✓ | – | ✓ | – | Node aufnehmen (Plan, dann bestätigen; zweite Signatur) |
+| `rekeyNode` | POST `/api/v1/system/nodes/{nodeId}/rekey` | node.manage | ✓ | ✓ | – | ✓ | – | Neuen Schlüssel eines Workers übernehmen (Plan, dann bestätigen) |
+| `upgradeNode` | POST `/api/v1/system/nodes/{nodeId}/update` | system.update | ✓ | ✓ | – | ✓ | – | Worker auf die Version des Hauptservers aktualisieren (Plan, dann bestätigen) |
+| `getNodeRevokeChecklist` | GET `/api/v1/system/nodes/{nodeId}/revoke-checklist` | system.read | ✓ | ✓ | – | ✓ | – | Checkliste nach dem Sperren eines Workers |
+| `revokeNode` | POST `/api/v1/system/nodes/{nodeId}/revoke` | node.manage | ✓ | ✓ | – | ✓ | – | Node sofort sperren (Plan, dann bestätigen) |
 | `listCells` | GET `/api/v1/system/cells` | system.read | ✓ | ✓ | – | – | ✓ | Zellen mit Soll/Ist |
 
 ### Sicherheit: Regeln, Befunde, Ausnahmen, Beweise
@@ -783,6 +793,8 @@ Achtung: 33 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 | `getSystemSettings` | GET `/api/v1/system/settings` | settings.read | ✓ | ✓ | – | ✓ | ✓ | Alle globalen Einstellungen (Betreiber) |
 | `getSystemSettingsSchema` | GET `/api/v1/system/settings/schema` | settings.read | ✓ | ✓ | – | – | – | Beschreibung aller Abschnitte und Felder für generische Formulare |
 | `getSingleOwnerMode` | GET `/api/v1/system/single-owner-mode` | settings.read | ✓ | ✓ | – | – | – | Einzelbetrieb: Zustand und Hindernisse |
+| `listModules` | GET `/api/v1/system/modules` | settings.read | ✓ | ✓ | – | – | – | Modulschalter: welche Bereiche an sind |
+| `setModule` | PUT `/api/v1/system/modules/{moduleId}` | settings.manage | ✓ | ✓ | – | – | – | Modul ein- oder ausschalten |
 | `testSystemMail` | POST `/api/v1/system/settings/mail/test` | settings.manage | ✓ | ✓ | – | – | – | Testmail über das SMTP-Relay senden |
 | `getSystemSettingsSection` | GET `/api/v1/system/settings/{section}` | settings.read | ✓ | ✓ | – | ✓ | ✓ | Einen Abschnitt der Einstellungen lesen |
 | `updateSystemSettingsSection` | PATCH `/api/v1/system/settings/{section}` | settings.manage | ✓ | ✓ | – | – | ✓ | Einen Abschnitt der Einstellungen ändern (Teiländerung) |
@@ -823,10 +835,6 @@ Achtung: 33 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 | `createBillingPortalSession` | POST `/api/v1/customers/{customerId}/billing/portal` | billing.checkout | ✓ | ✓ | – | ✓ | – | Gehostetes Kundenportal (Zahlungsmittel, Rechnungsdaten, Kündigung) |
 | `listCustomerInvoices` | GET `/api/v1/customers/{customerId}/invoices` | billing.read | ✓ | ✓ | – | ✓ | – | Rechnungen des Kunden (nur lesend, vom Anbieter) |
 | `receiveStripeWebhook` | POST `/api/v1/billing/webhooks/stripe` | public | ✓ | ✓ | – | – | – | Eingehender Stripe-Webhook |
-| `listSignupPlans` | GET `/api/v1/signup/plans` | public | 501 | – | – | ✓ | – | Pläne zur Selbstregistrierung (öffentlich) |
-| `startSignup` | POST `/api/v1/signup` | public | 501 | – | – | ✓ | – | Selbstregistrierung beginnen |
-| `verifySignup` | POST `/api/v1/signup/verify` | public | 501 | – | – | ✓ | – | E-Mail bestätigen und zur Bezahlseite weiterleiten |
-| `getSignupStatus` | GET `/api/v1/signup/{signupToken}` | public | 501 | – | – | ✓ | – | Status der Selbstregistrierung (Rückkehrseite) |
 
 ### Integrationen & Dienstkonten
 
@@ -1016,6 +1024,7 @@ Achtung: 33 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 
 | operationId | Methode Pfad | Fähigkeit | Impl. | Test | Echt | UI | CLI | Zusammenfassung |
 |---|---|---|---|---|---|---|---|---|
+| `resolveImage` | POST `/api/v1/images/resolve` | storesource.manage | ✓ | ✓ | – | ✓ | – | Image auflösen (Betreiber) |
 | `lookupPackage` | GET `/api/v1/store/packages/lookup` | package.read | ✓ | ✓ | – | – | – | Paket nachschlagen (npm, apt) |
 | `listProjectPackages` | GET `/api/v1/projects/{projectId}/packages` | package.read | ✓ | ✓ | – | – | – | Installierte Pakete des Projekts auflisten |
 | `installProjectPackage` | POST `/api/v1/projects/{projectId}/packages` | package.manage | ✓ | ✓ | – | – | – | Paket installieren (Plan, dann bestätigen) |
@@ -1024,6 +1033,8 @@ Achtung: 33 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 | `deleteProjectPackage` | DELETE `/api/v1/projects/{projectId}/packages/{packageId}` | package.manage | ✓ | ✓ | – | – | – | Paket entfernen (Plan, dann bestätigen) |
 | `listStoreSources` | GET `/api/v1/system/store/sources` | storesource.read | ✓ | ✓ | – | – | – | Bibliotheksquellen auflisten (Betreiber) |
 | `createStoreSource` | POST `/api/v1/system/store/sources` | storesource.manage | ✓ | ✓ | – | – | – | Bibliotheksquelle anlegen |
+| `getStoreRegistries` | GET `/api/v1/system/store/sources/registries` | storesource.read | ✓ | ✓ | – | – | – | Registry-Allowlist für Image-Dienste lesen (Betreiber) |
+| `setStoreRegistries` | PUT `/api/v1/system/store/sources/registries` | storesource.manage | ✓ | ✓ | – | – | – | Registry-Allowlist für Image-Dienste setzen (Betreiber) |
 | `getStoreSource` | GET `/api/v1/system/store/sources/{storeSourceId}` | storesource.read | ✓ | ✓ | – | – | – | Bibliotheksquelle abrufen |
 | `updateStoreSource` | PATCH `/api/v1/system/store/sources/{storeSourceId}` | storesource.manage | ✓ | ✓ | – | – | – | Bibliotheksquelle ändern |
 | `deleteStoreSource` | DELETE `/api/v1/system/store/sources/{storeSourceId}` | storesource.manage | ✓ | ✓ | – | – | – | Bibliotheksquelle entfernen (Plan, dann bestätigen) |
@@ -1077,23 +1088,27 @@ Achtung: 33 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 | `listStoreUpdates` | GET `/api/v1/system/store/updates` | store.read | ✓ | ✓ | – | – | – | Store-Updates: Dienste mit neuerer Vorlagenversion |
 | `listStoreItems` | GET `/api/v1/system/store/items` | store.read | ✓ | ✓ | – | – | – | Eigene Store-Einträge auflisten (Betreiber, mit Entwürfen und deaktivierten) |
 | `createStoreItem` | POST `/api/v1/system/store/items` | store.manage | ✓ | ✓ | – | – | – | Store-Eintrag anlegen (Entwurf) |
+| `importStoreItem` | POST `/api/v1/system/store/items/import` | store.manage | ✓ | ✓ | – | – | – | Vorlage aus einer Bundle-Datei importieren (immer als Entwurf) |
+| `exportStoreItem` | GET `/api/v1/system/store/items/{storeItemId}/export` | store.read | ✓ | ✓ | – | – | – | Vorlage als Bundle-Datei exportieren |
 | `getStoreItemAdmin` | GET `/api/v1/system/store/items/{storeItemId}` | store.read | ✓ | ✓ | – | ✓ | – | Store-Eintrag mit Arbeitsversion abrufen |
 | `updateStoreItem` | PATCH `/api/v1/system/store/items/{storeItemId}` | store.manage | ✓ | ✓ | – | ✓ | – | Store-Eintrag ändern |
 | `deleteStoreItem` | DELETE `/api/v1/system/store/items/{storeItemId}` | store.manage | ✓ | ✓ | – | ✓ | – | Store-Eintrag löschen (Plan, dann bestätigen) |
 | `publishStoreItem` | POST `/api/v1/system/store/items/{storeItemId}/publish` | store.manage | ✓ | ✓ | – | – | – | Arbeitsversion veröffentlichen (Plan, dann bestätigen) |
 | `disableStoreItem` | POST `/api/v1/system/store/items/{storeItemId}/disable` | store.manage | ✓ | ✓ | – | – | – | Store-Eintrag deaktivieren (Plan, dann bestätigen) |
 | `enableStoreItem` | POST `/api/v1/system/store/items/{storeItemId}/enable` | store.manage | ✓ | ✓ | – | – | – | Deaktivierten Store-Eintrag wieder aktivieren |
+| `getStoreItemImageApproval` | GET `/api/v1/system/store/items/{storeItemId}/image-approval` | store.read | ✓ | ✓ | – | ✓ | – | Freigabe des Images auf den Servern (Betreiber) |
 | `listStoreItemVersions` | GET `/api/v1/system/store/items/{storeItemId}/versions` | store.read | ✓ | ✓ | – | ✓ | – | Versionen eines Eintrags (neueste zuerst, ohne Skripttext) |
 | `getStoreItemVersion` | GET `/api/v1/system/store/items/{storeItemId}/versions/{version}` | store.read | ✓ | ✓ | – | ✓ | – | Eine Version mit Skripten abrufen |
 | `testRunStoreItem` | POST `/api/v1/system/store/items/{storeItemId}/versions/{version}/test-run` | store.manage | ✓ | ✓ | – | ✓ | – | Testlauf der Skripte in einer Wegwerf-Kopie einer Umgebung |
 | `listStoreItemInstallations` | GET `/api/v1/system/store/items/{storeItemId}/installations` | store.read | ✓ | ✓ | – | ✓ | – | Installationen eines Eintrags (welche Version wo läuft) |
 | `checkStoreScripts` | POST `/api/v1/system/store/scripts/check` | store.manage | ✓ | ✓ | – | ✓ | – | Skripte prüfen, ohne zu speichern |
 | `listOperatorCapabilities` | GET `/api/v1/system/operator-capabilities` | operator.team.read | ✓ | ✓ | – | – | – | Katalog der Betreiber-Fähigkeiten (gruppiert nach Bereich) |
-| `listOperatorRoles` | GET `/api/v1/system/operator-roles` | operator.team.read | ✓ | ✓ | – | – | – | Betreiberrollen (eingebaute und eigene) |
-| `createOperatorRole` | POST `/api/v1/system/operator-roles` | operator.team.manage | ✓ | ✓ | – | – | – | Eigene Betreiberrolle anlegen (nur Administratoren) |
-| `updateOperatorRole` | PATCH `/api/v1/system/operator-roles/{roleId}` | operator.team.manage | ✓ | ✓ | – | – | – | Eigene Betreiberrolle ändern (nur Administratoren) |
-| `deleteOperatorRole` | DELETE `/api/v1/system/operator-roles/{roleId}` | operator.team.manage | ✓ | ✓ | – | – | – | Eigene Betreiberrolle löschen (nur Administratoren) |
+| `listOperatorRoles` | GET `/api/v1/system/operator-roles` | operator.team.read | ✓ | ✓ | – | – | – | Betreiberrollen (feste Rollen, ggf. frühere eigene Rollen) |
+| `updateOperatorRole` | PATCH `/api/v1/system/operator-roles/{roleId}` | operator.team.manage | ✓ | ✓ | – | – | – | Berechtigungen einer festen Rolle einstellen (nur Administratoren) |
 | `listOperators` | GET `/api/v1/system/operators` | operator.team.read | ✓ | ✓ | – | – | – | Betreiber mit ihrer Rolle |
+| `getOperator` | GET `/api/v1/system/operators/{userId}` | operator.team.read | ✓ | ✓ | – | – | – | Einen Betreiber ansehen (Rolle, Status, zweiter Faktor, letzte Anmeldung) |
+| `updateOperator` | PATCH `/api/v1/system/operators/{userId}` | operator.team.manage | ✓ | ✓ | – | – | – | Betreiber deaktivieren oder reaktivieren (nur Administratoren) |
+| `removeOperator` | DELETE `/api/v1/system/operators/{userId}` | operator.team.manage | ✓ | ✓ | – | – | – | Betreiber aus dem Team entfernen (nur Administratoren) |
 | `createOperatorPasswordLink` | POST `/api/v1/system/operators/{userId}/password-link` | operator.team.manage | ✓ | ✓ | – | – | – | Passwort-Link für einen Betreiber senden oder kopieren (nur Administratoren) |
 | `assignOperatorRole` | PUT `/api/v1/system/operators/{userId}/role` | operator.team.manage | ✓ | ✓ | – | – | – | Rolle eines Betreibers setzen (nur Administratoren) |
 
@@ -1101,7 +1116,7 @@ Achtung: 33 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 
 Quelle: Operationstabellen in `contracts/nexusd-ops.md` gegen die Läufer in `components/nexusd/internal/api/api.go` und die Backends in `internal/backend/{fake,incus}`. **Hinweis:** „Incus umgesetzt“ heißt: Code vorhanden und in Tests gegen den nachgebauten Incus-REST-Mock geprüft. Welche Pfade auf dem echten Host gelaufen sind, steht im Kurzfazit.
 
-Im Vertrag: 146 Operationen; im Code mit Läufer und Schema: 143; Fake-Backend umgesetzt: 132; Incus umgesetzt: 129; Handler (backend-unabhängig): 4.
+Im Vertrag: 164 Operationen; im Code mit Läufer und Schema: 154; Fake-Backend umgesetzt: 139; Incus umgesetzt: 136; Handler (backend-unabhängig): 8.
 
 Fake: „nicht unterstützt“ = Operation antwortet `backend.error` (eingebettetes `backend.Unsupported`). Incus: „Stub“ = Methode antwortet „not implemented“; „nicht umgesetzt“ = nicht überschrieben, also ebenfalls `backend.error`.
 
@@ -1115,7 +1130,7 @@ Fake: „nicht unterstützt“ = Operation antwortet `backend.error` (eingebette
 | `cell.update_limits` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake |
 | `cell.delete` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `cell.undelete` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
-| `cell.purge` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake |
+| `cell.purge` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `cell.purge_now` | Operationen | nur Vertrag | – | – | – |
 | `cell.start` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `cell.stop` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
@@ -1125,7 +1140,7 @@ Fake: „nicht unterstützt“ = Operation antwortet `backend.error` (eingebette
 | `cell.compare` | Operationen | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
 | `cell.release` | Operationen | ✓ | umgesetzt | Stub | API/Ops, Fake, Incus (Mock) |
 | `route.set` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
-| `route.delete` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops |
+| `route.delete` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops, Incus (Mock) |
 | `route.list` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `snapshot.create` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `snapshot.list` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
@@ -1133,16 +1148,17 @@ Fake: „nicht unterstützt“ = Operation antwortet `backend.error` (eingebette
 | `snapshot.restore` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `snapshot.delete` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake |
 | `cell.export` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
-| `cell.import` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
+| `cell.import` | Operationen | nur Vertrag | – | – | – |
+| `cell.import.prepare` | Operationen | nur Vertrag | – | – | – |
 | `build.run` | Operationen | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
 | `compose.check` | Operationen | ✓ | Handler | Handler | API/Ops |
 | `workload.deploy` | Operationen | ✓ | umgesetzt | Stub | API/Ops, Fake, Incus (Mock) |
 | `workload.logs` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
-| `workload.start` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops |
-| `workload.stop` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake |
+| `workload.start` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
+| `workload.stop` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `workload.restart` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `workload.status` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
-| `workload.delete` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake |
+| `workload.delete` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `database.create` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `database.delete` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `database.rotate_password` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
@@ -1152,11 +1168,19 @@ Fake: „nicht unterstützt“ = Operation antwortet `backend.error` (eingebette
 | `node.isolate` | Operationen | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
 | `node.release` | Operationen | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
 | `node.decommission` | Operationen | ✓ | Handler | Handler | API/Ops |
+| `node.activate` | Operationen | ✓ | Handler | Handler | API/Ops |
+| `node.admit` | Operationen | ✓ | Handler | Handler | API/Ops |
+| `node.revoke` | Operationen | ✓ | Handler | Handler | API/Ops |
+| `node.admitted.list` | Operationen | ✓ | Handler | Handler | API/Ops |
+| `node.join.expect` | Operationen | ✓ | Handler | Handler | API/Ops |
 | `host.keys.rotate` | Operationen | ✓ | Handler | Handler | API/Ops |
 | `system.update.apply` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `platform.cell.ensure` | Plattform-Zellen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `platform.cell.status` | Plattform-Zellen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `node.ports.set` | Plattform-Zellen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
+| `port.set` | Plattform-Zellen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
+| `port.delete` | Plattform-Zellen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
+| `port.list` | Plattform-Zellen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `edge.route.set` | Edge (Caddy in `p-edge`) | ✓ | nicht unterstützt | umgesetzt | API/Ops, Incus (Mock) |
 | `edge.cert.status` | Edge (Caddy in `p-edge`) | ✓ | nicht unterstützt | umgesetzt | API/Ops, Incus (Mock) |
 | `edge.cert.renew` | Edge (Caddy in `p-edge`) | ✓ | nicht unterstützt | umgesetzt | API/Ops, Incus (Mock) |
@@ -1215,11 +1239,20 @@ Fake: „nicht unterstützt“ = Operation antwortet `backend.error` (eingebette
 | `cron.set` | Cron (`cron.*`) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `cron.run` | Cron (`cron.*`) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `terminal.open` | Terminal (Web-Shell in der Zelle) | ✓ | umgesetzt | umgesetzt | API/Ops, Incus (Mock) |
-| `host.shell.open` | Break-glass System-Terminal (`host.shell.open`, ADR-0027) | ✓ | Handler | Handler | API/Ops |
 | `store.script.run` | Store-Skripte (`store.script.run`, ADR-0018) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
+| `store.script.start` | Store-Skripte (`store.script.run`, ADR-0018) | ✓ | umgesetzt | umgesetzt | API/Ops, Incus (Mock) |
+| `store.script.status` | Store-Skripte (`store.script.run`, ADR-0018) | ✓ | umgesetzt | umgesetzt | API/Ops, Incus (Mock) |
+| `store.script.cancel` | Store-Skripte (`store.script.run`, ADR-0018) | ✓ | umgesetzt | umgesetzt | API/Ops, Incus (Mock) |
 | `ssh.user.set` | SSH-Gateway (`p-ssh`) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `ssh.user.delete` | SSH-Gateway (`p-ssh`) | ✓ | umgesetzt | umgesetzt | API/Ops, Incus (Mock) |
 | `ssh.gateway.set` | SSH-Gateway (`p-ssh`) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
+| `image.resolve` | Container-Dienste (`runtime: image`, ADR-0028, verbindlich ab 2026-12-05) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
+| `image.approvals.list` | Container-Dienste (`runtime: image`, ADR-0028, verbindlich ab 2026-12-05) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
+| `stack.key.create` | Eigene Compose-Stacks (`runtime: compose` mit `stack`, ADR-0030, verbindlich ab 2026-12-09) | nur Vertrag | – | – | – |
+| `stack.key.rotate` | Eigene Compose-Stacks (`runtime: compose` mit `stack`, ADR-0030, verbindlich ab 2026-12-09) | nur Vertrag | – | – | – |
+| `stack.key.delete` | Eigene Compose-Stacks (`runtime: compose` mit `stack`, ADR-0030, verbindlich ab 2026-12-09) | nur Vertrag | – | – | – |
+| `stack.inspect` | Eigene Compose-Stacks (`runtime: compose` mit `stack`, ADR-0030, verbindlich ab 2026-12-09) | nur Vertrag | – | – | – |
+| `stack.approvals.list` | Eigene Compose-Stacks (`runtime: compose` mit `stack`, ADR-0030, verbindlich ab 2026-12-09) | nur Vertrag | – | – | – |
 | `waf.config.set` | WAF (Edge, Coraza in `p-edge`) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `ips.config.set` | Einbruchsabwehr (CrowdSec \| Fail2Ban in `p-edge`) | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
 | `ips.decisions.list` | Einbruchsabwehr (CrowdSec \| Fail2Ban in `p-edge`) | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
@@ -1263,11 +1296,12 @@ Im Code, aber nicht in der Operationstabelle des Vertrags: `php.config.set`.
 | Route | Titel (i18n) | Fähigkeiten | API-Aufrufe | Status |
 |---|---|---|---|---|
 | `/login` |  | – | 2 | echte Daten |
+| `/enrol-passkey` | enrol.title | – | 2 | echte Daten |
 | `/` | nav.overview | – | 9 | echte Daten |
 | `/customers` | nav.customers | customer.create | 17 | echte Daten |
-| `/customers/:id/:section?` | (Detail) | customer.create | 40 | echte Daten |
+| `/customers/:id/:section?` | (Detail) | customer.create | 42 | echte Daten |
 | `/subscriptions` | nav.subscriptions | subscription.read | 15 | echte Daten |
-| `/subscriptions/:id/:section?` | (Detail) | subscription.read | 87 | echte Daten |
+| `/subscriptions/:id/:section?` | (Detail) | subscription.read | 89 | echte Daten |
 | `/projects` | nav.projects | project.read | 14 | echte Daten |
 | `/projects/:id/:section?` | (Detail) | project.read | 67 | echte Daten |
 | `/environments/:id/cron` | (Detail) | cron.read | 12 | echte Daten |
@@ -1275,18 +1309,18 @@ Im Code, aber nicht in der Operationstabelle des Vertrags: `php.config.set`.
 | `/environments/:id/:section?` | (Detail) | project.read | 56 | echte Daten |
 | `/store` | nav.store | extension.read, extension.manage | 1 | echte Daten |
 | `/store/:id` | (Detail) | extension.read, extension.manage | 2 | echte Daten |
-| `/system/store-items/:id` | (Detail) | store.manage | 11 | echte Daten |
+| `/system/store-items/:id` | (Detail) | store.manage | 13 | echte Daten |
 | `/software` | nav.software | software.read | 7 | echte Daten |
-| `/security` | nav.security | – | 60 | echte Daten |
-| `/account/security` | user.account_security | – | 48 | echte Daten |
+| `/security` | nav.security | – | 61 | echte Daten |
+| `/account/security` | user.account_security | – | 49 | echte Daten |
 | `/security/findings/:id` | (Detail) | security.read | 4 | echte Daten |
 | `/security/quarantines/:id` | (Detail) | security.read | 7 | echte Daten |
 | `/bulk/:id` | (Detail) | – | 7 | echte Daten |
-| `/billing` | nav.billing | billing.read | 15 | echte Daten |
+| `/billing` | nav.billing | billing.read | 17 | echte Daten |
 | `/billing/return` | nav.billing | billing.read | 2 | echte Daten |
 | `/services` | nav.services | service.read | 14 | echte Daten |
 | `/services/new` | services.new | service.manage | 5 | echte Daten |
-| `/services/:id/:section?` | (Detail) | service.read | 55 | echte Daten |
+| `/services/:id/:section?` | (Detail) | service.read | 58 | echte Daten |
 | `/domains` | nav.domains | domain.read | 24 | echte Daten |
 | `/domains/:id/:section?` | (Detail) | domain.read | 32 | echte Daten |
 | `/backups` | nav.backups | backup.read | 6 | echte Daten |
@@ -1295,7 +1329,7 @@ Im Code, aber nicht in der Operationstabelle des Vertrags: `php.config.set`.
 | `/automations/:id` | (Detail) | automation.read | 11 | echte Daten |
 | `/automations/:id/runs/:runId` | (Detail) | automation.read | 11 | echte Daten |
 | `/plans` | nav.plans | serviceplan.manage | 5 | echte Daten |
-| `/system/nodes/:id` | (Detail) | node.manage | 12 | echte Daten |
+| `/system/nodes/:id` | (Detail) | node.manage | 17 | echte Daten |
 | `/system/integrations/:id` | (Detail) | integration.read | 23 | echte Daten |
 | `/system/audit` | nav.audit | system.read | 14 | echte Daten |
 | `/docs` | docs.title | – | 0 | ohne API-Aufruf |
@@ -1305,9 +1339,6 @@ Im Code, aber nicht in der Operationstabelle des Vertrags: `php.config.set`.
 | `/mail/domains/:id/:section?` | (Detail) | mail.read | 39 | echte Daten |
 | `/world` | nav.world | system.read | 23 | echte Daten |
 | `/set-password` | setpw.title_invite | – | 4 | echte Daten |
-| `/signup` | nav.signup | – | 2 | nur Platzhalter (501): „Bald verfügbar“/Demo |
-| `/signup/verify` | nav.signup | – | 1 | nur Platzhalter (501): „Bald verfügbar“/Demo |
-| `/signup/:token` | nav.signup | – | 1 | nur Platzhalter (501): „Bald verfügbar“/Demo |
 | `/:rest(.*)*` |  | – | 0 | ohne API-Aufruf |
 
 Seiten, die nur 501-Operationen aufrufen, zeigen „Bald verfügbar“ bzw. Demodaten.
@@ -1323,28 +1354,23 @@ Seiten, die nur 501-Operationen aufrufen, zeigen „Bald verfügbar“ bzw. Demo
 | services | `/services` | hosting | service.read | main |
 | domains | `/domains` | hosting | domain.read | main |
 | backups | `/backups` | hosting | backup.read | main |
-| mail | `/mail` | hosting | mail.read | more |
 | files | `/files` | hosting | files.read | more |
 | store | `/store` | hosting | extension.read, extension.manage | more |
 | software | `/software` | hosting | software.read | more |
-| automations | `/automations` | automation | automation.read | more |
-| ai | `/ai` | automation | ai.use, ai.manage | more |
 | world | `/world` | operations | system.read | more |
 | servers | `/system/nodes` | operations | node.manage | more |
-| monitoring | `/monitoring` | operations | metrics.system.read | more |
 | php | `/system/php` | operations | php.system.read | more |
 | backuptargets | `/system/backup-targets` | operations | backuptarget.read | more |
 | updates | `/system/updates` | operations | system.update | more |
 | audit | `/system/audit` | operations | system.read | more |
 | plans | `/plans` | admin | serviceplan.manage | more |
-| billing | `/billing` | admin | billing.read | more |
 | storeadmin | `/system/store-items` | admin | store.manage | more |
 | settings | `/system/settings` | admin | settings.read | more |
 | security | `/security` | admin | authenticated | more |
 | help | `/help` | system | help.read | footer |
 | docs | `/docs` | system | system.read, service.env.read | footer |
 
-UI ruft 379 verschiedene Operationen auf, davon 4 noch 501: `listSignupPlans`, `startSignup`, `verifySignup`, `getSignupStatus`.
+UI ruft 387 verschiedene Operationen auf, davon 0 noch 501.
 
 ## Anhang D: CLI `nexus`
 
