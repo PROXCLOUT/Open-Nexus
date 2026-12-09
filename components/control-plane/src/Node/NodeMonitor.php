@@ -58,7 +58,9 @@ final readonly class NodeMonitor
                 return; // worker not joined yet (still setting up): try again next time; a standalone node never "joins"
             }
             $info['health'] = $client->call('host.health');
-            $node->isLocal() || $this->baseline($node, $client);
+            // MN-32: hourly, and at once after a restart (uptime went down) or an update (other version)
+            $restarted = ($node->uptime() !== null && (int) ($info['uptimeSeconds'] ?? 0) < $node->uptime()) || ($node->version() !== null && ($info['version'] ?? null) !== $node->version());
+            $node->isLocal() || $this->baseline($node, $client, $restarted);
         } catch (NexusdException $e) {
             // the reason in the log: "offline" alone hid a client bug on the real VPS (2026-12-03)
             $this->logger->warning('Node {node} did not answer: {code} {message}', ['node' => $node->getName(), 'code' => $e->errorCode, 'message' => $e->getMessage()]);
@@ -86,11 +88,11 @@ final readonly class NodeMonitor
         }
     }
 
-    /** Reads `node.baseline` of a worker when the last result is older than an hour (or there is none); a red result raises `node.baseline_failed` once per hour */
-    private function baseline(Node $node, \App\Nexusd\NexusdClientInterface $client): void
+    /** Reads `node.baseline` of a worker when the last result is older than an hour (or there is none, or the worker restarted or was updated); a red result raises `node.baseline_failed` once per hour */
+    private function baseline(Node $node, \App\Nexusd\NexusdClientInterface $client, bool $force = false): void
     {
         $last = $node->baseline();
-        if ($last !== null && $last['checkedAt'] !== '' && time() - (int) strtotime($last['checkedAt']) < self::BASELINE_MAX_AGE) {
+        if (!$force && $last !== null && $last['checkedAt'] !== '' && time() - (int) strtotime($last['checkedAt']) < self::BASELINE_MAX_AGE) {
             return;
         }
         $node->recordBaseline($client->call('node.baseline'));

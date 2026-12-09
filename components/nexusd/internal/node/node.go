@@ -217,6 +217,9 @@ func Activate(dir string, now time.Time) (*Joined, error) {
 	if err := os.Remove(filepath.Join(dir, JoinProofFile)); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return nil, err
 	}
+	if err := clearRekey(dir); err != nil { // the new identity is admitted: the previous key has done its job
+		return nil, err
+	}
 	return j, nil
 }
 
@@ -304,7 +307,7 @@ func Decommission(dir, peerTLSPath string) error {
 	if peerTLSPath == "" {
 		peerTLSPath = filepath.Join(dir, PeerTLSFile)
 	}
-	for _, f := range []string{filepath.Join(dir, JoinedFile), filepath.Join(dir, JoinProofFile), peerTLSPath} {
+	for _, f := range []string{filepath.Join(dir, JoinedFile), filepath.Join(dir, JoinProofFile), peerTLSPath, filepath.Join(dir, PrevKeyFile), filepath.Join(dir, RekeyFile)} {
 		if err := os.Remove(f); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return err
 		}

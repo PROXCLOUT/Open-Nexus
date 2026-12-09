@@ -78,12 +78,38 @@ Ein neues Abonnement landet auf einem Server mit der Rolle **Web**, der online i
 
 **Leeren (Drain):** Der Server gibt alle Abonnements ab, damit Sie ihn warten können. Jedes Abonnement wird auf einen anderen passenden Server kopiert, dann wird das Original entfernt. Die Aktion läuft nach Plan-und-Bestätigen. Das Leeren schlägt fehl, wenn kein Ziel mit passender Rolle online ist.
 
-**Umziehen eines Projekts:** Der Umzug läuft über einen Schnappschuss, eine kontrollierte Übertragung und das Anlegen auf dem Ziel. Die Daten laufen durch den Hauptserver, nie direkt zwischen Workern (Phase 3 von ADR-0029; bis dahin nicht verfügbar).
+**Umziehen eines Projekts:** Der Umzug läuft über einen Schnappschuss, eine kontrollierte Übertragung und das Anlegen auf dem Ziel. Die Daten laufen durch das Relay auf dem Hauptserver, nie direkt zwischen Workern: das Ziel meldet einen erwarteten Eingang an, das Relay liest die Quelle und schreibt ins Ziel, Größe und Prüfsumme prüfen Relay und Ziel. Stimmt etwas nicht, wird nichts übernommen (`transfer.integrity`), und das Original bleibt. Warten am Ziel schon acht Übertragungen, kommt `transfer.busy`: später erneut versuchen.
+
+## Server aktualisieren
+
+Zuerst aktualisieren Sie den **Hauptserver** (**System → Updates**). Danach jeden weiteren Server **einzeln**: **System → Server**, den Server wählen, **Auf Version des Hauptservers aktualisieren**. Der Server bekommt genau die Version, die der Hauptserver fährt, und startet neu. Nach dem Neustart liest das Panel die Basisprüfung sofort neu, nicht erst nach einer Stunde.
+
+Liegt ein Server mehr als eine Stufe hinter dem Hauptserver (`apiLevel`), schickt ihm das Panel nur noch Abfragen und das Update (`node.api_skew` bei allem anderen). Aktualisieren Sie ihn dann zuerst.
+
+## Schlüssel eines Servers tauschen
+
+Wenn Sie den Schlüssel eines Servers erneuern wollen (etwa nach Wartung durch Dritte):
+
+1. Auf dem Server: `sudo opennexus node rekey`. Der Befehl zeigt den alten und den **neuen Fingerabdruck**; nexusd startet neu. Ab jetzt ist der Server für den Hauptserver unbekannt (Alarm „Schlüssel weicht ab“, Status offline). Das ist gewollt.
+2. Im Panel: **System → Server**, den Server wählen, **Neuen Schlüssel übernehmen**. Der Hauptserver fragt an der bekannten Adresse nach; der Server muss mit seinem **alten** Schlüssel bestätigen, dass der neue zu ihm gehört. Ein fremder Server unter der Adresse kann das nicht.
+3. Der Server erscheint wieder zur **Aufnahme**: Fingerabdruck mit der Ausgabe aus Schritt 1 vergleichen, mit Passkey aufnehmen. Erst danach bekommt er wieder Arbeit; der alte Schlüssel wird auf dem Server gelöscht.
+
+Der Tausch muss innerhalb von 24 Stunden abgeschlossen werden. Scheitert Schritt 2, ändert sich nichts; prüfen Sie den Server und [sperren](server-sperren.md) Sie ihn bei Verdacht.
+
+## Adresse des Hauptservers ändert sich
+
+Port 7701 eines Servers ist nur für die Adressen des Hauptservers offen. Ändern sich diese, auf **jedem** Server:
+
+```bash
+sudo opennexus node panel-address --set 198.51.100.9,2001:db8::9
+```
+
+Der Befehl prüft die Adressen, schreibt sie in `node.json` und lädt die Firewall neu. Ohne `--set` zeigt er die hinterlegten Adressen.
 
 ## Gut zu wissen
 
 - Die Beitrittsdatei ist einmalig und läuft ab. Ein zweiter Versuch braucht eine neue Datei. Löschen Sie sie nach dem Beitritt (`shred -u`).
-- Das Panel verbindet sich nur zur eingetragenen Adresse. Ändert sich die Adresse des Servers, erzeugen Sie eine neue Beitrittsdatei.
+- Das Panel verbindet sich nur zur eingetragenen Adresse. Ändert sich die Adresse des Servers, erzeugen Sie eine neue Beitrittsdatei. Ändert sich die Adresse des **Hauptservers**, siehe unten „Adresse des Hauptservers ändert sich“.
 - Der lokale Server, auf dem das Panel läuft, lässt sich nicht leeren oder entfernen.
 - Die Basisprüfung prüft unter anderem: nur erwartete Ports offen, Image verifiziert, kein SSH-Dienst, Standard „alles zu“ ausgehend, Verwaltungsschnittstelle nur über den gesicherten Verbindungsweg (Port 7701, nur Hauptserver), `transport.hybrid_only`, kein WireGuard.
 - Multi-Node mit Replikation und automatischem Failover ist geplant (Stufe 5). Siehe [Mehrere Server](../betrieb/mehrere-server.md).

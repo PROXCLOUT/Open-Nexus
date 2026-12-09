@@ -70,6 +70,8 @@ func main() {
 		err = updateRun(os.Args[2:])
 	case len(os.Args) > 1 && os.Args[1] == "images":
 		err = imagesCmd(os.Args[2:])
+	case len(os.Args) > 1 && os.Args[1] == "node":
+		err = nodeCmd(os.Args[2:])
 	case len(os.Args) > 1 && os.Args[1] == "firewall":
 		err = firewallCmd(os.Args[2:])
 	default:
@@ -366,6 +368,7 @@ func serve(args []string) error {
 		StateDir:           *stateDir, ApproversPath: *approvers, TrustedKeysPath: *keysPath, DestructiveLimit: *destructiveLimit,
 		NodeID:       func() string { return node.ID(*stateDir) },
 		Decommission: func() error { return node.Decommission(*stateDir, *peerTLS) },
+		PeerTLSPath:  *peerTLS,
 	})
 	if err != nil {
 		return err

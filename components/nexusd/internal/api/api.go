@@ -106,6 +106,9 @@ type Options struct {
 	// Decommission, if set, removes the node's other join state
 	// (join state, pinned relay key) on node.decommission.
 	Decommission func() error
+	// PeerTLSPath is peer-tls.pem of a worker (the pinned relay transport keys); host.keys.rotate kind "transport" rewrites it (MN-31).
+	// Default <StateDir>/peer-tls.pem.
+	PeerTLSPath string
 }
 
 // Handler serves /v1/ops, /v1/events and /v1/health.
@@ -358,6 +361,7 @@ func New(b backend.Backend, keys []ed25519.PublicKey, log *slog.Logger, opt Opti
 	h.mux.HandleFunc("GET /v1/events", h.handleEvents)
 	if opt.Worker {
 		h.mux.HandleFunc("POST /v1/join-proof", h.handleJoinProof)
+		h.mux.HandleFunc("POST /v1/rekey-proof", h.handleRekeyProof)
 	}
 	h.mux.HandleFunc("GET /v1/exports/{id}", h.handleExport)
 	h.mux.HandleFunc("PUT /v1/imports/{ticket}", h.handleImport)

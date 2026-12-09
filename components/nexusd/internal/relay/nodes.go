@@ -65,6 +65,7 @@ type candidate struct {
 	addr    string
 	keys    []pubkey.Key
 	expires time.Time
+	rekey   bool // a new key set of an ADMITTED node (MN-31): valid only while the node stays in the list
 }
 
 type nodeState struct {
@@ -86,6 +87,7 @@ type nodeRef struct {
 	fp        string
 	admitted  bool
 	candidate bool
+	rekey     bool
 }
 
 func (r *Relay) nodesEnabled() bool {
@@ -273,15 +275,20 @@ func (r *Relay) handleNodeOps(w http.ResponseWriter, req *http.Request) {
 		Op string `json:"op"`
 	}
 	_ = json.Unmarshal(body, &peek)
+	check := peek.Op == "node.info" || peek.Op == "node.baseline"
 	ref, e := r.admittedRef(id)
-	if e != nil {
-		// before the admission only the read-only technical check may reach a node, and only one that has proven the join token
-		c, ok := r.candidateFor(id)
-		if !ok || (peek.Op != "node.info" && peek.Op != "node.baseline") {
-			fail(w, e.status, e.code)
-			return
-		}
+	c, hasCand := r.candidateFor(id)
+	switch {
+	case e == nil && hasCand && c.rekey && check && pubkey.SetFingerprint(c.keys) != pubkey.SetFingerprint(ref.keys):
+		// rekeyed (MN-31): the technical check runs against the new key set the old identity vouched for, until the human admits it
 		ref = c
+	case e == nil:
+	case hasCand && !c.rekey && check:
+		// before the admission only the read-only technical check may reach a node, and only one that has proven the join token
+		ref = c
+	default:
+		fail(w, e.status, e.code)
+		return
 	}
 	r.forward(w, req, ref, http.MethodPost, "/v1/ops", body, opsTimeout, maxOpsResponse)
 }
@@ -335,6 +342,12 @@ func (r *Relay) forward(w http.ResponseWriter, in *http.Request, ref nodeRef, me
 	for _, h := range []string{"X-Nexus-Timestamp", "X-Nexus-Actor", "X-Nexus-Node", "X-Nexus-Signature"} {
 		out.Header.Set(h, in.Header.Get(h))
 	}
+	// P7 (HP-08, ADR-0029 MN-42): the ML-DSA-65 signature of the control plane travels unchanged; the worker requires it once its
+	// trusted-keys.pem holds an ML-DSA-65 key (no fallback). Absent stays absent: an empty header would read as "present".
+	if pq := in.Header.Get("X-Nexus-Signature-PQ"); pq != "" {
+		out.Header.Set("X-Nexus-Signature-PQ", pq)
+	}
+
 	if body != nil {
 		out.Header.Set("Content-Type", "application/json")
 	}
@@ -369,7 +382,7 @@ func (r *Relay) candidateFor(id string) (nodeRef, bool) {
 		delete(r.ns.candidates, id)
 		return nodeRef{}, false
 	}
-	return nodeRef{id: id, addr: c.addr, keys: c.keys, candidate: true}, true
+	return nodeRef{id: id, addr: c.addr, keys: c.keys, candidate: true, rekey: c.rekey}, true
 }
 
 func (r *Relay) candidateClient(ref nodeRef) *http.Client {
@@ -546,6 +559,15 @@ func (r *Relay) handleTransportKey(w http.ResponseWriter, _ *http.Request) {
 		fail(w, 500, "backend.error")
 		return
 	}
-	out, _ := json.Marshal(map[string]any{"keys": []string{string(k.PEM())}, "fingerprint": pubkey.Hex(pubkey.SetFingerprint([]pubkey.Key{k}))})
+	resp := map[string]any{"keys": []string{string(k.PEM())}, "fingerprint": pubkey.Hex(pubkey.SetFingerprint([]pubkey.Key{k})), "next": nil, "previous": nil}
+	if p := r.cfg.TLSKeyPath; p != "" { // a key change in progress (MN-31): the control plane hands `next` to the workers, later removes `previous`
+		if s := publicOf(p+NextSuffix, r.cfg.Now()); s != "" {
+			resp["next"] = s
+		}
+		if s := publicOf(p+OldSuffix, r.cfg.Now()); s != "" {
+			resp["previous"] = s
+		}
+	}
+	out, _ := json.Marshal(resp)
 	writeJSON(w, 200, string(out))
 }

@@ -15,6 +15,9 @@ use App\Nexusd\NexusdException;
 final class FakeNexusd implements NexusdClientInterface
 {
     public string $version = '0.1.0';
+    /** `apiLevel` and `uptimeSeconds` of node.info (MN-32: version skew, restart detection) */
+    public int $apiLevel = 1;
+    public int $uptime = 1;
     /** Installer host (Debian, install.sh): `system.update.apply` only starts a run (rebootRequired false) and `host.info` reports it in `update` (null = none) */
     public bool $installer = false;
     /** @var array<string, mixed>|null host.info `update` (installer mode) */
@@ -148,7 +151,7 @@ final class FakeNexusd implements NexusdClientInterface
         }
         $result = match ($op) {
             'host.info' => ['hostname' => 'fake', 'version' => $this->version, 'channel' => 'stable', 'uptimeSeconds' => 1, 'cpuCount' => 16, 'memoryTotalMB' => 65536, 'memoryUsedMB' => 100, 'backend' => 'fake'] + ($this->installer ? ['update' => $this->update] : []),
-            'node.info' => ['nodeId' => 'node_'.substr(hash('sha256', $this->address), 0, 16), 'hostname' => 'fake', 'version' => $this->version, 'channel' => 'stable', 'backend' => 'fake', 'publicKey' => $this->publicKey, 'keys' => [$this->publicKey], 'fingerprint' => $this->fingerprint !== '' ? $this->fingerprint : str_repeat('0', 64), 'apiLevel' => 1, 'mode' => 'standalone', 'joined' => $this->joined, 'active' => $this->joined && $this->active, 'cpuCount' => 16, 'memoryTotalMB' => 65536, 'uptimeSeconds' => 1],
+            'node.info' => ['nodeId' => 'node_'.substr(hash('sha256', $this->address), 0, 16), 'hostname' => 'fake', 'version' => $this->version, 'channel' => 'stable', 'backend' => 'fake', 'publicKey' => $this->publicKey, 'keys' => [$this->publicKey], 'fingerprint' => $this->fingerprint !== '' ? $this->fingerprint : str_repeat('0', 64), 'apiLevel' => $this->apiLevel, 'mode' => 'standalone', 'joined' => $this->joined, 'active' => $this->joined && $this->active, 'cpuCount' => 16, 'memoryTotalMB' => 65536, 'uptimeSeconds' => $this->uptime],
             'host.health' => ['ok' => true, 'checks' => [['name' => 'fake', 'ok' => true, 'detail' => '']]],
             'cell.create' => $this->createCell($args),
             'cell.clone' => $this->cloneCell($args),

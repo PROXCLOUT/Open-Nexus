@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Fingerprint, ShieldCheck, ShieldOff, ShieldAlert } from 'lucide-vue-next'
+import { Fingerprint, ShieldCheck, ShieldOff, ShieldAlert, KeyRound, RefreshCw } from 'lucide-vue-next'
 import { api } from '@/composables/useApi'
 import { useDialogs } from '@/composables/useDialogs'
 import { useToasts } from '@/composables/useToasts'
 import { formatDate } from '@/utils/format'
 import Button from '@/components/ui/Button.vue'
 import { fingerprintBlocks } from './fingerprint'
+import NodeRevokeChecklist from './NodeRevokeChecklist.vue'
 import type { NexusNode } from '@/api/types'
 
 /**
@@ -28,6 +29,10 @@ const baseline = computed(() => props.node.baseline)
 const baselineRed = computed(() => baseline.value != null && !baseline.value.ok)
 const canAdmit = computed(() => props.node.status === 'pending_approval' && !baselineRed.value)
 const canRevoke = computed(() => !props.node.local && props.node.status !== 'revoked' && props.node.status !== 'joining')
+// MN-31: after `opennexus node rekey` the server is unknown (offline, key mismatch) until its old identity vouches for the new key
+const canRekey = computed(() => !props.node.local && ['online', 'offline', 'draining', 'quarantined'].includes(props.node.status))
+// MN-32: workers follow the main server, one by one
+const canUpdate = computed(() => !props.node.local && props.node.status === 'online')
 
 function admit() {
   confirmPlan({
@@ -35,6 +40,20 @@ function admit() {
     approval: { op: 'node.admit', target: { type: 'node', id: props.node.id } },
     request: (confirm, approval) => api.POST('/system/nodes/{nodeId}/approve', { params: { path: { nodeId: props.node.id } }, body: { confirm, ...(approval ? { approval } : {}) } }),
     onDone: () => { matches.value = false; push(t('servers.admit.done')); emit('changed') },
+  })
+}
+function rekey() {
+  confirmPlan({
+    title: t('servers.rekey.dialog', { name: props.node.name }),
+    request: (confirm) => api.POST('/system/nodes/{nodeId}/rekey', { params: { path: { nodeId: props.node.id } }, body: { confirm } }),
+    onDone: () => { push(t('servers.rekey.done')); emit('changed') },
+  })
+}
+function update() {
+  confirmPlan({
+    title: t('servers.update.dialog', { name: props.node.name }),
+    request: (confirm) => api.POST('/system/nodes/{nodeId}/update', { params: { path: { nodeId: props.node.id } }, body: { confirm } }),
+    onDone: () => { push(t('servers.update.done')); emit('changed') },
   })
 }
 function revoke() {
@@ -85,6 +104,18 @@ function revoke() {
     </div>
 
     <p v-if="node.status !== 'revoked' && node.status !== 'joining' && node.status !== 'pending_approval'" class="small muted" data-test="images-hint">{{ t('servers.images_hint') }}</p>
+
+    <div v-if="canUpdate" class="stack">
+      <p class="small muted">{{ t('servers.update.hint') }}</p>
+      <div><Button :icon="RefreshCw" data-test="update" @click="update">{{ t('servers.update.button') }}</Button></div>
+    </div>
+
+    <div v-if="canRekey" class="stack">
+      <p class="small muted">{{ t('servers.rekey.hint') }}</p>
+      <div><Button :icon="KeyRound" data-test="rekey" @click="rekey">{{ t('servers.rekey.button') }}</Button></div>
+    </div>
+
+    <NodeRevokeChecklist v-if="node.status === 'revoked'" :node-id="node.id" />
 
     <div v-if="canRevoke" class="stack">
       <p class="small muted">{{ t('servers.revoke_node_hint') }}</p>

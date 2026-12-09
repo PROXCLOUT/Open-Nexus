@@ -91,6 +91,8 @@ type Config struct {
 	AdmittedDir string
 	// TLSCert is the transport certificate (key relay-tls.key) presented to workers; required together with AdmittedDir.
 	TLSCert tls.Certificate
+	// TLSKeyPath is the file of TLSCert's key; GET /v1/transport-key also names `<path>.next` and `<path>.old` while a key change runs (MN-31).
+	TLSKeyPath string
 	// Bridge is the cell bridge of this host; worker addresses inside it are refused (default 10.77.0.0/24).
 	Bridge netip.Prefix
 	// DevPlainLoopback accepts `http://127.0.0.1:<port>` stream targets (the fake stack of the development host and tests only; never set in
@@ -129,6 +131,7 @@ func New(cfg Config) *Relay {
 	r.mux.HandleFunc("GET /v1/nodes/{nodeId}/events", r.handleNodeEvents)
 	r.mux.HandleFunc("POST /v1/nodes/{nodeId}/join-proof", r.handleJoinProof)
 	r.mux.HandleFunc("POST /v1/transfers", r.handleTransfer)
+	r.mux.HandleFunc("POST /v1/nodes/{nodeId}/rekey-proof", r.handleRekeyProof)
 	r.mux.HandleFunc("GET /v1/transport-key", r.handleTransportKey)
 	r.mux.HandleFunc("GET /ws/terminal/{token}", r.handleTerminal)
 	r.mux.HandleFunc("GET /stream/download/{token}", r.handleDownload)

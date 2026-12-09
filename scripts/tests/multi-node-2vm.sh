@@ -14,6 +14,7 @@
 # aufgenommen (Status online); der Schalter NEXUS_MULTI_NODE_ENABLED=1 ist gesetzt (docs/handbuch/admin/server-verbinden.md).
 # Das Skript legt A5/A8-Gegenproben (Sperren, wg-Schnittstelle) an und stellt nichts wieder her: danach VMs verwerfen.
 # A13 (unabhaengiger Pruefpunkt MN-26) ist kein Messwert und wird nur abgefragt.
+# P3a..P3d pruefen Phase 3 (Umzug, panel-address, rekey, Worker-Update); sie laufen vor A8.
 set -uo pipefail
 
 CONFIRMED=0; WORKER=""; WIP=""; THIRD=""; ONLY=""
@@ -24,7 +25,7 @@ while [ $# -gt 0 ]; do
     --worker-ip) WIP="${2:-}"; shift ;;
     --third) THIRD="${2:-}"; shift ;;
     --only) ONLY="${2:-}"; shift ;;
-    -h|--help) sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "Unbekannte Option: $1" >&2; exit 2 ;;
   esac
   shift
@@ -100,6 +101,40 @@ if want A5; then
   done
   [ "$r" = 0 ] && ok A5 "keine WireGuard-Schnittstelle, Modul laesst sich nicht laden (A und B)" || fail A5 "WireGuard vorhanden/ladbar"
   echo "    node.baseline von B (Relay, signiert) zeigen: Panel -> Server -> B -> Basispruefungen (kernel.modules_blocked, transport.hybrid_only muessen gruen sein)"
+fi
+
+echo "== P3 (Phase 3): Umzug, Adresse des Hauptservers, Schluesseltausch, Update (vor A8: A8 sperrt B)"
+if want P3a; then
+  echo "    P3a: Panel -> Projekt mit Daten auf A -> 'Auf anderen Server verschieben' -> B; danach 'Leeren' von B (zurueck auf A)."
+  read -r -p "    Umzug gestartet und fertig, dann Enter " _
+  # B hat keinen Weg nach aussen: waehrend des Umzugs gibt es keine von B ausgehende Verbindung zu A (nur eingehend auf 7701)
+  out_conn="$(B "ss -Htn state established '( dport != :22 )' 2>/dev/null | awk '{print \$4}' | grep -v ':7701\$' | grep -c . || true")"
+  read -r -p "    Projekt laeuft nach Hin- und Rueckumzug mit denselben Daten (j/N)? " a
+  if [ "$a" = j ] && [ "${out_conn:-0}" = 0 ]; then ok P3a "Umzug ueber das Relay, keine ausgehende Verbindung von B"; else fail P3a "Umzug nicht bestaetigt oder B hat ausgehende Verbindungen ($out_conn)"; fi
+fi
+if want P3b; then
+  cur="$(B 'opennexus node panel-address' 2>/dev/null | paste -sd, -)"
+  if [ -n "$cur" ]; then
+    B 'opennexus node panel-address --set 192.0.2.250' >/dev/null 2>&1
+    runuser -u nexus-relay -- timeout 5 bash -c "</dev/tcp/$WIP/7701" 2>/dev/null && o=OPEN || o=CLOSED
+    B "opennexus node panel-address --set $cur" >/dev/null 2>&1
+    runuser -u nexus-relay -- timeout 5 bash -c "</dev/tcp/$WIP/7701" 2>/dev/null && o2=OPEN || o2=CLOSED
+    if [ "$o" = CLOSED ] && [ "$o2" = OPEN ]; then ok P3b "panel-address sperrt/oeffnet 7701 fuer den Hauptserver"; else fail P3b "fremde Adresse: $o, zurueck: $o2"; fi
+  else fail P3b "opennexus node panel-address liefert nichts auf B"; fi
+fi
+if want P3c; then
+  B 'opennexus node rekey' | tee "$WORK/rekey.out" | sed 's/^/    B: /'
+  sleep 5
+  read -r -p "    Panel: B zeigt 'Schluessel weicht ab' / offline (j/N)? " a1
+  echo "    Panel: B -> 'Neuen Schluessel uebernehmen', Fingerabdruck mit 'new fingerprint' oben vergleichen, mit Passkey aufnehmen."
+  read -r -p "    B wieder online mit dem neuen Fingerabdruck (j/N)? " a2
+  gone="$(B 'test -e /var/lib/opennexus/nexusd/node.key.previous && echo da || echo weg')"
+  if [ "$a1" = j ] && [ "$a2" = j ] && [ "$gone" = weg ]; then ok P3c "Schluesseltausch mit erneuter Aufnahme; alter Schluessel geloescht"; else fail P3c "Alarm=$a1 Aufnahme=$a2 alter Schluessel=$gone"; fi
+fi
+if want P3d; then
+  echo "    P3d: zuerst A aktualisieren (System -> Updates), dann B: Server -> B -> 'Auf Version des Hauptservers aktualisieren'."
+  read -r -p "    B laeuft danach mit der Version von A und die Basispruefung ist frisch (j/N)? " a
+  [ "$a" = j ] && ok P3d "Worker-Update nach dem Hauptserver" || fail P3d "nicht bestaetigt"
 fi
 
 echo "== A6/A7/A8: Aufnahme, Token, Sperren (Handarbeit im Panel, dann Messung)"
