@@ -128,6 +128,7 @@ func New(cfg Config) *Relay {
 	r.mux.HandleFunc("POST /v1/nodes/{nodeId}/ops", r.handleNodeOps)
 	r.mux.HandleFunc("GET /v1/nodes/{nodeId}/events", r.handleNodeEvents)
 	r.mux.HandleFunc("POST /v1/nodes/{nodeId}/join-proof", r.handleJoinProof)
+	r.mux.HandleFunc("POST /v1/transfers", r.handleTransfer)
 	r.mux.HandleFunc("GET /v1/transport-key", r.handleTransportKey)
 	r.mux.HandleFunc("GET /ws/terminal/{token}", r.handleTerminal)
 	r.mux.HandleFunc("GET /stream/download/{token}", r.handleDownload)

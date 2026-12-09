@@ -495,11 +495,13 @@ type ExportResult struct {
 	ExpiresAt     string `json:"expiresAt"`
 }
 
-// ImportFrom locates an export on the source node.
+// ImportFrom locates an export: on the source node (address, exportId, transferToken: the target pulls it), or already pushed into this node's
+// staging area by the relay (importId: a move between nodes, ADR-0029 MN-30, where the target has no route to the source). Exactly one form.
 type ImportFrom struct {
-	Address       string `json:"address"` // host:port (http) or http(s)://host:port
-	ExportID      string `json:"exportId"`
-	TransferToken string `json:"transferToken"`
+	Address       string `json:"address,omitempty"` // host:port (http) or http(s)://host:port
+	ExportID      string `json:"exportId,omitempty"`
+	TransferToken string `json:"transferToken,omitempty"`
+	ImportID      string `json:"importId,omitempty"`
 	SHA256        string `json:"sha256"`
 }
 
@@ -518,11 +520,50 @@ func (a ImportArgs) Validate() error {
 		return err
 	}
 	f := a.From
+	if f.ImportID != "" { // staged by the relay: nothing to pull, nothing to name
+		if f.Address != "" || f.ExportID != "" || f.TransferToken != "" {
+			return invalid("from: either importId or address, exportId and transferToken")
+		}
+		if !ImportIDRe.MatchString(f.ImportID) || !hexSHA256.MatchString(f.SHA256) {
+			return invalid("invalid from.importId or from.sha256")
+		}
+		return nil
+	}
 	if !exportID.MatchString(f.ExportID) || !tokenChars.MatchString(f.TransferToken) || !hexSHA256.MatchString(f.SHA256) {
 		return invalid("invalid from.exportId, from.transferToken or from.sha256")
 	}
 	_, err := NormalizeAddress(f.Address)
 	return err
+}
+
+// ImportIDRe is the shape of a staged import (cell.import.prepare).
+var ImportIDRe = regexp.MustCompile(`^imp-[0-9a-f]{24}$`)
+
+// MaxImportBytes bounds a staged import (the export limit of the incus backend).
+const MaxImportBytes = 8 << 30
+
+// ImportPrepareArgs are the arguments of cell.import.prepare: the target of a move announces the export it is about to receive through the relay.
+type ImportPrepareArgs struct {
+	SHA256    string `json:"sha256"`
+	SizeBytes int64  `json:"sizeBytes"`
+}
+
+// Validate implements the strict decoding contract.
+func (a ImportPrepareArgs) Validate() error {
+	if !hexSHA256.MatchString(a.SHA256) {
+		return invalid("sha256 must be 64 lower-case hex characters")
+	}
+	if a.SizeBytes < 1 || a.SizeBytes > MaxImportBytes {
+		return invalid("sizeBytes must be 1..%d", int64(MaxImportBytes))
+	}
+	return nil
+}
+
+// ImportPrepareResult is the result of cell.import.prepare: the single-use ticket of PUT /v1/imports/{ticket} and the id cell.import names.
+type ImportPrepareResult struct {
+	ImportID  string `json:"importId"`
+	Ticket    string `json:"ticket"`
+	ExpiresAt string `json:"expiresAt"`
 }
 
 // NormalizeAddress turns "host:port" or "http(s)://host:port" into a base URL

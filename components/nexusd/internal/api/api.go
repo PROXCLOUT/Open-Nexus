@@ -28,6 +28,7 @@ import (
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/node"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/ops"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/ratelimit"
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/transfer"
 )
 
 const (
@@ -133,6 +134,8 @@ type Handler struct {
 	cache map[string]cached
 	order []string // request ids in insertion (= expiry) order, for O(1) eviction
 
+	staging *transfer.Staging // exports pushed by the relay for cell.import (MN-30)
+
 	denyMu    sync.Mutex // caps the log rate of unauthenticated denials
 	denyStart time.Time
 	denyCount int
@@ -154,6 +157,7 @@ func New(b backend.Backend, keys []ed25519.PublicKey, log *slog.Logger, opt Opti
 		opt.NodeID = func() string { return node.ID(dir) }
 	}
 	h := &Handler{b: b, keys: keys, log: log, now: time.Now, cache: map[string]cached{}, opt: opt, started: time.Now()}
+	h.staging = &transfer.Staging{Dir: filepath.Join(opt.StateDir, "imports"), Now: func() time.Time { return h.now() }}
 	var err error
 	if h.events, err = eventlog.Open(filepath.Join(opt.StateDir, EventLogFile), opt.NodeID); err != nil {
 		return nil, err
@@ -198,15 +202,20 @@ func New(b backend.Backend, keys []ed25519.PublicKey, log *slog.Logger, opt Opti
 		"cell.purge_now": bind(func(ctx context.Context, a ops.CellRef) (ops.Empty, error) {
 			return b.CellPurge(ops.WithGraceWaived(ctx), a)
 		}),
-		"cell.start":               bind(b.CellStart),
-		"cell.stop":                bind(b.CellStop),
-		"cell.list":                bind(b.CellList),
-		"cell.egress.set":          bind(b.CellEgressSet),
-		"cell.quarantine":          bind(b.CellQuarantine),
-		"cell.compare":             bind(b.CellCompare),
-		"cell.release":             bind(b.CellRelease),
-		"cell.export":              bind(b.CellExport),
-		"cell.import":              bind(b.CellImport),
+		"cell.start":      bind(b.CellStart),
+		"cell.stop":       bind(b.CellStop),
+		"cell.list":       bind(b.CellList),
+		"cell.egress.set": bind(b.CellEgressSet),
+		"cell.quarantine": bind(b.CellQuarantine),
+		"cell.compare":    bind(b.CellCompare),
+		"cell.release":    bind(b.CellRelease),
+		"cell.export":     bind(b.CellExport),
+		"cell.import": bind(func(ctx context.Context, a ops.ImportArgs) (ops.Cell, error) {
+			return b.CellImport(transfer.WithStaging(ctx, h.staging), a) // from.importId: the export the relay pushed (MN-30)
+		}),
+		"cell.import.prepare": bind(func(_ context.Context, a ops.ImportPrepareArgs) (ops.ImportPrepareResult, error) {
+			return h.staging.Prepare(a)
+		}),
 		"route.set":                bind(b.RouteSet),
 		"route.delete":             bind(b.RouteDelete),
 		"route.list":               bind(b.RouteList),
@@ -351,6 +360,7 @@ func New(b backend.Backend, keys []ed25519.PublicKey, log *slog.Logger, opt Opti
 		h.mux.HandleFunc("POST /v1/join-proof", h.handleJoinProof)
 	}
 	h.mux.HandleFunc("GET /v1/exports/{id}", h.handleExport)
+	h.mux.HandleFunc("PUT /v1/imports/{ticket}", h.handleImport)
 	h.registerStreams()
 	return h, nil
 }

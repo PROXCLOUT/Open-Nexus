@@ -441,3 +441,13 @@ func VerifyJoinProof(token string, exporter []byte, setFP [32]byte, proof []byte
 	cv := CheckValue(token)
 	return subtle.ConstantTimeCompare(JoinProofMAC(cv[:], exporter, setFP), proof) == 1
 }
+
+// VerifyJoinProofCheckValue is VerifyJoinProof for the relay, which gets only the check value (64 hex) from the control plane: the control plane
+// never keeps the token, and the check value is the HMAC key of the proof.
+func VerifyJoinProofCheckValue(checkValueHex string, exporter []byte, setFP [32]byte, proof []byte) bool {
+	cv, err := hex.DecodeString(checkValueHex)
+	if err != nil || len(cv) != sha256.Size {
+		return false
+	}
+	return subtle.ConstantTimeCompare(JoinProofMAC(cv, exporter, setFP), proof) == 1
+}

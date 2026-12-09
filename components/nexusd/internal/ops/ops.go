@@ -18,24 +18,26 @@ const (
 
 // Stable error codes.
 const (
-	CodeCellNotFound     = "cell.not_found"
-	CodeCellExists       = "cell.exists"
-	CodeRouteNotFound    = "route.not_found"
-	CodeSnapshotNotFound = "snapshot.not_found"
-	CodeServiceNotFound  = "service.not_found"
-	CodeWorkloadBusy     = "workload.busy"
-	CodeDatabaseExists   = "database.exists"
-	CodeDatabaseNotFound = "database.not_found"
-	CodeExportNotFound   = "export.not_found"
-	CodeNodeNotJoined    = "node.not_joined"
-	CodeInvalidTransfer  = "auth.invalid_transfer_token"
-	CodeRequestConflict  = "request.conflict"
-	CodeOpInvalid        = "op.invalid"
-	CodeArgsInvalid      = "args.invalid"
-	CodeInvalidSignature = "auth.invalid_signature"
-	CodeStaleTimestamp   = "auth.stale_timestamp"
-	CodeNodeMismatch     = "auth.node_mismatch" // request signed for another node, or without a node binding (B-05/B-16)
-	CodeBackend          = "backend.error"
+	CodeCellNotFound      = "cell.not_found"
+	CodeCellExists        = "cell.exists"
+	CodeRouteNotFound     = "route.not_found"
+	CodeSnapshotNotFound  = "snapshot.not_found"
+	CodeServiceNotFound   = "service.not_found"
+	CodeWorkloadBusy      = "workload.busy"
+	CodeDatabaseExists    = "database.exists"
+	CodeDatabaseNotFound  = "database.not_found"
+	CodeExportNotFound    = "export.not_found"
+	CodeNodeNotJoined     = "node.not_joined"
+	CodeInvalidTransfer   = "auth.invalid_transfer_token"
+	CodeRequestConflict   = "request.conflict"
+	CodeOpInvalid         = "op.invalid"
+	CodeArgsInvalid       = "args.invalid"
+	CodeInvalidSignature  = "auth.invalid_signature"
+	CodeStaleTimestamp    = "auth.stale_timestamp"
+	CodeNodeMismatch      = "auth.node_mismatch" // request signed for another node, or without a node binding (B-05/B-16)
+	CodeBackend           = "backend.error"
+	CodeTransferBusy      = "transfer.busy"      // too many staged imports wait (MN-30)
+	CodeTransferIntegrity = "transfer.integrity" // a pushed export has another size or hash than announced (MN-30)
 
 	CodeActorInvalid        = "actor.invalid"
 	CodeApprovalRequired    = "approval.required"
@@ -79,7 +81,7 @@ func (e *Error) Status() int {
 	switch e.Code {
 	case CodeOpInvalid, CodeArgsInvalid, CodeStoreScriptHash, CodePort25Forbidden, CodeEgressInvalid, CodePolicyViolation, CodeEventsAfterInvalid,
 		CodePlatformRoleInvalid, CodeIngressOrigin, CodeFilesPathInvalid, CodeFilesArchiveUnsafe, CodeFilesModeInvalid, CodeSshKeyInvalid,
-		CodeBackupTargetInvalid, CodeRuntimeExtensionForbidden:
+		CodeBackupTargetInvalid, CodeRuntimeExtensionForbidden, CodeTransferIntegrity:
 		return 400
 	case CodeBackupRepoNotFound, CodeBackupPathNotFound, CodeRuntimeVersionUnavailable, CodeStoreRunNotFound:
 		return 404
@@ -109,7 +111,7 @@ func (e *Error) Status() int {
 		CodeCellQuarantined, CodeCellNotQuarantined, CodeCellPendingDeletion, CodeCellNotPending,
 		CodeGracePeriodActive, CodeBuildQueueFull, CodeNodeBaselineFailed, CodeNodeNotAdmitted, CodeNodePinMismatch, CodeNodeJoinProofFailed, CodeNodeIsolated, CodeEvidenceProtected,
 		CodePlatformCellProtected, CodeFilesConflict, CodeFilesExists, CodeSshLoginExists,
-		CodeBackupRepoExists, CodeBackupHostKeyMismatch, CodeBackupObjectLocked, CodeStoreRunConflict:
+		CodeBackupRepoExists, CodeBackupHostKeyMismatch, CodeBackupObjectLocked, CodeStoreRunConflict, CodeTransferBusy:
 		return 409
 	}
 	switch {

@@ -388,7 +388,7 @@ func (r *Relay) candidateClient(ref nodeRef) *http.Client {
 
 // ---- first contact ----------------------------------------------------------
 
-var tokenValueRe = tokenRe
+// the control plane keeps only the check value SHA-256("nxjoin-v1" || token) and sends that (contract: `{"checkValue":"<64 hex>"}`)
 
 type proofReply struct {
 	Keys        []string `json:"keys"`
@@ -409,11 +409,11 @@ func (r *Relay) handleJoinProof(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 	var in struct {
-		Token string `json:"token"`
+		CheckValue string `json:"checkValue"`
 	}
 	dec := json.NewDecoder(bytes.NewReader(body))
 	dec.DisallowUnknownFields()
-	if dec.Decode(&in) != nil || !tokenValueRe.MatchString(in.Token) {
+	if dec.Decode(&in) != nil || !hashRe.MatchString(in.CheckValue) {
 		fail(w, 400, "args.invalid")
 		return
 	}
@@ -432,7 +432,7 @@ func (r *Relay) handleJoinProof(w http.ResponseWriter, req *http.Request) {
 	r.ns.tries[id]++
 	r.ns.mu.Unlock()
 
-	keys, valid, perr := r.askJoinProof(req.Context(), addr, in.Token)
+	keys, valid, perr := r.askJoinProof(req.Context(), addr, in.CheckValue)
 	if perr != nil {
 		fail(w, perr.status, perr.code)
 		return
@@ -455,7 +455,7 @@ func (r *Relay) handleJoinProof(w http.ResponseWriter, req *http.Request) {
 }
 
 // askJoinProof is the first contact: one connection, any server key accepted at the handshake, then the checks that give the answer its worth.
-func (r *Relay) askJoinProof(ctx context.Context, addr, token string) ([]pubkey.Key, bool, *relayErr) {
+func (r *Relay) askJoinProof(ctx context.Context, addr, checkValue string) ([]pubkey.Key, bool, *relayErr) {
 	ctx, cancel := context.WithTimeout(ctx, proofTimeout)
 	defer cancel()
 	raw, err := (&net.Dialer{Timeout: dialTimeout}).DialContext(ctx, "tcp", addr)
@@ -521,7 +521,7 @@ func (r *Relay) askJoinProof(ctx context.Context, addr, token string) ([]pubkey.
 	if err != nil {
 		return nil, false, &relayErr{502, codeUnreachable}
 	}
-	if !node.VerifyJoinProof(token, exporter, setFP, proof) {
+	if !node.VerifyJoinProofCheckValue(checkValue, exporter, setFP, proof) {
 		return nil, false, nil
 	}
 	return keys, true, nil
