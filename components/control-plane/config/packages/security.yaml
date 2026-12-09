@@ -1,7 +1,11 @@
 security:
     password_hashers:
+        # HP-19: fixed parameters (64 MiB, 4 passes, the libsodium "interactive" level), so a library change cannot lower them.
+        # Existing hashes keep the parameters stored in them and stay valid.
         Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface:
             algorithm: argon2id
+            memory_cost: 65536 # KiB
+            time_cost: 4
 
     providers:
         users:
