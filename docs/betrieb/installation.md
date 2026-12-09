@@ -163,6 +163,28 @@ Ein Host, auf dem `cloudflared` läuft, wird **nie still umgebaut**:
 
 Reihenfolge beim Update eines bestehenden Hosts: neues Release einspielen, `nexusd` mit `--edge-caddy-binary` neu starten (der Installer tut das), die Edge-Zelle wird erst bei der nächsten Bereitstellung (`platform.cell.ensure {role: edge}`) auf den signierten Caddy umgestellt; eine laufende Edge-Zelle wird nicht angefasst.
 
+## Ruhende Daten: Verschlüsselung ist Betreibersache (HP-09)
+
+**Stand:** `install.sh` und `host-setup.sh` richten **keine** Plattenverschlüsselung ein (kein LUKS, keine ZFS-Verschlüsselung). Verschlüsselt sind nur die Backups (restic: AES-256 + Poly1305, Schlüssel aus scrypt) und die Geheimnisse in der Datenbank der Control Plane (AES-256-GCM, Schlüssel je Zweck, siehe unten). Im Klartext auf der Platte liegen damit: Dateien und Datenbanken der Kunden in den Zellen, die Umgebungsvariablen der Container-Dienste in der Incus-Datenbank (R-34), Aufzeichnungen des System-Terminals (R-16), Schlüssel unter `/etc/opennexus*`. Wer die Platte (oder ein Abbild beim Anbieter) bekommt, liest das.
+
+**Optionen für den Betreiber**, vor der Installation zu entscheiden (nachträglich nur mit Umzug der Daten):
+
+| Weg | Was | Entsperren nach einem Neustart | Hinweise |
+|---|---|---|---|
+| LUKS2 unter allem (empfohlen bei eigenem Blech) | `cryptsetup luksFormat --type luks2 --pbkdf argon2id --cipher aes-xts-plain64 --key-size 512` auf der Daten- oder Systempartition, darauf das Dateisystem bzw. der Incus-Pool | Passphrase an der Konsole, Dropbear-SSH in der Initramfs (`dropbear-initramfs`), oder TPM2 (`systemd-cryptenroll --tpm2-device=auto --tpm2-pcrs=7`) | schützt gegen Plattendiebstahl und Abbilder; nicht gegen jemanden mit Root auf dem laufenden Host. Vor dem Pflicht-Neustart die Modulsperre prüfen: `af_alg`/`algif_*` sind gesperrt (BC-43), LUKS2 mit Standard-Chiffre braucht sie nicht, `cryptsetup open --test-passphrase` vorher ausprobieren |
+| ZFS-Verschlüsselung für den Zellen-Pool | `zpool create -O encryption=aes-256-gcm -O keyformat=passphrase -O keylocation=prompt …`, dann `incus storage create … zfs source=<pool>` | `zfs load-key -a` vor dem Start von Incus | betrifft nur die Zellen, nicht `/etc`, `/var/lib/incus/database` (R-34) und die Control-Plane-Schlüssel |
+| Anbieter-Verschlüsselung (VPS) | beim Anbieter einschalten | – | schützt nur gegen den Weg „ausgemusterte Platte“, nicht gegen den Anbieter |
+
+Ein Host, der nach einem Neustart auf eine Passphrase wartet, startet Zellen und Panel erst danach: bei VPS ohne Konsole TPM2 oder Dropbear wählen. Die Entscheidung (E-6) trifft der Betreiber; OpenNexus prüft sie nicht und meldet nichts.
+
+## Schlüssel der Control Plane: einer je Zweck (HP-07)
+
+`install-panel.sh keygen` legt unter `/etc/opennexus-cp/keyring/` je Zweck eine Datei an (`secrets`, `reauth`, `signed-links`, `sso`, `csrf`; Zeilen `<kid> <Base64 von 32 Zufallsbytes>`, die erste ist aktiv, Modus 0400). Mit `NEXUS_KEYRING_DIR` in `panel.env` (setzt `install-panel.sh install|ensure-env`) nimmt die Control Plane diese Schlüssel statt der aus `APP_SECRET` abgeleiteten. Gespeicherte Geheimnisse tragen dann Schlüssel-ID und zugehörige Daten (`v2.<kid>.…`); ältere bleiben lesbar und werden mit `nexus-console nexus:secrets:rewrap` (idempotent, `--dry-run` zählt nur) auf den aktiven Schlüssel umgeschlüsselt – `install`/`ensure-env` tun das selbst.
+
+- **Bestehender Host:** `sudo bash scripts/install-panel.sh keygen`, dann `sudo bash scripts/install-panel.sh ensure-env`. Folge: laufende Sitzungen bleiben, Bestätigungen (Reauth, 5 min) und Kurzadressen (60 s) verfallen einmal; der SSO-Signierschlüssel wechselt (neue `kid` im JWKS, Portale laden es neu).
+- **Tauschen:** `sudo bash scripts/install-panel.sh rotate-key <zweck>` (neuer aktiver Schlüssel, ältere bleiben lesbar; bei `secrets` folgt `nexus:secrets:rewrap`). Einen alten Schlüssel erst aus der Datei löschen, wenn `nexus:secrets:rewrap --dry-run` 0 meldet.
+- **Sichern:** den Ordner `keyring` wie `audit.key` außerhalb des Servers; ohne `secrets.keys` sind die gespeicherten Geheimnisse verloren.
+
 ## Autostart: was nach einem Neustart von selbst kommt
 
 | Ebene | Wie |

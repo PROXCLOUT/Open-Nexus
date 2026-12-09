@@ -11,7 +11,7 @@ Quelle: Gesamtkonzept Kapitel 12–14. Meldeweg: [SECURITY.md](../../SECURITY.md
 | Host | `nexusd` mit Operationsliste, kein SSH-Orchestrierung, nftables default-deny, AppArmor; seltene Socket-/Protokollmodule per `modprobe.d` gesperrt (`install <modul> /bin/false`, BC-30) |
 | Mandanten | Zelle pro Projekt, eigenes Netz, optional VM |
 | Builds | Wegwerf-Zellen, keine Produktiv-Secrets |
-| Daten | Dataset-Verschlüsselung, verschlüsselte Backups, Object-Lock |
+| Daten | Backups verschlüsselt (restic, AES-256); Geheimnisse der Control Plane AES-256-GCM mit Schlüssel je Zweck (HP-07). **Platten und Zellen-Pool richtet OpenNexus nicht verschlüsselt ein** (HP-09): Verschlüsselung ruhender Daten ist Sache des Betreibers, siehe [installation.md](../betrieb/installation.md#ruhende-daten-verschlusselung-ist-betreibersache-hp-09) |
 | Identität | Passkeys für Betreiber, zeitlich begrenzter Support, Step-up |
 | Edge | WAF, Rate-Limits, CrowdSec, Bot-Schutz ab Werk |
 | KI | Freigabe, Trennung, Training offline, signierte Modelle |
@@ -36,7 +36,7 @@ Ziel: Mitschnitte von heute sollen auch gegen spätere Quantenrechner sicher ble
 | Host-`sshd` | Drop-in: nur PQ-Hybrid-Kex, AEAD-Chiffren, Etm-MACs; Passwort aus, wenn ein Schlüssel für den Betreiber vorhanden ist |
 | SSH-Gateway (Kunden) | nur Schlüssel (kein Passwort, RSA ab 3072 Bit); Gateway → Zellen-`sshd` nur hybrid |
 
-Nicht Teil dieses Stands: Mehrknotenbetrieb/WireGuard, Modulschalter, zweite PQC-Signatur (ML-DSA).
+Nicht Teil dieses Stands: Mehrknotenbetrieb/WireGuard, Modulschalter. Die zweite Signatur ML-DSA-65 (HP-08) ist nachgezogen: [release-signieren.md](../betrieb/release-signieren.md#8-zweite-signatur-ml-dsa-65-hp-08-hybrid).
 
 ## Verantwortungsgrenze
 
