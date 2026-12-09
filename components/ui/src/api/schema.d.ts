@@ -3447,7 +3447,7 @@ export interface paths {
          * Worker auf die Version des Hauptservers aktualisieren (Plan, dann bestätigen)
          * @description ADR-0029, MN-32: `system.update.apply` über das Relay, immer auf die Version, die der Hauptserver gerade fährt. Reihenfolge: zuerst der Hauptserver (`applyUpdate`), dann die Worker **einzeln**. Läuft am Hauptserver noch ein Update oder ist seine Version unbekannt: `409 node.update_order`; Worker schon auf dieser Version: `409 node.up_to_date`; ein anderes Worker-Update läuft: `409 update.in_progress`; Worker nicht online: `409 node.offline`; lokaler Node: `409 node.local`. Nach dem Neustart liest die Überwachung die Basisprüfung sofort neu (nicht erst nach einer Stunde). Ein Worker, dessen `apiLevel` mehr als eine Stufe von dem der Control Plane abweicht, bekommt bis dahin nur `node.info`, `node.baseline`, `host.health`, `host.info` und `system.update.*` (sonst `409 node.api_skew`). **Hinter dem Schalter `NEXUS_MULTI_NODE_ENABLED`: ausgeschaltet `409 node.multi_disabled`.**
          */
-        post: operations["updateNode"];
+        post: operations["upgradeNode"];
         delete?: never;
         options?: never;
         head?: never;
@@ -30094,7 +30094,7 @@ export interface operations {
             409: components["responses"]["Conflict"];
         };
     };
-    updateNode: {
+    upgradeNode: {
         parameters: {
             query?: never;
             header?: never;
