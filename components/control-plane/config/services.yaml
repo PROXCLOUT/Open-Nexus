@@ -4,6 +4,8 @@ parameters:
     # Dev only: a second (fake) node, added by nexus:dev:seed
     env(NEXUSD_URL_2): ''
     env(NEXUSD_KEY): '../nexusd/.dev/nexusd-client.key'
+    # HP-08: ML-DSA-65 key for the second request signature (X-Nexus-Signature-PQ); '' = classical only. Set it BEFORE the node trusts the key
+    env(NEXUSD_PQ_KEY): ''
     # Stream relay (nexus-relay: terminal WebSocket, binary file up-/download), e.g. http://127.0.0.1:7720; empty = not set up (signed links, text upload only)
     env(RELAY_URL): ''
     # Multi-node operation (ADR-0029): code complete, gated until the security checkpoint and the two-VM test (MN-26). 0 = join file/approve/revoke answer 409 node.multi_disabled
@@ -40,7 +42,7 @@ parameters:
     # KI: the AI cell (an Ollama provider without its own URL), and more non-public targets the operator allows explicitly (`host:port`, comma separated)
     # empty = the address nexusd reports for p-ai (ADR-0026); set it only for an Ollama the operator runs elsewhere
     # Content-Security-Policy of the API responses (ST-13): report-only (default) | enforce | off. The panel's own pages get theirs from the Caddy of p-panel (PANEL_CSP_HEADER).
-    env(NEXUS_CSP): 'report-only'
+    env(NEXUS_CSP): 'enforce'
     # Assistant knowledge: the repository's docs directory (handbook); empty = <project>/../../docs. Without it the assistant has no documentation.
     env(NEXUS_DOCS_DIR): ''
     env(NEXUS_AI_OLLAMA_URL): ''

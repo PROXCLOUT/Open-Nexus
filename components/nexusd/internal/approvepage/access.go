@@ -6,7 +6,8 @@ package approvepage
 // itself: signature, audience (this page's origin), expiry, purpose and the bound operation, target, nonce and expiry, and finally single use.
 //
 // Wire format: base64url(JSON claims) "." base64url(Ed25519 signature over "opennexus.approval-ticket.v1\n" + the first part). The domain prefix
-// keeps a request signature of the control plane from ever being a ticket (and the reverse).
+// keeps a request signature of the control plane from ever being a ticket (and the reverse). HP-08: a third part base64url(ML-DSA-65 signature
+// over the same message) follows when the control plane has an ML-DSA-65 key; it is mandatory as soon as --trusted-keys holds one (pqsig).
 
 import (
 	"crypto/ed25519"
@@ -19,6 +20,7 @@ import (
 	"time"
 
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/fsutil"
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/pqsig"
 )
 
 // TicketDomain is the signature domain separator.
@@ -58,25 +60,31 @@ var (
 	ErrTicketMismatch = errors.New("ticket_mismatch")
 )
 
-// VerifyTicket checks signature (any trusted key), claim version, audience, lifetime and expiry. It does not check the binding to a request nor single use.
-func VerifyTicket(ticket string, keys []ed25519.PublicKey, audience string, now time.Time) (Claims, error) {
+// MaxTicketBytes bounds a ticket (claims, Ed25519 and ML-DSA-65 signature in base64url).
+const MaxTicketBytes = 12 << 10
+
+// VerifyTicket checks signature (hybrid rule of the trusted key set), claim version, audience, lifetime and expiry. It does not check the
+// binding to a request nor single use.
+func VerifyTicket(ticket string, keys *pqsig.Verifier, audience string, now time.Time) (Claims, error) {
 	var c Claims
-	payload, sig, ok := strings.Cut(ticket, ".")
-	if !ok || payload == "" || len(ticket) > 4096 {
+	parts := strings.Split(ticket, ".")
+	if keys == nil || len(parts) < 2 || len(parts) > 3 || parts[0] == "" || len(ticket) > MaxTicketBytes {
 		return c, ErrTicketInvalid
 	}
+	payload := parts[0]
 	raw, err1 := base64.RawURLEncoding.DecodeString(payload)
-	sigBytes, err2 := base64.RawURLEncoding.DecodeString(sig)
+	sigBytes, err2 := base64.RawURLEncoding.DecodeString(parts[1])
 	if err1 != nil || err2 != nil || len(sigBytes) != ed25519.SignatureSize {
 		return c, ErrTicketInvalid
 	}
-	verified := false
-	for _, k := range keys {
-		if len(k) == ed25519.PublicKeySize && ed25519.Verify(k, []byte(TicketDomain+payload), sigBytes) {
-			verified = true
-			break
+	var pqSig []byte
+	if len(parts) == 3 {
+		var err error
+		if pqSig, err = base64.RawURLEncoding.DecodeString(parts[2]); err != nil || len(pqSig) == 0 {
+			return c, ErrTicketInvalid
 		}
 	}
+	verified := keys.Verify([]byte(TicketDomain+payload), sigBytes, pqSig) == nil
 	if !verified || json.Unmarshal(raw, &c) != nil || c.V != 1 || c.JTI == "" || len(c.JTI) > 128 || c.UserID == "" {
 		return Claims{}, ErrTicketInvalid
 	}

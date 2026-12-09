@@ -38,22 +38,58 @@ final class BearerTokenAuthenticator extends AbstractAuthenticator implements Au
         private readonly ProblemResponder $problems,
         private readonly EntityManagerInterface $em,
         private readonly ServiceAccounts $serviceAccounts,
+        private readonly SessionCookie $cookie,
     ) {
     }
 
     public function supports(Request $request): bool
     {
-        return str_starts_with((string) $request->headers->get('Authorization'), 'Bearer ');
+        if (str_starts_with((string) $request->headers->get('Authorization'), 'Bearer ')) {
+            return true;
+        }
+        $fromCookie = SessionCookie::token($request);
+        if ($fromCookie === null) {
+            return false;
+        }
+        if (!$this->cookie->csrfOk($request, $fromCookie)) {
+            // a write without the matching X-Nexus-Csrf never runs as the user: the request goes on anonymously (a public call like the
+            // sign-in still works), a protected one is answered 403 auth.csrf_failed by start()
+            $request->attributes->set('_csrf_failed', true);
+
+            return false;
+        }
+
+        return true;
     }
 
     public function authenticate(Request $request): Passport
     {
+        $fromCookie = SessionCookie::token($request);
+        if ($fromCookie !== null) {
+            return $this->cookieSession($fromCookie, $request);
+        }
         $raw = substr((string) $request->headers->get('Authorization'), 7);
         $user = match (true) {
             str_starts_with($raw, self::IMPERSONATION_PREFIX) => $this->impersonated($raw, $request),
             str_starts_with($raw, ServiceAccounts::PREFIX) => $this->serviceAccount($raw, $request),
             default => $this->token($raw, $request),
         };
+
+        return new SelfValidatingPassport(new UserBadge($user->getUserIdentifier(), static fn () => $user));
+    }
+
+    /**
+     * HP-04: the browser session from the HttpOnly cookie. Only a sign-in session (never a personal API token, a service account or an impersonation token,
+     * those stay Bearer-only), and a write only with the matching `X-Nexus-Csrf` header.
+     */
+    private function cookieSession(string $raw, Request $request): Passport
+    {
+        $request->attributes->set('_session_cookie', true);
+        if (str_starts_with($raw, self::IMPERSONATION_PREFIX) || str_starts_with($raw, ServiceAccounts::PREFIX)) {
+            throw new BadCredentialsException();
+        }
+        $user = $this->token($raw, $request);
+        $request->attributes->get('_token')?->isPersonal() && throw new BadCredentialsException();
 
         return new SelfValidatingPassport(new UserBadge($user->getUserIdentifier(), static fn () => $user));
     }
@@ -141,13 +177,23 @@ final class BearerTokenAuthenticator extends AbstractAuthenticator implements Au
         return null;
     }
 
-    public function onAuthenticationFailure(Request $request, AuthenticationException $exception): Response
+    public function onAuthenticationFailure(Request $request, AuthenticationException $exception): ?Response
     {
+        if ($request->attributes->get('_session_cookie')) {
+            // an ended cookie session: the request goes on anonymously (a public call like the sign-in still works, a protected one gets the
+            // ordinary 401 from start()), and the answer removes the dead cookies (SessionCookie::onResponse)
+            $request->attributes->set(SessionCookie::CLEAR, true);
+
+            return null;
+        }
+
         return $this->problems->respond($request, 401, (string) $request->attributes->get('_auth_error', 'auth.unauthorized'));
     }
 
     public function start(Request $request, ?AuthenticationException $authException = null): Response
     {
-        return $this->problems->respond($request, 401, 'auth.unauthorized');
+        return $request->attributes->get('_csrf_failed')
+            ? $this->problems->respond($request, 403, 'auth.csrf_failed')
+            : $this->problems->respond($request, 401, 'auth.unauthorized');
     }
 }

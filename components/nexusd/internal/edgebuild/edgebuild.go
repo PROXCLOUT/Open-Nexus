@@ -20,6 +20,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/pqsig"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/pubkey"
 )
 
@@ -179,7 +180,8 @@ func (e Entry) CoreVersion() string {
 	return "coraza " + strings.TrimPrefix(e.Coraza, "v") + ", crs " + e.CRS
 }
 
-// LoadEntry reads the entry, verifies `<path>.sig` with the Ed25519 public key in pubkeyPEM and checks the shape.
+// LoadEntry reads the entry, verifies `<path>.sig` with the Ed25519 public key in pubkeyPEM and checks the shape. HP-08: if the key file
+// also holds an ML-DSA-65 key, `<path>.mldsa.sig` (Base64, like .sig) must verify too; there is no fallback to Ed25519 alone.
 func LoadEntry(path, pubkeyPEM string) (Entry, error) {
 	raw, err := os.ReadFile(path)
 	if err != nil {
@@ -193,7 +195,11 @@ func LoadEntry(path, pubkeyPEM string) (Entry, error) {
 	if err != nil {
 		return Entry{}, err
 	}
-	if err := verify(raw, sigText, keyRaw); err != nil {
+	pqText, err := os.ReadFile(path + ".mldsa.sig")
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return Entry{}, fmt.Errorf("edge entry ML-DSA-65 signature: %w", err)
+	}
+	if err := verifyHybrid(raw, sigText, pqText, keyRaw); err != nil {
 		return Entry{}, err
 	}
 	var e Entry
@@ -205,20 +211,47 @@ func LoadEntry(path, pubkeyPEM string) (Entry, error) {
 	return e, e.Validate()
 }
 
-func verify(msg, sigB64, pubPEM []byte) error {
-	k, err := pubkey.ParseOne(pubPEM, pubkey.Ed25519) // exactly one Ed25519 key, nothing else in the file (HP-23)
+func verify(msg, sigB64, pubPEM []byte) error { return verifyHybrid(msg, sigB64, nil, pubPEM) }
+
+// verifyHybrid: the store key file holds exactly one Ed25519 key and at most one ML-DSA-65 key, nothing else (HP-23, HP-08).
+func verifyHybrid(msg, sigB64, pqB64, pubPEM []byte) error {
+	keys, err := pubkey.ParseMany(pubPEM, pubkey.Ed25519, pubkey.MLDSA65)
 	if err != nil {
 		return fmt.Errorf("edge entry: public key: %w", err)
 	}
-	ed, _ := k.Ed25519()
+	var nEd, nPQ int
+	for _, k := range keys {
+		if k.Algorithm == pubkey.Ed25519 {
+			nEd++
+		} else {
+			nPQ++
+		}
+	}
+	if nEd != 1 || nPQ > 1 {
+		return errors.New("edge entry: public key: want exactly one Ed25519 key and at most one ML-DSA-65 key")
+	}
+	v, err := pqsig.NewVerifier(keys)
+	if err != nil {
+		return fmt.Errorf("edge entry: public key: %w", err)
+	}
 	sig, err := base64.StdEncoding.DecodeString(strings.TrimSpace(string(sigB64)))
 	if err != nil || len(sig) != ed25519.SignatureSize {
 		return errors.New("edge entry: malformed signature")
 	}
-	if !ed25519.Verify(ed, msg, sig) {
+	var pq []byte
+	if len(bytes.TrimSpace(pqB64)) > 0 {
+		if pq, err = base64.StdEncoding.DecodeString(strings.TrimSpace(string(pqB64))); err != nil {
+			return errors.New("edge entry: malformed ML-DSA-65 signature")
+		}
+	}
+	switch err := v.Verify(msg, sig, pq); {
+	case err == nil:
+		return nil
+	case errors.Is(err, pqsig.ErrPQMissing):
+		return errors.New("edge entry: the store key requires the ML-DSA-65 signature (.mldsa.sig)")
+	default:
 		return errors.New("edge entry: signature does not match")
 	}
-	return nil
 }
 
 // FileSHA256 hashes a file (streaming).

@@ -5,19 +5,49 @@ import { addReason } from './deletionReason'
 import { useToasts } from '@/composables/useToasts'
 import { i18n } from '@/i18n'
 
+/**
+ * HP-04: the sign-in session lives in the HttpOnly cookie `__Host-nexus_session` (set by the server, never readable here). Script-held is only a
+ * Bearer token that replaces it for one tab: the impersonation token (sessionStorage, short-lived). Writes repeat the readable CSRF cookie in `X-Nexus-Csrf`.
+ */
 const TOKEN_KEY = 'nexus.token'
+const CSRF_COOKIE = '__Host-nexus_csrf'
+export const CSRF_HEADER = 'X-Nexus-Csrf'
 const BASE = '/api/v1'
 export const REAUTH_HEADER = 'X-Nexus-Reauth'
 
+try { localStorage.removeItem(TOKEN_KEY) } catch { /* the token of older versions never stays in localStorage */ }
+
+/** The Bearer token of this tab (impersonation), null when the session cookie applies. */
 export function getToken(): string | null {
-  try { return localStorage.getItem(TOKEN_KEY) } catch { return null }
+  try { return sessionStorage.getItem(TOKEN_KEY) } catch { return null }
 }
 
 export function setToken(token: string | null) {
   try {
-    if (token) localStorage.setItem(TOKEN_KEY, token)
-    else localStorage.removeItem(TOKEN_KEY)
-  } catch { /* storage unavailable: session lasts until reload */ }
+    if (token) sessionStorage.setItem(TOKEN_KEY, token)
+    else sessionStorage.removeItem(TOKEN_KEY)
+  } catch { /* storage unavailable: lasts until reload */ }
+}
+
+/** The CSRF value of the session cookie (readable on purpose); null without a cookie session. */
+export function csrfToken(): string | null {
+  try {
+    const m = document.cookie.split(/;\s*/).find((c) => c.startsWith(CSRF_COOKIE + '='))
+    return m ? decodeURIComponent(m.slice(CSRF_COOKIE.length + 1)) || null : null
+  } catch { return null }
+}
+
+/** True while a session exists: the tab's Bearer token or the cookie session (seen through its CSRF cookie). */
+export function hasSession(): boolean {
+  return getToken() !== null || csrfToken() !== null
+}
+
+/** Headers every own call needs: the tab's Bearer token if any, else the CSRF value of the cookie session. */
+export function authHeaders(): Record<string, string> {
+  const token = getToken()
+  if (token) return { Authorization: `Bearer ${token}` }
+  const csrf = csrfToken()
+  return csrf ? { [CSRF_HEADER]: csrf } : {}
 }
 
 let onUnauthorized: () => void = () => {}
@@ -71,8 +101,7 @@ export const api = createClient<paths>({ baseUrl: BASE, fetch: withReauth((r) =>
 
 api.use({
   async onRequest({ request }) {
-    const token = getToken()
-    if (token) request.headers.set('Authorization', `Bearer ${token}`)
+    for (const [k, v] of Object.entries(authHeaders())) request.headers.set(k, v)
     return addReason(request) // the reason of an operator's destructive action (deletion policy)
   },
   onResponse({ request, response }) {
@@ -95,8 +124,7 @@ export async function rawCall(method: string, path: string, body?: unknown) {
   const clean = path.replace(/^\/api\/v1/, '')
   if (!clean.startsWith('/') || clean.startsWith('//') || clean.includes('..')) throw new Error('invalid call path')
   const headers: Record<string, string> = { Accept: 'application/json, application/problem+json' }
-  const token = getToken()
-  if (token) headers.Authorization = `Bearer ${token}`
+  Object.assign(headers, authHeaders())
   if (body !== undefined) headers['Content-Type'] = 'application/json'
   const send = withReauth((r) => globalThis.fetch(r))
   const response = await send(new Request(new URL(BASE + clean, globalThis.location?.href ?? 'http://localhost'), { method: method.toUpperCase(), headers, body: body === undefined ? undefined : JSON.stringify(body) }))

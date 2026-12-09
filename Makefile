@@ -61,7 +61,7 @@ test-scripts: ## Shell-Skripte: bash -n und Tests von `opennexus`
 	bash scripts/tests/install-join-dryrun-test.sh
 	bash scripts/tests/release-hardening-test.sh
 	bash scripts/tests/update-feeds-test.sh
-	bash scripts/tests/pqsig-openssl-interop.sh
+	bash scripts/tests/pqsig-test.sh
 
 lint: lint-sh lint-go lint-ui lint-php ## alle Pruefungen ohne Tests
 

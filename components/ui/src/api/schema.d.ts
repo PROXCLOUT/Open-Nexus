@@ -3447,7 +3447,7 @@ export interface paths {
          * Worker auf die Version des Hauptservers aktualisieren (Plan, dann bestätigen)
          * @description ADR-0029, MN-32: `system.update.apply` über das Relay, immer auf die Version, die der Hauptserver gerade fährt. Reihenfolge: zuerst der Hauptserver (`applyUpdate`), dann die Worker **einzeln**. Läuft am Hauptserver noch ein Update oder ist seine Version unbekannt: `409 node.update_order`; Worker schon auf dieser Version: `409 node.up_to_date`; ein anderes Worker-Update läuft: `409 update.in_progress`; Worker nicht online: `409 node.offline`; lokaler Node: `409 node.local`. Nach dem Neustart liest die Überwachung die Basisprüfung sofort neu (nicht erst nach einer Stunde). Ein Worker, dessen `apiLevel` mehr als eine Stufe von dem der Control Plane abweicht, bekommt bis dahin nur `node.info`, `node.baseline`, `host.health`, `host.info` und `system.update.*` (sonst `409 node.api_skew`). **Hinter dem Schalter `NEXUS_MULTI_NODE_ENABLED`: ausgeschaltet `409 node.multi_disabled`.**
          */
-        post: operations["updateNode"];
+        post: operations["upgradeNode"];
         delete?: never;
         options?: never;
         head?: never;
@@ -12641,6 +12641,91 @@ export interface components {
             image: string;
             /** @default latest */
             tag: string;
+        };
+        /**
+         * @description Genau eine Regel: Branch (`refs/heads/…`), Tag-Muster (`refs/tags/…`, `*` innerhalb eines Pfadteils) oder feste Commit-SHA
+         * @example refs/heads/main
+         */
+        StackRefRule: string;
+        Stack: {
+            /** @description ULID; in nexusd `st-<ulid klein>` */
+            id: string;
+            projectId: string;
+            name: string;
+            /** @description Nur github.com über SSH (Entscheidung 6) */
+            repo: string;
+            refRule: components["schemas"]["StackRefRule"];
+            /**
+             * @description relativ zum Repository, normalisiert, kein `..`
+             * @default compose.yaml
+             */
+            composeFile: string;
+            /** @description Projektschalter (einer der vier Schlüssel) */
+            enabled: boolean;
+            deployKey?: null | components["schemas"]["StackDeployKey"];
+            approval: components["schemas"]["StackApprovalStatus"];
+            currentRevision?: null | components["schemas"]["StackRevision"];
+        };
+        /** @description Öffentlicher Teil des Deploy-Keys; der private Teil verlässt den Server nie */
+        StackDeployKey: {
+            /** @example ssh-ed25519 AAAAC3Nza… opennexus-st-01hx… */
+            publicKey: string;
+            fingerprint: string;
+            /** @description Rotation begonnen, neuer Schlüssel noch nicht bestätigt */
+            pending?: boolean;
+        };
+        /** @description Freigabe je Server aus `stack.approvals.list` (nur lesend; geschrieben wird per `sudo opennexus stacks approve`) */
+        StackApprovalStatus: {
+            /** @enum {string} */
+            state: "approved" | "pending" | "mismatch" | "unreachable" | "insecure";
+            /** @enum {string} */
+            reason?: "not_listed" | "list_missing" | "list_insecure" | "repo_mismatch" | "key_mismatch";
+            /** @description Fertiger Befehl für den Betreiber, z. B. `sudo opennexus stacks approve st-… --repo … --ref …` */
+            command?: string;
+        };
+        StackRevision: {
+            ref?: string;
+            commit: string;
+            composeSha256: string;
+            /** @enum {string} */
+            outcome: "switched" | "rolled_back";
+            services?: {
+                name: string;
+                digest?: string;
+                healthy?: boolean;
+            }[];
+        };
+        /** @description Ergebnis von `stack.inspect` (ändert nichts) */
+        StackInspection: {
+            commit: string;
+            composeSha256: string;
+            violations: {
+                /** @example compose.unsupported_key */
+                rule: string;
+                service?: string;
+                path?: string;
+            }[];
+            images?: {
+                service?: string;
+                ref?: string;
+                digest?: string;
+                approved?: boolean;
+            }[];
+            builds?: {
+                service?: string;
+                context?: string;
+                dockerfile?: string;
+            }[];
+            warnings?: ("env_file_in_repo" | "dotenv_in_repo" | "ignored_keys")[];
+        };
+        /** @description Variablen je Compose-Dienst; Werte werden nie zurückgegeben (nur Namen und `set`) */
+        StackVariables: {
+            [key: string]: {
+                [key: string]: {
+                    set?: boolean;
+                    secret?: boolean;
+                };
+            };
         };
         AppSource: components["schemas"]["GitSource"] | components["schemas"]["ImageSource"];
         WebsiteSpec: {
@@ -30009,7 +30094,7 @@ export interface operations {
             409: components["responses"]["Conflict"];
         };
     };
-    updateNode: {
+    upgradeNode: {
         parameters: {
             query?: never;
             header?: never;

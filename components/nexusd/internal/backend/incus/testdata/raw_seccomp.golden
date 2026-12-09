@@ -61,6 +61,7 @@ set_mempolicy errno 1
 set_mempolicy_home_node errno 1
 setns errno 1
 settimeofday errno 1
+socket errno 93 [2,262,SCMP_CMP_MASKED_EQ,4294967295]
 socket errno 97 [0,11,SCMP_CMP_MASKED_EQ,4294967295]
 socket errno 97 [0,12,SCMP_CMP_MASKED_EQ,4294967295]
 socket errno 97 [0,13,SCMP_CMP_MASKED_EQ,4294967295]

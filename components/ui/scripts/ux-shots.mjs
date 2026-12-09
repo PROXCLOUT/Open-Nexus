@@ -104,7 +104,7 @@ for (const role of Object.keys(SHOTS)) {
   if (only && !only.includes(role)) continue
   for (const mobile of [false, true]) {
     const ctx = await browser.newContext({ viewport: mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 }, colorScheme: 'light', locale: 'de-DE' })
-    await ctx.addInitScript(() => { try { localStorage.setItem('nexus.token', 'mock') } catch { /* ignore */ } })
+    await ctx.addInitScript(() => { try { sessionStorage.setItem('nexus.token', 'mock') } catch { /* ignore */ } })
     const pg = await ctx.newPage()
     await install(pg, role)
     for (const [name, path] of SHOTS[role]) {

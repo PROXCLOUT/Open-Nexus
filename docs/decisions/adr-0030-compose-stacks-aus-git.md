@@ -2,12 +2,12 @@
 
 | | |
 |---|---|
-| Status | **vorgeschlagen** (Entwurf 2026-12-09, keine Umsetzung; Sicherheitsprüfpunkt D steht aus) |
+| Status | **angenommen (2026-12-09)**. Der Betreiber hat alle Empfehlungen und alle Empfehlungen der offenen Entscheidungen 1 bis 10 übernommen (Abschnitt „Entscheidungen des Betreibers“). Umsetzung phasenweise: Verträge (Abschnitt 9), Phase-0-Spike und die reinen Code-Teile von Phase 1 (`internal/compose`, `internal/stackapprove`, `nexusd stacks`) beginnen; das Incus-Backend (Stack-Netz, Build, Deploy) folgt nach den Messwerten des Spikes. Sicherheitsprüfpunkt D steht aus |
 | Datum | 2026-12-09 |
 | Konfidenz | `[Wahrscheinlich]` für Richtung, Zielgruppe und Vertrauensanker; `[Geraten]` für den Builder ohne Docker-Daemon, die lokale Image-Ablage für Incus, DNS im Stack-Netz und den Backup-Pfad der Volumes (alles Phase 0) |
 | Baut auf | [ADR-0002](adr-0002-cell-per-project.md) (Zelle pro Projekt), [ADR-0010](adr-0010-project-layer-fortress.md) / [ADR-0011](adr-0011-environments-security-contracts.md) (Umgebung = Zelle, Zellen sehen sich nicht), [ADR-0017](adr-0017-pruefpunkt-1-entscheidungen.md) (Snapshot vor Datenvernichtung), [ADR-0021](adr-0021-operator-roles-content-access.md) (Betreiberrollen), [ADR-0023](adr-0023-ssh-gateway-reverse-proxy.md) / [ADR-0024](adr-0024-database-local-only-external-optin.md) (nichts öffentlich ohne ausdrückliche Freigabe), [ADR-0028](adr-0028-container-workloads.md) (OCI-Dienste, Reduktion V7, BC-04-Freigabeliste) |
 | Ersetzt | Den Satz „Compose läuft in einer **Engine pro Zelle**“ in ADR-0002 (wie in ADR-0028 Abschnitt 6 angekündigt): Compose wird **übersetzt**, es gibt keine Engine. |
-| Verträge (bei Annahme) | [contracts/nexusd-ops.md](../../contracts/nexusd-ops.md) (`workload.deploy` `runtime: compose`, `compose.check`, neu `stack.*`), [contracts/openapi.yaml](../../contracts/openapi.yaml), [contracts/security-rules.md](../../contracts/security-rules.md) (`compose.*`, neu `stack.*`), [contracts/i18n.md](../../contracts/i18n.md) |
+| Verträge | [contracts/nexusd-ops.md](../../contracts/nexusd-ops.md) (`workload.deploy` `runtime: compose`, `compose.check`, neu `stack.*`), [contracts/openapi.yaml](../../contracts/openapi.yaml), [contracts/security-rules.md](../../contracts/security-rules.md) (`compose.*`, neu `stack.*`), [contracts/i18n.md](../../contracts/i18n.md) |
 | Prüfberichte | [Prüfpunkt B/C Container](../security/reviews/2026-12-pruefpunkt-b-c-container.md), [Härtung/PQC/Minimierung](../security/reviews/2026-12-haertung-pqc-minimierung.md), [Risikoliste](../security/risikoliste.md) (R-26, R-27, R-34 bis R-38) |
 
 ## Anforderung des Betreibers (2026-12-09, oberste Priorität)
@@ -23,7 +23,7 @@ Der Betreiber will **eigene `docker-compose`-Stacks aus seinen privaten GitHub-R
 - **Modulschalter** gibt es (`components/control-plane/src/Module/Modules.php`, HP-10): ausgeschaltete Module antworten `404 module.disabled`, Jobs laufen nicht, Operationsfamilien werden im nexusd-Client verweigert.
 - **Öffentliche Webhook-Eingänge** gibt es bereits als Muster (`components/control-plane/src/Integration/Inbound/HookController.php`: feste Reihenfolge, Ratenlimit, Größe, Signatur in konstanter Zeit, Payload ist nur Daten).
 
-## Entscheidung (Vorschlag)
+## Entscheidung
 
 ### 1. Wer darf es nutzen
 
@@ -207,7 +207,7 @@ Verworfen: „jeder Projektinhaber per Opt-in“ (macht aus dem Betreiberwerkzeu
 | **DNS-Tunnel aus dem Stack** | dnsmasq des Stack-Netzes leitet nur Domains der Ausgangsliste weiter | Domains der Ausgangsliste bleiben Kanal |
 | **Incus-Pull ohne Ausgangsgrenze** (R-35) | unverändert | Ausgangsregel für `incusd` bleibt offen |
 
-### 9. Verträge (bei Annahme verbindlich zu machen)
+### 9. Verträge (verbindlich seit 2026-12-09)
 
 - **`workload.deploy`** mit `kind: app`, `runtime: compose` bleibt der Einstieg (kein paralleler Weg). Neue Felder: `stack:{id, commit, composeSha256, services:{<name>:{limits, routePort?, publicPorts?, health?}}, volumes:{<name>:{sizeGB}}, egress:[host:port], buildHosts:[host]}`; `source:{git, ref}` mit `ref` = Commit-SHA; `env` je Dienst verschachtelt (wie heute). Ergebnis zusätzlich `services:[{name, instance-opak, digest, healthy}]`.
 - **Neu:** `stack.key.create|rotate|delete {stackId}` → `{publicKey, fingerprint}`; `stack.inspect {cell, stackId, ref}` → `{commit, composeSha256, compose (normalisiert), violations, images:[{ref, digest, approved}], builds:[{service, context}], warnings}` (holt und prüft, ändert nichts); `stack.approvals.list` (nur lesend, wie `image.approvals.list`). `workload.status|logs|start|stop|restart|delete` erhalten optional `composeService`.
@@ -272,7 +272,26 @@ Je Test ein automatisierter Test gegen Fake/Mock **und**, wo markiert (H), ein L
 - ADR-0002 („Engine pro Zelle“) wird mit Annahme dieses ADR ersetzt; `architecture/cells.md`, `docs/feature-status.md`, ADR-Index, Risikoliste (neue Einträge für Builder, Stack-Freigabe, Deploy-Key) werden nachgezogen.
 - Alles bleibt „Mock-getestet, auf echtem Host ungetestet“, bis die mit (H) markierten Abnahmetests protokolliert sind.
 
-## Offene Entscheidungen (Betreiber), mit Empfehlung
+## Entscheidungen des Betreibers (2026-12-09)
+
+Der Betreiber hat den Entwurf angenommen und **alle Empfehlungen** übernommen, auch die der offenen Entscheidungen unten:
+
+| Nr. | Entscheidung |
+|---|---|
+| 1 | Nur Betreiberrollen, Modul `stacks` (Standard aus, setzt `containers` voraus), Projekt-Schalter „Eigene Stacks erlaubt“ und Server-Freigabe `/etc/opennexus/approved-stacks`; alle vier Schlüssel Pflicht |
+| 2 | Deploy-Key entsteht **auf dem Server** (`stack.key.create`); der private Teil verlässt ihn nie |
+| 3 | MVP nur manuelles Ausrollen; Webhook ab Phase 3 optional (Standard aus); Auto-Deploy nur mit Signaturpflicht; Polling nur ohne öffentliches Panel |
+| 4 | `FROM`-Basis-Images im MVP nur protokollieren und anzeigen; Schalter „strikt“ in Phase 3, Standard „strikt“, sobald der Satz-Befehl bequem ist |
+| 5 | `healthcheck` mit `CMD-SHELL` wird abgelehnt (`compose.healthcheck_shell`); keine Ausnahme zu `TestNoShellAnywhere` |
+| 6 | Weitere Git-Hosts erst nach dem MVP und nur auf Wunsch (je Host eine gepinnte Host-Key-Zeile im Release) |
+| 7 | Keine privaten Registries im MVP |
+| 8 | Grenzen wie vorgeschlagen: 12 Dienste je Stack, Build 20/60 min, Fetch 200 MB/1 GB, Volume-Standard 5 GB |
+| 9 | Signierte Commits optional ab Phase 3, Pflicht sobald Auto-Deploy eingeschaltet wird |
+| 10 | Keine Builds vor bestandenen feindlichen Image-Tests; bis dahin nur gezogene Images (der App-Dienst kommt aus einem öffentlichen Image) |
+
+Die Verträge aus Abschnitt 9 stehen in [contracts/nexusd-ops.md](../../contracts/nexusd-ops.md) („Eigene Compose-Stacks“), [contracts/openapi.yaml](../../contracts/openapi.yaml) (Schemas `Stack*`), [contracts/security-rules.md](../../contracts/security-rules.md), [contracts/events.md](../../contracts/events.md) und [contracts/i18n.md](../../contracts/i18n.md). Der Phase-0-Spike ist **ein** Skript, `scripts/spike/compose-spike.sh` (statt der zwei in Abschnitt 10 genannten), das der Betreiber einmal auf der Test-VM ausführt.
+
+## Offene Entscheidungen (Betreiber), mit Empfehlung (alle am 2026-12-09 wie empfohlen entschieden)
 
 1. **Zielgruppe:** nur Betreiberrollen + Modul `stacks` (Standard aus) + Projekt-Schalter + Server-Freigabe. *Empfehlung: so.*
 2. **Wo entsteht der Deploy-Key:** auf dem Server (privater Teil verlässt ihn nie) oder im Panel (verschlüsselt). *Empfehlung: Server.*

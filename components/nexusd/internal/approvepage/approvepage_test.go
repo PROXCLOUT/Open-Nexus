@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/approval"
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/pqsig"
 )
 
 func testHandler() http.Handler { h, _ := ticketHandler(); return h }
@@ -27,7 +28,7 @@ func testHandlerCfg() Config {
 				{Name: "Other", CredentialID: "cred-b", Origin: "https://other.example.com"},
 			}, nil
 		},
-		Keys:    func() ([]ed25519.PublicKey, error) { return []ed25519.PublicKey{testPub}, nil },
+		Keys:    func() (*pqsig.Verifier, error) { return pqsig.NewVerifierFrom([]ed25519.PublicKey{testPub}, nil) },
 		Replay:  &FileReplay{Path: filepath.Join(os.TempDir(), fmt.Sprintf("approve-replay-%d-%d.json", os.Getpid(), time.Now().UnixNano()))},
 		Install: Install{Binary: "/usr/local/libexec/opennexus/nexusd", ApproversPath: "/etc/nexusd/approvers.json", StateDir: "/var/lib/nexusd"},
 	}

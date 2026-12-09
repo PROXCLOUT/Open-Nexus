@@ -16,8 +16,8 @@ use Symfony\Component\HttpKernel\Event\ResponseEvent;
  *   a test keeps both equal. Monaco and xterm run from the same origin (workers as `blob:`).
  * - `API`: for the answers of this application (JSON, event streams, files): nothing may be loaded or embedded. Sent by this listener.
  *
- * Mode (`NEXUS_CSP`, default `report-only`): `report-only` sends `Content-Security-Policy-Report-Only` (violations show up in the browser console, nothing is
- * blocked), `enforce` sends `Content-Security-Policy`, `off` sends nothing. Switching to enforce: docs/betrieb/csp-umschalten.md.
+ * Mode (`NEXUS_CSP`, default `enforce` since HP-04): `enforce` sends `Content-Security-Policy`, `report-only` sends `Content-Security-Policy-Report-Only`
+ * (violations show up in the browser console, nothing is blocked), `off` sends nothing; an unknown value enforces. docs/betrieb/csp-umschalten.md.
  */
 #[AsEventListener(priority: -100)]
 final readonly class PanelCsp
@@ -25,7 +25,7 @@ final readonly class PanelCsp
     public const UI = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; frame-src 'self' https:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
     public const API = "default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
-    public function __construct(#[Autowire('%env(NEXUS_CSP)%')] private string $mode = 'report-only')
+    public function __construct(#[Autowire('%env(NEXUS_CSP)%')] private string $mode = 'enforce')
     {
     }
 
@@ -46,13 +46,13 @@ final readonly class PanelCsp
         $response->headers->set($header, self::API);
     }
 
-    /** @return string|null the header name for a mode; unknown values count as the safe default (report-only) */
+    /** @return string|null the header name for a mode; unknown values count as the safe default (enforce, HP-04) */
     public static function headerName(string $mode): ?string
     {
         return match (strtolower(trim($mode))) {
             'off' => null,
-            'enforce' => 'Content-Security-Policy',
-            default => 'Content-Security-Policy-Report-Only',
+            'report-only' => 'Content-Security-Policy-Report-Only',
+            default => 'Content-Security-Policy',
         };
     }
 }

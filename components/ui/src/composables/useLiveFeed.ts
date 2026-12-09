@@ -1,5 +1,5 @@
 import { computed, onBeforeUnmount, ref, shallowRef, type Ref } from 'vue'
-import { getToken } from '@/api/client'
+import { authHeaders } from '@/api/client'
 import { pushEvent, type FeedRow } from '@/components/world/data/feed'
 import type { LiveEvent, Source, ThreatOrigin } from '@/components/world/data/model'
 import { demoEvent, rng } from '@/components/world/data/demo'
@@ -67,7 +67,7 @@ export function useLiveFeed(o: LiveFeedOptions) {
     stopDemo()
     conn = openSse({
       url: (last) => `/api/v1/security/live${last ? `?lastEventId=${encodeURIComponent(last)}` : ''}`,
-      headers: (): Record<string, string> => { const tk = getToken(); return tk ? { Authorization: `Bearer ${tk}` } : {} },
+      headers: (): Record<string, string> => authHeaders(),
       onMessage: (m) => {
         if (!m.data || m.event === 'heartbeat') return
         try { accept(m.id ?? `s${++seq}`, JSON.parse(m.data) as LiveEvent) } catch { /* ignore a broken frame */ }

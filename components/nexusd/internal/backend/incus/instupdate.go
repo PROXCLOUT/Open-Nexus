@@ -14,6 +14,7 @@ import (
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/hostexec"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/installer"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/ops"
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/pubkey"
 )
 
 // system.update.apply in installer mode: a Debian host that scripts/install.sh set up (contract "Systemupdate im
@@ -45,6 +46,7 @@ const (
 type instHost struct {
 	conf    installer.Conf
 	pubKey  string
+	pqKey   *pubkey.Key // HP-08: ML-DSA-65 release key (release-mldsa.pub); nil = classical host
 	current string
 }
 
@@ -74,11 +76,15 @@ func (b *Backend) installerHost() (instHost, bool) {
 	if !ok {
 		return instHost{}, false
 	}
+	pq, err := installer.ReadPQKey(installer.PQPubKeyPathFor(b.instPath(b.ReleasePubKey, installer.PubKeyPath)))
+	if err != nil { // present but not trustworthy: no update at all rather than a classical-only one
+		return instHost{}, false
+	}
 	cur, ok := installer.InstalledVersion(b.instPath(b.InstallCurrent, installer.CurrentLink))
 	if !ok {
 		return instHost{}, false
 	}
-	return instHost{conf: conf, pubKey: key, current: cur}, true
+	return instHost{conf: conf, pubKey: key, pqKey: pq, current: cur}, true
 }
 
 // updateRunning: the recorded run is still going (its unit is active, or it was written just now and the unit is not up yet).
@@ -249,15 +255,28 @@ func (b *Backend) stageVerified(ctx context.Context, h instHost, v string) error
 	if err != nil {
 		return err
 	}
+	var pqSig []byte
+	if h.pqKey != nil {
+		if pqSig, err = get(installer.PQSigName, maxSigBytes); err != nil {
+			return err
+		}
+	}
 	if err := hostexec.VerifyRelease(ctx, b.Exec, dir, h.pubKey, v, sums, sig, script); err != nil {
 		if errors.Is(err, hostexec.ErrVerify) {
 			return ops.Errorf(ops.CodeUpdateVerifyFailed, "%s: nothing was run", strings.TrimPrefix(err.Error(), hostexec.ErrVerify.Error()+": "))
 		}
 		return ops.Errorf(ops.CodeBackend, "work directory: %v", err)
 	}
+	if err := hostexec.VerifyReleasePQ(h.pqKey, sums, pqSig); err != nil {
+		return ops.Errorf(ops.CodeUpdateVerifyFailed, "%s: nothing was run", strings.TrimPrefix(err.Error(), hostexec.ErrVerify.Error()+": "))
+	}
 	// Persisted for `nexusd update-run`, which re-verifies everything itself: this directory is writable by nexusd, so
 	// nothing here is trusted and nothing here is executable.
-	for name, body := range map[string][]byte{"SHA256SUMS": sums, "install.sh": script} {
+	staged := map[string][]byte{"SHA256SUMS": sums, "install.sh": script}
+	if pqSig != nil {
+		staged[installer.PQSigName] = pqSig
+	}
+	for name, body := range staged {
 		if err := os.WriteFile(filepath.Join(dir, name), body, 0o600); err != nil {
 			return ops.Errorf(ops.CodeBackend, "work directory: %v", err)
 		}

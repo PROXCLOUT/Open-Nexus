@@ -1,0 +1,19 @@
+{
+  "stacks.rule.compose.unsupported_key": "Clé Compose non prise en charge",
+  "stacks.rule.compose.interpolation_forbidden": "Variables ($) uniquement dans les valeurs environment",
+  "stacks.rule.compose.command_string": "command et entrypoint uniquement sous forme de liste",
+  "stacks.rule.compose.healthcheck_shell": "Healthcheck uniquement avec CMD, sans shell",
+  "stacks.rule.compose.host_namespace": "Aucun espace de noms de l'hôte",
+  "stacks.rule.compose.security_override": "Aucune modification des réglages de sécurité",
+  "stacks.rule.compose.network_override": "Aucun réglage réseau personnalisé",
+  "stacks.rule.compose.build_override": "Ni privilèges supplémentaires ni sources externes pendant le build",
+  "stacks.rule.compose.volume_shared": "Un volume appartient à un seul service",
+  "stacks.rule.compose.replicas": "Exactement une instance par service",
+  "stacks.rule.compose.platform": "linux/amd64 uniquement",
+  "stacks.rule.compose.dependency_cycle": "Dépendance circulaire entre services",
+  "stacks.reason.not_listed": "Le stack ne figure pas dans la liste d'approbation du serveur",
+  "stacks.reason.list_missing": "La liste d'approbation du serveur est absente",
+  "stacks.reason.list_insecure": "La liste d'approbation du serveur est inutilisable ou non sûre",
+  "stacks.reason.repo_mismatch": "Le dépôt diffère de l'approbation",
+  "stacks.reason.key_mismatch": "La clé de déploiement diffère de l'approbation"
+}

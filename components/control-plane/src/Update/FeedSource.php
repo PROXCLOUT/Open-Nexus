@@ -38,6 +38,20 @@ final readonly class FeedSource
         return [$this->read($file), trim($this->read($file.'.sig'))];
     }
 
+    /**
+     * The ML-DSA-65 signature next to a feed (`<name>.json.mldsa.sig`, Base64; HP-08), null if it cannot be read. Whether it is
+     * required is decided by the key set (App\Security\HybridSignature), never by its presence.
+     */
+    public function fetchPqSignature(string $name): ?string
+    {
+        preg_match('/^[a-z][a-z0-9-]{0,40}$/', $name) === 1 || throw new FeedInvalid('name');
+        try {
+            return trim($this->read($name.'.json.mldsa.sig'));
+        } catch (FeedInvalid) {
+            return null;
+        }
+    }
+
     /** Size caps in bytes: a feed (or its signature) larger than this is treated like a feed that cannot be read. */
     public const MAX_SIGNATURE_BYTES = 65_536;
     public const MAX_UPDATE_FEED_BYTES = 4 * 1024 * 1024;

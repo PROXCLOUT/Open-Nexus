@@ -27,6 +27,8 @@ import (
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/eventlog"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/node"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/ops"
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/pqsig"
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/pubkey"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/ratelimit"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/transfer"
 )
@@ -106,6 +108,9 @@ type Options struct {
 	// Decommission, if set, removes the node's other join state
 	// (join state, pinned relay key) on node.decommission.
 	Decommission func() error
+	// PQKeys are the trusted ML-DSA-65 keys of the control plane (HP-08, from trusted-keys.pem via ParseKeySet). With one of them
+	// every request needs X-Nexus-Signature-PQ next to X-Nexus-Signature (pqsig.Verifier, no fallback).
+	PQKeys []pubkey.Key
 	// PeerTLSPath is peer-tls.pem of a worker (the pinned relay transport keys); host.keys.rotate kind "transport" rewrites it (MN-31).
 	// Default <StateDir>/peer-tls.pem.
 	PeerTLSPath string
@@ -120,8 +125,10 @@ type Handler struct {
 	now func() time.Time
 	mux *http.ServeMux
 
-	keysMu sync.RWMutex
-	keys   []ed25519.PublicKey
+	keysMu   sync.RWMutex
+	keys     []ed25519.PublicKey
+	pq       []pubkey.Key
+	verifier *pqsig.Verifier // built from keys and pq; nil after node.decommission
 
 	events *eventlog.Log
 	appr   *approval.Verifier
@@ -159,7 +166,12 @@ func New(b backend.Backend, keys []ed25519.PublicKey, log *slog.Logger, opt Opti
 		dir := opt.StateDir
 		opt.NodeID = func() string { return node.ID(dir) }
 	}
-	h := &Handler{b: b, keys: keys, log: log, now: time.Now, cache: map[string]cached{}, opt: opt, started: time.Now()}
+	h := &Handler{b: b, keys: keys, pq: opt.PQKeys, log: log, now: time.Now, cache: map[string]cached{}, opt: opt, started: time.Now()}
+	if len(keys) > 0 {
+		if h.verifier = VerifierOf(keys, opt.PQKeys); h.verifier == nil {
+			return nil, errors.New("api: invalid trusted key set")
+		}
+	}
 	h.staging = &transfer.Staging{Dir: filepath.Join(opt.StateDir, "imports"), Now: func() time.Time { return h.now() }}
 	var err error
 	if h.events, err = eventlog.Open(filepath.Join(opt.StateDir, EventLogFile), opt.NodeID); err != nil {
@@ -719,21 +731,28 @@ func (h *Handler) authenticateNode(r *http.Request, payload []byte) (actor, bool
 	if err != nil || len(sig) != ed25519.SignatureSize {
 		return actor{}, false, ops.Errorf(ops.CodeInvalidSignature, "missing or malformed signature")
 	}
+	// HP-08: the ML-DSA-65 signature over the same material; mandatory as soon as trusted-keys.pem holds an ML-DSA-65 key.
+	var pqSig []byte
+	if v := r.Header.Get("X-Nexus-Signature-PQ"); v != "" {
+		if pqSig, err = base64.StdEncoding.DecodeString(v); err != nil {
+			return actor{}, false, ops.Errorf(ops.CodeInvalidSignature, "malformed ML-DSA-65 signature")
+		}
+	}
 	prefix := ts + "\n" + actorHdr + "\n"
 	if nodeHdr != "" {
 		prefix += "node:" + nodeHdr + "\n"
 	}
 	msg := append([]byte(prefix), payload...)
-	valid := false
 	h.keysMu.RLock()
-	for _, k := range h.keys {
-		if ed25519.Verify(k, msg, sig) {
-			valid = true
-			break
-		}
-	}
+	v := h.verifier
 	h.keysMu.RUnlock()
-	if !valid {
+	if v == nil {
+		return actor{}, false, ops.Errorf(ops.CodeInvalidSignature, "signature does not match any trusted key")
+	}
+	if verr := v.Verify(msg, sig, pqSig); verr != nil {
+		if errors.Is(verr, pqsig.ErrPQMissing) {
+			return actor{}, false, ops.Errorf(ops.CodeInvalidSignature, "ML-DSA-65 signature required (X-Nexus-Signature-PQ)")
+		}
 		return actor{}, false, ops.Errorf(ops.CodeInvalidSignature, "signature does not match any trusted key")
 	}
 	secs, err := strconv.ParseInt(ts, 10, 64)

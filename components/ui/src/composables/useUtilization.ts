@@ -1,6 +1,6 @@
 import { computed, onBeforeUnmount, ref, shallowRef, watch, type Ref } from 'vue'
 import { api, unwrap, query } from './useApi'
-import { getToken } from '@/api/client'
+import { authHeaders } from '@/api/client'
 import { combine, deltaPct, summarize, type MetricName, type Point, type RangeId } from '@/utils/metrics'
 import type { S } from '@/api/types'
 
@@ -104,10 +104,9 @@ export function useUtilization(opts: { scope: UtilScope; ids: Ref<string[]>; ran
     if (!opts.live || !opts.ids.value.length) return
     abort?.abort()
     abort = new AbortController()
-    const token = getToken()
     const url = `/api/v1/metrics/live?scope=${opts.scope}&ids=${encodeURIComponent(opts.ids.value.slice(0, 50).join(','))}&metrics=${opts.metrics.filter((m) => m !== 'requests').join(',')}&intervalSeconds=5`
     try {
-      const res = await fetch(url, { headers: { Accept: 'text/event-stream', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, signal: abort.signal })
+      const res = await fetch(url, { headers: { Accept: 'text/event-stream', ...authHeaders() }, signal: abort.signal })
       if (!res.ok || !res.body || !(res.headers.get('content-type') ?? '').includes('text/event-stream')) return startPolling()
       live.value = 'sse'
       const reader = res.body.getReader()

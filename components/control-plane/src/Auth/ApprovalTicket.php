@@ -41,7 +41,11 @@ final readonly class ApprovalTicket
         ] + ($purpose === self::APPROVE ? ['op' => $op, 't' => $target, 'n' => $nonce, 'na' => $notAfter] : []);
         $payload = self::b64(json_encode($claims, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES));
 
-        return ['ticket' => $payload.'.'.self::b64((string) base64_decode($this->signer->sign(self::DOMAIN.$payload), true)), 'expiresAt' => $claims['x']];
+        $ticket = $payload.'.'.self::b64((string) base64_decode($this->signer->sign(self::DOMAIN.$payload), true));
+        $pq = $this->signer->signPq(self::DOMAIN.$payload); // HP-08: third part, mandatory once nexusd trusts an ML-DSA-65 key
+        $pq === null || $ticket .= '.'.self::b64((string) base64_decode($pq, true));
+
+        return ['ticket' => $ticket, 'expiresAt' => $claims['x']];
     }
 
     private static function b64(string $bytes): string

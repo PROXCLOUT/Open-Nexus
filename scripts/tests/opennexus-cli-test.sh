@@ -32,6 +32,8 @@ expect_out "restart panel"      'systemctl restart php8.4-fpm opennexus-worker' 
 expect_fail "restart unbekannt" bash "$CLI" --dry-run restart foo
 expect_out "approver add Pfade" 'approver add --approvers /etc/x/approvers.json --state-dir /var/lib/x --login-origin https://panel.example.com --name N' bash "$CLI" --dry-run approver add --name N
 expect_out "images approve Pfade" 'images approve --file /etc/opennexus/approved-images --state-dir /var/lib/x ghcr.io/a/b@sha256:abc' bash "$CLI" --dry-run images approve ghcr.io/a/b@sha256:abc
+expect_out "stacks approve Pfade" 'stacks approve --file /etc/opennexus/approved-stacks --keys-dir /var/lib/x/stacks --state-dir /var/lib/x st-01 --repo git@github.com:a/b.git --ref refs/heads/main' bash "$CLI" --dry-run stacks approve st-01 --repo git@github.com:a/b.git --ref refs/heads/main
+expect_fail "stacks unbekannt" bash "$CLI" --dry-run stacks frobnicate
 expect_out "approver list ohne login-origin" 'approver list --approvers' bash "$CLI" --dry-run approver list
 expect_out "node rekey Pfade" 'node rekey --state-dir /var/lib/x' bash "$CLI" --dry-run node rekey
 expect_out "node rekey startet nexusd neu" 'systemctl restart nexusd.service' bash "$CLI" --dry-run node rekey

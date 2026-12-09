@@ -1,5 +1,5 @@
 import { computed, ref } from 'vue'
-import { api, getToken, setToken, setUnauthorizedHandler } from '@/api/client'
+import { api, hasSession, setToken, setUnauthorizedHandler } from '@/api/client'
 import { setLocale, isLocale } from '@/i18n'
 import { unwrap } from './useApi'
 import { useNotifications } from './useNotifications'
@@ -11,7 +11,8 @@ import { impersonation } from '@/api/impersonation'
 import type { Locale, Me, S } from '@/api/types'
 
 const me = ref<Me | null>(null)
-const token = ref(getToken())
+/** Truthy while signed in. The session token itself is in the HttpOnly cookie (HP-04) and never in script reach. */
+const token = ref<string | null>(hasSession() ? 'session' : null)
 const { simpleMode, simpleDefault } = usePrefs()
 
 /** Union of platform capabilities and the capabilities of every membership: customers and developers navigate by these. */
@@ -44,9 +45,9 @@ async function fetchMe() {
 
 export type MfaChallenge = Extract<S['LoginResult'], { mfaRequired: true }>
 
-async function startSession(token_: string) {
-  setToken(token_)
-  token.value = token_
+async function startSession(_token: string) {
+  setToken(null) // the server has set the session cookie; nothing of it is stored here
+  token.value = 'session'
   await fetchMe()
 }
 

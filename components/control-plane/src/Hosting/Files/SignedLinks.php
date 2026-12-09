@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Hosting\Files;
 
+use App\Security\Keys;
 use App\Security\Secrets;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
@@ -17,9 +18,9 @@ final readonly class SignedLinks
     public const TTL = 60;
     private string $key;
 
-    public function __construct(#[Autowire('%env(APP_SECRET)%')] string $appSecret, private Secrets $secrets, #[Autowire('%env(DEFAULT_URI)%')] private string $baseUri)
+    public function __construct(Keys $keys, private Secrets $secrets, #[Autowire('%env(DEFAULT_URI)%')] private string $baseUri)
     {
-        $this->key = hash_hkdf('sha256', $appSecret, 32, 'opennexus.signed-links');
+        $this->key = $keys->key(Keys::SIGNED_LINKS); // HP-07: a key of its own; links live 60 s, a rotation ends them
     }
 
     /** @param array<string, scalar|null> $claims @param string|null $ticket secret part, stored encrypted as `tk` */

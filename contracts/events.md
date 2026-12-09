@@ -269,6 +269,11 @@ ADR-0014/0015. Zielgruppe `–` = nur Ereignis. Parameter: Anzeigewerte (`hostna
 
 Laufzeiten: EOL-Hinweise für PHP und Node.js nutzen die bestehenden Ereignisse `software.eol_approaching` und `software.eol_reached` (Komponenten `php`, `node`). Drift einer Plattformzelle: bestehendes `cell.drift`.
 
+Compose-Stacks (ADR-0030, kommen mit Phase 2 in Tabelle und Katalog, alle nur für Betreiber):
+- `stack.approval_missing` (`stack`, `reason`; `warning`): `stack.inspect` oder ein Stack-Deploy scheitert mit `stack.not_approved` oder `stack.ref_not_allowed`. Der Text weist auf `sudo opennexus stacks approve` hin.
+- `stack.host_key_mismatch` (`stack`, `node`; `critical`): der Host-Key von github.com passt nicht zum eingebauten Pin.
+- `stack.deployed` (`stack`, `commit`, `outcome` = `switched` oder `rolled_back`; `info`; nie Env).
+
 ## Sicherheits-Betrieb: WAF, Einbruchsabwehr, Schadsoftware, WordPress, Sicherungen, Überwachung, Schwachstellen, Lagezentrum
 
 ADR-0016. Neue `ids`: `domainId`, `scanId`, `scheduleId`, `installId` (WordPress), `backupPolicyId`, `backupTargetId`, `monitorId`, `incidentId`, `alertRuleId`, `locationId`, `cveId` (Zeichenkette, CVE oder primäre Kennung). IPs in Parametern nur **maskiert** (`ipMasked`) für Kunden, nie in Ereignissen mit Zielgruppe `customer` im Klartext. Weiterer Hinweis: höchstens einmal je Bereich und Regel/Quelle und Stunde, wo „gedrosselt“ steht.

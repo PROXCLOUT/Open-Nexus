@@ -7,9 +7,12 @@ namespace App\Hosting\Mail;
 /** Mailbox passwords: only argon2id hashes in Dovecot format (`{ARGON2ID}$argon2id$…`) are kept or sent to nexusd; plaintext exists in memory only. */
 final class MailPasswords
 {
+    /** 64 MiB, 4 passes, 1 lane: Dovecot reads the parameters from the hash, a library change cannot lower them */
+    private const ARGON2 = ['memory_cost' => 65536, 'time_cost' => 4, 'threads' => 1];
+
     public static function hash(string $plain): string
     {
-        return '{ARGON2ID}'.password_hash($plain, PASSWORD_ARGON2ID);
+        return '{ARGON2ID}'.password_hash($plain, PASSWORD_ARGON2ID, self::ARGON2); // HP-19: fixed parameters
     }
 
     public static function verify(string $plain, string $hash): bool

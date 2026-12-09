@@ -10,6 +10,7 @@
 #   opennexus diag                                  Diagnose-Buendel nach /root/opennexus-diag-<zeit>.tar.gz (ohne Geheimnisse)
 #   opennexus approver add|list|remove ...          Genehmiger (zweite Signatur) mit den richtigen Pfaden
 #   opennexus images approve|revoke|list ...        freigegebene Container-Images dieses Servers (BC-04, ADR-0028)
+#   opennexus stacks approve|revoke|list ...        freigegebene Compose-Stacks dieses Servers (ADR-0030)
 #   opennexus node rekey | panel-address [--set IP,..] Worker: neuer Schluessel / neue Adresse des Hauptservers (ADR-0029)
 #   opennexus cell exec <name> [-- befehl...]       Shell in einer Zelle
 #   opennexus backup now                            Sicherung sofort starten (Control Plane in p-panel)
@@ -30,6 +31,7 @@ LIBEXEC="${OPENNEXUS_LIBEXEC:-/usr/local/libexec/opennexus}"
 STATE_DIR="${OPENNEXUS_STATE_DIR:-/var/lib/opennexus/nexusd}"
 APPROVERS="${OPENNEXUS_APPROVERS:-/etc/opennexus/approvers.json}"
 APPROVED_IMAGES="${OPENNEXUS_APPROVED_IMAGES:-/etc/opennexus/approved-images}"
+APPROVED_STACKS="${OPENNEXUS_APPROVED_STACKS:-/etc/opennexus/approved-stacks}"
 LOGIN_ORIGIN="${OPENNEXUS_LOGIN_ORIGIN:-}"
 NEXUSD_PORT="${OPENNEXUS_NEXUSD_PORT:-}"   # leer = nur Unix-Socket (HP-05); gesetzt nur mit host-setup.sh --nexusd-tcp
 INSTALL_ROOT="${OPENNEXUS_INSTALL_ROOT:-/opt/opennexus-os}"
@@ -61,7 +63,7 @@ repo_dir() {
   return 1
 }
 
-usage() { sed -n '2,20p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,21p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
 # ---------------------------------------------------------------- version
 cmd_version() {
@@ -349,6 +351,16 @@ cmd_images() {
   run "$LIBEXEC/nexusd" images "$sub" --file "$APPROVED_IMAGES" --state-dir "$STATE_DIR" "$@"
 }
 
+# ---------------------------------------------------------------- stacks (ADR-0030)
+# Freigabe eigener Compose-Stacks: wie images ein Vertrauensanker nur dieses Servers. Den Fingerabdruck des Deploy-Keys liest nexusd
+# selbst aus der Schluesseldatei des Servers (unter dem Zustandsverzeichnis), nie aus dem Panel.
+cmd_stacks() {
+  local sub="${1:-}"; [ $# -gt 0 ] && shift
+  case "$sub" in approve|revoke|list) ;; *) die "stacks: approve <stackId> --repo <ssh://git@github.com/...> --ref <regel> | revoke <stackId> | list" ;; esac
+  [ "$sub" = list ] || need_root
+  run "$LIBEXEC/nexusd" stacks "$sub" --file "$APPROVED_STACKS" --keys-dir "$STATE_DIR/stacks" --state-dir "$STATE_DIR" "$@"
+}
+
 # ---------------------------------------------------------------- node (Worker, ADR-0029 MN-31)
 # Nur an der Konsole des Workers: neuer Schluessel und neue Adresse des Hauptservers haben keinen Fernweg.
 WORKER_PANEL_NFT="${OPENNEXUS_WORKER_PANEL_NFT:-/etc/opennexus/worker-panel.nft}"
@@ -434,6 +446,7 @@ case "$SUB" in
   diag) cmd_diag ;;
   approver) cmd_approver "$@" ;;
   images) cmd_images "$@" ;;
+  stacks) cmd_stacks "$@" ;;
   node) cmd_node "$@" ;;
   cell) cmd_cell "$@" ;;
   backup) cmd_backup "$@" ;;

@@ -116,3 +116,37 @@ Ausgabe `Good "opennexus-release" signature …` = echt. (Änderungen an `SHA256
 - **Eigene Adresse:** Panels lesen `NEXUS_UPDATE_FEED=https://github.com/<org>/<repo>/releases/latest/download`; `install.sh` trägt es ein (`OPENNEXUS_UPDATE_FEED=https://…` im Aufruf für eine andere Quelle).
 - **Bestehende Installation:** den Feed-Schlüssel anlegen (`bash scripts/release-init.sh <org>/<repo>` ergänzt nur das Fehlende), ein neues Release taggen (es bringt `update-feed-pubkey.pem` mit), dann auf dem Host `install.sh` erneut ausführen: fehlende Zeilen in `panel.env` werden ergänzt, `update.pub` wird aus dem verifizierten Release erneuert (so erreicht ein **rotierter Feed-Schlüssel** die Hosts), php-fpm und Worker starten nur bei einer Änderung neu.
 - **Prüfen:** `curl -fsSL <feed>/stable.json | jq .generatedAt`; im Panel verschwinden die Meldungen „Update-Feed ungültig“ und „Schwachstellen-Quelle nicht abgleichbar“ nach der nächsten Prüfung (stündlich, oder *Updates → Jetzt prüfen*).
+
+## 8. Zweite Signatur ML-DSA-65 (HP-08, hybrid)
+
+Jeder Vertrauensanker bekommt neben Ed25519 eine zweite Signatur nach **ML-DSA-65** (FIPS 204, rein, leerer Kontext). Regel überall gleich (`components/nexusd/internal/pqsig`, PHP `App\Security\HybridSignature`, Shell `scripts/lib/pqsig.sh`): **Ed25519 muss immer gelten; nennt der Schlüsselsatz einen ML-DSA-65-Schlüssel, muss auch die ML-DSA-Signatur gelten**, ohne Rückfall. Ein klassischer Schlüsselsatz übergeht eine zusätzliche ML-DSA-Signatur; so lässt sich zuerst doppelt signieren und erst danach dem neuen Schlüssel vertrauen.
+
+| Anker | Zweite Signatur | Schlüssel (privat → Secret) | Öffentlicher Teil |
+|---|---|---|---|
+| Release (`SHA256SUMS`) | `SHA256SUMS.mldsa.sig` (roh) | `release-mldsa.pem` → `OPENNEXUS_RELEASE_PQ_SIGNING_KEY` (Environment `release`) | `RELEASE_PQ_PUBKEY` in `scripts/install.sh` (eine Base64-Zeile), auf dem Host `/etc/opennexus/release-mldsa.pub` (Selbst-Update von nexusd) |
+| Store-Einträge (Panel, Edge-Caddy) | `<eintrag>.mldsa.sig` (Base64) | `store-mldsa.pem` → `NEXUS_STORE_PQ_SIGNING_KEY` (`release`) | zweiter Block in `store-pubkey.pem` |
+| Update- und Schwachstellen-Feed | `<feed>.json.mldsa.sig` (Base64) | `update-feed-mldsa.pem` → `OPENNEXUS_UPDATE_FEED_PQ_SIGNING_KEY` (`feeds`) | zweiter Block in `release/update-feed-pubkey.pem` |
+| Control Plane → nexusd | Kopf `X-Nexus-Signature-PQ`, dritter Teil des Freigabe-Tickets | `/etc/opennexus-cp/nexusd-client-mldsa.key` (`install-panel.sh keygen`) | zweiter Block in `nexusd-client.pub` / `trusted-keys.pem` |
+
+Signiert wird mit OpenSSL ≥ 3.5 oder, wo es fehlt (Ubuntu 24.04 in CI hat 3.0), mit dem Go-Werkzeug `nexus-pqsign` (gleiche Bytes). Fehlt ein PQ-Secret, signieren die Jobs weiter nur Ed25519 und warnen.
+
+### Schlüssel erzeugen (einmal, sicherer Rechner)
+
+```bash
+# OpenSSL >= 3.5 (Seed-Form: Go liest nur sie)
+openssl genpkey -provparam ml-dsa.output_formats=seed-only -algorithm ML-DSA-65 -out release-mldsa.pem
+openssl genpkey -provparam ml-dsa.output_formats=seed-only -algorithm ML-DSA-65 -out store-mldsa.pem
+openssl genpkey -provparam ml-dsa.output_formats=seed-only -algorithm ML-DSA-65 -out update-feed-mldsa.pem
+# oder ohne neues OpenSSL (aus components/nexusd):
+go run ./cmd/nexus-pqsign keygen ../../release-mldsa.pem
+```
+
+### Einbinden, in dieser Reihenfolge
+
+1. Secrets setzen: `OPENNEXUS_RELEASE_PQ_SIGNING_KEY`, `NEXUS_STORE_PQ_SIGNING_KEY` (Environment `release`), `OPENNEXUS_UPDATE_FEED_PQ_SIGNING_KEY` (Environment `feeds`): jeweils der ganze Inhalt der PEM-Datei.
+2. Release-Anker: `go run ./cmd/nexus-pqsign pub-b64 release-mldsa.pem` (oder `openssl pkey -in release-mldsa.pem -pubout -outform DER | base64 -w0`) in `scripts/install.sh` bei `RELEASE_PQ_PUBKEY="…"` eintragen. `build-release.sh` bricht ab, wenn der eingebettete Schlüssel nicht zum Secret passt. Ab dann verlangt `install.sh` `SHA256SUMS.mldsa.sig` und prüft sie mit OpenSSL (Debian 13 hat 3.5); der Host bekommt `release-mldsa.pub`, und das Selbst-Update von nexusd verlangt beide Signaturen.
+3. Feed-Anker: `openssl pkey -in update-feed-mldsa.pem -pubout >> release/update-feed-pubkey.pem` (ein Ed25519- und ein ML-DSA-Block, sonst nichts), committen. Das Panel verlangt beide Signaturen, sobald es diese Datei (über `install.sh`/`ensure-env`) hat; den Feed-Job **vorher** mit dem Secret laufen lassen.
+4. Store-Anker entsteht von selbst: mit `NEXUS_STORE_PQ_SIGNING_KEY` schreibt `build-release.sh` `store-pubkey.pem` als Satz; `install.sh`, `host-setup.sh` (Edge-Caddy) und nexusd verlangen dann `.mldsa.sig`.
+5. Control Plane → nexusd (bestehender Host): `sudo bash scripts/install-panel.sh keygen` (legt nur den fehlenden ML-DSA-Schlüssel an), `sudo bash scripts/install-panel.sh ensure-env` (Panel signiert doppelt), danach `sudo bash scripts/host-setup.sh --trust-key /etc/opennexus-cp/nexusd-client.pub --replace-trust-key …` (nexusd und Relay verlangen ab dann beide).
+
+**Rotation:** neuen Schlüssel erzeugen, Secret ersetzen, öffentlichen Teil tauschen (Schritte 2–3) und ein Release taggen; Hosts übernehmen ihn mit dem nächsten `install.sh`. nexusd-Schlüssel tauscht `host.keys.rotate` (ein ML-DSA-Schlüssel kann ersetzt, der letzte nie entfernt werden: kein Rückschritt auf klassisch).

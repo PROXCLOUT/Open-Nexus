@@ -131,41 +131,8 @@ func TestInteropOpenSSLAndPHP(t *testing.T) {
 	}
 }
 
-// Go -> OpenSSL: an OpenSSL private key parses here, and a key and a signature made here verify with the openssl CLI. nexusd
-// never starts a process, not even in tests (N4, internal/nosh), so the openssl half lives in
-// scripts/tests/pqsig-openssl-interop.sh: it writes full.pem and k.pem into PQSIG_OPENSSL_DIR, runs this test, then verifies
-// pub.pem/m/s with `openssl pkeyutl -verify`. Skipped without that directory.
-func TestInteropOpenSSLLive(t *testing.T) {
-	dir := os.Getenv("PQSIG_OPENSSL_DIR")
-	if dir == "" {
-		t.Skip("PQSIG_OPENSSL_DIR not set: run scripts/tests/pqsig-openssl-interop.sh")
-	}
-	// OpenSSL's default PKCS #8 form (seed and expanded key) is refused by the standard library; the seed-only form is the one
-	// our key commands write (`-provparam ml-dsa.output_formats=seed-only`).
-	if raw, err := os.ReadFile(filepath.Join(dir, "full.pem")); err == nil {
-		if _, err := ParsePrivateKeyPEM(raw); err == nil {
-			t.Log("note: this Go reads OpenSSL's seed+expanded form now; the key commands may drop -provparam")
-		}
-	}
-	raw, err := os.ReadFile(filepath.Join(dir, "k.pem"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := ParsePrivateKeyPEM(raw); err != nil {
-		t.Fatalf("OpenSSL seed-only private key: %v", err)
-	}
-	_, sk := mlKey(t)
-	msg := []byte("go to openssl")
-	sig, err := Sign(sk, msg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for name, b := range map[string][]byte{"pub.pem": mustPub(t, sk), "m": msg, "s": sig} {
-		if err := os.WriteFile(filepath.Join(dir, name), b, 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
-}
+// Go <-> OpenSSL interop (both directions, seed-only keys) is checked by scripts/tests/pqsig-test.sh: nexusd tests start no
+// process (N4, internal/nosh).
 
 func TestVerifierHybridRule(t *testing.T) {
 	ek, ePriv := edKey(t)

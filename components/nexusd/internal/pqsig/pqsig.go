@@ -162,6 +162,19 @@ func NewVerifier(keys []pubkey.Key) (*Verifier, error) {
 	return v, nil
 }
 
+// NewVerifierFrom builds the verifier from raw Ed25519 keys (the form most callers already hold) and parsed ML-DSA-65 keys.
+func NewVerifierFrom(ed []ed25519.PublicKey, pq []pubkey.Key) (*Verifier, error) {
+	ks := make([]pubkey.Key, 0, len(ed)+len(pq))
+	for _, e := range ed {
+		der, err := x509.MarshalPKIXPublicKey(e)
+		if err != nil {
+			return nil, err
+		}
+		ks = append(ks, pubkey.Key{Algorithm: pubkey.Ed25519, Public: e, DER: der})
+	}
+	return NewVerifier(append(ks, pq...))
+}
+
 // ParseVerifier reads a PEM key file (trusted-keys.pem and the like) strictly and builds the verifier.
 func ParseVerifier(data []byte) (*Verifier, error) {
 	keys, err := pubkey.ParseMany(data, pubkey.Ed25519, pubkey.MLDSA65)

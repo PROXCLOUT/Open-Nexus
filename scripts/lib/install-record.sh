@@ -31,6 +31,17 @@ install_record_render() {
   printf 'RELEASE_BASE=https://github.com/%s/%s/releases/download\n' "$org" "$gh"
 }
 
+# install_record_pqpubkey <repo_dir>
+#   prints the ML-DSA-65 release key (SPKI PEM) embedded in the sibling install.sh (RELEASE_PQ_PUBKEY, HP-08); returns 1 if absent
+#   (classical release key only) and 2 if present but malformed.
+install_record_pqpubkey() {
+  local key
+  key="$(sed -n 's/^RELEASE_PQ_PUBKEY="\([^"]*\)"$/\1/p' "$1/scripts/install.sh" 2>/dev/null | head -1)"
+  [ -n "$key" ] || return 1
+  [[ "$key" =~ ^MIIHsjALBglghkgBZQMEAxIDggehA[A-Za-z0-9+/]{2603}$ ]] || return 2
+  printf -- '-----BEGIN PUBLIC KEY-----\n%s\n-----END PUBLIC KEY-----\n' "$(fold -w 64 <<<"$key")"
+}
+
 install_record_pubkey() {
   local key
   key="$(sed -n 's/^RELEASE_PUBKEY="\([^"]*\)"$/\1/p' "$1/scripts/install.sh" 2>/dev/null | head -1)"

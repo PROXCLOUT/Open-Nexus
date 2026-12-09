@@ -16,7 +16,7 @@ Open-Source-Hosting-Distribution: Panel wie Plesk (Kunden, Abos, Servicepläne, 
 | UI | `components/ui` | Vue 3, TypeScript, Vite | Kunden- und Betreiberoberfläche |
 | CLI | `components/cli` | Go | 92 Befehle gegen den Vertrag |
 | Verträge | `contracts/` | OpenAPI (`openapi.yaml`, 718 Operationen), `nexusd-ops.md`, `i18n.md`, `audit-events.md` | **contract-first**: erst Vertrag, dann Code |
-| Entscheidungen | `docs/decisions/` | ADR-0001 … ADR-0029 verbindlich, ADR-0030 vorgeschlagen |
+| Entscheidungen | `docs/decisions/` | ADR-0001 … ADR-0030 verbindlich (ADR-0027 überholt) |
 
 ## 2. Zahlen
 
@@ -60,7 +60,8 @@ Letzte dokumentierte Vollläufe: PHPUnit 1069 Tests (2026-11-29, ca. 59 min, ein
 | Q20 Rest | SSH-Login von außen über den öffentlichen Port; Binär-Upload/Bildvorschau im Dateimanager über den Relay | braucht direkte Erreichbarkeit (Hetzner) bzw. einen Test |
 | ADR-0027 | Break-glass System-Terminal | **entfernt** (2026-12-06, HP-10). Root **in der Zelle** für Betreiber mit `content.access` bleibt ([Kunden-Terminal](handbuch/admin/kunden-terminal.md)); `host-setup.sh` räumt alte Einheiten weg |
 | ADR-0029 | Mehrknoten sicher | Phasen 0 bis 4 umgesetzt, **gesperrt** (`NEXUS_MULTI_NODE_ENABLED=0`) bis zur Zwei-VM-Abnahme `scripts/tests/multi-node-2vm.sh` (MN-26) |
-| HP-04/07/08, BC-42 | restliche Punkte des Härtungsberichts | in Arbeit (eigener Strang) |
+| HP-04/07/08/09, BC-42 | restliche Punkte des Härtungsberichts | umgesetzt (Sitzung im HttpOnly-Cookie mit CSRF und erzwungener CSP, Schlüssel je Zweck, zweite Signatur ML-DSA-65, MPTCP gesperrt; ruhende Daten Betreibersache, siehe [installation.md](betrieb/installation.md)); Einzelheiten im CHANGELOG |
+| ADR-0030 | Eigene Compose-Stacks aus Git | angenommen (2026-12-09), Phase 0 und reiner Code von Phase 1 (Compose-Modell, Freigabe je Server); Deploy auf Incus folgt nach den Messwerten |
 | ADR-0024 | Datenbank-Fernzugriff (Port je Datenbank, IP-Liste, TLS) | gebaut, **nur Mock-getestet**; neues nexusd bauen/einspielen und auf dem Host prüfen. Achtung: MariaDB `require_secure_transport` gilt auch für 127.0.0.1 – phpMyAdmin/Apps ohne TLS brechen, solange Fernzugriff an ist |
 | Q22 | Backups mit echtem restic (SFTP/S3) + Wiederherstellungstest, Monitoring/Alarme mit echten Daten, ClamAV-Scan, WAF (Coraza im gebauten Caddy), WordPress, Update-Center | wartet |
 | Q23 | PowerDNS `p-dns` (Port 53), Mail-Zelle Ende-zu-Ende (öffentliche IP, PTR, Port 25 oder Relay), Ollama, Stripe Testmodus, Integrationen | wartet; Mail braucht Hetzner-IP oder Relay (z. B. Brevo 587) |

@@ -96,6 +96,7 @@ if command -v go >/dev/null && command -v ssh-keygen >/dev/null; then
   # Kopie des Repos-Skripts mit eigenem install.sh (der eingebettete Schluessel muss zum Testschluessel passen)
   R="$T/repo"; mkdir -p "$R/scripts" "$R/components/nexusd/cmd" "$R/components/cli" "$R/components/control-plane/deploy"
   cp "$ROOT/scripts/build-release.sh" "$ROOT/scripts/build-panel-release.sh" "$ROOT/scripts/release-verify-dist.sh" "$R/scripts/"
+  mkdir -p "$R/scripts/lib"; cp "$ROOT/scripts/lib/pqsig.sh" "$R/scripts/lib/"
   cp "$ROOT/components/control-plane/deploy/pins.json" "$R/components/control-plane/deploy/"
   sed "s|^RELEASE_PUBKEY=\"[^\"]*\"|RELEASE_PUBKEY=\"$PUBL\"|" "$ROOT/scripts/install.sh" >"$R/scripts/install.sh"
   openssl genpkey -algorithm ed25519 -out "$KEYS/store.pem" 2>/dev/null

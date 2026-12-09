@@ -11,7 +11,7 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Event\ResponseEvent;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
 
-/** ST-13: CSP of the panel: report-only by default, one switch to enforce, the Caddy policy equals the reference. */
+/** ST-13, HP-04: CSP of the panel: enforced by default, report-only only on request, the Caddy policy equals the reference. */
 final class PanelCspTest extends ApiTestCase
 {
     private function send(string $mode, ?Response $response = null): Response
@@ -22,12 +22,13 @@ final class PanelCspTest extends ApiTestCase
         return $response;
     }
 
-    public function testReportOnlyIsTheDefault(): void
+    public function testEnforceIsTheDefault(): void
     {
         $r = $this->send('report-only');
         self::assertSame(PanelCsp::API, $r->headers->get('Content-Security-Policy-Report-Only'));
         self::assertFalse($r->headers->has('Content-Security-Policy'));
-        self::assertSame('Content-Security-Policy-Report-Only', PanelCsp::headerName('nonsense'), 'an unknown value never turns the policy off');
+        self::assertSame('Content-Security-Policy', PanelCsp::headerName('nonsense'), 'an unknown value never weakens the policy');
+        self::assertSame('Content-Security-Policy', PanelCsp::headerName(''));
     }
 
     public function testEnforceAndOff(): void
@@ -50,14 +51,14 @@ final class PanelCspTest extends ApiTestCase
     public function testApiAnswersCarryThePolicyThroughTheKernel(): void
     {
         $this->rawApi('GET', '/health');
-        self::assertSame(PanelCsp::API, $this->client->getResponse()->headers->get('Content-Security-Policy-Report-Only'));
+        self::assertSame(PanelCsp::API, $this->client->getResponse()->headers->get('Content-Security-Policy'));
     }
 
     public function testTheCaddyfilePolicyEqualsTheReference(): void
     {
         $caddy = (string) file_get_contents(__DIR__.'/../../deploy/Caddyfile');
         self::assertStringContainsString(PanelCsp::UI, $caddy);
-        self::assertStringContainsString('{$PANEL_CSP_HEADER:Content-Security-Policy-Report-Only}', $caddy, 'report-only is the default of the switch');
+        self::assertStringContainsString('{$PANEL_CSP_HEADER:Content-Security-Policy}', $caddy, 'enforce is the default of the switch (HP-04)');
         self::assertStringNotContainsString('unsafe-eval', PanelCsp::UI);
         self::assertDoesNotMatchRegularExpression('/script-src[^;]*unsafe-inline/', PanelCsp::UI);
         self::assertStringContainsString("object-src 'none'", PanelCsp::UI);

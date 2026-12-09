@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Integration\Sso;
 
-use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use App\Security\Keys;
 
 /**
  * The Ed25519 key that signs the portal assertions (contracts/integrations.md, section 7). Until the key management of stage 1 exists, the key is derived from the
@@ -15,7 +15,7 @@ final class SsoKeys
     private const PKCS8_PREFIX = '302e020100300506032b657004220420';
     private ?\OpenSSLAsymmetricKey $key = null;
 
-    public function __construct(#[Autowire('%env(APP_SECRET)%')] private readonly string $appSecret)
+    public function __construct(private readonly Keys $keys)
     {
     }
 
@@ -53,7 +53,7 @@ final class SsoKeys
     private function key(): \OpenSSLAsymmetricKey
     {
         if ($this->key === null) {
-            $seed = hash_hkdf('sha256', $this->appSecret, 32, 'integration.sso');
+            $seed = $this->keys->key(Keys::SSO); // HP-07: without a keyring the same seed as before (HKDF of APP_SECRET, `integration.sso`)
             $der = hex2bin(self::PKCS8_PREFIX).$seed;
             $this->key = openssl_pkey_get_private("-----BEGIN PRIVATE KEY-----\n".chunk_split(base64_encode($der), 64, "\n")."-----END PRIVATE KEY-----\n") ?: throw new \RuntimeException('SSO key cannot be built');
         }

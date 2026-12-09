@@ -1,0 +1,19 @@
+{
+  "stacks.rule.compose.unsupported_key": "Nicht unterstützter Compose-Schlüssel",
+  "stacks.rule.compose.interpolation_forbidden": "Variablen ($) nur in environment-Werten",
+  "stacks.rule.compose.command_string": "command und entrypoint nur als Liste",
+  "stacks.rule.compose.healthcheck_shell": "Healthcheck nur mit CMD, ohne Shell",
+  "stacks.rule.compose.host_namespace": "Keine Namensräume des Hosts",
+  "stacks.rule.compose.security_override": "Keine Änderung der Sicherheitseinstellungen",
+  "stacks.rule.compose.network_override": "Keine eigenen Netzeinstellungen",
+  "stacks.rule.compose.build_override": "Keine Sonderrechte oder fremden Quellen beim Build",
+  "stacks.rule.compose.volume_shared": "Ein Volume gehört genau einem Dienst",
+  "stacks.rule.compose.replicas": "Genau eine Instanz je Dienst",
+  "stacks.rule.compose.platform": "Nur linux/amd64",
+  "stacks.rule.compose.dependency_cycle": "Zyklische Abhängigkeit zwischen Diensten",
+  "stacks.reason.not_listed": "Stack nicht in der Freigabeliste des Servers",
+  "stacks.reason.list_missing": "Freigabeliste des Servers fehlt",
+  "stacks.reason.list_insecure": "Freigabeliste des Servers ist unbrauchbar oder unsicher",
+  "stacks.reason.repo_mismatch": "Repository weicht von der Freigabe ab",
+  "stacks.reason.key_mismatch": "Deploy-Key weicht von der Freigabe ab"
+}

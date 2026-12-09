@@ -14,6 +14,7 @@ use App\Entity\Invitation;
 use App\Entity\User;
 use App\Entity\Wire;
 use App\Security\SecuritySettings;
+use App\Security\SessionCookie;
 use App\Security\TokenService;
 use App\Security\UserFactory;
 use Doctrine\ORM\EntityManagerInterface;
@@ -36,6 +37,7 @@ final class AuthController
         private readonly Authentication $auth,
         private readonly SecuritySettings $settings,
         private readonly WebAuthn $webauthn,
+        private readonly SessionCookie $cookie,
     ) {
     }
 
@@ -154,9 +156,9 @@ final class AuthController
     #[Op('POST', '/auth/logout', 'logout')]
     public function logout(Request $request): Response
     {
-        $this->tokens->revoke(substr((string) $request->headers->get('Authorization'), 7));
+        $this->tokens->revoke(SessionCookie::token($request) ?? substr((string) $request->headers->get('Authorization'), 7));
 
-        return new Response(status: 204);
+        return $this->cookie->clear(new Response(status: 204));
     }
 
     private function verifyMfaPasskey(Body $body, User $user, string $challengeId): bool
@@ -188,6 +190,7 @@ final class AuthController
     {
         $issued = $this->auth->startSession($user, $method, $mfa, $factor);
 
-        return new JsonResponse(['token' => $issued['token'], 'expiresAt' => Wire::iso($issued['expiresAt'])]);
+        // HP-04: the browser keeps the session in the HttpOnly cookie; the body keeps the token for API clients (contract unchanged)
+        return $this->cookie->attach(new JsonResponse(['token' => $issued['token'], 'expiresAt' => Wire::iso($issued['expiresAt'])]), $issued['token'], $issued['expiresAt']);
     }
 }

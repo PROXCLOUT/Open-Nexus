@@ -129,7 +129,7 @@ func run(args []string) error {
 	if err != nil {
 		return err
 	}
-	pub, err := api.ParseKeys(raw)
+	pub, pq, err := api.ParseKeySet(raw) // HP-08: with an ML-DSA-65 key every registration needs both signatures
 	if err != nil {
 		return fmt.Errorf("%s: %w", *keys, err)
 	}
@@ -140,7 +140,7 @@ func run(args []string) error {
 		}
 	}
 	log := slog.New(slog.NewJSONHandler(os.Stderr, nil))
-	cfg := relay.Config{Keys: pub, AllowedOrigins: allowed, Bridge: bridge, DevPlainLoopback: *devPlain, Log: log}
+	cfg := relay.Config{Keys: pub, PQKeys: pq, AllowedOrigins: allowed, Bridge: bridge, DevPlainLoopback: *devPlain, Log: log}
 	if cert, kerr := relay.EnsureTransportKey(*tlsKey, time.Now()); kerr != nil {
 		log.Warn("no transport key: workers cannot be reached, the local node only", "err", kerr)
 	} else {

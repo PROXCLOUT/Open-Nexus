@@ -198,8 +198,11 @@ func confirmApprove(in io.Reader, out io.Writer, key string) error {
 
 // lockList takes an exclusive lock on a lock file next to the list: two console runs at the same time would each read the old
 // list and the second rename would drop the change of the first (BC-27c).
-func lockList(dir string) (func(), error) {
-	f, err := os.OpenFile(filepath.Join(dir, ".approved-images.lock"), os.O_CREATE|os.O_RDWR|syscall.O_NOFOLLOW, 0o600)
+func lockList(dir string) (func(), error) { return lockFile(dir, ".approved-images.lock") }
+
+// lockFile takes an exclusive lock on dir/name (shared by images and stacks approve).
+func lockFile(dir, name string) (func(), error) {
+	f, err := os.OpenFile(filepath.Join(dir, name), os.O_CREATE|os.O_RDWR|syscall.O_NOFOLLOW, 0o600)
 	if err != nil {
 		return nil, err
 	}
@@ -305,11 +308,15 @@ func editList(path string, pol imageapproval.Policy, key string, add bool, comme
 }
 
 func recordImageEvent(stateDir, action, key, who string) error {
+	return recordConsoleEvent(stateDir, action, map[string]any{"image": key}, who)
+}
+
+// recordConsoleEvent writes a security event of a console command (images, stacks) into the node's event log.
+func recordConsoleEvent(stateDir, action string, meta map[string]any, who string) error {
 	l, err := eventlog.Open(filepath.Join(stateDir, api.EventLogFile), func() string { return node.ID(stateDir) })
 	if err != nil {
 		return err
 	}
-	meta := map[string]any{"image": key}
 	if who != "" {
 		meta["operator"] = who
 	}

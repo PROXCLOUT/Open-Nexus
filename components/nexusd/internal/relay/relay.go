@@ -39,6 +39,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/pqsig"
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/pubkey"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/ws"
 )
 
@@ -84,6 +86,8 @@ type entry struct {
 // Config configures a Relay.
 type Config struct {
 	Keys []ed25519.PublicKey // trusted control plane keys
+	// PQKeys are the trusted ML-DSA-65 keys of the control plane (HP-08). With one, a stream registration needs X-Nexus-Signature-PQ too.
+	PQKeys []pubkey.Key
 	// AllowedOrigins are the origins of the panel (https://panel.example.com). A browser request with another
 	// Origin is refused; requests without Origin (same-origin GET, curl) pass.
 	AllowedOrigins []string
@@ -110,8 +114,9 @@ type Config struct {
 
 // Relay is the http.Handler.
 type Relay struct {
-	cfg Config
-	mux *http.ServeMux
+	cfg      Config
+	mux      *http.ServeMux
+	verifier *pqsig.Verifier // from cfg.Keys and cfg.PQKeys; nil (nothing verifies) without an Ed25519 key
 
 	mu      sync.Mutex
 	reg     map[string]entry
@@ -128,6 +133,11 @@ func New(cfg Config) *Relay {
 		cfg.Now = time.Now
 	}
 	r := &Relay{cfg: cfg, reg: map[string]entry{}, clients: map[string]*http.Client{}, ns: newNodeState()}
+	if v, err := pqsig.NewVerifierFrom(cfg.Keys, cfg.PQKeys); err == nil {
+		r.verifier = v
+	} else {
+		cfg.Log.Warn("relay: no usable trusted key set, every registration is refused", "err", err)
+	}
 	r.mux = http.NewServeMux()
 	r.mux.HandleFunc("GET /v1/health", func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, 200, `{"ok":true}`) })
 	r.mux.HandleFunc("POST /v1/streams", r.handleRegister)
@@ -179,13 +189,13 @@ func (r *Relay) verifyMaterial(req *http.Request, bound string, body []byte) boo
 		return false
 	}
 	msg := []byte(ts + "\n" + actor + "\n" + bound + string(body))
-	ok := false
-	for _, k := range r.cfg.Keys {
-		if ed25519.Verify(k, msg, sig) {
-			ok = true
+	var pqSig []byte
+	if v := req.Header.Get("X-Nexus-Signature-PQ"); v != "" {
+		if pqSig, err = base64.StdEncoding.DecodeString(v); err != nil {
+			return false
 		}
 	}
-	if !ok {
+	if r.verifier == nil || r.verifier.Verify(msg, sig, pqSig) != nil {
 		return false
 	}
 	t, err := time.Parse(time.RFC3339, ts)

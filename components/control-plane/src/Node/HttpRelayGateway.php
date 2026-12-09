@@ -110,7 +110,8 @@ final class HttpRelayGateway implements RelayGateway
             $timestamp = (string) time();
             $actor = $this->actor->current();
             $bound = $nodeId === null ? [] : ['X-Nexus-Node' => $nodeId];
-            $headers += ['X-Nexus-Timestamp' => $timestamp, 'X-Nexus-Actor' => $actor, 'X-Nexus-Signature' => $this->signer->sign($timestamp."\n".$actor."\n".($nodeId === null ? '' : 'node:'.$nodeId."\n").$body)] + $bound;
+            // HP-08: X-Nexus-Signature and, with the ML-DSA-65 key, X-Nexus-Signature-PQ over the same bytes (Signer::headers)
+            $headers += ['X-Nexus-Timestamp' => $timestamp, 'X-Nexus-Actor' => $actor] + $this->signer->headers($timestamp."\n".$actor."\n".($nodeId === null ? '' : 'node:'.$nodeId."\n").$body) + $bound;
         }
         try {
             $response = $this->http->request($method, rtrim($this->url, '/').$path, ['headers' => $headers, 'body' => $body ?? '', 'timeout' => $timeout, 'max_redirects' => 0] + TlsFloor::ownEndpoint($this->url));

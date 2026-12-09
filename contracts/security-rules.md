@@ -65,6 +65,13 @@ Spalten: Standardmodus (**D**), erlaubte Modi (**M**: o = observe, w = warn, e =
 
 Die Regeln `container.*` gelten für Image-Dienste (`runtime: image`, ADR-0028). Verstöße melden nexusd und die Control Plane als `policy.violation` mit `params.rules`; `compose.no_privileged`, `compose.no_host_network`, `compose.no_host_mounts` und `compose.no_added_caps` gelten für Image-Dienste unverändert, **Ausnahmen gibt es nie** (`policyExceptions` sind für Image-Dienste unzulässig). Zusätzliche feste Verbote ohne eigene Regel-ID: freies Image-Feld für Mandanten in Phase 1 (`image.operator_only`, 403), Image ohne Digest (`platform.image_unpinned`), Image-Dienst in der VM-Stufe (`container.runtime_unsupported_tier`).
 
+**Eigene Compose-Stacks (ADR-0030):** Für Stacks (`compose.check` mit `profile: "stack"`, `workload.deploy` mit `stack`) gelten die fünf `compose.*`-Regeln des Katalogs unverändert und **ohne Ausnahmen** (`policyExceptions` muss leer sein). Dazu kommen Regel-IDs, die nur nexusd und die Control Plane als `policy.violation` mit `params.rules` melden. Sie stehen **nicht** im Katalog: keine Schichten, keine Ausnahmen, immer `enforce`. Die Bedeutung jeder ID steht in `contracts/nexusd-ops.md`, „Eigene Compose-Stacks“:
+- `compose.unsupported_key`, `compose.interpolation_forbidden`, `compose.command_string`, `compose.healthcheck_shell`;
+- `compose.host_namespace`, `compose.security_override`, `compose.network_override`, `compose.build_override`;
+- `compose.volume_shared`, `compose.replicas`, `compose.platform`, `compose.dependency_cycle`.
+
+Der Zugang zu Stacks hat vier Schlüssel, die alle erfüllt sein müssen: Modul `stacks` an, Betreiberrolle, Projektschalter und der Eintrag in der root-eigenen `/etc/opennexus/approved-stacks` des Servers. Fehlt einer, greifen die festen Verbote `stack.operator_only`, `stack.not_approved` bzw. `stack.ref_not_allowed`. Das sind Fehlercodes, keine Regeln.
+
 ## Befundschlüssel
 
 `finding.<regel-id>.title` (Titel), `.what` (Was ist passiert, Parameter siehe Regel), `.action.<aktion>` (empfohlene Maßnahme; Aktions-IDs `token.rotate`, `session.revoke`, `extension.disable`, `port.close`, `deployment.rollback`, `certificate.reissue`, `secret.rotate`, `egress.tighten`, `cell.quarantine`), je mit Fassung `.simple` für Kunden. Fälligkeit (`dueAt`) richtet sich nach Schwere (kritisch 24 h, Warnung 7 Tage, Info 30 Tage) und wird bei `exploited: true` auf 4 Stunden verkürzt.

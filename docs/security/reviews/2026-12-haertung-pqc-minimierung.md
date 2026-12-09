@@ -361,3 +361,33 @@ Entscheidungen des Betreibers (E-1, E-2, E-3, E-8 aus Abschnitt 8) und ihre Umse
 **Nebenbefund:** Die Prüfung von `--approval-listen` in `host-setup.sh` (`^[A-Za-z0-9.:\[\]-]+:[0-9]+$`) lehnte unter bash 5.2 jede Adresse ab (`\]` beendet die Zeichenklasse nicht); korrigiert zu `^[][A-Za-z0-9.:-]+:[0-9]+$`.
 
 **Offen:** Edge-Caddy nur für amd64 (arm64-Installationen brechen ab, bis `pins.json` eine zweite Architektur kennt); `ingress.tunnel.*` im Direktbetrieb scheitert nur über das fehlende Schreibrecht (`backend.error`), nicht mit einem eigenen Fehlercode; kein API-Schalter für HTTP/3 und keine TLS-1.2-Ausnahme je Domain; `hetzner/cloud-init.yaml` setzt weiter eigene sshd-Werte (das neue Drop-in mit `00-` hat Vorrang, aber beide Stellen sollten zusammengeführt werden); `docs/llms-full.txt` ist nicht neu erzeugt.
+
+---
+
+## Umsetzung Restbefunde (2026-12-07)
+
+Umsetzung der übrigen Befunde ohne Betreiberentscheid, Ziel des Betreibers: wenig Funktionen, alles Nötige, so sicher wie möglich, neueste Kryptografie (PQC oder hybrid, wo beide Enden unsere sind).
+
+| Befund | Umsetzung | Stand |
+|---|---|---|
+| HP-23 | gemeinsames Paket `components/nexusd/internal/pqsig` (strenger ML-DSA-65-Parser, `Verifier` mit Hybridregel, Fuzz-Ziel, Interop-Fixtures OpenSSL und PHP) | **erledigt** (Commit `ac854b7`); Ergänzung `NewVerifierFrom` (abwärtskompatibel) |
+| HP-08 / E-7 P7 | Control Plane → nexusd: Kopf `X-Nexus-Signature-PQ`, dritter Teil des Freigabe-Tickets, Relay; Schlüsselsatz Ed25519 + ML-DSA-65 in `trusted-keys.pem`, `host.keys.rotate` ohne Rückschritt | **erledigt im Code**; Worker-Anfragen (ADR-0029) gehören dem Mehrknoten-Strang |
+| HP-08 / P6 | Release: `SHA256SUMS.mldsa.sig` (`build-release.sh`, `install.sh` mit OpenSSL, Selbst-Update von nexusd mit `/etc/opennexus/release-mldsa.pub`); Store-Einträge Panel und Edge-Caddy: `<eintrag>.mldsa.sig`, `store-pubkey.pem` als Satz (nexusd `edgebuild`, `build-panel-release.sh verify`, `edge-caddy/build.sh verify`); Update- und Schwachstellen-Feed: `<feed>.json.mldsa.sig`, `NEXUS_UPDATE_PUBKEY` als Satz (`App\Security\HybridSignature`). Build ohne OpenSSL 3.5: Go-Werkzeug `nexus-pqsign`, `scripts/lib/pqsig.sh` | **erledigt im Code**; **Betreiber:** Schlüssel erzeugen und eintragen ([release-signieren.md](../../betrieb/release-signieren.md#8-zweite-signatur-ml-dsa-65-hp-08-hybrid)) |
+| HP-04 | CSP ab Werk scharf (Caddy des Panels, `NEXUS_CSP=enforce`, unbekannter Wert = scharf); Sitzung im Cookie `__Host-nexus_session` (`HttpOnly; Secure; SameSite=Strict`), CSRF doppelt (`__Host-nexus_csrf` = HMAC des Tokens, Kopf `X-Nexus-Csrf` für jede ändernde Anfrage); nur Anmelde-Sitzungen per Cookie, API- und Impersonation-Token nur per Bearer; Token nicht mehr in `localStorage` (alter Eintrag wird gelöscht); HSTS und `Server`-Kopf waren schon erledigt (HP-01) | **erledigt im Code**; offen: Browser-Durchlauf mit scharfer CSP am Host |
+| HP-07 | Schlüsselbund je Zweck (`secrets`, `reauth`, `signed-links`, `sso`, `csrf`) in `NEXUS_KEYRING_DIR` (`install-panel.sh keygen`, 0400, gruppen-/weltlesbar wird verweigert); Chiffrat `v2.<kid>.<…>` mit AAD `v2\|kid\|kontext`; Altformat bleibt lesbar; `nexus:secrets:rewrap` (findet Chiffrate in jeder Tabelle und in JSON, AES-GCM authentifiziert, Fremdes bleibt unberührt); `install-panel.sh rotate-key <zweck>`; ohne Schlüsselbund unverändert wie vorher | **erledigt im Code**; offen: AAD je Feld an den Aufrufstellen, Signierer in eigenem Prozess (B-17) |
+| HP-09 | Doku richtiggestellt (Sicherheitsmodell sagte „Dataset-Verschlüsselung“); Betreiberabschnitt LUKS2/ZFS/Anbieter mit Entsperrwegen | **Doku erledigt**; Einrichtung: Entscheidung E-6 |
+| BC-42 | `CONFIG_MPTCP=y` **[gemessen am Entwicklungs-Host, Debian 13]**; Seccomp-Regel `socket errno 93 [2,262,SCMP_CMP_MASKED_EQ,4294967295]` (EPROTONOSUPPORT, Programme fallen auf TCP zurück); Golden-File und Kopie in der Probe angeglichen | **erledigt für x86-64/arm64**; i386 wie BC-30 nicht erreichbar |
+| HP-14 | `host-setup.sh` schaltet `incus-user.socket` ab und maskiert ihn; Mitglieder der Gruppe `incus` werden gemeldet | **erledigt** |
+| HP-15 | `curl --tlsv1.3` in `install.sh` und `host-setup.sh` (Registry-Client war schon TLS 1.3, P4) | **erledigt** |
+| HP-19 | Argon2id fest: 64 MiB, 4 Durchläufe (Anmeldung und Postfächer) | **erledigt** |
+| HP-20 | gegenstandslos: das Gateway nimmt seit HP-06 gar keine Passwort-Hashes mehr an | – |
+
+**Bewusst nicht gemacht (mit Empfehlung):**
+
+- **`net.mptcp.enabled=0` je Dienst** (BC-42, wirkt auch für i386): ein neuer fester Wert `linux.sysctl.net.mptcp.enabled` würde auf einem Kernel ohne MPTCP den Start jedes Dienstes verhindern und gilt für vorhandene Instanzen als Abweichung. Empfehlung: am Host messen (Start einer Instanz mit dem Wert, `checkDrift` an einer alten Instanz), dann als vierten festen Wert ergänzen.
+- **HP-16** (Freigabeseite im Klartext auf `0.0.0.0`): der Edge in `p-edge` erreicht die Seite über die Zellenbrücke; Loopback allein geht nicht. Empfehlung: an die Brückenadresse binden und `host-setup.sh` erzwingt Brücke oder Loopback (kleine Änderung, aber am Host zu prüfen).
+- **HP-12** (`fake`-Backend als Vorgabe): betrifft den Dev-Stack; Empfehlung `incus` als Vorgabe, `fake` nur mit `--backend fake` und Warnung (Abstimmung mit dem Dev-Stack nötig).
+- **HP-17, HP-18, HP-21, HP-22:** HP-21 ist mit HP-01 erledigt (kein HTTP/3). HP-17 (ECDSA statt RSA, kürzere Laufzeit) und HP-18 (Simulatoren aus dem Paket) sind klein, berühren aber Kundendienste bzw. die Paketliste; HP-22 ist ein Hinweis im Setup.
+- **HP-10, HP-11, HP-13:** Umfang- und Bibliotheksfragen, Entscheidung des Betreibers.
+
+**Messung lokal (Entwicklungs-VM, 2026-12-07; kein Ersatz für die Abnahme am Host):** `go test` für `cmd/nexusd`, `cmd/nexus-pqsign`, `internal/{edgebuild,hostexec,installer,backend/incus,api,approvepage,relay,pqsig}` grün; PHPUnit `tests/Security/{Keys,SessionCookie,PanelCsp,SignIn,HybridSignature}Test.php` und `tests/Update` grün; `scripts/tests/pqsig-test.sh` (9, Interop OpenSSL 3.5 ↔ Go), `host-setup-dryrun-test.sh` (325), `install-direct-dryrun-test.sh` (47), `release-hardening-test.sh` (88) grün; `vue-tsc` ohne Fehler. **Nicht gemessen:** PHP der Zelle `p-panel` (Debian-PHP mit OpenSSL 3.5) mit ML-DSA, Browser-Durchlauf mit scharfer CSP und Cookie-Sitzung, MPTCP-Regel auf dem Host (`socket(AF_INET, SOCK_STREAM, 262)` muss `EPROTONOSUPPORT` liefern).

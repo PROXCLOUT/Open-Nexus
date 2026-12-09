@@ -16,7 +16,7 @@ for (const theme of (process.env.THEME ?? 'dark').split(',')) for (const role of
   const list = mod.shots.filter((s) => (s.as ?? 'operator') === role && (!mobile || s.mobile) && (!only || only.includes(s.name)))
   if (!list.length) continue
   const ctx = await browser.newContext({ viewport: mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 }, colorScheme: theme, locale: 'de-DE' })
-  await ctx.addInitScript(() => { try { localStorage.setItem('nexus.token', 'demo') } catch { /* no storage */ } })
+  await ctx.addInitScript(() => { try { sessionStorage.setItem('nexus.token', 'demo') } catch { /* no storage */ } })
   const page = await ctx.newPage()
   page.on('pageerror', (e) => console.error('PAGEERROR', e.message))
   page.on('requestfailed', (r) => console.error('REQFAIL', r.url().slice(0, 120)))

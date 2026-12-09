@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace App\Security;
 
-use Symfony\Component\DependencyInjection\Attribute\Autowire;
-
 /**
  * The short-lived (5 minutes) proof of a fresh re-authentication (`POST /auth/reauth`), sent as `X-Nexus-Reauth`.
  * Stateless: an HMAC over user, session and expiry, so it is bound to one person and one session and can be used repeatedly until it expires.
@@ -15,9 +13,9 @@ final readonly class ReauthTokens
     public const LIFETIME_SECONDS = 300;
     private string $key;
 
-    public function __construct(#[Autowire('%env(APP_SECRET)%')] string $appSecret)
+    public function __construct(Keys $keys)
     {
-        $this->key = hash_hkdf('sha256', $appSecret, 32, 'opennexus.reauth');
+        $this->key = $keys->key(Keys::REAUTH); // HP-07: a key of its own; a rotation ends the proofs (at most 5 minutes old)
     }
 
     /** @return array{token: string, expiresAt: \DateTimeImmutable} */

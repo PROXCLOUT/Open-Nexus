@@ -3686,7 +3686,7 @@ paths:
         `apiLevel` mehr als eine Stufe von dem der Control Plane abweicht, bekommt bis dahin nur `node.info`, `node.baseline`,
         `host.health`, `host.info` und `system.update.*` (sonst `409 node.api_skew`).
         **Hinter dem Schalter `NEXUS_MULTI_NODE_ENABLED`: ausgeschaltet `409 node.multi_disabled`.**
-      operationId: updateNode
+      operationId: upgradeNode
       x-capability: system.update
       requestBody: { $ref: '#/components/requestBodies/Confirm' }
       responses:
@@ -12778,6 +12778,70 @@ components:
         type: { type: string, enum: [image] }
         image: { type: string, example: 'ghcr.io/acme/app' }
         tag: { type: string, default: latest }
+    # Eigene Compose-Stacks (ADR-0030, verbindlich seit 2026-12-09). Nur Betreiberrollen, Modul `stacks`. Die Pfade
+    # (/projects/{id}/stacks, …/stacks/{stackId}/{key|inspect|deployments|variables|approvals}) kommen mit Phase 2;
+    # bis dahin legen diese Schemas die Formen fest, die Panel und nexusd teilen (contracts/nexusd-ops.md, „Eigene Compose-Stacks“).
+    StackRefRule:
+      type: string
+      pattern: '^(refs/heads/[A-Za-z0-9._/-]+|refs/tags/[A-Za-z0-9._/*-]+|[0-9a-f]{40})$'
+      description: 'Genau eine Regel: Branch (`refs/heads/…`), Tag-Muster (`refs/tags/…`, `*` innerhalb eines Pfadteils) oder feste Commit-SHA'
+      example: refs/heads/main
+    Stack:
+      type: object
+      required: [id, projectId, name, repo, refRule, enabled, approval]
+      properties:
+        id: { type: string, description: 'ULID; in nexusd `st-<ulid klein>`' }
+        projectId: { type: string }
+        name: { type: string, maxLength: 64 }
+        repo: { type: string, pattern: '^ssh://git@github\.com/[A-Za-z0-9-]+/[A-Za-z0-9._-]+\.git$', description: 'Nur github.com über SSH (Entscheidung 6)' }
+        refRule: { $ref: '#/components/schemas/StackRefRule' }
+        composeFile: { type: string, default: compose.yaml, description: 'relativ zum Repository, normalisiert, kein `..`' }
+        enabled: { type: boolean, description: 'Projektschalter (einer der vier Schlüssel)' }
+        deployKey: { oneOf: [ { type: 'null' }, { $ref: '#/components/schemas/StackDeployKey' } ] }
+        approval: { $ref: '#/components/schemas/StackApprovalStatus' }
+        currentRevision: { oneOf: [ { type: 'null' }, { $ref: '#/components/schemas/StackRevision' } ] }
+    StackDeployKey:
+      type: object
+      description: 'Öffentlicher Teil des Deploy-Keys; der private Teil verlässt den Server nie'
+      required: [publicKey, fingerprint]
+      properties:
+        publicKey: { type: string, example: 'ssh-ed25519 AAAAC3Nza… opennexus-st-01hx…' }
+        fingerprint: { type: string, pattern: '^SHA256:[A-Za-z0-9+/]{43}$' }
+        pending: { type: boolean, description: 'Rotation begonnen, neuer Schlüssel noch nicht bestätigt' }
+    StackApprovalStatus:
+      type: object
+      description: 'Freigabe je Server aus `stack.approvals.list` (nur lesend; geschrieben wird per `sudo opennexus stacks approve`)'
+      required: [state]
+      properties:
+        state: { type: string, enum: [approved, pending, mismatch, unreachable, insecure] }
+        reason: { type: string, enum: [not_listed, list_missing, list_insecure, repo_mismatch, key_mismatch] }
+        command: { type: string, description: 'Fertiger Befehl für den Betreiber, z. B. `sudo opennexus stacks approve st-… --repo … --ref …`' }
+    StackRevision:
+      type: object
+      required: [commit, composeSha256, outcome]
+      properties:
+        ref: { type: string }
+        commit: { type: string, pattern: '^[0-9a-f]{40}$' }
+        composeSha256: { type: string, pattern: '^[0-9a-f]{64}$' }
+        outcome: { type: string, enum: [switched, rolled_back] }
+        services: { type: array, items: { type: object, required: [name], properties: { name: { type: string }, digest: { type: string }, healthy: { type: boolean } } } }
+    StackInspection:
+      type: object
+      description: 'Ergebnis von `stack.inspect` (ändert nichts)'
+      required: [commit, composeSha256, violations]
+      properties:
+        commit: { type: string, pattern: '^[0-9a-f]{40}$' }
+        composeSha256: { type: string, pattern: '^[0-9a-f]{64}$' }
+        violations: { type: array, items: { type: object, required: [rule], properties: { rule: { type: string, example: compose.unsupported_key }, service: { type: string }, path: { type: string } } } }
+        images: { type: array, items: { type: object, properties: { service: { type: string }, ref: { type: string }, digest: { type: string }, approved: { type: boolean } } } }
+        builds: { type: array, items: { type: object, properties: { service: { type: string }, context: { type: string }, dockerfile: { type: string } } } }
+        warnings: { type: array, items: { type: string, enum: [env_file_in_repo, dotenv_in_repo, ignored_keys] } }
+    StackVariables:
+      type: object
+      description: 'Variablen je Compose-Dienst; Werte werden nie zurückgegeben (nur Namen und `set`)'
+      additionalProperties:
+        type: object
+        additionalProperties: { type: object, properties: { set: { type: boolean }, secret: { type: boolean } } }
     AppSource:
       oneOf: [ { $ref: '#/components/schemas/GitSource' }, { $ref: '#/components/schemas/ImageSource' } ]
       discriminator: { propertyName: type, mapping: { git: '#/components/schemas/GitSource', image: '#/components/schemas/ImageSource' } }

@@ -67,7 +67,7 @@ final class NodeJoin
         in_array($ip, $panel, true) && throw new ProblemException(422, 'node.address_invalid');
 
         $relay = $this->relay->transportKeys();
-        $keys = [$this->signer->publicKey()];
+        $keys = $this->signingKeys();
         KeySets::isEd25519Pem($keys[0]) || throw new NexusdException('nexusd.key_missing');
         $token = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
         $expires = new \DateTimeImmutable('+'.$minutes.' minutes');
@@ -95,11 +95,26 @@ final class NodeJoin
         ];
     }
 
+    /**
+     * The signing key set handed to a worker (HP-08, MN-40): Ed25519 and, with NEXUSD_PQ_KEY, ML-DSA-65. With the second key the worker's
+     * nexusd requires X-Nexus-Signature-PQ on every request, which the relay forwards unchanged (MN-42).
+     *
+     * @return non-empty-list<string>
+     */
+    private function signingKeys(): array
+    {
+        $keys = [$this->signer->publicKey()];
+        $pq = $this->signer->pqPublicKey();
+        $pq === null || $keys[] = $pq;
+
+        return $keys;
+    }
+
     /** The fingerprint of the signing key set of this control plane: the operator compares it with the installer output on the new server */
     public function panelFingerprint(): string
     {
         try {
-            return KeySets::fingerprint([$this->signer->publicKey()]);
+            return KeySets::fingerprint($this->signingKeys());
         } catch (\Throwable) {
             return '';
         }

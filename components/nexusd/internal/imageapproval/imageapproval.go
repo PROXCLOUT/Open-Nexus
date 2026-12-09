@@ -12,17 +12,15 @@ package imageapproval
 
 import (
 	"bufio"
+	"bytes"
 	"errors"
-	"fmt"
 	"io"
-	"os"
-	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
-	"syscall"
 
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/ops"
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/rootfile"
 )
 
 // DefaultPath is where host-setup.sh creates the list.
@@ -30,9 +28,9 @@ const DefaultPath = "/etc/opennexus/approved-images"
 
 // State of the list as seen by nexusd.
 const (
-	StateOK       = "ok"
-	StateMissing  = "missing"  // no file: nothing is approved
-	StateInsecure = "insecure" // owner, mode or directory is wrong: nothing is approved
+	StateOK       = rootfile.StateOK
+	StateMissing  = rootfile.StateMissing  // no file: nothing is approved
+	StateInsecure = rootfile.StateInsecure // owner, mode or directory is wrong: nothing is approved
 )
 
 // Policy says who must own the list. Production is root (uid 0); tests (and the fake backend in development) use their own uid.
@@ -86,71 +84,21 @@ func ParseKey(s string) (string, error) {
 	return Key(name, digest)
 }
 
-// checkOwner verifies one path: owned by the policy uid and not writable by group or others.
-func checkOwner(fi os.FileInfo, want Policy, what string) error {
-	st, ok := fi.Sys().(*syscall.Stat_t)
-	if !ok {
-		return fmt.Errorf("%s: owner cannot be read", what)
-	}
-	if int(st.Uid) != want.UID {
-		return fmt.Errorf("%s is owned by uid %d, expected %d", what, st.Uid, want.UID)
-	}
-	if fi.Mode().Perm()&0o022 != 0 {
-		return fmt.Errorf("%s is writable by group or others (mode %04o)", what, fi.Mode().Perm())
-	}
-	return nil
-}
-
 // Load reads the list. It never returns an error: a list that cannot be trusted is a List with State missing/insecure and no
-// entries, so every check against it says "not approved" (fail closed).
+// entries, so every check against it says "not approved" (fail closed). The file checks are those of package rootfile (owner
+// and directory, no symlink, regular file, at most MaxBytes), shared with approved-stacks (ADR-0030).
 func Load(path string, pol Policy) *List {
 	l := &List{Path: path, State: StateMissing, set: map[string]bool{}}
 	if path == "" {
 		l.Err = errors.New("no approved-images path configured")
 		return l
 	}
-	dir, err := os.Lstat(filepath.Dir(path))
-	if err != nil {
-		l.Err = err
+	data, state, err := rootfile.Read(path, rootfile.Options{UID: pol.UID, Max: MaxBytes})
+	if state != rootfile.StateOK {
+		l.State, l.Err = state, err
 		return l
 	}
-	if !dir.IsDir() {
-		l.State, l.Err = StateInsecure, errors.New("the directory of the list is not a directory")
-		return l
-	}
-	if err := checkOwner(dir, pol, "directory "+filepath.Dir(path)); err != nil {
-		l.State, l.Err = StateInsecure, err
-		return l
-	}
-	// O_NOFOLLOW: a symlink in place of the file is refused; the checks run on the opened file (no swap between check and read)
-	f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
-	if err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			l.Err = err
-			return l
-		}
-		l.State, l.Err = StateInsecure, err
-		return l
-	}
-	defer f.Close()
-	fi, err := f.Stat()
-	if err != nil {
-		l.State, l.Err = StateInsecure, err
-		return l
-	}
-	if !fi.Mode().IsRegular() {
-		l.State, l.Err = StateInsecure, errors.New("the list is not a regular file")
-		return l
-	}
-	if err := checkOwner(fi, pol, "file "+path); err != nil {
-		l.State, l.Err = StateInsecure, err
-		return l
-	}
-	if fi.Size() > MaxBytes {
-		l.State, l.Err = StateInsecure, errors.New("the list is too large")
-		return l
-	}
-	entries, err := parse(io.LimitReader(f, MaxBytes))
+	entries, err := parse(bytes.NewReader(data))
 	if err != nil {
 		l.State, l.Err = StateInsecure, err
 		return l

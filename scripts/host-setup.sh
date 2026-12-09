@@ -478,7 +478,7 @@ if [ ! -f "$ZKEYRING" ]; then
     note "wuerde https://pkgs.zabbly.com/key.asc laden, Fingerabdruck gegen $ZABBLY_KEY_FPR pruefen und nach $ZKEYRING legen"
   else
     ZTMP="$(mktemp)"
-    curl -fsSL --proto '=https' --tlsv1.2 -o "$ZTMP" https://pkgs.zabbly.com/key.asc
+    curl -fsSL --proto '=https' --tlsv1.3 -o "$ZTMP" https://pkgs.zabbly.com/key.asc
     if ! zabbly_key_check "$ZTMP"; then
       rm -f "$ZTMP"
       die "Der Zabbly-Schluessel hat nicht den erwarteten Fingerabdruck $ZABBLY_KEY_FPR (oder enthaelt mehrere Schluessel). Nicht installiert. Pruefe https://github.com/zabbly/incus und passe ZABBLY_KEY_FPR bewusst an."
@@ -550,6 +550,18 @@ if [ -n "$SUDO_USER_NAME" ] && [ "$SUDO_USER_NAME" != root ]; then
     note "$SUDO_USER_NAME muss sich neu anmelden, damit die Gruppe gilt."
   fi
 fi
+
+# HP-14: incus-user.socket ist ein zweiter Zugang zu Incus neben nexusd (Mitglieder der Gruppe incus bekommen eigene Projekte).
+# OpenNexus braucht ihn nicht: abschalten; Mitglieder der Gruppe nur melden (der Betreiber entscheidet, nichts wird entfernt).
+step "Zweiten Incus-Zugang abschalten (incus-user.socket, HP-14)"
+if systemctl list-unit-files incus-user.socket >/dev/null 2>&1 && systemctl list-unit-files incus-user.socket | grep -q incus-user.socket; then
+  run systemctl disable --now incus-user.socket incus-user.service
+  run systemctl mask incus-user.socket
+else
+  note "incus-user.socket gibt es nicht"
+fi
+incus_members="$(getent group incus 2>/dev/null | cut -d: -f4)"
+[ -z "$incus_members" ] || note "WARNUNG: Gruppe incus hat Mitglieder ($incus_members): mit incus-user.socket aus ohne Wirkung; entfernen mit gpasswd -d <benutzer> incus"
 
 # --------------------------------------------------------------------------
 # 3. Speicherpool: ZFS, wenn es sich laden laesst, sonst btrfs-Loop-Datei
@@ -936,7 +948,7 @@ if [ ! -f "$KEYRING" ]; then
     note "wuerde https://pkg.cloudflare.com/cloudflare-main.gpg laden, Fingerabdruck gegen $CLOUDFLARE_KEY_FPR pruefen und nach $KEYRING legen"
   else
     TMPK="$(mktemp)"
-    curl -fsSL --proto '=https' --tlsv1.2 -o "$TMPK" https://pkg.cloudflare.com/cloudflare-main.gpg
+    curl -fsSL --proto '=https' --tlsv1.3 -o "$TMPK" https://pkg.cloudflare.com/cloudflare-main.gpg
     FPRS="$(gpg --show-keys --with-colons "$TMPK" | awk -F: '$1=="fpr"{print $10}')"
     if ! printf '%s\n' "$FPRS" | grep -qx "$CLOUDFLARE_KEY_FPR"; then
       rm -f "$TMPK"
@@ -1062,6 +1074,14 @@ if [ ! -e "$CONF_DIR/approved-images" ]; then
 # Nur root aendert diese Datei: sudo opennexus images approve|revoke|list. nexusd liest sie, ohne Eintrag startet kein Image-Dienst.
 EOF_IMAGES
 fi
+# Freigabe eigener Compose-Stacks (ADR-0030 2.4): gleiche Klasse wie approved-images, root:root 0644, nur der Betreiber schreibt sie
+# (sudo opennexus stacks approve <stackId> --repo ... --ref ...). Eine vorhandene Liste wird nie ueberschrieben; leer = kein Stack laeuft.
+if [ ! -e "$CONF_DIR/approved-stacks" ]; then
+  write_file "$CONF_DIR/approved-stacks" 0644 root:root <<'EOF_STACKS'
+# OpenNexus: freigegebene Compose-Stacks DIESES Servers (eine Zeile je Stack: stack <id> repo <url> ref <regel> key <fingerabdruck>).
+# Nur root aendert diese Datei: sudo opennexus stacks approve|revoke|list. nexusd liest sie, ohne Eintrag laeuft kein Stack.
+EOF_STACKS
+fi
 [ -f "$CONF_DIR/approvers.json" ] || { [ "$DRY_RUN" = 1 ] || { echo '[]' >"$CONF_DIR/approvers.json"; chmod 0644 "$CONF_DIR/approvers.json"; }; }
 
 # Installationsvermerk fuer system.update.apply im Installer-Modus (nexusd liest ihn; scripts/lib/install-record.sh): nur auf einem
@@ -1073,6 +1093,13 @@ if _record="$(install_record_render "$REPO_DIR" "$LOGIN_ORIGIN" "$APPROVAL_LISTE
   step "Installationsvermerk (system.update.apply im Installer-Modus)"
   write_file "$CONF_DIR/install.conf" 0644 root:root <<<"$_record"
   write_file "$CONF_DIR/release.pub" 0644 root:root <<<"$_pub"
+  # HP-08: ML-DSA-65-Release-Schluessel aus demselben install.sh; mit ihm verlangt nexusd bei Updates beide Signaturen
+  _pqrc=0; _pqpub="$(install_record_pqpubkey "$REPO_DIR")" || _pqrc=$?
+  case "$_pqrc" in
+    0) write_file "$CONF_DIR/release-mldsa.pub" 0644 root:root <<<"$_pqpub" ;;
+    1) note "install.sh dieses Releases hat keinen ML-DSA-65-Schluessel: Updates nur mit Ed25519 geprueft" ;;
+    *) die "RELEASE_PQ_PUBKEY in install.sh ist beschaedigt (kein ML-DSA-65-SPKI)" ;;
+  esac
 else
   note "Kein Installationsvermerk: dies ist kein von scripts/install.sh eingerichteter Host (system.update.apply bleibt dort update.unsupported_host)."
 fi
@@ -1150,6 +1177,7 @@ if [ -n "$EDGE_CADDY" ]; then
     install -m 0644 "$EDGE_CADDY" "$CHK/caddy"
     install -m 0644 "$EDGE_CADDY.entry.json" "$CHK/caddy.entry.json"
     install -m 0644 "$EDGE_CADDY.entry.json.sig" "$CHK/caddy.entry.json.sig"
+    [ ! -f "$EDGE_CADDY.entry.json.mldsa.sig" ] || install -m 0644 "$EDGE_CADDY.entry.json.mldsa.sig" "$CHK/caddy.entry.json.mldsa.sig"
     if NEXUS_STORE_PUBKEY="$EDGE_CADDY_PUBKEY" bash "$REPO_DIR/components/edge-caddy/build.sh" verify "$CHK" >/dev/null 2>&1; then
       note "Signatur und Hash des Edge-Caddy stimmen"
     else
@@ -1164,6 +1192,9 @@ if [ -n "$EDGE_CADDY" ]; then
   run install -m 0755 -o root -g root "$EDGE_CADDY" "$EDGE_DIR/caddy"
   run install -m 0644 -o root -g root "$EDGE_CADDY.entry.json" "$EDGE_DIR/caddy.entry.json"
   run install -m 0644 -o root -g root "$EDGE_CADDY.entry.json.sig" "$EDGE_DIR/caddy.entry.json.sig"
+  # HP-08: zweite Signatur (ML-DSA-65); verlangt nexusd, sobald store-pubkey.pem einen ML-DSA-65-Schluessel enthaelt
+  if [ -f "$EDGE_CADDY.entry.json.mldsa.sig" ]; then run install -m 0644 -o root -g root "$EDGE_CADDY.entry.json.mldsa.sig" "$EDGE_DIR/caddy.entry.json.mldsa.sig"
+  else run rm -f "$EDGE_DIR/caddy.entry.json.mldsa.sig"; fi
   run install -m 0644 -o root -g root "$EDGE_CADDY_PUBKEY" "$STORE_PUBKEY"
   note "p-edge nimmt den neuen Caddy erst bei der naechsten Bereitstellung (platform.cell.ensure {role: edge}); eine laufende Edge-Zelle wird hier nicht angefasst."
 else
