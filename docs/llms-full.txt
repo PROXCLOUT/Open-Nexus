@@ -16,11 +16,13 @@ Die Begriffe in einfachen Worten. Wo ein Begriff technisch genauer festgelegt is
 
 **Kunde**: Die Firma oder Person, der Abonnements gehören. Ein Kunde hat Inhaber und Admins und kann mehrere Abonnements haben. Technisch: Kunde (`customer`). ([OpenAPI](../../contracts/openapi.yaml))
 
-**Abonnement**: Ein gebuchter Tarif eines Kunden. Es ist die Grenze für Berechtigungen, Kontingente und Abrechnung. Ein Abonnement enthält Domains, Services, Sicherungen und das Team. (ADR-0010 (siehe adr/adr-0010-project-layer-fortress))
+**Abonnement**: Ein gebuchter Tarif eines Kunden. Es ist die Grenze für Berechtigungen, Kontingente und Abrechnung. Ein Abonnement enthält Domains, Dienste, Sicherungen und das Team. Im Panel heißt es kurz **Abo**. (ADR-0010 (siehe adr/adr-0010-project-layer-fortress))
 
 **Serviceplan**: Eine Vorlage mit Limits, zum Beispiel Speicher, CPU, Anzahl Services und Aufbewahrungsdauer der Sicherungen. Abonnements werden aus einem Serviceplan gebucht und können innerhalb der Obergrenze angepasst werden. Siehe Servicepläne und Limits (siehe admin/serviceplaene-und-limits).
 
-**Rolle**: Legt fest, was jemand darf. Beim Kunden gibt es Inhaber und Admin. Im Abonnement gibt es Entwickler, Redakteur (Editor) und Lesezugriff (Readonly). Betreiber haben die Plattform-Rolle Operator.
+**Rolle**: Legt fest, was jemand darf. Beim Kunden gibt es Inhaber und Admin. Im Abonnement gibt es Entwickler, Redakteur (Editor) und Lesezugriff (Readonly). Betreiber haben eine der festen Betreiberrollen.
+
+**Feste Rollen (Betreiberrollen)**: Betreiber haben genau eine von vier festen Rollen: **Administrator** (darf alles), **Support**, **Techniker** und **Nur lesen**. Neue Rollen lassen sich nicht anlegen. Ein Administrator kann einstellen, welche Berechtigungen Support, Techniker und Nur lesen haben; Kundeninhalte ohne Freigabe (`content.access`), Teamverwaltung und endgültiges Löschen bleiben dem Administrator vorbehalten. (ADR-0021 (siehe adr/adr-0021-operator-roles-content-access))
 
 **Einladung**: Ein einmaliger Link per E-Mail, mit dem eine Person einem Kunden oder Abonnement beitritt. Eine Einladung gewährt nichts, bis sie angenommen ist.
 
@@ -28,7 +30,9 @@ Die Begriffe in einfachen Worten. Wo ein Begriff technisch genauer festgelegt is
 
 **Sitzung**: Eine Anmeldung auf einem Gerät. Sitzungen können einzeln beendet werden. Stand: in Umsetzung.
 
-**MFA und Passkey**: Zusätzliche Anmeldesicherung. MFA verlangt einen Code aus einer App, ein Passkey ist ein Gerätezugang ohne Passwort. Stand: in Umsetzung.
+**MFA und Passkey**: Zusätzliche Anmeldesicherung. MFA verlangt einen Code aus einer App, ein Passkey ist ein Gerätezugang ohne Passwort.
+
+**Passkey-Pflicht (Betreiber)**: Jeder Betreiber braucht einen Passkey. Wer nach der ersten Anmeldung noch keinen hat, kann nur einen einrichten und sonst nichts tun. Den letzten Passkey eines Betreibers kann man nicht löschen. Für Kunden ist der Passkey freiwillig.
 
 **API-Token**: Ein geheimer Schlüssel für Programme und die CLI. Er wird nur einmal angezeigt und kann jederzeit widerrufen werden.
 
@@ -38,11 +42,11 @@ Die Begriffe in einfachen Worten. Wo ein Begriff technisch genauer festgelegt is
 
 **Projekt**: Eine Anwendung mit eigenen Umgebungen. Ein Abonnement kann mehrere Projekte enthalten. Stand: in Umsetzung. Im heutigen Entwicklungsstand hängen Services direkt am Abonnement.
 
-**Umgebung**: Eine Ausprägung eines Projekts: Produktion (immer vorhanden), Staging (Testkopie) oder Vorschau (zu einem Branch gehörend). Jede Umgebung läuft in einer eigenen Zelle.
+**Umgebung**: Eine Ausprägung eines Projekts: Produktion (immer vorhanden), Staging (Testkopie) oder Vorschau (zu einem Branch gehörend). Jede Umgebung läuft in einer eigenen Zelle (im Panel: Container).
 
-**Zelle**: Der abgeschottete Raum, in dem Services einer Umgebung laufen. Eigenes Dateisystem, eigenes Netz, eigene Limits. Ein Fehler in einer Zelle trifft nicht die Nachbarn. Stand der Umsetzung: auf der Test-VM mit Incus erprobt. Auf dem Entwicklungsstack simuliert ein Fake-Backend die Zellen. (ADR-0002 (siehe adr/adr-0002-cell-per-project))
+**Zelle (Container)**: Der abgeschottete Raum, in dem die Dienste einer Umgebung laufen. Kunden sehen dafür das Wort **Container**; „Zelle“ ist der technische Begriff für Betreiber und Entwickler. Eigenes Dateisystem, eigenes Netz, eigene Limits. Ein Fehler in einer Zelle trifft nicht die Nachbarn. Stand der Umsetzung: auf der Test-VM mit Incus erprobt. Auf dem Entwicklungsstack simuliert ein Fake-Backend die Zellen. (ADR-0002 (siehe adr/adr-0002-cell-per-project))
 
-**Service**: Eine laufende Einheit in einer Zelle. Arten: **Website** (statisch, PHP oder PHP-Legacy), **App** (aus Git, Dockerfile, Compose oder Image), **Datenbank** (MariaDB oder PostgreSQL) und **Katalog** (fertiger Dienst wie WordPress oder Nextcloud).
+**Dienst (Service)**: Eine laufende Einheit in einer Zelle. Im Panel heißt sie **Dienst**, technisch `service`. Arten: **Website** (statisch, PHP oder PHP-Legacy), **App** (aus Git, Dockerfile oder Compose; fertige Images nur über Store-Vorlagen des Betreibers), **Datenbank** (MariaDB oder PostgreSQL) und **Store-Vorlage** (fertiger Dienst wie WordPress oder Nextcloud).
 
 **Deployment**: Das Ausrollen einer bestimmten Version eines Services. Jedes Deployment hat eine Revision und einen Verlauf.
 
@@ -56,11 +60,13 @@ Die Begriffe in einfachen Worten. Wo ein Begriff technisch genauer festgelegt is
 
 **Node, Server**: Ein Rechner, auf dem Zellen laufen. Im Panel heißt er **Server**. Jeder Node hat einen Agenten (nexusd).
 
+**Hauptserver und Worker**: Der **Hauptserver** trägt das Panel. Ein **Worker** ist ein weiterer Server ohne Panel, der nur Zellen ausführt. Der Hauptserver verbindet sich zum Worker, nie umgekehrt; der Worker hat keine Zugangsdaten zum Hauptserver. Mehrere Server sind ab Werk gesperrt, bis die Abnahme bestanden ist. (ADR-0029 (siehe adr/adr-0029-multi-node-sicher))
+
 **nexusd**: Der Agent auf jedem Server. Er ist der einzige Prozess mit Rechten auf dem Host. Er führt nur feste, signierte Operationen aus und niemals freie Shell-Befehle. (ADR-0003 (siehe adr/adr-0003-agent-not-ssh))
 
 **Control Plane**: Die Verwaltungsschicht: Oberfläche, API, Aufgaben (Jobs), Rechte, Protokoll. Wenn sie ausfällt, laufen Websites und Mail auf den Servern weiter.
 
-**Beitrittsdatei (Join-Datei)**: Eine einmalige, ablaufende Datei (`nxjoin1.…`), mit der ein neuer Server dem Verbund beitritt; sie enthält das Token und die Schlüssel des Hauptservers. Er läuft nach kurzer Zeit ab. Siehe Server verbinden (siehe admin/server-verbinden).
+**Beitrittsdatei (Join-Datei)**: Eine einmalige Datei (`nxjoin1.…`), mit der ein neuer Server als Worker beitritt (`install.sh --join <datei>`). Sie enthält das Beitrittstoken und die öffentlichen Schlüssel des Hauptservers und läuft nach kurzer Zeit ab. Aufgenommen wird der Server erst, nachdem Sie seinen Fingerabdruck im Panel verglichen haben. Siehe Server verbinden (siehe admin/server-verbinden).
 
 **Drain (Leeren)**: Alle Abonnements eines Servers werden auf andere Server umgezogen, bevor der Server gewartet wird.
 
@@ -88,6 +94,8 @@ Die Begriffe in einfachen Worten. Wo ein Begriff technisch genauer festgelegt is
 
 **Audit**: Das Protokoll aller wichtigen Vorgänge: Anmeldungen, Rechteänderungen, Löschungen, Deployments. Es ist mit einer Prüfsummen-Kette gegen nachträgliche Änderungen gesichert. (Vertrag (siehe contracts/audit-events))
 
+**Modulsperre (Kernelmodule)**: Seltene Netzprotokolle des Linux-Kernels (zum Beispiel AF_ALG, vsock, SCTP), die ein Hosting-Server nie braucht, sind auf dem Server gesperrt und lassen sich nicht nachladen. Ist die Sperre nicht wirksam, startet der Server keine Dienste aus Images. Nicht zu verwechseln mit dem Ausschalten eines **Moduls** im Panel. (Installation)
+
 **Schwärzen**: Passwörter, Tokens, Schlüssel und Secret-Werte werden schon beim Erzeugen des Protokolls entfernt. Sie tauchen dort nie auf.
 
 ## Sicherungen
@@ -103,6 +111,8 @@ Die Begriffe in einfachen Worten. Wo ein Begriff technisch genauer festgelegt is
 **Aufbewahrung**: Die Anzahl Tage, die eine Sicherung bleibt. Sie hängt am Serviceplan.
 
 ## Betrieb und Updates
+
+**Modul**: Ein Bereich des Panels, den der Betreiber unter Einstellungen › Module ein- und ausschalten kann: E-Mail und Webmail, Container-Dienste, Überwachung, KI, Integrationen und Automatisierungen (ab Werk an) sowie Abrechnung, WordPress-Verwaltung und eigener Namensserver (ab Werk aus). Ein ausgeschaltetes Modul ist auf dem Server gesperrt: Seine Seiten verschwinden, seine Schnittstellen antworten „nicht gefunden“, Hintergrundarbeit ruht. Daten bleiben erhalten.
 
 **Update-Kanal**: Die Gruppe, aus der ein Server Updates bezieht: **stable** (stabil), **candidate** (Vorabversion) oder **edge** (neueste Version). Stand: in Umsetzung.
 
@@ -215,6 +225,21 @@ Bei lokalen Modellen bleiben sie auf dem Server des Betreibers. Bei externen Mod
 **Brauche ich SSH, um einen Server aufzunehmen?**
 Nein. Der Server tritt mit einer einmaligen Beitrittsdatei bei und wird erst mit Ihrer zweiten Signatur (Passkey) aufgenommen. Es gibt keinen SSH-Zugang als Orchestrierungsweg. Siehe Server verbinden (siehe admin/server-verbinden).
 
+**Kann ich mehrere Server verbinden?**
+Technisch vorbereitet, aber ab Werk gesperrt (`NEXUS_MULTI_NODE_ENABLED=0`), bis die Abnahme auf zwei Testservern und eine unabhängige Sicherheitsprüfung bestanden sind. Bis dahin läuft alles auf einem Server.
+
+**Warum verlangt das Panel einen Passkey, bevor ich etwas tun kann?**
+Für Betreiber ist der Passkey Pflicht. Ohne Passkey können Sie nach der Anmeldung nur einen einrichten. Danach merken Sie nichts mehr davon. Den letzten Passkey können Sie nicht löschen, damit Sie sich nicht aussperren.
+
+**Wie schalte ich Bereiche ab, die ich nicht brauche?**
+Unter Einstellungen › **Module**. Ein ausgeschaltetes Modul ist auf dem Server gesperrt, nicht nur ausgeblendet; Daten bleiben erhalten. Abrechnung, WordPress-Verwaltung und der eigene Namensserver sind ab Werk aus.
+
+**Kann ich eigene Betreiberrollen anlegen?**
+Nein. Es gibt vier feste Rollen (Administrator, Support, Techniker, Nur lesen). Die Berechtigungen von Support, Techniker und Nur lesen stellen Sie unter Einstellungen › Team & Rollen ein.
+
+**Wo ist das System-Terminal geblieben?**
+Es ist entfernt: Eine Root-Shell auf dem Server über das Panel gibt es nicht mehr. Wartung am Server erledigen Sie per SSH mit Schlüssel (`sudo opennexus …`). In den Container eines Kunden kommen Sie über das Kunden-Terminal (siehe admin/kunden-terminal).
+
 **Warum ist kein Plesk-Import dabei?**
 Der Importer ist für Stufe 4 geplant. Siehe Roadmap.
 
@@ -288,14 +313,15 @@ Die Stufen 0 bis 5 stammen aus dem Gesamtkonzept, Kapitel 17.
 | Bereich | Stand |
 |---|---|
 | Kunden, Abonnements, Servicepläne, Team | verfügbar (Entwicklungsstand) |
-| Services (Website, App aus Git oder Image, Datenbank, Katalog), Deployments, Rollback, Logs | verfügbar (Entwicklungsstand) |
+| Dienste (Website, App aus Git, Datenbank, Store-Vorlage; Images nur über Betreiber-Vorlagen), Deployments, Rollback, Logs | verfügbar (Entwicklungsstand) |
 | Domains mit Eigentumsnachweis, Sicherungen und Restore-Test | verfügbar (Entwicklungsstand) |
-| Server (Nodes) verbinden, Leeren, Umzug zwischen Nodes | verfügbar (Entwicklungsstand), nur mit dem Fake-Backend |
+| Server (Nodes) verbinden (Beitrittsdatei, Aufnahme mit Fingerabdruck), Leeren, Umzug zwischen Nodes | gebaut, **ab Werk gesperrt** (`NEXUS_MULTI_NODE_ENABLED=0`) bis zur Abnahme; Umzug über das Relay (ADR-0029 Phase 3) ebenfalls gebaut und gesperrt |
 | Benachrichtigungen per E-Mail und Webhook, Ruhezeiten | verfügbar (Entwicklungsstand) |
 | Anmeldung mit Passwort, Passwort-Links und „Passwort vergessen“, API-Tokens, CLI | verfügbar (Entwicklungsstand) |
+| Module ein- und ausschalten, feste Betreiberrollen | verfügbar (Entwicklungsstand) |
 | Projekte und Umgebungen (Produktion, Staging, Vorschau) | verfügbar (Entwicklungsstand), teils auf der Test-VM geprüft |
 | Sicherheitszentrale, Befunde, Quarantäne, Support-Zugriff | in Umsetzung |
-| MFA, Passkeys, Sitzungsverwaltung | in Umsetzung |
+| MFA, Passkeys (für Betreiber Pflicht), Sitzungsverwaltung | verfügbar (Entwicklungsstand) |
 | KI (Anbieter, Modelle, Gateway, Assistent mit Chats und @-Erwähnungen) | verfügbar (Entwicklungsstand); Anbieteranbindung nur mit gespielten Antworten getestet |
 | Einzelbetrieb, Kunden-Terminal, Löschrichtlinie, Monitoring, Sammelaktionen | verfügbar (Entwicklungsstand, gegen das Fake-Backend) |
 | Automatisierungen und Freigaben | in Umsetzung |
@@ -446,17 +472,17 @@ Alle Seiten des Handbuchs nach Zielgruppe, jeweils mit einer Zeile Zusammenfassu
 - Öffentliche Ports freigeben (siehe kunden/oeffentliche-ports) [Stand: verfügbar (Entwicklungsstand, auf einem echten Host noch nicht geprüft)]: So machen Sie einen TCP- oder UDP-Port Ihres Dienstes aus dem Internet erreichbar, zum Beispiel für einen Minecraft-Server.
 - Passwort zurücksetzen und Passwort-Links (siehe kunden/passwort-zuruecksetzen) [Stand: verfügbar (Entwicklungsstand)]: So setzen Sie ein neues Passwort, wenn Sie das alte vergessen haben, oder wie Sie es über einen Einmal-Link einrichten, den ein Inhaber oder der Betreiber schickt.
 - Rechnungen und Zahlung (siehe kunden/rechnungen-und-zahlung) [Stand: umgesetzt, bisher nur gegen simulierte Antworten des Zahlungsdienstes getestet (Entwicklungsstand 2026-11)]: Wie Ihr Abonnement bezahlt wird, wo Sie Rechnungen finden und was bei einer ausbleibenden Zahlung passiert.
-- Service-Einstellungen (siehe kunden/service-einstellungen) [Stand: verfügbar (Entwicklungsstand)]: Hier stellen Sie Startverzeichnis, PHP, Webserver, Adressen und Ressourcen eines Services ein: Service › Einstellungen.
+- Dienst-Einstellungen (siehe kunden/service-einstellungen) [Stand: verfügbar (Entwicklungsstand)]: Hier stellen Sie Startverzeichnis, PHP, Webserver, Adressen und Ressourcen eines Dienstes ein: Dienst › Einstellungen.
 - Sicherheit (siehe kunden/sicherheit) [Stand: in Umsetzung]: So schützen Sie Ihr Konto, sehen Ihre Anmeldungen und beenden Zugriffe, die Sie nicht mehr wollen.
 - Sicherungen und Zeitreise (siehe kunden/sicherungen-und-zeitreise) [Stand: verfügbar (Entwicklungsstand) für Sicherungen, Wiederherstellung und Restore-Test]: So sichern Sie Ihre Daten, prüfen die Sicherung und stellen einen früheren Stand wieder her.
 - Software-Updates und Sicherheitslücken (siehe kunden/software-updates-und-sicherheitsluecken) [Stand: umgesetzt gegen das Fake-Backend (Entwicklungsstand 2026-11)]: Was Sie tun, wenn Ihre Website ein Update oder eine Sicherheitslücke meldet.
-- Stack-Anwendungen (z. B. KIWI) (siehe kunden/stack-anwendungen) [Stand: verfügbar (Entwicklungsstand)]: Wo: Services. Manche Store-Vorlagen, zum Beispiel KIWI , legen bei der Installation mehr als einen Service an: die Vorlage selbst, eine PHP-Website und eine Datenbank. Im Panel sehen Sie das als eine Anwendung .
-- Einen Service aus dem Store aktualisieren (siehe kunden/store-vorlagen-aktualisieren) [Stand: umgesetzt gegen das Fake-Backend und den Incus-Mock (Entwicklungsstand 2026-11-28)]: Wo: Services › Ihr Service › Übersicht. Wie Sie einen Service, der aus einer Store-Vorlage stammt (zum Beispiel KIWI), auf eine neuere Version bringen, was dabei passiert und was Sie tun, wenn es schiefgeht.
+- Stack-Anwendungen (z. B. KIWI) (siehe kunden/stack-anwendungen) [Stand: verfügbar (Entwicklungsstand)]: Wo: Dienste. Manche Store-Vorlagen, zum Beispiel KIWI , legen bei der Installation mehr als einen Dienst an: die Vorlage selbst, eine PHP-Website und eine Datenbank. Im Panel sehen Sie das als eine Anwendung .
+- Einen Dienst aus dem Store aktualisieren (siehe kunden/store-vorlagen-aktualisieren) [Stand: umgesetzt gegen das Fake-Backend und den Incus-Mock (Entwicklungsstand 2026-11-28)]: Wo: Dienste › Ihr Dienst › Übersicht. Wie Sie einen Dienst, der aus einer Store-Vorlage stammt (zum Beispiel KIWI), auf eine neuere Version bringen, was dabei passiert und was Sie tun, wenn es schiefgeht.
 - Team einladen (siehe kunden/team-einladen) [Stand: verfügbar (Entwicklungsstand)]: So laden Sie Kollegen oder Dienstleister ein, mit einer Rolle, die genau zu ihrer Aufgabe passt.
 - Temporäre Adresse ausstellen (siehe kunden/temporaere-adresse) [Stand: verfügbar (Entwicklungsstand)]: So bekommen Sie in Sekunden eine Adresse wie blue-fox-4f2a.apps.example.com für Ihre Website, zum Testen oder zum Zeigen an Kunden.
 - Übersicht verstehen (siehe kunden/uebersicht-verstehen) [Stand: verfügbar (Entwicklungsstand)]: Die Übersicht zeigt Ihnen auf einen Blick, ob alles läuft, was Sie haben und was Aufmerksamkeit braucht.
 - Umgebung zurücksetzen und löschen (siehe kunden/umgebung-zuruecksetzen-loeschen) [Stand: verfügbar (Entwicklungsstand)]: Wo: Umgebung › Einstellungen › Gefahrenbereich. Beides ist eine sensible Aktion: Sie sehen zuerst einen Plan , bestätigen ihn und geben dafür Ihr Passwort noch einmal ein.
-- Umgebungsvariablen (siehe kunden/umgebungsvariablen) [Stand: verfügbar (Entwicklungsstand)]: Variablen, die alle Services einer Umgebung erhalten: Umgebung › Variablen. Einzelne Services können sie überschreiben.
+- Umgebungsvariablen (siehe kunden/umgebungsvariablen) [Stand: verfügbar (Entwicklungsstand)]: Variablen, die alle Dienste einer Umgebung erhalten: Umgebung › Variablen. Einzelne Dienste können sie überschreiben.
 - Website anlegen (siehe kunden/website-anlegen) [Stand: verfügbar (Entwicklungsstand)]: So legen Sie eine Website an, die sofort unter einer Plattform-Adresse erreichbar ist.
 - WordPress verwalten (siehe kunden/wordpress-verwalten) [Stand: umgesetzt, bisher nur gegen das Fake-Backend und den Incus-Mock getestet (Entwicklungsstand 2026-11); auf echter Hardware noch nicht erprobt]: Wie Sie WordPress-Websites finden, aktualisieren, absichern und im Notfall zurücksetzen. Das Werkzeug ist für Kunden und Betreiber gleich; Betreiber sehen es in jeder Umgebung, Kunden in ihren eigenen.
 
@@ -981,7 +1007,7 @@ Break-Glass ist nur zeitlich begrenzt, von einer zweiten Person oder einem zweit
 
 ## Architecture Decision Records (ADRs)
 
-Kurz und verbindlich: Kontext → Entscheidung → Konsequenzen. Status: vorgeschlagen · angenommen · abgelehnt · ersetzt.
+Kurz und verbindlich: Kontext → Entscheidung → Konsequenzen. Status: vorgeschlagen · angenommen · abgelehnt · ersetzt · überholt (die Funktion ist entfernt, das Dokument bleibt als Geschichte).
 
 ## Index
 
@@ -1007,7 +1033,7 @@ Kurz und verbindlich: Kontext → Entscheidung → Konsequenzen. Status: vorgesc
 | 0018 (siehe adr/adr-0018-store-editor-install-scripts) | Bearbeitbarer Store mit Installationsskripten (inkl. Nachtrag Updates) | angenommen |
 | 0019 (siehe adr/adr-0019-server-domains-temporary-addresses) | Server-Domains und temporäre Adressen: einstufig `<name>.<Server-Domain>`, Platzhalter-Eintrag und -Zertifikat, Zufallsnamen, Ablauf | angenommen |
 | 0020 (siehe adr/adr-0020-webmail-calendar) | Webmail (Roundcube, nur in `p-mail`, Anmeldung per Einmal-Token ohne Passwort), Kalender und Kontakte (Radicale), Spam- und Virenprüfung (Rspamd + ClamAV) | angenommen |
-| 0021 (siehe adr/adr-0021-operator-roles-content-access) | Betreiberrollen (Administrator, Support, Techniker, Nur lesen, eigene) und `content.access`: Kundeninhalte ohne Support-Freigabe, jeder Zugriff protokolliert und für den Kunden sichtbar | angenommen, Prüfpunkt ausstehend |
+| 0021 (siehe adr/adr-0021-operator-roles-content-access) | Betreiberrollen (Administrator, Support, Techniker, Nur lesen, eigene) und `content.access`: Kundeninhalte ohne Support-Freigabe, jeder Zugriff protokolliert und für den Kunden sichtbar | angenommen, eigene Rollen durch feste Rollen abgelöst (HP-10), Prüfpunkt ausstehend |
 | 0022 (siehe adr/adr-0022-control-plane-production) | Control Plane in Produktion: eigene Plattformzelle `p-panel` (Caddy, PHP-FPM, Worker, Timer), PostgreSQL in derselben Zelle (Unix-Socket, Peer), signiertes Release, Installation und Update mit Rückfall | angenommen, auf echtem Host ungetestet |
 | 0023 (siehe adr/adr-0023-ssh-gateway-reverse-proxy) | SSH/SFTP-Gateway als Reverse-Proxy: Anmeldung (Schlüssel/Passwort) in `p-ssh`, Sitzung in einem sshd der Projektzelle (nur `project`, nur Gateway-Schlüssel); kein Dateizugriff zwischen Zellen, kein chroot | angenommen, auf echtem Host ungetestet |
 | 0024 (siehe adr/adr-0024-database-local-only-external-optin) | Datenbanken nur lokal erreichbar; Fernzugriff nur mit ausdrücklicher Freigabe je Abonnement | angenommen, auf echtem Host nicht erprobt |
@@ -1015,7 +1041,8 @@ Kurz und verbindlich: Kontext → Entscheidung → Konsequenzen. Status: vorgesc
 | 0026 (siehe adr/adr-0026-lokale-ki-plattformzelle-p-ai) | Lokale KI in der Plattformzelle `p-ai` (Ollama nie auf dem Host) | angenommen, auf echtem Host nicht erprobt |
 | 0027 (siehe adr/adr-0027-break-glass-system-terminal) | Break-glass System-Terminal: Root-Shell auf dem Host nur mit zweiter Signatur, aufgezeichnet und befristet | **überholt** (2026-12-06, HP-10: System-Terminal entfernt; `asRoot` in der Zelle bleibt) |
 | 0028 (siehe adr/adr-0028-container-workloads) | Container-Workloads (OCI-Images als Dienste) und Terminal in den Container | angenommen, auf echtem Host nicht erprobt |
-| 0029 (siehe adr/adr-0029-multi-node-sicher) | Mehrknoten sicher: kein WireGuard, Worker nur über mTLS 1.3 mit `X25519MLKEM768` und gepinnten Schlüsseln, Beitritt per Datei mit Fingerabdruck-Vergleich, Aufnahme nur mit zweiter Signatur | angenommen, Phasen 0 bis 2 umgesetzt (gesperrt bis zur Abnahme) |
+| 0029 (siehe adr/adr-0029-multi-node-sicher) | Mehrknoten sicher: kein WireGuard, Worker nur über mTLS 1.3 mit `X25519MLKEM768` und gepinnten Schlüsseln, Beitritt per Datei mit Fingerabdruck-Vergleich, Aufnahme nur mit zweiter Signatur | angenommen, Phasen 0 bis 4 umgesetzt (gesperrt bis zur Abnahme) |
+| 0030 (siehe adr/adr-0030-compose-stacks-aus-git) | Eigene Compose-Stacks aus privaten Git-Repositories (nur Betreiber) | vorgeschlagen (keine Umsetzung, Sicherheitsprüfpunkt D ausstehend) |
 
 Offene Produktfragen (noch keine ADR): open-decisions.md (siehe adr/open-decisions).
 
@@ -2094,7 +2121,7 @@ Wird der Spike nicht bestanden, greift der Rückfall SabreDAV, ohne den Vertrag 
 
 | | |
 |---|---|
-| Status | angenommen; **unabhängige Sicherheitsprüfung (Prüfpunkt) ausstehend**, siehe 6 |
+| Status | angenommen; **teilweise abgelöst (2026-12-06, HP-10):** eigene Rollen werden nicht mehr angelegt, es gibt nur die vier festen Rollen, deren Berechtigungen (außer Administrator) einstellbar sind; bestehende eigene Rollen bleiben als eingefrorene Altlast lesbar (CHANGELOG, „Feste Rollen“). `content.access` gilt unverändert. **Unabhängige Sicherheitsprüfung (Prüfpunkt) ausstehend**, siehe 6 |
 | Datum | 2026-11-25 |
 | Konfidenz | `[Wahrscheinlich]` (Rechtemodell und Protokollpflicht stehen; ob Kunden den Zugriff ohne Freigabe akzeptieren, ist eine Produktfrage je Installation) |
 | Ändert | ADR-0011 (siehe adr/adr-0011-environments-security-contracts) (Support-Freigabe als einziger Weg zu Kundeninhalten), ADR-0007 (siehe adr/adr-0007-panel-structure) (Rollenmatrix: Betreiber war eine einzige Rolle) |
@@ -3055,7 +3082,7 @@ Folge für nexusd (Umbau): `raw.lxc = lxc.cap.keep …`, `raw.seccomp` = vollst�
 
 | | |
 |---|---|
-| Status | **angenommen (2026-12-06)**. Alle Empfehlungen O-1 bis O-12 wurden vom Betreiber übernommen (Abschnitt „Entscheidungen des Betreibers“). Umsetzung phasenweise: Phase 0 und 1 beginnen mit diesem Stand; Phase 2 bis 4 folgen |
+| Status | **angenommen (2026-12-06)**. Alle Empfehlungen O-1 bis O-12 wurden vom Betreiber übernommen (Abschnitt „Entscheidungen des Betreibers“). Umsetzung phasenweise: Phase 0 bis 4 umgesetzt (Phase 2 bis 4 hinter `NEXUS_MULTI_NODE_ENABLED` bis zur Abnahme; die Anfrageprüfung P7 kommt aus dem Sicherheitspaket); Stand im Abschnitt „Stand der Umsetzung“ |
 | Datum | 2026-12-06 |
 | Konfidenz | `[Wahrscheinlich]` für Transport, Vertrauensmodell und Beitrittsablauf; `[Geraten]` für die PQC-Authentisierung (Phase 4), den Weg `p-panel` → Relay und den Umzug über das Relay (jeweils als Messung oder Prüfung im Plan) |
 | Baut auf | ADR-0002 (siehe adr/adr-0002-cell-per-project) (Zelle pro Projekt), ADR-0003 (siehe adr/adr-0003-agent-not-ssh) (typisierter Agent, kein SSH), ADR-0014 (siehe adr/adr-0014-hosting-stack-dev-host) (Plattformzellen, Zertifikate je Node), ADR-0017 (siehe adr/adr-0017-pruefpunkt-1-entscheidungen) (zweite Signatur, Genehmiger je Node), ADR-0022 (siehe adr/adr-0022-control-plane-production) (`p-panel`), ADR-0028 (siehe adr/adr-0028-container-workloads) (BC-04: Freigabeliste je Node) |
@@ -3445,6 +3472,313 @@ Phase 0 (MN-00 bis MN-02) und die nexusd-Seite von Phase 1 (MN-10 bis MN-15) sin
 - **Abweichungen:** (1) neue Operation `node.join.expect`: der Vertrag verbietet Adressen aus dem Aufruf, und die Relay-Firewall erlaubt nur aufgenommene Ziele; die Control Plane kündigt die Adresse der Beitrittsdatei an, nexusd schreibt sie befristet (1 bis 60 Minuten) in `joining-nodes.json` und ein nft-Set mit Ablauf. (2) `host.keys.rotate kind: transport`, `opennexus node rekey` und `opennexus node panel-address` bleiben in Phase 3 (MN-31). (3) Der Worker kennt die Anmelde-Herkunft der Control Plane nicht (steht nicht in der Datei); seine Genehmiger prüft er nur gegen die eigene Freigabeseite.
 - **Offen:** Prüfpunkt MN-26 und der echte Zwei-VM-Lauf (`scripts/tests/multi-node-2vm.sh`); erst danach den Schalter setzen.
 
+### Phase 3 (MN-30 bis MN-33): umgesetzt (2026-12-09), gesperrt wie Phase 2
+
+- **MN-30:** Umzug zwischen Nodes über das Relay, ohne Weg von Worker zu Worker und ohne Ausgang des Workers: `cell.import.prepare {sha256, sizeBytes}` am Ziel liefert `{importId, ticket}`; `POST /v1/transfers` am Relay (signiert, ohne Node-Bindung; Enden `unix:/…` oder `node:<id>`, Adressen nur aus `admitted-nodes.json`) liest `GET /v1/exports/{id}` an der Quelle und schreibt `PUT /v1/imports/{ticket}` am Ziel, strömend; Größe und SHA-256 prüfen Relay und Ziel; `cell.import` mit `from:{importId, sha256}` verbraucht den Eingang genau einmal. Eingangsbereich `<state>/imports` (`0700`), höchstens 8 wartende Importe, 1 h, 8 GiB; neue Fehler `transfer.busy`, `transfer.integrity`. `project.move` und `drainNode` nutzen den Weg, sobald ein Ende ein Worker ist.
+- **MN-31:** `nexusd node rekey` / `opennexus node rekey` (neue Identität, alter Schlüssel bleibt bis zur Aktivierung, 24 h, höchstens 5 Antworten); Nachweis `POST /v1/rekey-proof` am Worker: Ed25519 der **alten** Identität über `opennexus-node-v1:rekey\n ‖ nodeId ‖ Exporter ‖ neuer Satz`; Relay `POST /v1/nodes/{id}/rekey-proof` macht den neuen Satz zum Kandidaten (nur `node.info`/`node.baseline`), Control Plane `POST /system/nodes/{id}/rekey` → Prüfung → Aufnahme mit zweiter Signatur. `host.keys.rotate kind: transport` (Freigabe-Ziel `node/transport/…`, nur Worker, mindestens ein Schlüssel bleibt); Relay-Schlüsseltausch `nexus-relay tls-key --next|--activate|--drop-old`, `GET /v1/transport-key` nennt `next`/`previous`. `nexusd node panel-address` / `opennexus node panel-address --set` mit nft-Mengen aus `/etc/opennexus/worker-panel.nft`.
+- **MN-32:** `apiLevel`-Sperre in der Control Plane (`node.api_skew`; erlaubt bleiben `node.info`, `node.baseline`, `host.health`, `host.info`, `system.update.*`), Worker-Update `POST /system/nodes/{id}/update` (Version des Hauptservers, Hauptserver zuerst, Worker einzeln: `node.update_order`, `node.up_to_date`, `update.in_progress`), Basisprüfung stündlich und sofort nach Neustart oder Versionswechsel.
+- **MN-33:** `GET /system/nodes/{id}/revoke-checklist` und Checkliste in der Serveransicht nach dem Sperren; Handbuch Server sperren (siehe admin/server-sperren).
+- **Behoben aus Phase 2:** Das Relay erwartete beim Erstkontakt ein Feld `token`, Vertrag und Control Plane senden `checkValue`; jetzt `checkValue` (Prüfwert des Tokens) auf beiden Seiten.
+- **Abweichungen:** (1) `host.info` zählt zu den Basis-Operationen bei Versionsabstand (nur lesend; der Update-Ablauf braucht es zum Anhängen an einen laufenden Lauf). (2) Ein Worker-Update endet für den Job mit dem Start (`phase: started`); den Abschluss sieht die Überwachung an der neuen Version und liest dann die Basisprüfung neu. (3) Ein ungültiger Schlüsseltausch-Nachweis löst denselben Alarm wie ein fremder Schlüssel aus (`node.pin_mismatch`), kein eigenes Ereignis.
+
+### Phase 4 (MN-40 bis MN-42): umgesetzt (2026-12-09), gesperrt wie Phase 2
+
+- **Messung Go 1.27 (O-9):** `crypto/mldsa` vorhanden (öffentlicher Schlüssel 1952 Byte, Signatur 3309 Byte); `crypto/tls` kennt `SignatureScheme` `MLDSA65` (`0x0905`), `crypto/x509` liest ML-DSA-Schlüssel. Ein ML-DSA-Zertifikat direkt in TLS wäre also möglich, ersetzte aber Ed25519 statt es zu ergänzen. Entscheidung O-9 bleibt: **kanalgebundener Zweitnachweis**, TLS bleibt Ed25519, beide müssen halten.
+- **Messung PHP (MN-42):** PHP 8.4 mit OpenSSL 3.6.2 signiert und prüft ML-DSA-65 (`openssl_sign`/`openssl_verify`, 3309 Byte) aus einem PKCS-#8-Schlüssel nur mit Seed. Gemessen auf dem Entwicklungshost, **nicht** in `p-panel`; die Messung in `p-panel` bleibt Schritt der Abnahme.
+- **MN-40:** Eine neue Identität (erster Start oder `node rekey`) ist `{Ed25519, ML-DSA-65}`: `node.mldsa.key` (`0600`, nur Seed), `node.pub` mit beiden Blöcken, Fingerabdruck über beide. Eine bestehende klassische Identität bleibt klassisch, bis `opennexus node rekey` läuft (ein zusätzlicher Schlüssel änderte den gepinnten Fingerabdruck). Das Relay hat `relay-tls.key.mldsa` neben `relay-tls.key`; `GET /v1/transport-key` und `nexus-relay tls-key` nennen beide. Jeder Schlüsselsatz braucht genau die Ed25519-Hälfte als TLS-Pin; ML-DSA-Schlüssel sind nie TLS-Pins. Parser: `{Ed25519, MLDSA65}` für Beitrittsdatei, `admitted-nodes.json`, `peer-tls.pem`; Control Plane `KeySets::validSet`.
+- **MN-41:** Paket `internal/chanbind`. Das Relay bietet ALPN `opennexus-pq1` zuerst an; nach dem Handshake sendet der Worker einen Rahmen (Version 1, Länge 0 oder 3309, Signatur), dann das Relay. Signiert wird `opennexus-node-v1:channel\n ‖ Rolle ‖ \n ‖ Node-Kennung ‖ \n ‖ Exporter` (`EXPORTER-opennexus-pq-v1`, 32 Byte), Rollen `worker`/`relay`, geprüft mit `internal/pqsig`. Pflicht, sobald der für die Gegenseite gepinnte Satz einen ML-DSA-65-Schlüssel enthält: fehlt das ALPN, ist der Rahmen leer oder die Signatur falsch, wird die Verbindung vor dem ersten HTTP-Byte geschlossen (Relay: `node.pin_mismatch`). Beim Erstkontakt (Beitritt, Schlüsseltausch) prüft das Relay die Kanalsignatur gegen den Satz, den der Worker nennt; ein hybrider Satz ohne passende Signatur ist kein gültiger Nachweis. Der Schlüsseltausch-Nachweis trägt zusätzlich `signaturePQ` des alten ML-DSA-Schlüssels; ein Wechsel von hybrid zu klassisch wird abgelehnt.
+- **MN-42:** Das Relay reicht `X-Nexus-Signature-PQ` unverändert an den Worker weiter. Die Prüfung der Anfragesignatur selbst (P7, `trusted-keys.pem` mit ML-DSA) liegt im Sicherheitspaket P7 und wird dort zusammengeführt.
+- **Abweichungen:** (1) Klassische Identitäten werden nicht automatisch hybrid, sondern erst mit `node rekey`. (2) `host.keys.rotate kind: transport` tauscht nur die Ed25519-Hälfte des Relay-Schlüssels; der ML-DSA-Schlüssel des Relays wird beim Beitritt bzw. erneuten Beitritt übernommen. (3) MN-42 ohne eigene Prüfung im Worker (P7).
+
+# Seite: adr/adr-0030-compose-stacks-aus-git (Quelle: docs/decisions/adr-0030-compose-stacks-aus-git.md; Zielgruppe: referenz)
+
+## ADR-0030: Eigene Compose-Stacks aus privaten Git-Repositories (nur Betreiber)
+
+| | |
+|---|---|
+| Status | **vorgeschlagen** (Entwurf 2026-12-09, keine Umsetzung; Sicherheitsprüfpunkt D steht aus) |
+| Datum | 2026-12-09 |
+| Konfidenz | `[Wahrscheinlich]` für Richtung, Zielgruppe und Vertrauensanker; `[Geraten]` für den Builder ohne Docker-Daemon, die lokale Image-Ablage für Incus, DNS im Stack-Netz und den Backup-Pfad der Volumes (alles Phase 0) |
+| Baut auf | ADR-0002 (siehe adr/adr-0002-cell-per-project) (Zelle pro Projekt), ADR-0010 (siehe adr/adr-0010-project-layer-fortress) / ADR-0011 (siehe adr/adr-0011-environments-security-contracts) (Umgebung = Zelle, Zellen sehen sich nicht), ADR-0017 (siehe adr/adr-0017-pruefpunkt-1-entscheidungen) (Snapshot vor Datenvernichtung), ADR-0021 (siehe adr/adr-0021-operator-roles-content-access) (Betreiberrollen), ADR-0023 (siehe adr/adr-0023-ssh-gateway-reverse-proxy) / ADR-0024 (siehe adr/adr-0024-database-local-only-external-optin) (nichts öffentlich ohne ausdrückliche Freigabe), ADR-0028 (siehe adr/adr-0028-container-workloads) (OCI-Dienste, Reduktion V7, BC-04-Freigabeliste) |
+| Ersetzt | Den Satz „Compose läuft in einer **Engine pro Zelle**“ in ADR-0002 (wie in ADR-0028 Abschnitt 6 angekündigt): Compose wird **übersetzt**, es gibt keine Engine. |
+| Verträge (bei Annahme) | contracts/nexusd-ops.md (siehe contracts/nexusd-ops) (`workload.deploy` `runtime: compose`, `compose.check`, neu `stack.*`), [contracts/openapi.yaml](../../contracts/openapi.yaml), contracts/security-rules.md (siehe contracts/security-rules) (`compose.*`, neu `stack.*`), contracts/i18n.md (siehe contracts/i18n) |
+| Prüfberichte | Prüfpunkt B/C Container, Härtung/PQC/Minimierung, Risikoliste (R-26, R-27, R-34 bis R-38) |
+
+## Anforderung des Betreibers (2026-12-09, oberste Priorität)
+
+Der Betreiber will **eigene `docker-compose`-Stacks aus seinen privaten GitHub-Repositories** auf seinem Server betreiben und im Panel verwalten (anlegen, ausrollen, Logs, Neustart, zurückrollen, löschen). Kunden bekommen weiterhin **nur Vorlagen des Betreibers** (ADR-0028, Phase 1). Leitlinie: wenige Funktionen, alles Nötige, so sicher wie möglich.
+
+## Kontext (Ist-Stand, geprüft 2026-12-09 auf `main` `ac854b7`)
+
+- **Control Plane:** `ServiceSpec` nimmt Apps mit `build: dockerfile|compose|auto`, `composeFile` (Standard `compose.yaml`) und Git-Quelle (`https://` oder `ssh://`, Branch/Tag/Commit, Ref-Prüfung) an (`components/control-plane/src/Service/ServiceSpec.php`). `DeployRunner` ruft für Git-Apps `build.run` auf und dann `workload.deploy` mit `runtime: compose` (`components/control-plane/src/Service/DeployRunner.php`). Es gibt **keine Zugangsdaten für Git**: private Repositories gehen heute nicht.
+- **nexusd:** Das Incus-Backend antwortet für `dockerfile`, `compose`, `image`-Apps aus Git und `catalog` mit „not implemented“ (`components/nexusd/internal/backend/incus/workload.go`, Kopfkommentar); `build.run` ist im Incus-Backend nicht umgesetzt (`backend.Unsupported`). Vorhanden ist die Regelprüfung `compose.check` (`compose.no_privileged`, `no_host_network`, `no_host_mounts`, `no_added_caps`, `no_public_db_ports`; YAML ohne Anker/Aliase/Merge-Keys/Duplikate/Tabs, sonst `args.invalid`).
+- **Container-Dienste (ADR-0028)** laufen als **unprivilegierte Incus-7.0.2-OCI-Instanzen** mit opaken Namen (`s-<zufall>`), Eigentum in `user.opennexus.parent/.service/.kind`, Konfiguration nur aus einer Allowlist, fester Reduktion V7 (`lxc.cap.keep` → `CapBnd 0xa00405fb`, `raw.seccomp`, `user.max_user_namespaces=0`), NIC auf `nexusbr0` mit `security.port_isolation=true`, statischer Adresse, Ausgang `strict` aus der **Eltern-Zelle** (einzige Quelle der Wahrheit für Ausgang und Quarantäne), Volumes als Incus-Custom-Volumes mit Pflichtgröße und genau einer Instanz je Volume, Digest-Pflicht, **knotenlokaler root-eigener Freigabeliste** `/etc/opennexus/approved-images` (BC-04, `sudo opennexus images approve`), kein Docker-Daemon.
+- **Offene Lücken, die hier mitgelten:** i386-Socket-Lücke (BC-30/R-38, nur durch den Modulblock geschlossen; nexusd verweigert Image-Dienste bei roter Basisprüfung `kernel.modules_blocked`), Incus-Pull ohne Ausgangsbegrenzung (R-35), DNS der Dienste über dnsmasq (R-36), Host entpackt Images als root und **feindliche Image-Tests stehen aus** (R-34), Env-Werte im Klartext in der Incus-Datenbank (R-34).
+- **Modulschalter** gibt es (`components/control-plane/src/Module/Modules.php`, HP-10): ausgeschaltete Module antworten `404 module.disabled`, Jobs laufen nicht, Operationsfamilien werden im nexusd-Client verweigert.
+- **Öffentliche Webhook-Eingänge** gibt es bereits als Muster (`components/control-plane/src/Integration/Inbound/HookController.php`: feste Reihenfolge, Ratenlimit, Größe, Signatur in konstanter Zeit, Payload ist nur Daten).
+
+## Entscheidung (Vorschlag)
+
+### 1. Wer darf es nutzen
+
+**Empfehlung: drei Schlüssel, alle Pflicht.**
+
+1. **Modulschalter „Eigene Container-Stacks“** (`Modules::STACKS = 'stacks'`), **Standard aus**, setzt `containers` voraus. Aus: API-Routen `404 module.disabled`, Jobs `stack.*` laufen nicht, der nexusd-Client verweigert die Familie `stack.*` und `workload.deploy` mit `runtime: compose`.
+2. **Nur Betreiberrollen** (`owner`, `admin` der Betreiber-Organisation, ADR-0021) legen Stacks an, ändern und rollen sie aus; jede ändernde Aktion mit Reauth. **Kunden nie**: es gibt keinen Pfad in der Kunden-API (`stack.operator_only`, 403), auch nicht über Vorlagen. Stacks nur in Projekten, die der Betreiber je Projekt ausdrücklich freischaltet („Eigene Stacks erlaubt“, Projekt-Einstellung, Reauth, Audit) und nur in Umgebungen der Stufe `standard` (VM-Stufe: `container.runtime_unsupported_tier`, wie ADR-0028 1.3).
+3. **Knotenlokaler Anker (wie BC-04):** Ein Stack läuft auf einem Server nur, wenn er in der root-eigenen Datei **`/etc/opennexus/approved-stacks`** steht (Abschnitt 2.4). Die Control Plane kann diese Datei weder schreiben noch umgehen. Damit hält das Modell auch gegen eine kompromittierte Control Plane oder ein übernommenes Betreiberkonto im Panel (gleiche Begründung wie BC-04 Variante b).
+
+Verworfen: „jeder Projektinhaber per Opt-in“ (macht aus dem Betreiberwerkzeug ein Kundenmerkmal mit freien Images, Builds und Mandantencode als Userns-root; widerspricht ADR-0028 Entscheidung 9 und der Produktlinie).
+
+### 2. Git-Zugang
+
+#### 2.1 Deploy-Key je Repository, erzeugt **auf dem Server**
+
+- Je Stack ein **Ed25519-Deploy-Key, nur lesend**, den der Betreiber in GitHub unter *Settings › Deploy keys* einträgt („Allow write access“ **aus**). Ein Key gilt für genau ein Repository; GitHub lässt denselben Key nicht an zwei Repositories zu.
+- **Empfehlung: nexusd erzeugt den Schlüssel** (`stack.key.create`), der private Teil **verlässt den Server nie**: `/var/lib/opennexus/stacks/<stackId>/deploy_key` (root, `0600`, Verzeichnis `0700`). Das Panel bekommt nur öffentlichen Schlüssel und Fingerabdruck. Auf einem Mehrknoten-Server (ADR-0029) liegt der Key auf dem Node des Projekts (ein Projekt = ein Node, ADR-0011).
+  - Alternative (Auftragstext): Panel erzeugt den Key und speichert ihn mit `Secrets` verschlüsselt. **Nicht empfohlen**: der Geheimnis-Schlüssel liegt im Web-Prozess (B-17, R-26/R-31), und eine kompromittierte Control Plane hätte Lesezugriff auf alle privaten Repositories des Betreibers.
+- **Keine Tokens mit breitem Umfang** (kein Personal Access Token, kein OAuth, keine GitHub App in diesem Schritt): ein Deploy-Key ist das kleinste Recht, das GitHub kennt.
+- Löschen des Stacks löscht den Key auf dem Server; das Panel erinnert daran, ihn auch in GitHub zu entfernen. Neuer Key: `stack.key.rotate` (alter Key bleibt bis zur Bestätigung „neuer Key funktioniert“).
+
+#### 2.2 Transport und Host-Key-Pinning
+
+- Nur `ssh://git@github.com/<owner>/<repo>.git` (bzw. `git@github.com:<owner>/<repo>.git`, normalisiert). Andere Hosts erst mit eigener Pin-Tabelle (offene Entscheidung 6).
+- **Host-Key gepinnt**, mitgeliefert in nexusd und `host-setup.sh` als `known_hosts`-Zeile für den Ed25519-Host-Key von github.com (Fingerabdruck laut GitHub-Dokumentation `SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU`, **vom Menschen außerhalb des Kanals zu bestätigen**). Nur dieser Schlüsseltyp; kein TOFU, kein `accept-new`. Abweichung: `stack.host_key_mismatch` (502), Ereignis Kategorie `security`. Ein Schlüsselwechsel bei GitHub ist ein nexusd-Update, keine Laufzeiteinstellung.
+- Git läuft **nie auf dem Host und nie in nexusd**, sondern in der **Wegwerf-Build-Instanz** (Abschnitt 4.2), mit festem Argumentvektor: `git -c protocol.allow=never -c protocol.ssh.allow=always -c core.hooksPath=/dev/null -c submodule.recurse=false fetch --depth=1 --no-tags origin <commit>`, `GIT_SSH_COMMAND=ssh -i <key> -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=<pin> -o KexAlgorithms=sntrup761x25519-sha512@openssh.com,mlkem768x25519-sha256,curve25519-sha256` (hybrid bevorzugt, klassischer Rückfall nur, weil GitHub ihn ggf. noch braucht; Phase 0 misst, was github.com anbietet). Der Key wird per Incus-Datei-API mit `0400` in die Build-Instanz gelegt und mit ihr vernichtet. Keine Submodule, kein Git LFS (MVP), Größengrenze des Fetch (Abschnitt 4.3).
+- Ausgang der Build-Instanz während des Fetch: nur `github.com:22` (exakte Adressen zur Laufzeit aufgelöst; GitHub nutzt mehrere Adressen, Phase 0 prüft, ob `parseAllow` reicht oder die veröffentlichten Bereiche nötig sind).
+
+#### 2.3 Ref-Pinning und Commit-Bindung
+
+- Der Stack hat **genau eine Ref-Regel**: Branch (`refs/heads/main`, folgt dem Branch), Tag (`refs/tags/v*`, Muster) oder fester Commit. Jeder Deploy löst die Ref **zuerst** zu einer **Commit-SHA** auf (`git ls-remote` in der Build-Instanz); ab da arbeitet alles nur mit der SHA. Die Revision des Stacks ist `(commit, sha256 der Compose-Datei, Satz der Image-Digests, Version der Variablen)`.
+- nexusd prüft, dass der Commit **von der freigegebenen Ref erreichbar** ist (bei Branch: aktueller Kopf oder Vorfahre; bei Tag: Ziel eines passenden Tags; bei Commit: gleich). Ein Rollback auf eine ältere Revision ist erlaubt, weil Vorfahren erreichbar sind.
+- **Signierte Commits: optional, empfohlen ab Phase 3.** Steht in der Freigabezeile `signers <datei>`, verlangt nexusd `git verify-commit` mit SSH-Signaturen gegen die root-eigene `allowed_signers`-Datei; ohne gültige Signatur `stack.commit_unsigned` (403). Das schützt auch gegen ein übernommenes GitHub-Konto ohne Signierschlüssel.
+
+#### 2.4 Freigabe des Stacks auf dem Server (Vertrauensanker)
+
+- Datei **`/etc/opennexus/approved-stacks`**, gleiche Regeln wie `approved-images` (root-eigen, nicht für Gruppe/andere schreibbar, kein Symlink, ≤ 1 MiB, unbrauchbar = leer, jede Prüfung liest neu). Zeile:
+  `stack <stackId> repo ssh://git@github.com/<owner>/<repo>.git ref <ref-regel> key <SHA256-Fingerabdruck> [signers /etc/opennexus/stack-signers/<stackId>]`
+- Geschrieben **nur** per `sudo opennexus stacks approve <stackId> --repo … --ref …` (Konsolenbefehl von nexusd, keine Operation). Der Befehl liest den Fingerabdruck **selbst** aus der Key-Datei des Servers (nicht aus dem Panel), zeigt Repository, Ref und Fingerabdruck und fragt nach. Das Panel zeigt den fertigen Befehl zum Kopieren und den Stand (`approved|pending|insecure`). `revoke` hält laufende Stack-Instanzen beim nächsten Abgleich an (≤ 5 Minuten, nie löschen), wie BC-04.
+- **Warum Repository-Ebene und nicht je Commit:** Der Betreiber ist Eigentümer des Repositorys; ein `sudo` je Push wäre Reibung ohne Gewinn gegen das Bedrohungsbild „kompromittierte Control Plane“ (die kann nur Commits der freigegebenen Ref wählen, die der Betreiber selbst gepusht hat). Gegen ein übernommenes GitHub-Konto hilft die Signaturpflicht (2.3), nicht ein Commit-Pin.
+
+#### 2.5 Auslöser des Deploys
+
+| | Manuell (Knopf „Ausrollen“) | Polling | Webhook von GitHub |
+|---|---|---|---|
+| Neue Angriffsfläche | keine | Build-Instanz alle n Minuten (Last, Key-Nutzung) | öffentlicher Endpunkt (Panel ist ohnehin öffentlich hinter dem Edge) |
+| Vertrauen | Betreiber mit Reauth | keine Bewertung nötig | Webhook trägt **kein** Vertrauen: er sagt nur „schau nach“ |
+| Aufwand | klein | mittel | mittel (HMAC-Geheimnis je Stack, `X-Hub-Signature-256`) |
+
+**Empfehlung:** MVP **nur manuell** (plus „Ref prüfen“ zeigt die neue Commit-SHA und den Diff der Compose-Datei). Phase 3: **Webhook optional je Stack, Standard aus**, über das vorhandene Muster des `HookController` (eigener Pfad `/hooks/stack/<zufall>`, Ratenlimit, ≤ 64 KiB, HMAC SHA-256 in konstanter Zeit, nur Ereignis `push` auf die freigegebene Ref, Payload wird bis auf den Ref-Namen ignoriert; nexusd löst die Ref selbst auf). Schalter „automatisch ausrollen“ nur zusammen mit Signaturpflicht empfohlen. Polling nur als Rückfall, wenn das Panel nicht öffentlich erreichbar ist (offene Entscheidung 3).
+
+### 3. Compose-Teilmenge (fail-closed, in nexusd geprüft)
+
+**Grundsatz:** nexusd parst die Compose-Datei in Go in ein **striktes, getyptes Modell**; jeder Schlüssel, der nicht ausdrücklich unterstützt ist, führt zu `policy.violation` mit Regel `compose.unsupported_key` und Pfad. Die Control Plane prüft dasselbe vorab für die Anzeige, **maßgeblich ist nexusd** („jede Schicht hält allein“). Geltende YAML-Regeln bleiben (≤ 256 KiB, keine Anker/Aliase/Merge-Keys/Duplikate/Tabs). Top-Level-`x-*`-Erweiterungen werden ignoriert, **außer** `x-opennexus` (Abschnitt 3.3). Für Stacks gibt es **keine `policyExceptions`**.
+
+**Variablen-Interpolation:** `${VAR}` und `${VAR:-default}` nur in Werten von `environment`; Quelle ist ausschließlich der Variablenspeicher des Stacks (Abschnitt 5), nie eine `.env` aus dem Repository, nie die Umgebung des Servers. `$` an jeder anderen Stelle (Image, Ports, Pfade, Befehle): `compose.interpolation_forbidden`.
+
+#### 3.1 Unterstützt
+
+| Schlüssel | Abbildung |
+|---|---|
+| `services.<name>` | Name `^[a-z][a-z0-9-]{0,30}$`; höchstens **12 Dienste** je Stack (MVP); je Dienst eine OCI-Instanz (Abschnitt 4) |
+| `image` | Referenz aus der Registry-Allowlist (ADR-0028: `docker.io`, `ghcr.io`, `registry.gitlab.com`, `quay.io`); Tag wird beim Deploy zum Digest aufgelöst; Freigabe nach Abschnitt 4.1 |
+| `build` | `context` (relativer Pfad im Repository, normalisiert, kein `..`, kein URL-Kontext), `dockerfile`, `args` (keine Geheimnisse, Anzeige im Panel), `target`. Gebaut nach Abschnitt 4.2 |
+| `command`, `entrypoint` | **Nur Listenform** (Exec-Argumentvektor; die String-Form wird nicht in eine Shell übersetzt: `compose.command_string`). Abbildung auf `oci.entrypoint` (Incus 7.0.2, `instance_oci_entrypoint`; Quoting-Semantik `[Geraten]`, Phase 0). Abweichung von ADR-0028 Phase 1 („kein Override“), weil es die eigenen Stacks des Betreibers sind |
+| `environment` | Map oder Liste; Namen und Werte wie ADR-0028 (Regex, kein NUL/CR/LF, Grenzen); Abbildung nur auf `environment.<NAME>` |
+| `env_file` | Wird **nie aus dem Repository gelesen**. Der Dateiname benennt einen **Variablensatz** im Panel (Abschnitt 5) |
+| `ports` | Nur **Deklaration**. Kein Port wird durch Compose veröffentlicht. Im Panel weist der Betreiber je deklariertem Port zu: Route am Edge (HTTP/HTTPS, Domain), **typisierter öffentlicher Port** (DNAT, `port.set`, `MaxServicePorts`, reservierte Ports gesperrt) oder nichts. Datenbank-Ports nie öffentlich (`compose.no_public_db_ports`). `127.0.0.1:…`-Bindungen gelten als „nur intern“ |
+| `expose` | Anzeige und Vorschlag für den TCP-Gesundheitscheck |
+| `volumes` (Dienst) | Nur **benannte** Volumes `name:/pfad[:ro]` mit Top-Level-Eintrag ohne `driver`/`driver_opts`/`external`. Pfadregeln wie ADR-0028 2.1 |
+| `volumes` (Top-Level) | Je Eintrag ein Incus-Custom-Volume, opaker Name, **Größe Pflicht** (`x-opennexus.volumes.<name>.size` oder Panel-Einstellung, Standard 5 GB), zählt ins Kontingent |
+| `depends_on` | Kurzform und `condition: service_started|service_healthy`; bestimmt die Startreihenfolge; Zyklen: `compose.dependency_cycle` |
+| `healthcheck` | `test` **nur Exec-Form** `["CMD", …]`; `interval`, `timeout`, `retries`, `start_period` (mit Ober- und Untergrenzen); `disable: true`. Ausführung per Incus-Exec mit festem Argumentvektor als Benutzer des Dienstes. `CMD-SHELL` wird abgelehnt (`compose.healthcheck_shell`, offene Entscheidung 5). Zusätzlich `x-opennexus.health: {http: <pfad>, port} | {tcp: port}` von außen (nexusd) |
+| `restart` | `no`, `always`, `on-failure[:n]`, `unless-stopped`; umgesetzt von nexusd mit Backoff und Schleifenbegrenzung (Abschnitt 7) |
+| `user` | Nur numerisch `uid[:gid]` → `oci.uid`/`oci.gid` (Gruppe immer ausdrücklich, Phase-0-Befund „Gruppe 0“) |
+| `working_dir` | `oci.cwd` |
+| `networks` | Fehlt oder alle Dienste in **einem** Netz; `aliases` erlaubt (werden DNS-Namen). Mehrere Netze, `external`, `driver`, `ipam`, `ipv4_address`: abgelehnt |
+| `deploy.resources.limits` (`cpus`, `memory`), `mem_limit`, `cpus` | harte Grenzen der Instanz; fehlen sie, gilt der Standard des Panels; Summe zählt ins Kontingent |
+| `stop_grace_period`, `stop_signal` | Stop-Zeitgrenze (≤ 120 s) und Signal aus fester Liste |
+| `labels`, `container_name`, `pull_policy`, `tty`, `stdin_open`, `init` | ignoriert, im Panel als „ignoriert“ angezeigt (sicherheitsneutral) |
+
+#### 3.2 Ausdrücklich abgelehnt (Regel-ID in Klammern)
+
+`privileged` (`compose.no_privileged`); `cap_add` (`compose.no_added_caps`); `network_mode` jeder Art, `pid`, `ipc`, `uts`, `userns_mode`, `cgroup` (`compose.no_host_network` bzw. `compose.host_namespace`); `devices`, `device_cgroup_rules`, `gpus`, Bind-Mounts mit Host-Pfad, relative Bind-Mounts (`./x:/y`), Docker-Socket, `volumes_from`, `tmpfs`, `driver_opts.device` (`compose.no_host_mounts`); `security_opt`, `sysctls`, `ulimits`, `oom_kill_disable`, `oom_score_adj`, `cgroup_parent`, `runtime`, `isolation`, `storage_opt`, `shm_size` (`compose.security_override`); `extra_hosts`, `dns`, `dns_search`, `dns_opt`, `mac_address`, `hostname`, `domainname`, `links`, `external_links` (`compose.network_override`); `platform` ≠ `linux/amd64` (`compose.platform`); `deploy.replicas` > 1, `scale` (`compose.replicas`); `secrets`, `configs`, `profiles`, `extends`, `include` (`compose.unsupported_key`, teils Phase 3); `build.network`, `build.ssh`, `build.secrets`, `build.additional_contexts`, `build.extra_hosts`, `build.privileged`, `build.entitlements`, Remote-`context` (`compose.build_override`); ein Volume in **zwei** Diensten (`compose.volume_shared`, ADR-0028: eine Instanz je Volume); `cap_drop` und `read_only` (verschärfend, aber MVP ohne Umsetzung: `compose.unsupported_key`, Phase 3 als „nur enger“ umsetzbar).
+
+#### 3.3 `x-opennexus` (optional, von nexusd gelesen)
+
+`x-opennexus: {volumes: {<name>: {size: "10GiB"}}, services: {<name>: {health: {http: "/health", port: 8080} | {tcp: 6379}, web: {port: 8080}}}}`. Nur diese Schlüssel; alles andere `compose.unsupported_key`. Sie sind Vorschläge; die Zuordnung von Route und Ports bestätigt der Betreiber im Panel.
+
+### 4. Abbildung auf Incus
+
+- **Stack = Gruppe von Dienst-Instanzen einer Umgebung.** Die **Eltern-Zelle bleibt Anker** für Eigentum, Ausgang, Quarantäne, Kontingent (ADR-0028). Jeder Compose-Dienst wird **eine OCI-Instanz** mit der unveränderten Härtung von ADR-0028 (Allowlist, V7-Reduktion, isolierte Idmap, kein Nesting, Standard-AppArmor, explizite Profile). Zusätzliche nexusd-Schlüssel: `user.opennexus.stack=<stackId>`, `user.opennexus.revision`, `user.opennexus.compose_service` (nur Anzeige; Berechtigung wird nie aus Namen abgeleitet, Parent-Prüfung bei jeder Operation bleibt).
+- **Netz je Stack:** ein von nexusd verwaltetes Incus-Bridge-Netz mit opakem Namen (`n-<zufall>`), eigenes kleines Subnetz aus einem Pool (z. B. /27), `ipv4.nat=false`, kein IPv6 (MVP), statische Adressen je Instanz, MAC-/IP-Filter. Die Dienst-NIC liegt **nur** an diesem Netz (nicht an `nexusbr0`). Begründung: `security.port_isolation` auf `nexusbr0` verhindert gerade den Verkehr zwischen Instanzen; ein eigenes Netz je Stack bildet das Compose-Standardnetz ab, ohne die Isolation der Zellen zu lockern.
+  - **Innerhalb des Stacks** ist Verkehr frei (wie Compose). Härtung „nur deklarierte Ports“ per nft `bridge`-Familie ist Phase 3.
+  - **Zwischen Stacks, zu Zellen, zum Host, zu Plattformzellen:** gesperrt (nft, eine Transaktion zusammen mit Zelle und allen Instanzen, Regeln vor dem Start; ADR-0028 Abschnitt 2 gilt unverändert).
+  - **Edge → Dienst:** nur für die im Panel zugewiesene Route, Upstream-Adresse löst nexusd selbst auf. **DNAT** nur für typisierte öffentliche Ports.
+  - **Ausgang:** `strict` aus der Eltern-Zelle plus die Ausgangsliste des Stacks (exakte Hosts, Betreiber pflegt sie im Panel); Port 25 nie.
+  - Die Prüfung in `ocicfg.go` (NIC muss an `b.Network` mit `port_isolation` hängen) wird für Stack-Instanzen um „NIC am eigenen Stack-Netz laut `user.opennexus.stack`“ erweitert; jede andere NIC bleibt `container.config_forbidden`.
+- **Namensauflösung über den Dienstnamen:** Das Stack-Netz bekommt von nexusd erzeugte DNS-Einträge im dnsmasq **dieses** Netzes: `host-record=<dienst>,<ip>` je Dienst und Alias, `no-resolv`, Weiterleitung **nur** für Domains der Ausgangsliste (`server=/<domain>/<upstream>`), sonst `NXDOMAIN`. Das schließt R-36 (DNS-Tunnel, Abfrage fremder Instanznamen) für Stacks. Der Netz-Schlüssel `raw.dnsmasq` ist nexusd-eigen und nie vom Aufrufer setzbar (Prüfpunkt D). `[Geraten]`: Incus 7.0.2 übernimmt diese Zeilen für ein verwaltetes Bridge-Netz; Rückfall: nexusd schreibt `/etc/hosts` der Instanz vor dem Start per Datei-API (Symlink-Ziel bleibt im Container, Phase-0-Test).
+- **Opake Namen** für Instanzen, Volumes, Netze; der Compose-Dienstname erscheint nur in DNS und Anzeige.
+
+#### 4.1 Gezogene Images (z. B. `postgres:16`, `redis:7`)
+
+- Beim Deploy löst nexusd jedes `image` über den vorhandenen Registry-Client (`image.resolve`) zum **Digest** auf; danach wird nur per Digest gezogen und nachgeprüft (ADR-0028 Abschnitt 3, `image.digest_mismatch`). Größen-, Layer- und Zeitgrenzen gelten.
+- **Freigabe als Satz, gleicher Anker wie BC-04:** Fehlen Digests in `/etc/opennexus/approved-images`, endet der Deploy mit `image.not_approved` (403) und dem **Satz** der fehlenden Schlüssel. Das Panel zeigt **einen** Befehl:
+  `sudo opennexus images approve '<registry/name@sha256:…>' '<…>' …`
+  `images approve` nimmt künftig mehrere Schlüssel, zeigt sie als Tabelle und den **Satz-Hash** (SHA-256 über die sortierten Schlüssel) und verlangt dessen letzte acht Zeichen (BC-23-Schutz für den Satz; `--yes` wie bisher). Keine neue Datei, kein neuer Schlüssel, keine Operation, die freigibt.
+- **Updates:** „Image-Updates prüfen“ löst die Tags erneut auf und zeigt den Digest-Diff; ein neuer Digest braucht eine neue Freigabe und einen neuen Deploy. **Nie automatisch.**
+- Private Registries: nicht im MVP (ADR-0028 Entscheidung 4 bleibt; offene Entscheidung 7).
+
+#### 4.2 Eigene Builds (`build:`) ohne Docker-Daemon
+
+- **Ort:** eine **Wegwerf-Build-Instanz** je Build (`b-<buildId>`, wie `build.run` im Vertrag), **unprivilegierter Incus-Systemcontainer** mit eigener isolierter Idmap, **ohne Nesting**, ohne Geheimnisse der Laufzeit, ohne Volumes, auf `nexusbr0` mit Port-Isolation, niedrige CPU-/IO-Priorität, Warteschlange ein Build je Node (`build.queue_full`). Nach dem Build wird sie gelöscht (auch bei Fehlschlag, Zeitüberschreitung, OOM).
+- **Werkzeug `[Geraten]`, Phase-0-Spike mit drei Kandidaten**, gewählt wird der erste, der in diesem Rahmen ohne Nesting läuft:
+  1. **BuildKit rootless** mit `--oci-worker-no-process-sandbox` (keine verschachtelten Benutzer-Namespaces; `RUN`-Schritte laufen ohne eigenen Sandkasten in der Wegwerf-Instanz, was dort hinnehmbar ist);
+  2. **Buildah** `--isolation chroot` mit `vfs`/`overlay` als root der Instanz;
+  3. ein gepflegter Fork von **Kaniko** (das Original ist nach Kenntnis des Prüfers archiviert, **[unsicher]**).
+  Das Werkzeug kommt als **gepinntes, signiertes Plattform-Image** mit dem Release (nicht aus dem Internet zur Laufzeit). Keine Docker-Engine, kein Socket.
+- **Netz beim Build:** nur `github.com:22` (Fetch, Abschnitt 2.2), die OCI-Registries der Allowlist (Basis-Images) und eine **Paketquellen-Liste** des Stacks (Standard: `deb.debian.org`, `security.debian.org`, `dl-cdn.alpinelinux.org`, `registry.npmjs.org`, `pypi.org`, `files.pythonhosted.org`, `proxy.golang.org`; Betreiber kann ergänzen). Nie interne Netze, Panel, nexusd, Metadatendienst. DNS nur für diese Namen.
+- **Ergebnis:** ein OCI-Image-Layout, dessen Digest nexusd berechnet. **Ablage für Incus `[Geraten]`:** nexusd stellt gebaute Images über einen **schreibgeschützten OCI-Distribution-Endpunkt nur auf Loopback** bereit (unveränderlich, nur per Digest, nur gebaute Images dieses Nodes; Muster wie die lokale Registry von `oci-hostile-images.sh`), Incus zieht per `opennexus-local:<stack>/<dienst>@sha256:…`. Phase 0 klärt http vs. selbstsigniertes https und ob Incus das ohne Zusatzpakete kann.
+- **Freigabe selbst gebauter Images — Empfehlung: keine Digest-Freigabe je Build.** Der Digest ist vorher unbekannt und ändert sich mit jedem Build; eine Freigabe je Push wäre ein `sudo` je Commit. Stattdessen gilt die **Stack-Freigabe** (2.4) als Anker: nexusd baut nur aus Commits, die es **selbst** aus dem freigegebenen Repository und der freigegebenen Ref geholt hat, und markiert das Ergebnis mit `stack=<stackId>, commit=<sha>`; ein gebautes Image darf **nur von diesem Stack** gestartet werden und ist sonst `image.not_approved`. Damit kann die Control Plane kein fremdes Image unterschieben. **Basis-Images aus `FROM`** werden vom Builder aufgelöst und mit Digest in der Provenienz und SBOM festgehalten und im Panel angezeigt; Pflicht zur Freigabe auch dieser Digests ist offene Entscheidung 4 (Empfehlung: MVP nur anzeigen, später Schalter „strikt“).
+- **Voraussetzung:** Ein gebautes Image ist Inhalt aus dem Repository, den **`incusd` als root entpackt** (R-34). Builds werden erst freigeschaltet, wenn die **feindlichen Image-Tests** (ADR-0028 Phase 0 Punkt 5) bestanden sind.
+
+#### 4.3 Grenzen
+
+| | Standard | Höchstwert |
+|---|---|---|
+| Fetch (eine Revision, `--depth=1`) | 200 MB | 1 GB |
+| Build-Zeit | 20 min | 60 min |
+| Build-Speicher / -CPU / -Platte | 2 GB / 2 / 20 GB | Plan-Grenzen `buildMemoryMB`, `buildCpu`, `buildDiskGB` |
+| Gebautes Image | 2 GB komprimiert, 8 GB entpackt, ≤ 127 Layer | wie ADR-0028 Abschnitt 3 |
+| Dienste je Stack | 12 | offene Entscheidung |
+| Compose-Datei | 256 KiB | 256 KiB |
+
+Überschreitung: `build.timeout`, `build.oom`, `stack.fetch_too_large`, `image.too_large`; nie Auswirkung auf andere Zellen (Pflichttest wie N8).
+
+### 5. Geheimnisse und Variablen
+
+- **Variablenspeicher je Stack** in der Control Plane, Werte mit `Secrets` verschlüsselt, je Variable `geheim: ja|nein` und **Zuordnung zu Diensten** (`assignedTo`, N7; nexusd bekommt `env` je Dienst als `{"<dienst>": {KEY: wert}}`, wie heute im Vertrag). Variablensätze tragen den Namen der `env_file`-Datei (z. B. `.env`, `app.env`); einmaliger Import per Einfügen im Panel.
+- **Repository-Dateien sind nie Geheimnisquelle.** Liegt im Commit eine `.env` (oder eine `env_file`-Datei), zeigt das Panel eine Warnung „Geheimnisse im Repository?“ und nutzt sie nicht.
+- **Kein dauerhafter Klon auf dem Server.** Der Klon existiert nur in der Wegwerf-Build-Instanz und wird mit ihr gelöscht; nexusd behält nur die Compose-Datei der Revision (root, `0600`) und das gebaute Image.
+- **Injektion** nur als `environment.<NAME>` der Instanz. Restrisiko unverändert: Werte stehen im Klartext in der Incus-Datenbank und deren Sicherungen (R-34); nie in Ereignissen, Logs, Antworten. Variablen ändern = `workload.restart` mit `env` je Dienst (kein neuer Build). Datei-Geheimnisse (`secrets:` als Datei unter `/run/secrets`) sind Phase 3.
+- Build-Argumente (`build.args`) sind **keine** Geheimnisse und werden angezeigt; `build.secrets` ist abgelehnt.
+
+### 6. Ausrollen und Zurückrollen
+
+**MVP: Stopp-Start mit Rückfall, kein Null-Ausfall** (Null-Ausfall ist nicht verlangt und mit „eine Instanz je Volume“ für zustandsbehaftete Dienste nicht billig).
+
+1. **Prüfen:** Ref → Commit, Fetch in der Build-Instanz, Compose parsen und validieren (`compose.check`), Stack-Freigabe (`stack.not_approved`), Basisprüfung (`host.modules_not_blocked`), Kontingent.
+2. **Vorbereiten ohne Wirkung auf den laufenden Stack:** Images auflösen und Freigabe prüfen, bauen, ziehen, Digest nachprüfen. Fehler hier ändern nichts.
+3. **Snapshot** aller Volumes des Stacks (ADR-0017-Muster, Bezeichnung mit Revision).
+4. **Umschalten:** alte Instanzen stoppen (nicht löschen), neue Instanzen in `depends_on`-Reihenfolge anlegen und starten, Volumes umhängen, auf `service_healthy` warten, Gesundheit aller Dienste, `observeSeconds` (Standard 60) beobachten, dann Route bestätigen.
+5. **Erfolg:** alte Instanzen löschen; die letzten **drei** Revisionen bleiben als Datensatz (Commit, Compose, Digests) für ein Zurückrollen erhalten (gebaute Images der letzten drei Revisionen bleiben lokal).
+6. **Fehlschlag:** neue Instanzen stoppen und löschen, Volumes zurück an die alten Instanzen, alte starten; `outcome: rolled_back`. **Daten werden nicht automatisch zurückgesetzt** (eine Migration der neuen Version kann Daten geändert haben; das Panel bietet den Snapshot aus Schritt 3 zum Zurückspielen an, mit Bestätigung).
+- **Zurückrollen** = Deploy einer der drei gespeicherten Revisionen (gleiche Pipeline, kein Build, wenn das Image noch da ist).
+- Phase 3 (billig, empfohlen): **unveränderte Dienste** (gleicher Digest, gleiche Konfiguration, gleiche Variablen) werden nicht neu gestartet; zustandslose Dienste mit Route können blau/grün laufen.
+
+### 7. Daten, Betrieb, Beobachtung
+
+- **Volumes:** Incus-Custom-Volumes, opak, Pflichtgröße, Kontingent, eine Instanz je Volume, überleben jeden Deploy. **Löschen des Stacks** entfernt Instanzen, Netz, Routen, DNAT, Adressen, Deploy-Key und Freigabestatus; Volumes **bleiben** standardmäßig (abgehängt, sichtbar, 7 Tage), `purgeData` löscht sie nach automatischem Snapshot (ADR-0017) und ist eine zerstörende Aktion mit Reauth.
+- **Sicherung (restic):** Stack-Volumes gehören zur Sicherung der Umgebung („einschließen oder verweigern“, ADR-0028 2.1). Ablauf: Volume-Snapshot → restic sichert den Snapshot (Pfad `[Geraten]`, ADR-0028 offene Entscheidung 7, Phase 0). Für Datenbanken ist der Snapshot absturzkonsistent; Phase 4: optionaler Dump-Schritt `x-opennexus.backup.dump` (Exec-Form, z. B. `["pg_dumpall","-U","postgres"]`, Ausgabe in das Volume). Wiederherstellen nur über die vorhandenen Wiederherstellungswege mit Snapshot des Ist-Stands.
+- **Logs:** je Dienst im Panel (Incus-Konsolenlog, begrenzt, Steuersequenzen entfernt, ADR-0028), Filter nach Dienst und Revision; Build-Log der Revision (begrenzt, Geheimnisse nicht enthalten, weil keine im Build sind).
+- **Status und Neustart:** je Dienst Zustand, Gesundheit, Neustarts; nexusd setzt `restart` um (Ereignis „Instanz gestoppt“ → Neustart mit Backoff 1 s … 5 min; mehr als **5 Neustarts in 10 Minuten** → angehalten, Ereignis, Panel-Hinweis). `boot.autostart` nur für `always`/`unless-stopped` und nie in Quarantäne.
+- **Quarantäne der Eltern-Zelle** friert **alle** Stack-Instanzen ein, snapshottet Rootfs und Volumes, `boot.autostart=false` (ADR-0028 Abschnitt 2).
+- **Kontingent:** Zelle + Summe aller Stack-Dienste (CPU, RAM, Root-Größe) + Volume-Größen (ADR-0028 Entscheidung 6). Die Control Plane rechnet vor dem Deploy, nexusd erzwingt je Instanz. Build-Grenzen zählen getrennt (Plan).
+- **Terminal in einen Stack-Dienst:** wie ADR-0028 Abschnitt 4 (fester Vektor, `content.access`, Audit).
+
+### 8. Bedrohungsmodell und Restrisiken
+
+| Bedrohung | Wirkung mit diesem Entwurf | Rest |
+|---|---|---|
+| **Bösartiges oder übernommenes Repository** (fremder Push, übernommenes GitHub-Konto) | Code läuft in den Stack-Instanzen (Userns-root, V7-Reduktion) und im Builder; erreicht nur Stack-Netz, Ausgangsliste, eigene Volumes, eigene Variablen | Wer pusht, bekommt die Geheimnisse dieses Stacks. Gegen übernommenes Konto: Signaturpflicht (2.3), Auto-Deploy aus |
+| **Kompromittierte Control Plane / übernommenes Panel-Konto** | Kann kein anderes Repository, keinen anderen Key, keine nicht freigegebenen Images nutzen (root-Dateien `approved-stacks`, `approved-images`); kann Commits der freigegebenen Ref ausrollen und Variablen ändern | Wie R-26: Variablen und Ausrollen bleiben in der Hand der Control Plane; BC-23: der angezeigte Befehl kann lügen, der Betreiber prüft Repository und Digests |
+| **Lieferkette der Basis-Images** | Gezogene Images nur per Digest und Freigabe; `FROM`-Images im Build per Digest protokolliert | `FROM`-Images ohne Freigabepflicht (offene Entscheidung 4); Freigabe prüft keinen Inhalt (R-37) |
+| **Ausbruch beim Build** | Builder ist Wegwerf, eigene Idmap, kein Nesting, keine Geheimnisse der Laufzeit, enge Ausgangsliste, Grenzen | Der Builder braucht mehr Rechte als ein Dienst (z. B. Mount-Namespace für Buildah); er ist die **größte Kernel-Angriffsfläche** dieses Entwurfs (R-27). Phase 0 misst die Rechte; das gewählte Werkzeug kommt in Prüfpunkt D |
+| **Host entpackt gebaute Images als root** | Grenzen aus ADR-0028 Abschnitt 3 | Bis zu bestandenen feindlichen Image-Tests **keine Builds** (R-34) |
+| **i386-Socket-Lücke** (BC-30, R-38) | Modulblock-Pflicht; rote Basisprüfung verweigert Stacks und Builds (`host.modules_not_blocked`) | Ausnahmen (`--allow-vsock`, `af_alg` auf LUKS) öffnen `AF_VSOCK`/`AF_ALG` für 32-Bit-Code im Stack **und** im Builder; je Host in R-38 eintragen |
+| **Git- oder YAML-Parser-Lücken** | Git nur im Builder; Compose-Parser in Go, Größe begrenzt, ohne Anker | nexusd parst die Compose-Datei als root (kleiner, getesteter Parser, Fuzz-Test Pflicht) |
+| **Diebstahl des Deploy-Keys** | Nur Lesen eines Repositorys; privater Teil nur auf dem Server und kurz im Builder | root auf dem Host liest ihn |
+| **Webhook** (Phase 3) | HMAC, Ratenlimit, nur „schau nach“ | Lärm/Last; Ausrollen nur freigegebener Commits |
+| **DNS-Tunnel aus dem Stack** | dnsmasq des Stack-Netzes leitet nur Domains der Ausgangsliste weiter | Domains der Ausgangsliste bleiben Kanal |
+| **Incus-Pull ohne Ausgangsgrenze** (R-35) | unverändert | Ausgangsregel für `incusd` bleibt offen |
+
+### 9. Verträge (bei Annahme verbindlich zu machen)
+
+- **`workload.deploy`** mit `kind: app`, `runtime: compose` bleibt der Einstieg (kein paralleler Weg). Neue Felder: `stack:{id, commit, composeSha256, services:{<name>:{limits, routePort?, publicPorts?, health?}}, volumes:{<name>:{sizeGB}}, egress:[host:port], buildHosts:[host]}`; `source:{git, ref}` mit `ref` = Commit-SHA; `env` je Dienst verschachtelt (wie heute). Ergebnis zusätzlich `services:[{name, instance-opak, digest, healthy}]`.
+- **Neu:** `stack.key.create|rotate|delete {stackId}` → `{publicKey, fingerprint}`; `stack.inspect {cell, stackId, ref}` → `{commit, composeSha256, compose (normalisiert), violations, images:[{ref, digest, approved}], builds:[{service, context}], warnings}` (holt und prüft, ändert nichts); `stack.approvals.list` (nur lesend, wie `image.approvals.list`). `workload.status|logs|start|stop|restart|delete` erhalten optional `composeService`.
+- **`compose.check`** wird auf das strikte Modell umgestellt (gleiche Funktion wie im Deploy).
+- **Fehlercodes:** `stack.operator_only` (403), `stack.not_approved` (403), `stack.ref_not_allowed` (403), `stack.commit_unsigned` (403), `stack.host_key_mismatch` (502), `stack.fetch_failed` (502), `stack.fetch_too_large` (413); Regel-IDs `compose.unsupported_key`, `compose.interpolation_forbidden`, `compose.command_string`, `compose.healthcheck_shell`, `compose.host_namespace`, `compose.security_override`, `compose.network_override`, `compose.build_override`, `compose.volume_shared`, `compose.replicas`, `compose.platform`, `compose.dependency_cycle`.
+- **OpenAPI:** `Stack` (Repository, Ref-Regel, Key-Fingerabdruck, Freigabestatus je Server, Revisionen), `StackVariables`, `StackRevision`, Aktionen `inspect`, `deploy`, `rollback`; nur für Betreiberrollen, Modul `stacks`.
+- **Konsole:** `opennexus stacks approve|revoke|list`, `opennexus images approve` mit mehreren Schlüsseln und Satz-Hash.
+
+### 10. Arbeitspakete
+
+**MVP-Ziel:** Ein typischer Stack **„app (eigener Dockerfile) + postgres:16 + redis:7“** aus einem **privaten GitHub-Repository** läuft auf dem Testserver: Deploy-Key, Freigabe auf dem Server, Build, Pull, Dienstnamen `db`/`redis` auflösbar, App über eine Domain erreichbar, Daten überleben einen Redeploy, ein kaputter Commit rollt zurück. MVP = Phase 0 (Punkte 1–6), Phase 1, Phase 2.
+
+| Phase | Inhalt | Dateien (Auswahl) | Größe |
+|---|---|---|---|
+| **0 Spikes** (Test-VM, Snapshot) | (1) Builder-Kandidaten ohne Nesting in Wegwerf-Systemcontainer, gemessene Rechte; (2) lokale Image-Ablage, aus der Incus 7.0.2 per Digest zieht; (3) Stack-Bridge + `raw.dnsmasq` `host-record` + gezielte Weiterleitung; (4) `oci.entrypoint`-Semantik bei Argumentlisten; (5) feindliche Image-Tests (ADR-0028, Voraussetzung für Builds); (6) Ausgang `github.com:22` mit `parseAllow`, Kex-Angebot von github.com; (7) Volume-Snapshot → restic-Pfad | `scripts/spike/stack-builder-probe.sh`, `scripts/spike/stack-net-probe.sh`, `docs/security/messungen/` | S–M (3–5 Tage) |
+| **1 nexusd** | striktes Compose-Modell + Validierung + Fuzz-Test; `approved-stacks` lesen (fail-closed) + Konsolenbefehl; `images approve` mehrfach + Satz-Hash; Deploy-Key (`stack.key.*`); `stack.inspect`; Build-Instanz mit Fetch und Builder; lokale Ablage; Stack-Netz, DNS, nft in einer Transaktion; Instanzen je Dienst; Deploy/Rückfall (Abschnitt 6); Restart-Überwachung; Logs/Status je Dienst; Abgleich alle 5 Minuten. **Prüfpunkt D.** | `internal/compose/` (neu: `model.go`, `parse.go`, `validate.go`), `internal/stackapprove/` (neu, nach `ociapprove.go`), `internal/backend/incus/stack*.go` (neu: `stacknet.go`, `stackbuild.go`, `stackdeploy.go`, `stackkey.go`), `ocicfg.go` (NIC-Regel), `egress.go`, `workload.go`, `internal/ops/registry.go`, `cmd/nexusd` (Konsole), `backend/fake/` | L (2–3 Wochen) |
+| **2 Control Plane + Panel** | Modul `stacks` (Standard aus); Projekt-Schalter; Stack-Entität und Revisionen; Variablenspeicher mit `env_file`-Sätzen und Zuordnung; Assistent: Repository eintragen → Key anzeigen → Befehl `stacks approve` → „Ref prüfen“ (Inspect, Verstöße, Images, Freigabebefehl) → Route/Ports/Volumes/Limits zuordnen → Ausrollen; Revisionen und Zurückrollen; Logs und Status je Dienst; Kontingentprüfung; i18n de/en | `src/Module/Modules.php`, `src/Stack/` (neu), `src/Service/ServiceSpec.php`, `src/Service/DeployRunner.php`, Migration, `components/ui/…` (Stack-Ansicht, Lucide-Icons) | M (1–1,5 Wochen) |
+| **3 Komfort und Härtung** | Webhook (optional, HMAC), Auto-Deploy; signierte Commits; unveränderte Dienste nicht neu starten; `cap_drop`/`read_only` als „nur enger“; nft-Bridge-Regeln „nur deklarierte Ports“; `secrets:` als Dateien; schreibgeschützte Repo-Dateien als Konfigurations-Volume (`./conf:/etc/x:ro`) | wie oben, `src/Integration/Inbound/` (Muster) | M |
+| **4 Daten** | restic für Stack-Volumes, Dump-Schritt, Export/Umzug mit Volumes, Image-Update-Prüfung im Software-Update-Center | `restic.go`, `export.go`, `src/Backup/` | S–M |
+
+Contract-first: Vor Phase 1 werden die Verträge aus Abschnitt 9 in `contracts/` geschrieben und vom Betreiber bestätigt; danach Docs-Agent für `docs/feature-status.md`, `architecture/cells.md`, ADR-Index, Handbuch.
+
+### 11. Abnahmetests (MVP)
+
+Je Test ein automatisierter Test gegen Fake/Mock **und**, wo markiert (H), ein Lauf auf dem echten Testserver.
+
+| Nr. | Test |
+|---|---|
+| AT-01 (H) | Privates Repository: Key in GitHub eintragen, `stacks approve`, `stack.inspect` liefert Commit und Dienste; ohne eingetragenen Key `stack.fetch_failed` |
+| AT-02 | Falscher Host-Key von github.com → `stack.host_key_mismatch`, kein Fetch |
+| AT-03 | Jeder Schlüssel aus 3.2 einzeln → `policy.violation` mit richtiger Regel-ID, in nexusd **ohne** Vorprüfung der Control Plane; unbekannter Schlüssel → `compose.unsupported_key`; YAML mit Anker → `args.invalid`; Fuzz-Test des Parsers |
+| AT-04 | Stack nicht in `approved-stacks` / anderes Repository / andere Ref / anderer Key-Fingerabdruck → `stack.not_approved` bzw. `stack.ref_not_allowed`; Commit, der nicht von der Ref erreichbar ist → abgelehnt |
+| AT-05 (H) | `postgres`/`redis` ohne Freigabe → `image.not_approved` mit Satz; ein `images approve` mit beiden Schlüsseln und Satz-Hash → Deploy läuft |
+| AT-06 (H) | App baut aus eigenem Dockerfile in der Wegwerf-Instanz; Instanz danach gelöscht; Build über Zeit-/Speichergrenze → `build.timeout|oom`, andere Zellen antworten weiter |
+| AT-07 (H) | In `app` lösen `db` und `redis` auf, Verbindung klappt; ein Name einer anderen Instanz (`*.incus`) und eine Domain außerhalb der Ausgangsliste lösen nicht auf |
+| AT-08 (H) | Stack-Instanz erreicht keine Zelle, keinen anderen Stack, nicht Host/Panel/Metadaten; Ausgang nur nach Liste; Port 25 zu |
+| AT-09 (H) | App über die zugewiesene Domain erreichbar; Postgres-Port weder geroutet noch per DNAT erreichbar (`compose.no_public_db_ports`) |
+| AT-10 (H) | Kaputter Commit (Healthcheck scheitert) → `rolled_back`, alte Revision läuft, Daten unverändert; Zurückrollen auf vorige Revision ohne Build |
+| AT-11 (H) | Daten in Postgres überleben Redeploy und Neustart des Hosts; Volume-Snapshot vor dem Umschalten vorhanden |
+| AT-12 | Kundenrolle → `stack.operator_only`; Modul aus → `404 module.disabled` und nexusd-Client verweigert; Projekt ohne Schalter → abgelehnt; VM-Stufe → `container.runtime_unsupported_tier` |
+| AT-13 | Geheime Variablen erscheinen in keinem Ereignis, Log, Build-Log und keiner Antwort; `.env` im Repository wird nicht gelesen (Warnung) |
+| AT-14 | Quarantäne der Eltern-Zelle friert alle Stack-Instanzen ein, Autostart aus; `revoke` des Stacks hält Instanzen beim Abgleich an, löscht nichts |
+| AT-15 | Rote Basisprüfung `kernel.modules_blocked` → Deploy und Build verweigert (`host.modules_not_blocked`) |
+| AT-16 | Jede Stack-Instanz besteht nur aus Allowlist-Schlüsseln (Erweiterung `hardening_test.go`), V7-Reduktion gesetzt, NIC nur am eigenen Stack-Netz |
+| AT-17 | Stack löschen: Instanzen, Netz, Routen, DNAT, Adressen, Key weg, Volumes bleiben; `purgeData` mit Snapshot vorher |
+| AT-18 | Neustart-Schleife (> 5 in 10 min) → Dienst angehalten, Ereignis |
+
+## Alternativen
+
+- **Docker/Podman-Engine in der Zelle** (ADR-0002 alt): braucht Nesting, schwächt die in Prüfpunkt 1 festgehaltene Härtung; ADR-0028 Entscheidung 2 („kein Nesting“). Verworfen.
+- **Docker auf dem Host:** Socket = Generalschlüssel. Verworfen.
+- **Alle Dienste eines Stacks in einer OCI-Instanz:** keine Isolation je Dienst, Image-Semantik geht verloren. Verworfen.
+- **Stack-Dienste auf `nexusbr0` ohne Port-Isolation:** öffnet L2 zwischen allen Instanzen des Hosts. Verworfen zugunsten eines Netzes je Stack.
+- **Freigabe je Commit oder je gebautem Digest per `sudo`:** sicherer gegen ein übernommenes GitHub-Konto, aber ein Server-Login je Push; die Signaturpflicht (2.3) erreicht dasselbe ohne Reibung. Verworfen als Standard.
+- **Fine-grained PAT / GitHub App statt Deploy-Key:** breiterer Umfang, Token-Lebenszyklus, Geheimnis im Panel. Verworfen für den MVP.
+
+## Konsequenzen
+
+- Erste Stelle, an der **Code aus einem Repository auf dem Server gebaut** wird; der Builder ist eine neue, bewusst enge Ausnahme mit eigenem Prüfpunkt (D).
+- Neue root-eigene Datei `/etc/opennexus/approved-stacks` (gleiche Klasse wie `approvers.json`, `approved-images`), neue Konsolenbefehle; `host-setup.sh` und `firstboot` legen sie leer an.
+- Neue nexusd-eigene Netze je Stack und ein nexusd-eigener `raw.dnsmasq` je Netz.
+- ADR-0002 („Engine pro Zelle“) wird mit Annahme dieses ADR ersetzt; `architecture/cells.md`, `docs/feature-status.md`, ADR-Index, Risikoliste (neue Einträge für Builder, Stack-Freigabe, Deploy-Key) werden nachgezogen.
+- Alles bleibt „Mock-getestet, auf echtem Host ungetestet“, bis die mit (H) markierten Abnahmetests protokolliert sind.
+
+## Offene Entscheidungen (Betreiber), mit Empfehlung
+
+1. **Zielgruppe:** nur Betreiberrollen + Modul `stacks` (Standard aus) + Projekt-Schalter + Server-Freigabe. *Empfehlung: so.*
+2. **Wo entsteht der Deploy-Key:** auf dem Server (privater Teil verlässt ihn nie) oder im Panel (verschlüsselt). *Empfehlung: Server.*
+3. **Auslöser:** MVP manuell; Webhook ab Phase 3 optional (Standard aus), Auto-Deploy nur mit Signaturpflicht; Polling nur ohne öffentliches Panel. *Empfehlung: so.*
+4. **`FROM`-Basis-Images eigener Builds:** nur protokollieren und anzeigen (MVP) oder Freigabe per Digest verlangen („strikt“). *Empfehlung: MVP anzeigen, Schalter „strikt“ in Phase 3, Standard „strikt“ sobald der Satz-Befehl bequem ist.*
+5. **`healthcheck` mit `CMD-SHELL`:** ablehnen (Betreiber schreibt die Exec-Form, z. B. `["CMD","pg_isready","-U","postgres"]`) oder per `/bin/sh -c` ausführen (neue Ausnahme zu `TestNoShellAnywhere`, Prüfpunkt D). *Empfehlung: ablehnen.*
+6. **Weitere Git-Hosts** (GitLab, eigenes Gitea): je Host eine gepinnte Host-Key-Zeile im Release. *Empfehlung: nach dem MVP, nur auf Wunsch.*
+7. **Private Registries** (z. B. private `ghcr.io`-Images): bisher ausgeschlossen (ADR-0028). *Empfehlung: nicht im MVP; eigene Images lieber aus dem Repository bauen.*
+8. **Grenzen:** 12 Dienste, Build 20/60 min, Fetch 200 MB/1 GB, Volume-Standard 5 GB. *Empfehlung: so starten.*
+9. **Signierte Commits als Pflicht:** *Empfehlung: optional ab Phase 3, Pflicht sobald Auto-Deploy eingeschaltet wird.*
+10. **Builds vor bestandenen feindlichen Image-Tests:** *Empfehlung: nein* (MVP ohne bestandene Tests nur mit gezogenen Images; der App-Dienst muss dann aus einem öffentlichen Image kommen).
+
 # Seite: adr/open-decisions (Quelle: docs/decisions/open-decisions.md; Zielgruppe: referenz)
 
 ## Offene Entscheidungen
@@ -3477,7 +3811,7 @@ Status dieser Liste: **offen** — vor Stufe-1-Produktentscheidungen klären; te
 
 Wie Sie den Zahlungsdienst Stripe anbinden, Preise zuordnen, Webhooks einrichten und den Zahlungsverzug steuern.
 
-Stand: umgesetzt, bisher nur gegen simulierte Stripe-Antworten getestet (Entwicklungsstand 2026-11); ein Lauf mit einem echten Stripe-Testkonto steht noch aus. Selbstregistrierung und öffentliche Pläne sind Beta und nicht enthalten ([Backlog B1); Rechnungsversand, Steuerregister und Mahnschreiben bleiben bei Stripe.]
+[Stand: umgesetzt, bisher nur gegen simulierte Stripe-Antworten getestet (Entwicklungsstand 2026-11); ein Lauf mit einem echten Stripe-Testkonto steht noch aus. Eine Selbstregistrierung gibt es nicht (seit 2026-12-06 entfernt, HP-10); Kunden legt der Betreiber an. Das Modul Abrechnung ist ab Werk aus (Einstellungen › Module); Rechnungsversand, Steuerregister und Mahnschreiben bleiben bei Stripe.]
 
 ## Worum geht es?
 
@@ -4103,7 +4437,7 @@ Nur wer die Fähigkeit **`system.purge`** hat („endgültig löschen, ohne Kare
 |---|---|
 | Administrator | ja (Standard) |
 | Support, Techniker, Nur lesen | nein |
-| Eigene Rolle | nur, wenn ein Administrator sie unter **Einstellungen → Team und Rollen** ankreuzt (als „sensibel“ markiert) |
+| Ältere eigene Rolle (Altbestand) | nur, wenn sie früher vergeben wurde; eigene Rollen lassen sich nicht mehr anlegen, ihre Rechte sind eingefroren. Für Support, Techniker und Nur lesen ist `system.purge` nicht einstellbar |
 | Kunden, persönliche Tokens, Dienstkonten | nie |
 
 ## Grund und Passkey: die Löschrichtlinie
@@ -4368,7 +4702,7 @@ Sie brauchen: root auf dem Server, die Domain `<domain>` mit Cloudflare als DNS,
 
    Danach `sudo systemctl daemon-reload && sudo systemctl restart nexusd`. nexusd startet nicht, wenn `--approval-origin` gleich oder verwandt mit der Anmelde-Herkunft ist (zum Beispiel `approve.panel.<domain>` unter `panel.<domain>`): nehmen Sie einen **eigenen** Hostnamen.
 
-2. **Hostname im Cloudflare-Tunnel anlegen.** Zero Trust, Netzwerke, Tunnels, Ihr Tunnel, Public Hostname hinzufügen: Hostname `approve.<domain>`, Dienst `HTTP`, URL `http://127.0.0.1:18730`. Der Tunnel muss auf demselben Server laufen wie nexusd.
+2. **Erreichbar machen.** *Direktbetrieb (Standard):* nexusd liefert die Seite selbst mit TLS aus (`--approval-listen 0.0.0.0:18730 --approval-tls-cert … --approval-tls-key …`), DNS-Eintrag `approve.<domain>` auf die Server-IP, Port in der Anbieter-Firewall **nur für Ihre Admin-Adressen** öffnen (Hetzner-Runbook, Abschnitt 5 und 7). *Nur im Tunnel-Modus:* Hostname im Cloudflare-Tunnel anlegen. Zero Trust, Netzwerke, Tunnels, Ihr Tunnel, Public Hostname hinzufügen: Hostname `approve.<domain>`, Dienst `HTTP`, URL `http://127.0.0.1:18730`. Der Tunnel muss auf demselben Server laufen wie nexusd.
 
    Wichtig: Der Port muss im Bereich **18000-18999** liegen (die Host-Firewall lässt cloudflared nur dort auf Loopback zu; sonst: `dial tcp 127.0.0.1:…: i/o timeout`). Nehmen Sie `127.0.0.1`, nicht `localhost` (das wird zu `::1` aufgelöst). Der Public Hostname `approve.<domain>` muss in der Liste **über** einem Wildcard-Eintrag `*.<domain>` stehen, sonst fängt dieser die Anfragen ab.
 
@@ -4452,7 +4786,9 @@ Als Betreiber legen Sie fest, wie der gesamte Server arbeitet: Adresse, E-Mail, 
 | **Löschen & Bestätigung** | Ob Betreiber für zerstörerische Aktionen einen Grund nennen müssen und ob die erneute Anmeldung ein Passkey sein muss | Einstellungen › Löschen & Bestätigung, siehe Löschen und Bestätigung (siehe admin/loeschen-und-bestaetigung) |
 | **Protokoll** | Aufbewahrung, Kopie außerhalb des Servers | Audit-Export über die API |
 | **KI** | Anbieter, Modelle, Standardeinstellungen | Über die API, Oberfläche folgt |
-| **Netz** | WireGuard-Netz für weitere Server | `NEXUS_WG_NETWORK`, `NEXUS_WG_PUBLIC_KEY`, `NEXUS_WG_ENDPOINT` |
+| **Module** | Welche Bereiche des Panels eingeschaltet sind (E-Mail, Container-Dienste, Überwachung, KI, Integrationen; Abrechnung, WordPress-Verwaltung, eigener Namensserver ab Werk aus). Ein ausgeschaltetes Modul ist serverseitig gesperrt, Daten bleiben | Einstellungen › Module |
+| **Team & Rollen** | Betreiber einladen, eine der vier festen Rollen zuweisen, Berechtigungen von Support, Techniker und Nur lesen einstellen. Jeder Betreiber braucht einen Passkey | Einstellungen › Team & Rollen |
+| **Weitere Server** | Mehrknotenbetrieb (Worker per Beitrittsdatei, kein WireGuard mehr); ab Werk gesperrt bis zur Abnahme | `NEXUS_MULTI_NODE_ENABLED` (Standard `0`), siehe Server verbinden (siehe admin/server-verbinden) |
 
 ## Wichtige Werte im Detail
 
@@ -4490,55 +4826,29 @@ Eine Kopie des Protokolls außerhalb des Servers ist wichtig. Ohne sie kann ein 
 
 Wie Sie OpenNexus OS lokal ausprobieren, auf einem Server (Hetzner-VPS) produktiv installieren und wie die Installation als fertiges Image später aussehen soll.
 
-[Stand: verfügbar (Entwicklungsstand) für den Entwicklungsstack. Stand: verfügbar, auf einem echten Host noch ungetestet, für die Produktionsinstallation mit `host-setup.sh` und `install-panel.sh`. Stand: geplant (Stufe 0) für das installierbare Basis-Image mit Rescue-Installer.]
+[Stand: verfügbar (Entwicklungsstand) für den Entwicklungsstack. Stand: verfügbar, auf einem echten Host noch ungetestet, für die Installation mit `install.sh` (und von Hand mit `host-setup.sh` und `install-panel.sh`). Stand: geplant (Stufe 0) für das installierbare Basis-Image mit Rescue-Installer.]
 
 ## Worum geht es?
 
-OpenNexus OS wird als eigenes Betriebssystem-Image ausgeliefert, nicht als Programm, das Sie auf einem fremden System installieren (ADR-0001 (siehe adr/adr-0001-distribution-not-panel)). Das fertige Image ist noch nicht verfügbar. Dieser Abschnitt zeigt deshalb drei Wege: den Entwicklungsstack, die Installation auf einem Debian-13-Server und das Zielbild.
+OpenNexus OS wird als eigenes Betriebssystem-Image ausgeliefert, nicht als Programm, das Sie auf einem fremden System installieren (ADR-0001 (siehe adr/adr-0001-distribution-not-panel)). Das fertige Image ist noch nicht verfügbar. Diese Seite zeigt deshalb zuerst den Normalfall (ein Befehl auf einem Debian-13-Server), dann den Weg von Hand, den Entwicklungsstack zum Ausprobieren und das Zielbild.
 
-## Heute: Entwicklungsstack
+## Normalfall: Installation mit einem Befehl
 
-Der Entwicklungsstack ist kein Produktivbetrieb. Er nutzt SQLite und ein Fake-Backend für Zellen. Er eignet sich zum Ausprobieren, Testen und Entwickeln.
+Auf einem frischen Debian-13-Server (VPS oder eigene Hardware, mindestens 4 GB RAM empfohlen) richtet **ein Befehl** alles ein: Incus, Firewall, nexusd, den signierten Edge-Caddy, die Plattformzellen und das Panel in `p-panel`. Der Eingang ist ab Werk **direkt** über die öffentliche IP (kein Cloudflare nötig).
 
-### Voraussetzungen
+```sh
+curl -fsSLO https://github.com/PROXCLOUT/Open-Nexus/releases/latest/download/install.sh
+curl -fsSLO https://github.com/PROXCLOUT/Open-Nexus/releases/latest/download/install.sh.sha256
+sha256sum -c install.sh.sha256 && sudo bash install.sh --domain <domain> --email <ihre-adresse>
+```
 
-| Werkzeug | Version |
-|---|---|
-| Go | 1.24 oder neuer |
-| PHP | 8.4 |
-| Composer | 2.x |
-| Node.js | 20 LTS |
-| make | beliebig |
+Danach: DNS-Eintrag `panel.<domain>` auf die IP des Servers, in der Firewall des Anbieters TCP 80, 443 und 4200 öffnen, das Panel unter `https://panel.<domain>:4200` öffnen und mit dem einmal angezeigten Passwort anmelden. Bei der ersten Anmeldung richten Sie einen **Passkey** ein (Pflicht für Betreiber). Optionen, Trockenlauf (`--dry-run`), Sicherheit ab Werk und Sonderfälle (Cloudflare Tunnel, Zabbly-Incus, verschlüsselte Platte) stehen in Installation mit einem Befehl.
 
-Die Installation der Werkzeuge ohne Root-Rechte beschreibt Entwicklungsumgebung (siehe betrieb/entwicklungsumgebung).
+[Stand: gebaut und per Trockenlauf getestet, ein echter Lauf auf einem frischen Server steht aus. Den ersten Lauf auf einem Wegwerf-Server einplanen.]
 
-### Schritte
+## Von Hand, Schritt für Schritt (Fachleute)
 
-1. Repository klonen.
-2. Einmalige Einrichtung ausführen: Abhängigkeiten der Control Plane und der UI installieren.
-3. Den Stack starten:
-
-   ```sh
-   scripts/dev.sh
-   ```
-
-   Beim ersten Start werden Datenbank-Migrationen ausgeführt und Demodaten angelegt.
-4. Die Oberfläche unter `http://localhost:5173` öffnen und sich mit einem Demo-Zugang anmelden. Die Demo-Zugänge stehen in Entwicklungsumgebung (siehe betrieb/entwicklungsumgebung).
-5. Eigenen Betreiber anlegen, bevor Sie Demo-Zugänge abschalten:
-
-   ```sh
-   bin/console nexus:user:create <email> <name> --operator
-   ```
-
-   Der Befehl läuft im Verzeichnis `components/control-plane`.
-
-### Was der Entwicklungsstack nicht kann
-
-- Keine echten Zellen. nexusd läuft mit dem Fake-Backend, Websites werden nicht wirklich isoliert.
-- Keine Produktionsdatenbank. Getestet wird auf SQLite; für Produktion gibt es die PostgreSQL-Installation im nächsten Abschnitt.
-- Kein automatischer Start als Dienst. Für Produktion nicht verwenden: `scripts/dev.sh` ist kein Produktionsbetrieb.
-
-## Produktion auf einem Server (Hetzner-VPS, Debian 13)
+Den folgenden Weg geht `install.sh` selbst. Von Hand brauchen Sie ihn nur, wenn Sie einzelne Schritte getrennt ausführen oder nachvollziehen wollen.
 
 Die Control Plane läuft **nicht** auf dem Host, sondern unprivilegiert in einer eigenen Plattformzelle `p-panel` (ADR-0022 (siehe adr/adr-0022-control-plane-production)). Auf dem Host läuft nur nexusd. Die Zelle enthält Caddy (liefert die Oberfläche aus), PHP-FPM, den Aufgaben-Worker, alle Zeitgeber und PostgreSQL. Die Datenbank ist nur über einen Unix-Socket erreichbar und braucht kein Passwort.
 
@@ -4580,8 +4890,8 @@ Die Control Plane läuft **nicht** auf dem Host, sondern unprivilegiert in einer
    ```
 
    Das Skript prüft zuerst Signatur und Hash des Release, legt `p-panel` an, erzeugt `APP_SECRET` und die Datenbank, führt die Migrationen aus, startet alle Dienste, legt den ersten Betreiber an und routet `panel.<domain>`. **Das Passwort des Betreibers erscheint genau einmal am Ende.** Ein zweiter Lauf ändert nichts, was schon stimmt; ein vorhandenes `panel.env` (mit `APP_SECRET`) wird nie überschrieben.
-4. **Erreichbarkeit herstellen:** mit Cloudflare Tunnel `panel.<domain>` als Public Hostname auf den Tunnel-Port legen; direkt per DNS-Eintrag auf die öffentliche IP und mit offenen Ports 80/443. Das Skript nennt am Ende die passende Anleitung.
-5. **Anmelden, Passwort ändern, Passkey registrieren.** Danach den Genehmiger-Passkey auf der Freigabeseite registrieren (siehe Entwicklungs-Host, „Zweite Signatur“).
+4. **Erreichbarkeit herstellen:** im Direktbetrieb (Standard) per DNS-Eintrag auf die öffentliche IP und mit offenen Ports 80, 443 und dem Panel-Port; nur im Tunnel-Modus `panel.<domain>` als Public Hostname auf den Tunnel-Port legen. Das Skript nennt am Ende die passende Anleitung.
+5. **Anmelden, Passwort ändern, Passkey registrieren** (für Betreiber Pflicht: ohne Passkey ist nach der Anmeldung nur die Einrichtung möglich). Danach den Genehmiger-Passkey auf der Freigabeseite registrieren (siehe Entwicklungs-Host, „Zweite Signatur“).
 6. **Sicherung einrichten:** ein Sicherungsziel und eine Richtlinie mit Umfang „System“. Die Datenbank der Control Plane wird täglich nach `/var/lib/opennexus-panel/dumps` in der Zelle gesichert und vor jedem Update zusätzlich auf den Host (`/var/backups/opennexus-panel`). Solange kein externes Ziel läuft, liegen alle Kopien auf demselben Server: kopieren Sie diesen Ordner selbst weg. **Eine Sicherung zählt erst nach einem Restore-Test.**
 
 ### Updates
@@ -4601,6 +4911,48 @@ Ablauf: Release prüfen, Wartungsseite an (Besucher sehen „Wartungsarbeiten“
 | Logs ansehen | `incus exec p-panel -- journalctl -u opennexus-worker -u php8.4-fpm -u caddy -f` |
 | Zeitgeber prüfen | `incus exec p-panel -- systemctl list-timers 'opennexus-*'` |
 | Gesundheit | `incus exec p-panel -- curl -s http://127.0.0.1:8081/api/v1/health` |
+
+## Zum Ausprobieren: Entwicklungsstack
+
+Der Entwicklungsstack ist kein Produktivbetrieb. Er nutzt SQLite und ein Fake-Backend für Zellen. Er eignet sich zum Ausprobieren, Testen und Entwickeln.
+
+### Voraussetzungen
+
+| Werkzeug | Version |
+|---|---|
+| Go | 1.27 oder neuer |
+| PHP | 8.4 |
+| Composer | 2.x |
+| Node.js | 20 LTS |
+| make | beliebig |
+
+Die Installation der Werkzeuge ohne Root-Rechte beschreibt Entwicklungsumgebung (siehe betrieb/entwicklungsumgebung).
+
+### Schritte
+
+1. Repository klonen.
+2. Einmalige Einrichtung ausführen: Abhängigkeiten der Control Plane und der UI installieren.
+3. Den Stack starten:
+
+   ```sh
+   scripts/dev.sh
+   ```
+
+   Beim ersten Start werden Datenbank-Migrationen ausgeführt und Demodaten angelegt.
+4. Die Oberfläche unter `http://localhost:5173` öffnen und sich mit einem Demo-Zugang anmelden. Die Demo-Zugänge stehen in Entwicklungsumgebung (siehe betrieb/entwicklungsumgebung).
+5. Eigenen Betreiber anlegen, bevor Sie Demo-Zugänge abschalten:
+
+   ```sh
+   bin/console nexus:user:create <email> <name> --operator
+   ```
+
+   Der Befehl läuft im Verzeichnis `components/control-plane`.
+
+### Was der Entwicklungsstack nicht kann
+
+- Keine echten Zellen. nexusd läuft mit dem Fake-Backend, Websites werden nicht wirklich isoliert.
+- Keine Produktionsdatenbank. Getestet wird auf SQLite; für Produktion gibt es die Installation mit PostgreSQL (oben).
+- Kein automatischer Start als Dienst. Für Produktion nicht verwenden: `scripts/dev.sh` ist kein Produktionsbetrieb.
 
 ## Auf einem gemieteten Server (Hetzner Cloud)
 
@@ -5145,7 +5497,7 @@ Der Server braucht eine **öffentliche IP-Adresse**, auf der Port 25 offen ist. 
 
 ### Öffentliche Adresse des Servers
 
-Mail (Ports 25, 465, 587, 993) und DNS (Port 53) brauchen die **öffentliche Adresse** des Servers; Webseiten laufen über den Cloudflare Tunnel und brauchen sie nicht. Tragen Sie die Adresse auf der Server-Seite ein (**System → Server → Ihr Server → Öffentliche Adresse**): IPv4, optional IPv6 und den öffentlichen Hostnamen, zum Beispiel `mail.pipercode.dev`. Private Adressen wie 192.168.x.x werden abgelehnt. Mit **Prüfen** vergleicht das System per DNS, ob der Hostname auf die Adresse zeigt und ob der Rückwärtseintrag (PTR) auf den Hostnamen zurückzeigt; es fragt dafür nur DNS, keinen anderen Dienst.
+Mail (Ports 25, 465, 587, 993) und DNS (Port 53) brauchen die **öffentliche Adresse** des Servers; Webseiten brauchen sie im Direktbetrieb (Standard) ebenfalls, nur im Tunnel-Modus laufen sie über Cloudflare. Tragen Sie die Adresse auf der Server-Seite ein (**System → Server → Ihr Server → Öffentliche Adresse**): IPv4, optional IPv6 und den öffentlichen Hostnamen, zum Beispiel `mail.pipercode.dev`. Private Adressen wie 192.168.x.x werden abgelehnt. Mit **Prüfen** vergleicht das System per DNS, ob der Hostname auf die Adresse zeigt und ob der Rückwärtseintrag (PTR) auf den Hostnamen zurückzeigt; es fragt dafür nur DNS, keinen anderen Dienst.
 
 Das System nutzt die Adresse an mehreren Stellen: als Vorgabe für den Mail-Hostnamen beim Einrichten, für die A- und AAAA-Einträge des Mail-Hostnamens in Ihrer eigenen Zone, im SPF-Eintrag der Mail-Domains (`ip4:`/`ip6:`) und als Ziel eigener Domains im direkten Modus. Bei Cloudflare als DNS-Anbieter steht der Mail-Eintrag auf **Nur DNS** (ohne Proxy), weil Mail nicht durch den Cloudflare-Proxy läuft.
 
@@ -5175,7 +5527,7 @@ Beim Mail-Server (Bearbeiten, oder Details) gibt es den Abschnitt **Ausgehendes 
 
 ## Replikation
 
-Ein Standby-Server spiegelt die Postfächer der Domain per Dovecot-Replikation über einen verschlüsselten WireGuard-Tunnel. Die DKIM-Schlüssel wandern direkt zwischen den Servern, nie über die Control Plane.
+Ein Standby-Server spiegelt die Postfächer der Domain per Dovecot-Replikation (`dsync`, TLS). WireGuard gibt es nicht mehr (ADR-0029 (siehe adr/adr-0029-multi-node-sicher)); Mail läuft nur auf dem Hauptserver (Worker haben allein die Rolle `web`, Entscheidung O-5), darum ist die Replikation auf einen zweiten Server derzeit nicht nutzbar. Die DKIM-Schlüssel wandern direkt zwischen den Servern, nie über die Control Plane.
 
 1. Öffnen Sie den aktiven Mailserver und wählen Sie **Replikation**.
 2. Wählen Sie den Standby-Server und die Domains. Bestätigen Sie den Plan.
@@ -5294,7 +5646,7 @@ Das Monitoring zeigt Ihnen als Betreiber, wie stark der Server ausgelastet ist u
 
 ## Worum geht es?
 
-Sie öffnen **Monitoring** in der Seitenleiste unter **Mehr** (Tastenkürzel `g 1`). Der Bereich ist nur für Betreiber sichtbar und braucht die Fähigkeit `metrics.system.read`. Kunden sehen ihn nicht (die Schnittstelle antwortet ihnen mit 403); Betreiberrollen, die nur lesen dürfen, behalten ihn, eine eigene Rolle ohne diese Fähigkeit nicht.
+Sie öffnen **Monitoring** in der Seitenleiste unter **Mehr** (Tastenkürzel `g 1`). Der Bereich ist nur für Betreiber sichtbar und braucht die Fähigkeit `metrics.system.read`. Kunden sehen ihn nicht (die Schnittstelle antwortet ihnen mit 403); Betreiberrollen, die nur lesen dürfen, behalten ihn; nimmt ein Administrator einer Rolle diese Fähigkeit, sieht sie ihn nicht.
 
 Es gibt zwei Reiter.
 
@@ -5667,7 +6019,11 @@ Stand: Code vollständig, aber wie das Verbinden hinter dem Schalter `NEXUS_MULT
 Der Server läuft weiter, und seine Kundendaten sind noch da. Wenn er kompromittiert sein könnte, beachten Sie:
 
 1. **Kundenarbeit umziehen** (Sicherung auf einen anderen Server einspielen), solange Sie dem Server noch trauen können. Nach einer Sperre erreicht das Panel ihn nicht mehr.
-2. **Zugangsdaten rotieren**, die auf dem Server lagen (Datenbankpasswörter, Zugänge der Kunden, die dort gespeichert waren). Der Server selbst hat keine Zugangsdaten zum Hauptserver; nur was Sie ihm gegeben haben, ist betroffen.
+2. **Zugangsdaten rotieren**, die auf dem Server lagen. Der Server selbst hat keine Zugangsdaten zum Hauptserver; nur was Sie ihm gegeben haben, ist betroffen. Nach dem Sperren zeigt die Seite des Servers die **Checkliste „Nach dem Sperren tauschen“** mit den betroffenen Projekten (aus den Zellen, die dort lagen) und den Schritten zum Abhaken:
+   - je Projekt: Geheimnisse und Umgebungsvariablen der Anwendungen, Datenbank-Passwörter, Zugänge für den Mailversand (SMTP), API-Schlüssel und Tokens fremder Dienste, Deploy-Schlüssel und Git-Zugänge;
+   - für den Server: Routen und DNS auf andere Server, Zertifikate, deren Schlüssel dort lagen, offene Terminal- und Dateisitzungen und SSH-Zugänge, Zugänge zu Sicherungszielen, Neuinstallation vor einem neuen Beitritt.
+
+   Das Panel tauscht nichts davon automatisch. Die Liste gibt es auch per API: `GET /api/v1/system/nodes/{nodeId}/revoke-checklist`.
 3. **Server neu aufsetzen** statt weiterverwenden. Ein später wieder angeschlossener Server braucht eine **neue** Beitrittsdatei und eine neue Aufnahme mit Passkey.
 4. Port 7701 in der Firewall des Anbieters für den Hauptserver schließen, wenn der Server dauerhaft entfällt.
 
@@ -5762,12 +6118,40 @@ Ein neues Abonnement landet auf einem Server mit der Rolle **Web**, der online i
 
 **Leeren (Drain):** Der Server gibt alle Abonnements ab, damit Sie ihn warten können. Jedes Abonnement wird auf einen anderen passenden Server kopiert, dann wird das Original entfernt. Die Aktion läuft nach Plan-und-Bestätigen. Das Leeren schlägt fehl, wenn kein Ziel mit passender Rolle online ist.
 
-**Umziehen eines Projekts:** Der Umzug läuft über einen Schnappschuss, eine kontrollierte Übertragung und das Anlegen auf dem Ziel. Die Daten laufen durch den Hauptserver, nie direkt zwischen Workern (Phase 3 von ADR-0029; bis dahin nicht verfügbar).
+**Umziehen eines Projekts:** Der Umzug läuft über einen Schnappschuss, eine kontrollierte Übertragung und das Anlegen auf dem Ziel. Die Daten laufen durch das Relay auf dem Hauptserver, nie direkt zwischen Workern: das Ziel meldet einen erwarteten Eingang an, das Relay liest die Quelle und schreibt ins Ziel, Größe und Prüfsumme prüfen Relay und Ziel. Stimmt etwas nicht, wird nichts übernommen (`transfer.integrity`), und das Original bleibt. Warten am Ziel schon acht Übertragungen, kommt `transfer.busy`: später erneut versuchen.
+
+## Server aktualisieren
+
+Zuerst aktualisieren Sie den **Hauptserver** (**System → Updates**). Danach jeden weiteren Server **einzeln**: **System → Server**, den Server wählen, **Auf Version des Hauptservers aktualisieren**. Der Server bekommt genau die Version, die der Hauptserver fährt, und startet neu. Nach dem Neustart liest das Panel die Basisprüfung sofort neu, nicht erst nach einer Stunde.
+
+Liegt ein Server mehr als eine Stufe hinter dem Hauptserver (`apiLevel`), schickt ihm das Panel nur noch Abfragen und das Update (`node.api_skew` bei allem anderen). Aktualisieren Sie ihn dann zuerst.
+
+## Schlüssel eines Servers tauschen
+
+Wenn Sie den Schlüssel eines Servers erneuern wollen (etwa nach Wartung durch Dritte):
+
+1. Auf dem Server: `sudo opennexus node rekey`. Der Befehl zeigt den alten und den **neuen Fingerabdruck**; nexusd startet neu. Ab jetzt ist der Server für den Hauptserver unbekannt (Alarm „Schlüssel weicht ab“, Status offline). Das ist gewollt.
+2. Im Panel: **System → Server**, den Server wählen, **Neuen Schlüssel übernehmen**. Der Hauptserver fragt an der bekannten Adresse nach; der Server muss mit seinem **alten** Schlüssel bestätigen, dass der neue zu ihm gehört. Ein fremder Server unter der Adresse kann das nicht.
+3. Der Server erscheint wieder zur **Aufnahme**: Fingerabdruck mit der Ausgabe aus Schritt 1 vergleichen, mit Passkey aufnehmen. Erst danach bekommt er wieder Arbeit; der alte Schlüssel wird auf dem Server gelöscht.
+
+Der Tausch muss innerhalb von 24 Stunden abgeschlossen werden. Scheitert Schritt 2, ändert sich nichts; prüfen Sie den Server und sperren (siehe admin/server-sperren) Sie ihn bei Verdacht.
+
+Seit Phase 4 bekommt ein Server beim Tausch (und bei jedem neuen Beitritt) zusätzlich einen **ML-DSA-65-Schlüssel**: Der Fingerabdruck umfasst dann beide Schlüssel, und jede Verbindung zwischen Hauptserver und Server wird zusätzlich mit diesem Schlüssel bestätigt. Ältere Server bleiben klassisch, bis Sie den Schlüssel einmal tauschen; wir empfehlen das für jeden Server, der vor Phase 4 verbunden wurde.
+
+## Adresse des Hauptservers ändert sich
+
+Port 7701 eines Servers ist nur für die Adressen des Hauptservers offen. Ändern sich diese, auf **jedem** Server:
+
+```bash
+sudo opennexus node panel-address --set 198.51.100.9,2001:db8::9
+```
+
+Der Befehl prüft die Adressen, schreibt sie in `node.json` und lädt die Firewall neu. Ohne `--set` zeigt er die hinterlegten Adressen.
 
 ## Gut zu wissen
 
 - Die Beitrittsdatei ist einmalig und läuft ab. Ein zweiter Versuch braucht eine neue Datei. Löschen Sie sie nach dem Beitritt (`shred -u`).
-- Das Panel verbindet sich nur zur eingetragenen Adresse. Ändert sich die Adresse des Servers, erzeugen Sie eine neue Beitrittsdatei.
+- Das Panel verbindet sich nur zur eingetragenen Adresse. Ändert sich die Adresse des Servers, erzeugen Sie eine neue Beitrittsdatei. Ändert sich die Adresse des **Hauptservers**, siehe unten „Adresse des Hauptservers ändert sich“.
 - Der lokale Server, auf dem das Panel läuft, lässt sich nicht leeren oder entfernen.
 - Die Basisprüfung prüft unter anderem: nur erwartete Ports offen, Image verifiziert, kein SSH-Dienst, Standard „alles zu“ ausgehend, Verwaltungsschnittstelle nur über den gesicherten Verbindungsweg (Port 7701, nur Hauptserver), `transport.hybrid_only`, kein WireGuard.
 - Multi-Node mit Replikation und automatischem Failover ist geplant (Stufe 5). Siehe Mehrere Server (siehe betrieb/mehrere-server).
@@ -7096,7 +7480,7 @@ Ihr Hosting läuft auf einem Server, den ein Betreiber verwaltet. Wer einen Serv
 | **Support** | Nur mit Ihrer **Support-Freigabe** und nur das, was Sie freigeben, für die gewählte Zeit. Auch Wege zu Inhalten (SSH-Benutzer, Cron-Aufträge, Postfach-Passwörter und Weiterleitungen, neue Mitglieder) brauchen die Freigabe. | Ja (siehe unten) |
 | **Techniker** | Wie Support: nur mit Freigabe. | Ja, im Betrieb |
 | **Nur lesen** | Nur mit Freigabe. | Nein |
-| **Eigene Rollen** | Nur, wenn der Administrator der Rolle ausdrücklich „Kundeninhalte ohne Freigabe“ gegeben hat. Eine Rolle kann nie mehr Rechte weitergeben, als ihr Bearbeiter selbst hat. | je nach Auswahl |
+| **Ältere eigene Rollen** (nur Altbestand; neue lassen sich seit 2026-12 nicht mehr anlegen) | Nur, wenn der Administrator der Rolle früher ausdrücklich „Kundeninhalte ohne Freigabe“ gegeben hat. Die Rechte sind eingefroren. | je nach früherer Auswahl |
 
 ## Was wir bewusst in Kauf nehmen
 
@@ -7220,7 +7604,7 @@ Sie setzen Ziel-Eintrag ──► Zertifikat wird ausgestellt ──► Domain i
 - Der Nachweis ist nötig, damit niemand fremde Domains auf Ihre Website lenkt. Ohne bestätigten Nachweis wird nichts geroutet.
 - Nach einer Wartezeit von sieben Tagen ohne gefundenen Nachweis meldet das System den Vorgang als fehlgeschlagen. Sie können dann neu beginnen.
 - Besucher, die `http://` aufrufen, werden automatisch auf `https://` umgeleitet.
-- Die Plattform-Adresse Ihres Services funktioniert immer, auch wenn Ihre eigene Domain noch nicht bestätigt ist.
+- Die Plattform-Adresse Ihres Dienstes funktioniert immer, auch wenn Ihre eigene Domain noch nicht bestätigt ist.
 - Änderungen bei DNS brauchen Zeit, bis sie überall bekannt sind. Das kann je nach Anbieter einige Stunden dauern.
 
 ## Wenn etwas nicht klappt
@@ -7499,11 +7883,11 @@ Sie können die Einwilligung jederzeit widerrufen. Danach nutzt Ihr Abonnement k
 
 ## Schritt für Schritt: Assistent fragen
 
-1. Öffnen Sie den Assistenten über den Stern-Knopf in der Kopfzeile. Auf der Seite eines Services, Projekts, einer Umgebung, Domain oder eines Abonnements kennt er diesen Kontext (steht unter den Fragevorschlägen).
-2. Wählen Sie einen **Fragevorschlag** über dem Eingabefeld (er hängt von der Seite ab, z. B. „Warum ist der Service langsam?“ auf einem Service, „Wie viele Projekte gibt es?“ überall) oder tippen Sie Ihre eigene Frage. **Enter** sendet, **Umschalt+Enter** macht eine neue Zeile, **Esc** schließt das Fenster.
-3. Mit **@** (oder dem @-Knopf) erwähnen Sie Projekte, Umgebungen, Services, Datenbanken und Domains, die Sie sehen dürfen: Die Liste lässt sich nach Art filtern und durchsuchen, Pfeiltasten und Enter wählen. Der Assistent bekommt dann deren Status und Aufbau mit. Fremde oder nicht sichtbare Einträge werden ignoriert.
+1. Öffnen Sie den Assistenten über den Stern-Knopf in der Kopfzeile. Auf der Seite eines Dienstes, Projekts, einer Umgebung, Domain oder eines Abonnements kennt er diesen Kontext (steht unter den Fragevorschlägen).
+2. Wählen Sie einen **Fragevorschlag** über dem Eingabefeld (er hängt von der Seite ab, z. B. „Warum ist der Dienst langsam?“ auf einem Dienst, „Wie viele Projekte gibt es?“ überall) oder tippen Sie Ihre eigene Frage. **Enter** sendet, **Umschalt+Enter** macht eine neue Zeile, **Esc** schließt das Fenster.
+3. Mit **@** (oder dem @-Knopf) erwähnen Sie Projekte, Umgebungen, Dienste, Datenbanken und Domains, die Sie sehen dürfen: Die Liste lässt sich nach Art filtern und durchsuchen, Pfeiltasten und Enter wählen. Der Assistent bekommt dann deren Status und Aufbau mit. Fremde oder nicht sichtbare Einträge werden ignoriert.
 4. Die Antwort erscheint **Wort für Wort**, während das Modell schreibt; **Stopp** bricht ab. Lokale Modelle auf der CPU brauchen bis zu einer Minute, die Verbindung bleibt dabei offen. Danach folgen die **Belege** (einklappbar), das Modell mit der Kennzeichnung lokal/extern und ein Kopieren-Knopf. Schlägt etwas fehl, steht der echte Grund da, mit **Nochmal versuchen**.
-5. Schlägt der Assistent eine Aktion vor (zum Beispiel „Service neu starten“), führt er sie nie selbst aus. Sie prüfen und bestätigen den Plan, wie bei jeder anderen Aktion.
+5. Schlägt der Assistent eine Aktion vor (zum Beispiel „Dienst neu starten“), führt er sie nie selbst aus. Sie prüfen und bestätigen den Plan, wie bei jeder anderen Aktion.
 
 ### Chats (Reiter oben)
 
@@ -7511,13 +7895,13 @@ Oben im Assistenten stehen Ihre offenen Chats als Reiter. **+** legt einen neuen
 
 ### Was der Assistent kann (Knopf „Tools“)
 
-Er hat keine eigenen Werkzeuge: Der Server liest die Daten mit Ihren Rechten und gibt sie ihm mit der Frage mit. Das sind: eine **Übersicht** (Anzahl und Namen Ihrer Projekte, Umgebungen, Services; was Aufmerksamkeit braucht), die mit **@** gewählten Dinge, auf der Seite eines **Services** zusätzlich Status, Gesundheit, letzte Deployments und die letzten Logzeilen (Zugangsdaten geschwärzt), und ein Neustart-Vorschlag. Messwerte, Verläufe und Ereignisse liest er nicht, Daten anderer Kunden sieht er nie.
+Er hat keine eigenen Werkzeuge: Der Server liest die Daten mit Ihren Rechten und gibt sie ihm mit der Frage mit. Das sind: eine **Übersicht** (Anzahl und Namen Ihrer Projekte, Umgebungen, Dienste; was Aufmerksamkeit braucht), die mit **@** gewählten Dinge, auf der Seite eines **Dienstes** zusätzlich Status, Gesundheit, letzte Deployments und die letzten Logzeilen (Zugangsdaten geschwärzt), und ein Neustart-Vorschlag. Messwerte, Verläufe und Ereignisse liest er nicht, Daten anderer Kunden sieht er nie.
 
-**Handbuch durchsuchen:** Zu Fragen wie „Wie richte ich eine Domain ein?“ sucht der Server die passenden Abschnitte im Kundenhandbuch (höchstens vier, gekürzt) und gibt sie dem Assistenten mit. Er zitiert sie als Link in der Antwort; die zitierten Abschnitte stehen auch unter **Belege** und führen zur Handbuchseite. Er zitiert nur, was er bekommen hat. Steht die Antwort nicht im Handbuch, sagt er das. Betreiberseiten des Handbuchs bekommen Kunden nie. Der Assistent kennt grundsätzlich nur, was Sie selbst sehen dürfen: Ihre Abonnements, Projekte, Umgebungen und Services, nie Daten anderer Kunden und nie Daten des Servers oder der Sicherheitszentrale.
+**Handbuch durchsuchen:** Zu Fragen wie „Wie richte ich eine Domain ein?“ sucht der Server die passenden Abschnitte im Kundenhandbuch (höchstens vier, gekürzt) und gibt sie dem Assistenten mit. Er zitiert sie als Link in der Antwort; die zitierten Abschnitte stehen auch unter **Belege** und führen zur Handbuchseite. Er zitiert nur, was er bekommen hat. Steht die Antwort nicht im Handbuch, sagt er das. Betreiberseiten des Handbuchs bekommen Kunden nie. Der Assistent kennt grundsätzlich nur, was Sie selbst sehen dürfen: Ihre Abonnements, Projekte, Umgebungen und Dienste, nie Daten anderer Kunden und nie Daten des Servers oder der Sicherheitszentrale.
 
 Kleine lokale Modelle halten sich manchmal nicht an das Antwortformat. Die Plattform fordert strukturierte Ausgabe an, liest Antworten großzügig und fragt notfalls einmal in Klartext nach; rohes JSON sehen Sie nie.
 
-Eine schnelle Einschätzung bekommen Sie auch auf der Log-Seite eines Services (**Was ist hier los?**) und bei einem fehlgeschlagenen Auftrag (ebenfalls **Was ist hier los?**).
+Eine schnelle Einschätzung bekommen Sie auch auf der Log-Seite eines Dienstes (**Was ist hier los?**) und bei einem fehlgeschlagenen Auftrag (ebenfalls **Was ist hier los?**).
 
 ## Gut zu wissen
 
@@ -7553,7 +7937,7 @@ Websites erreichen Besucher über Ihren Domainnamen (HTTP und HTTPS). Spieleserv
 
 ## Schritt für Schritt
 
-1. Öffnen Sie Ihren **Service** und scrollen Sie zur Karte **Öffentliche Ports**.
+1. Öffnen Sie Ihren **Dienst** und scrollen Sie zur Karte **Öffentliche Ports**.
 2. Klicken Sie auf **Port freigeben**.
 3. Wählen Sie das **Protokoll** (Minecraft Java nutzt TCP, Minecraft Bedrock UDP).
 4. Tragen Sie den **Port im Dienst** ein, auf dem Ihr Dienst lauscht (bei Minecraft 25565).
@@ -7583,7 +7967,7 @@ Eine Vorlage aus dem Store kann Ports **vorschlagen** (zum Beispiel TCP 25565). 
 ## Siehe auch
 
 - Temporäre Adresse ausstellen (siehe kunden/temporaere-adresse) für Websites
-- Service-Einstellungen (siehe kunden/service-einstellungen)
+- Dienst-Einstellungen (siehe kunden/service-einstellungen)
 
 # Seite: kunden/passwort-zuruecksetzen (Quelle: docs/handbuch/kunden/passwort-zuruecksetzen.md; Zielgruppe: kunden)
 
@@ -7733,9 +8117,9 @@ Für Betreiber: Abrechnung mit Stripe (siehe admin/abrechnung-stripe).
 
 # Seite: kunden/service-einstellungen (Quelle: docs/handbuch/kunden/service-einstellungen.md; Zielgruppe: kunden)
 
-## Service-Einstellungen
+## Dienst-Einstellungen
 
-Hier stellen Sie Startverzeichnis, PHP, Webserver, Adressen und Ressourcen eines Services ein: Service › Einstellungen.
+Hier stellen Sie Startverzeichnis, PHP, Webserver, Adressen und Ressourcen eines Dienstes ein: Dienst › Einstellungen.
 
 [Stand: verfügbar (Entwicklungsstand). Webserver-Einstellungen sind gegen den Caddy-Mock getestet, auf einem echten Edge noch nicht.]
 
@@ -7754,7 +8138,7 @@ Die Seite ist in Bereiche gegliedert; oben springen Sie mit einem Klick dorthin.
 
 ## Webserver
 
-- **www und Hauptadresse:** leitet `www.beispiel.de` auf `beispiel.de` um (oder umgekehrt), Status 301. Beide Adressen müssen zum Service zeigen.
+- **www und Hauptadresse:** leitet `www.beispiel.de` auf `beispiel.de` um (oder umgekehrt), Status 301. Beide Adressen müssen zum Dienst zeigen.
 - **HTTP auf HTTPS:** Besucher von `http://` landen auf `https://`.
 - **Eigene Fehlerseiten (404, 500):** eine Datei in Ihrem Startverzeichnis (`404.html`, `fehler/500.html`). Der Webserver zeigt sie mit dem ursprünglichen Status. Fehlt die Datei, warnt der Plan.
 - **Zugriffsschutz:** Benutzer mit Passwort (HTTP-Anmeldung) für die ganze Website. Passwörter werden nur geschrieben, nie angezeigt; leer lassen behält das alte. Dazu Listen mit IP-Adressen oder Bereichen (Zulassen/Sperren). Hinter dem Cloudflare Tunnel sind IP-Listen nicht verfügbar, weil alle Anfragen von `cloudflared` kommen (im Formular als „kommt“ markiert).
@@ -7762,11 +8146,11 @@ Die Seite ist in Bereiche gegliedert; oben springen Sie mit einem Klick dorthin.
 - **Statische Dateien zwischenspeichern:** nur Bilder, Schriften, CSS und JavaScript.
 - **Größte Anfrage:** 1 bis 2048 MB. PHP hat zusätzlich eigene Grenzen (`upload_max_filesize`, `post_max_size`).
 
-Das Anwenden ist ein Auftrag „Webserver-Einstellungen anwenden“: die Adressen des Services werden am Eingang neu eingerichtet, **ohne Neustart und ohne neue Bereitstellung**.
+Das Anwenden ist ein Auftrag „Webserver-Einstellungen anwenden“: die Adressen des Dienstes werden am Eingang neu eingerichtet, **ohne Neustart und ohne neue Bereitstellung**.
 
 ## Wartungsmodus
 
-Der Schalter unter „Ressourcen und Betrieb“ lässt Besucher die Wartungsseite sehen (Status 503); der Service läuft weiter. Ausschalten stellt die Website wieder her.
+Der Schalter unter „Ressourcen und Betrieb“ lässt Besucher die Wartungsseite sehen (Status 503); der Dienst läuft weiter. Ausschalten stellt die Website wieder her.
 
 ## Ressourcen
 
@@ -7854,7 +8238,7 @@ Eine Sicherung ist eine Kopie Ihrer Daten zu einem bestimmten Zeitpunkt. Sie hil
 |---|---|
 | **Manuell** | Wenn Sie eine anlegen. |
 | **Geplant** | Automatisch nach einem Zeitplan, den der Betreiber über eine Sicherungsrichtlinie festlegt. Ob und wann das bei Ihnen läuft, zeigt Ihnen die Sicherungsliste. |
-| **Vor einem Deployment** | Automatisch, bevor eine neue Version eines Services ausgerollt wird. Sie dient als Rückfallposition. |
+| **Vor einem Deployment** | Automatisch, bevor eine neue Version eines Dienstes ausgerollt wird. Sie dient als Rückfallposition. |
 | **Vor einer Wiederherstellung** | Automatisch, bevor ein früherer Stand zurückgespielt wird. So geht der aktuelle Stand nicht verloren. |
 
 ## Schritt für Schritt: Sicherung anlegen
@@ -7929,21 +8313,21 @@ Dann informieren wir Sie sofort per Nachricht. Bitte spielen Sie das Update zeit
 
 ## Stack-Anwendungen (z. B. KIWI)
 
-Wo: Services. Manche Store-Vorlagen, zum Beispiel **KIWI**, legen bei der Installation mehr als einen Service an: die Vorlage selbst, eine PHP-Website und eine Datenbank. Im Panel sehen Sie das als **eine Anwendung**.
+Wo: Dienste. Manche Store-Vorlagen, zum Beispiel **KIWI**, legen bei der Installation mehr als einen Dienst an: die Vorlage selbst, eine PHP-Website und eine Datenbank. Im Panel sehen Sie das als **eine Anwendung**.
 
 [Stand: verfügbar (Entwicklungsstand). Auf einem echten Host noch nicht ausprobiert. Ältere Installationen der Vorlage in Version 1.0.0 haben keinen Stack (siehe unten).]
 
 ## Was nach der Installation entsteht
 
-Der Plan der Installation nennt jeden Service. Danach gibt es drei Einträge in der Umgebung:
+Der Plan der Installation nennt jeden Dienst. Danach gibt es drei Einträge in der Umgebung:
 
-| Service | Rolle |
+| Dienst | Rolle |
 |---|---|
-| `kiwi` | die **Anwendung** (der Vorlagen-Service, läuft nicht selbst) |
+| `kiwi` | die **Anwendung** (der Vorlagen-Dienst, läuft nicht selbst) |
 | `kiwi-web` | die PHP-Website mit Startverzeichnis `public` |
 | `kiwi-db` | die Datenbank (MariaDB) |
 
-In der Service-Liste stehen Website und Datenbank **direkt unter der Anwendung**, eingerückt, mit dem Hinweis „gehört zu kiwi“. Die Anwendung trägt die Markierung „Anwendung“.
+In der Liste der Dienste stehen Website und Datenbank **direkt unter der Anwendung**, eingerückt, mit dem Hinweis „gehört zu kiwi“. Die Anwendung trägt die Markierung „Anwendung“.
 
 ## Die Anwendung öffnen
 
@@ -7962,8 +8346,8 @@ In der Service-Liste stehen Website und Datenbank **direkt unter der Anwendung**
 
 Der Plan nennt Website und Datenbank. Sie wählen:
 
-- **Anwendung mit Website und Datenbank löschen**: alle drei Services werden entfernt (mit Sicherung vorher, wie bei jedem Löschen).
-- **Nur die Anwendung löschen**: Website und Datenbank bleiben als eigene Services bestehen.
+- **Anwendung mit Website und Datenbank löschen**: alle drei Dienste werden entfernt (mit Sicherung vorher, wie bei jedem Löschen).
+- **Nur die Anwendung löschen**: Website und Datenbank bleiben als eigene Dienste bestehen.
 
 Eine vorhandene Datenbank, die Sie bei der Installation nur **ausgewählt** haben, wird nie mitgelöscht.
 
@@ -7973,17 +8357,17 @@ Eine ältere Installation hat keine eigene Website und keine Datenbank: Es gibt 
 
 # Seite: kunden/store-vorlagen-aktualisieren (Quelle: docs/handbuch/kunden/store-vorlagen-aktualisieren.md; Zielgruppe: kunden)
 
-## Einen Service aus dem Store aktualisieren
+## Einen Dienst aus dem Store aktualisieren
 
-Wo: Services › Ihr Service › Übersicht. Wie Sie einen Service, der aus einer Store-Vorlage stammt (zum Beispiel KIWI), auf eine neuere Version bringen, was dabei passiert und was Sie tun, wenn es schiefgeht.
+Wo: Dienste › Ihr Dienst › Übersicht. Wie Sie einen Dienst, der aus einer Store-Vorlage stammt (zum Beispiel KIWI), auf eine neuere Version bringen, was dabei passiert und was Sie tun, wenn es schiefgeht.
 
 [Stand: umgesetzt gegen das Fake-Backend und den Incus-Mock (Entwicklungsstand 2026-11-28). Auf einem echten Host noch nicht gelaufen.]
 
 ## Woran Sie ein Update erkennen
 
-Hat der Betreiber eine neuere **veröffentlichte** Version der Vorlage bereitgestellt, steht in der Service-Liste neben dem Namen die Marke **„Update 1.0.1“**, und die Übersicht des Services zeigt die Karte **„Update aus dem Store“** mit **„Update verfügbar: 1.0.0 → 1.0.1“**. Entwürfe und zurückgezogene (deaktivierte) Vorlagen bieten kein Update an.
+Hat der Betreiber eine neuere **veröffentlichte** Version der Vorlage bereitgestellt, steht in der Liste der Dienste neben dem Namen die Marke **„Update 1.0.1“**, und die Übersicht des Dienstes zeigt die Karte **„Update aus dem Store“** mit **„Update verfügbar: 1.0.0 → 1.0.1“**. Entwürfe und zurückgezogene (deaktivierte) Vorlagen bieten kein Update an.
 
-Betreiber sehen alle betroffenen Services auf einen Blick unter **Store verwalten › Store-Updates**.
+Betreiber sehen alle betroffenen Dienste auf einen Blick unter **Store verwalten › Store-Updates**.
 
 ## Aktualisieren
 
@@ -7991,7 +8375,7 @@ Betreiber sehen alle betroffenen Services auf einen Blick unter **Store verwalte
 2. Der Plan nennt die Versionen, die **Änderungshinweise** aller Versionen dazwischen („Was ist neu“), den Schnappschuss vorab, das Update-Skript, die Gesundheitsprüfung und die Angaben, die Sie noch einmal machen müssen.
 3. **Geheimnisse** wie ein GitHub-Token werden bei jedem Update erneut abgefragt. Was Sie hier tippen, gilt **nur für diesen Lauf** und wird nirgends gespeichert. Lassen Sie ein Feld leer, nimmt das Update den bei der Installation gespeicherten Wert. Die übrigen Angaben der Installation gelten weiter; vom Betreiber vorbelegte (versteckte) Felder nehmen den Standardwert der neuen Version.
 4. Verlangt die neue Version **mehr Rechte oder neue Netzziele**, steht das im Plan, und Sie müssen es ausdrücklich erlauben. Ohne Ihre Zustimmung ändert sich nichts.
-5. **Bestätigen.** Ablauf: Schnappschuss der Umgebung, Update-Skript der neuen Version, Gesundheitsprüfung. **Erst danach** trägt der Service die neue Version ein.
+5. **Bestätigen.** Ablauf: Schnappschuss der Umgebung, Update-Skript der neuen Version, Gesundheitsprüfung. **Erst danach** trägt der Dienst die neue Version ein.
 
 ## Wenn das Update fehlschlägt
 
@@ -8006,16 +8390,16 @@ Brachte Version 1.0.0 keinen Stack mit und Version 1.0.1 bringt MariaDB und eine
 
 Das ist eine **geführte Migration**:
 
-1. Der Plan listet alle neuen Services (Datenbank, Website, Anwendung) wie bei einer ersten Installation.
-2. Die neue Version wird **neben** dem alten Service installiert, mit dem Namen `<alter Name>-2`. Name, Angaben und die gespeicherten Geheimnisse des alten Services werden übernommen; Sie können sie überschreiben.
-3. Der **alte Service bleibt unangetastet**. Seine Karte sagt: „Die neue Version läuft als kiwi-2. Löschen Sie diesen alten Dienst, wenn alles passt.“ Dort steht auch **„Alten Dienst löschen“** (mit Schnappschuss und dem Skript zum Deinstallieren).
-4. Übertragen Sie Ihre Daten und Domains, prüfen Sie die neue Anwendung und löschen Sie dann den alten Service.
+1. Der Plan listet alle neuen Dienste (Datenbank, Website, Anwendung) wie bei einer ersten Installation.
+2. Die neue Version wird **neben** dem alten Dienst installiert, mit dem Namen `<alter Name>-2`. Name, Angaben und die gespeicherten Geheimnisse des alten Dienstes werden übernommen; Sie können sie überschreiben.
+3. Der **alte Dienst bleibt unangetastet**. Seine Karte sagt: „Die neue Version läuft als kiwi-2. Löschen Sie diesen alten Dienst, wenn alles passt.“ Dort steht auch **„Alten Dienst löschen“** (mit Schnappschuss und dem Skript zum Deinstallieren).
+4. Übertragen Sie Ihre Daten und Domains, prüfen Sie die neue Anwendung und löschen Sie dann den alten Dienst.
 
-Zu jedem Zeitpunkt gibt es höchstens einen Nachfolger je altem Service.
+Zu jedem Zeitpunkt gibt es höchstens einen Nachfolger je altem Dienst.
 
 ## Beim Löschen: das Deinstallationsskript
 
-Löschen Sie einen Service aus einer Store-Vorlage, läuft zuerst das **Deinstallationsskript** der installierten Version (nach dem Schnappschuss). Scheitert es oder fehlt es, wird der Service **trotzdem** gelöscht; der Fehler steht im Protokoll des Auftrags.
+Löschen Sie einen Dienst aus einer Store-Vorlage, läuft zuerst das **Deinstallationsskript** der installierten Version (nach dem Schnappschuss). Scheitert es oder fehlt es, wird der Dienst **trotzdem** gelöscht; der Fehler steht im Protokoll des Auftrags.
 
 # Seite: kunden/team-einladen (Quelle: docs/handbuch/kunden/team-einladen.md; Zielgruppe: kunden)
 
@@ -8037,8 +8421,8 @@ Es gibt zwei Ebenen. Die Rollen auf Kundenebene gelten für alle Abonnements Ihr
 |---|---|---|
 | Kunde | **Inhaber** | Alles, inklusive Kundendaten, Team und Abrechnung. |
 | Kunde | **Admin** | Die Verwaltung des Kunden. Wer genau was darf, zeigt das Panel über Ihre Rechte an. |
-| Abonnement | **Entwickler** | Services, Deployments, Logs und Umgebungsvariablen. |
-| Abonnement | **Redakteur** (Editor) | Inhalte bearbeiten, Services betreuen, ohne Technik-Bereiche. |
+| Abonnement | **Entwickler** | Dienste, Deployments, Logs und Umgebungsvariablen. |
+| Abonnement | **Redakteur** (Editor) | Inhalte bearbeiten, Dienste betreuen, ohne Technik-Bereiche. |
 | Abonnement | **Lesezugriff** (Readonly) | Ansehen, ohne etwas zu ändern. |
 
 Die genauen Rechte je Rolle legt die Matrix in Vertrag und Architektur fest.
@@ -8110,11 +8494,11 @@ Eine temporäre Adresse ist ein Name unterhalb einer Domain Ihres Betreibers. Si
 
 ## Die temporäre Domain ist die Standard-Adresse
 
-Hat der Server eine verbundene Domain und besitzt Ihr Service keine andere Adresse (keine eigene Domain, noch keine temporäre Adresse), bekommt er **automatisch** eine temporäre Domain ohne Ablaufdatum. Das gilt für neue Services und, sobald der Betreiber eine Domain mit dem Server verbindet oder zur Standard-Domain macht, auch für bestehende Websites und Apps (Datenbanken haben keine Adresse). Diese automatischen Adressen zählen nicht gegen Ihr Limit und werden nicht doppelt angelegt. Als Adresse Ihres Services zeigt die Oberfläche immer die beste vorhandene: eigene Domain, sonst temporäre Domain. Die interne Plattform-Adresse (`…nexus.localhost`) sehen nur Betreiber, klein und mit dem Hinweis „Intern“.
+Hat der Server eine verbundene Domain und besitzt Ihr Dienst keine andere Adresse (keine eigene Domain, noch keine temporäre Adresse), bekommt er **automatisch** eine temporäre Domain ohne Ablaufdatum. Das gilt für neue Dienste und, sobald der Betreiber eine Domain mit dem Server verbindet oder zur Standard-Domain macht, auch für bestehende Websites und Apps (Datenbanken haben keine Adresse). Diese automatischen Adressen zählen nicht gegen Ihr Limit und werden nicht doppelt angelegt. Als Adresse Ihres Dienstes zeigt die Oberfläche immer die beste vorhandene: eigene Domain, sonst temporäre Domain. Die interne Plattform-Adresse (`…nexus.localhost`) sehen nur Betreiber, klein und mit dem Hinweis „Intern“.
 
 ## Schritt für Schritt
 
-1. Öffnen Sie Ihren **Service**. Auf der Übersicht steht neben der Adresse die Schaltfläche **Temporäre Domain** (alternativ unter **Domains** die Schaltfläche **Temporäre Adresse ausstellen**).
+1. Öffnen Sie Ihren **Dienst**. Auf der Übersicht steht neben der Adresse die Schaltfläche **Temporäre Domain** (alternativ unter **Domains** die Schaltfläche **Temporäre Adresse ausstellen**).
 2. Klicken Sie darauf. Steht noch keine Domain bereit, erklärt das Fenster, warum: Betreiber kommen mit **Domain mit dem Server verbinden** direkt zu den Domains des Servers, Kunden bitten den Betreiber darum.
 3. Wählen Sie die **Domain** (meist gibt es nur eine).
 4. Nehmen Sie den vorgeschlagenen Zufallsnamen, würfeln Sie mit **Neu würfeln** einen anderen oder geben Sie einen **eigenen Namen** ein (Kleinbuchstaben, Ziffern und Bindestriche, 3 bis 40 Zeichen, beginnt mit einem Buchstaben). Namen wie `www`, `mail`, `admin`, `panel` oder `api` sind nicht möglich.
@@ -8127,7 +8511,7 @@ Temporäre Adressen tragen das Zeichen **Temporär** mit einem Countdown. **Verl
 
 ## Grenzen
 
-Wie viele temporäre Adressen Sie selbst ausstellen dürfen, steht in Ihrem Abonnement unter **Limits** (Standard 5). Adressen, die ein Service automatisch bekommt (beim Anlegen oder nachträglich, wenn eine Domain mit dem Server verbunden wird), zählen nicht mit, und sie ignorieren die Freigabe für Kunden: Sie sind vom Betreiber ausgestellt.
+Wie viele temporäre Adressen Sie selbst ausstellen dürfen, steht in Ihrem Abonnement unter **Limits** (Standard 5). Adressen, die ein Dienst automatisch bekommt (beim Anlegen oder nachträglich, wenn eine Domain mit dem Server verbunden wird), zählen nicht mit, und sie ignorieren die Freigabe für Kunden: Sie sind vom Betreiber ausgestellt.
 
 ## Siehe auch
 
@@ -8151,18 +8535,18 @@ Die Übersicht fasst Ihren Zustand in ganzen Sätzen zusammen, zum Beispiel „I
 | Bereich | Was er Ihnen zeigt |
 |---|---|
 | Abonnement | Den Namen, den Plan und ob das Abonnement aktiv ist. |
-| Services | Ihre Websites und Dienste mit ihrem Zustand. |
+| Dienste | Ihre Websites und Dienste mit ihrem Zustand. |
 | Domains | Ob Ihre Domains bestätigt sind und ein gültiges Zertifikat haben. |
 | Sicherungen | Wann die letzte Sicherung entstand und ob sie geprüft ist. |
 | Hinweise | Offene Meldungen, zum Beispiel ein ausgefallener Dienst oder ein fehlender Nachweis einer Domain. |
 
-Über das Menü wechseln Sie in die Bereiche **Abonnements**, **Domains**, **Services**, **Sicherungen**, **Hilfe** und, sofern Ihre Rolle es zulässt, **KI** und **Automatisierungen**.
+Über das Menü wechseln Sie in die Bereiche **Abonnements**, **Domains**, **Dienste**, **Sicherungen**, **Hilfe** und, sofern Ihre Rolle es zulässt, **KI** und **Automatisierungen**.
 
 ## So lesen Sie den Zustand
 
 - **Ihre Website ist online.** Alles in Ordnung.
 - **Ihre Website ist gestoppt.** Sie wurde angehalten. Starten Sie sie neu, wenn Sie das möchten.
-- **Ihre Website antwortet nicht mehr.** Der Dienst ist ausgefallen. Der Betreiber wird ebenfalls informiert. Sie finden den Grund im Bereich **Services**.
+- **Ihre Website antwortet nicht mehr.** Der Dienst ist ausgefallen. Der Betreiber wird ebenfalls informiert. Sie finden den Grund im Bereich **Dienste**.
 - **Die Domain wartet auf Bestätigung.** Sie müssen noch einen Eintrag bei Ihrem Domain-Anbieter setzen. Siehe Domain verbinden (siehe kunden/domain-verbinden).
 - **Die letzte Sicherung ist nicht geprüft.** Eine Sicherung zählt erst, wenn der Test bestanden hat. Siehe Sicherungen und Zeitreise (siehe kunden/sicherungen-und-zeitreise).
 
@@ -8195,25 +8579,25 @@ Für **jede** Umgebung, auch die Produktion. Das Zurücksetzen löscht alles, wa
 
 | Wird gelöscht | Bleibt erhalten |
 |---|---|
-| alle Services: Websites, Apps, Datenbanken, Services aus Store-Vorlagen | die Umgebung selbst und ihren Container (Limits, Ausgangssperre) |
+| alle Dienste: Websites, Apps, Datenbanken, Dienste aus Store-Vorlagen | die Umgebung selbst und ihren Container (Limits, Ausgangssperre) |
 | Cron-Jobs und SSH-Benutzer | die temporäre Adresse |
-| auf Wunsch: gemeinsame Umgebungsvariablen (Schalter, standardmäßig **aus**) | die Domains: sie werden von den gelöschten Services gelöst, der Eintrag bleibt, ohne Ziel |
+| auf Wunsch: gemeinsame Umgebungsvariablen (Schalter, standardmäßig **aus**) | die Domains: sie werden von den gelöschten Diensten gelöst, der Eintrag bleibt, ohne Ziel |
 | auf Wunsch: alle Dateien unter `/srv/project` (Schalter, standardmäßig **aus**) | alle Sicherungen |
 
-Die Variablen einzelner Services verschwinden immer mit dem Service. Gebühren für entfernte Store-Vorlagen werden freigegeben, wie beim Löschen eines einzelnen Services.
+Die Variablen einzelner Dienste verschwinden immer mit dem Dienst. Gebühren für entfernte Store-Vorlagen werden freigegeben, wie beim Löschen eines einzelnen Dienstes.
 
 ### Schritt für Schritt
 
 1. Öffnen Sie die Umgebung › **Einstellungen** und im Gefahrenbereich **Umgebung zurücksetzen**.
-2. Wählen Sie die beiden Schalter (beide aus = nur die Services gehen).
-3. Prüfen Sie den Plan: Er nennt die Zahlen (Services, Datenbanken, Cron-Jobs, SSH-Benutzer), dass **zuerst ein Schnappschuss** angelegt wird, was bleibt und wie Sie zurückgehen.
-4. Bestätigen Sie. Der Auftrag zeigt jeden Schritt im Protokoll (Schnappschuss, Cron, SSH-Benutzer, jeder Service, Variablen, Dateien).
+2. Wählen Sie die beiden Schalter (beide aus = nur die Dienste gehen).
+3. Prüfen Sie den Plan: Er nennt die Zahlen (Dienste, Datenbanken, Cron-Jobs, SSH-Benutzer), dass **zuerst ein Schnappschuss** angelegt wird, was bleibt und wie Sie zurückgehen.
+4. Bestätigen Sie. Der Auftrag zeigt jeden Schritt im Protokoll (Schnappschuss, Cron, SSH-Benutzer, jeder Dienst, Variablen, Dateien).
 
 ### Rückgängig machen
 
-Vor dem Löschen legt das Panel einen Schnappschuss des ganzen Containers an (Sicherung „reset: <Umgebung>“). Zusätzlich legt nexusd vor jedem Löschen eines Services, einer Datenbank oder von Dateien einen eigenen **geschützten** Schnappschuss an: Er lässt sich nur mit einer zweiten Signatur (Passkey) löschen und läuft nach **7 Tagen** von selbst ab.
+Vor dem Löschen legt das Panel einen Schnappschuss des ganzen Containers an (Sicherung „reset: <Umgebung>“). Zusätzlich legt nexusd vor jedem Löschen eines Dienstes, einer Datenbank oder von Dateien einen eigenen **geschützten** Schnappschuss an: Er lässt sich nur mit einer zweiten Signatur (Passkey) löschen und läuft nach **7 Tagen** von selbst ab.
 
-Zurückholen: Sicherungen › Sicherung „reset: …“ › **Wiederherstellen** (siehe Sicherungen (siehe kunden/sicherungen-und-zeitreise)). Das stellt Dateien und Daten des Containers wieder her. Welche Services es gab, steht im Protokoll des Reset-Auftrags (Name und Art); Services legen Sie danach neu an oder stellen sie aus der Sicherung wieder her.
+Zurückholen: Sicherungen › Sicherung „reset: …“ › **Wiederherstellen** (siehe Sicherungen (siehe kunden/sicherungen-und-zeitreise)). Das stellt Dateien und Daten des Containers wieder her. Welche Dienste es gab, steht im Protokoll des Reset-Auftrags (Name und Art); Dienste legen Sie danach neu an oder stellen sie aus der Sicherung wieder her.
 
 Das Zurücksetzen erscheint für Sie sichtbar im Audit-Protokoll (`environment.reset`).
 
@@ -8225,7 +8609,7 @@ Eine Staging- oder Vorschau-Umgebung löschen Sie wie bisher: Sie wird zum Lösc
 
 Ein Projekt braucht immer eine Produktion. Deshalb gilt:
 
-- **Es gibt eine andere aktive Umgebung** (Staging oder Vorschau): Sie wählen im Dialog die **neue Produktion**. Der Auftrag macht diese Umgebung zur Produktion (eigener Container, Daten und Services bleiben; ein Ablaufdatum einer Vorschau entfällt; sie bekommt die Limits der Produktion), danach wird die **alte Produktion** wie jede Umgebung zum Löschen markiert (normale Löschfrist, wiederherstellbar; sie ist ab jetzt eine Staging-Umgebung). Administratoren des Betreibers können sie danach auf ihrer Einstellungsseite sofort endgültig löschen.
+- **Es gibt eine andere aktive Umgebung** (Staging oder Vorschau): Sie wählen im Dialog die **neue Produktion**. Der Auftrag macht diese Umgebung zur Produktion (eigener Container, Daten und Dienste bleiben; ein Ablaufdatum einer Vorschau entfällt; sie bekommt die Limits der Produktion), danach wird die **alte Produktion** wie jede Umgebung zum Löschen markiert (normale Löschfrist, wiederherstellbar; sie ist ab jetzt eine Staging-Umgebung). Administratoren des Betreibers können sie danach auf ihrer Einstellungsseite sofort endgültig löschen.
 - **Domains und die temporäre Adresse der alten Produktion wandern nicht mit.** Hängen Sie Ihre Domains vorher an die neue Produktion.
 - **Es ist die einzige Umgebung:** Die Oberfläche erklärt das und bietet **Projekt löschen** oder **Umgebung zurücksetzen** an. Die API antwortet `409 environment.production_only`.
 
@@ -8241,19 +8625,19 @@ Das Löschen der Produktion erscheint im Audit-Protokoll als `environment.produc
 
 ## Umgebungsvariablen
 
-Variablen, die **alle Services einer Umgebung** erhalten: Umgebung › Variablen. Einzelne Services können sie überschreiben.
+Variablen, die **alle Dienste einer Umgebung** erhalten: Umgebung › Variablen. Einzelne Dienste können sie überschreiben.
 
 [Stand: verfügbar (Entwicklungsstand).]
 
 ## Wirksamer Wert und Quelle
 
-Ein Service erhält die Summe aus drei Quellen, in dieser Rangfolge:
+Ein Dienst erhält die Summe aus drei Quellen, in dieser Rangfolge:
 
 1. **System:** vom Panel verwaltet (Datenbankverbindung, `DB_<NAME>_*`, Katalogeingaben). Nicht überschreibbar.
-2. **Service:** eigene Variablen unter Service › Umgebung. Sie gewinnen gegen die Umgebung.
+2. **Dienst:** eigene Variablen unter Dienst › Umgebung. Sie gewinnen gegen die Umgebung.
 3. **Umgebung:** gemeinsame Variablen.
 
-Service › Umgebung zeigt unter „Wirksame Umgebung“ jeden Wert mit seiner Quelle. Datenbanken und Compose-Apps erhalten keine gemeinsamen Variablen.
+Dienst › Umgebung zeigt unter „Wirksame Umgebung“ jeden Wert mit seiner Quelle. Datenbanken und Compose-Apps erhalten keine gemeinsamen Variablen.
 
 ## Namen
 
@@ -8265,7 +8649,7 @@ Als „geheim“ markierte Werte werden verschlüsselt gespeichert, **nie angeze
 
 ## Ändern: erst der Plan
 
-Jede Änderung zeigt zuerst einen Plan mit den **Services, die neu starten**. Nach der Bestätigung werden die Werte gespeichert und die laufenden betroffenen Services mit der neuen Umgebung neu gestartet (kein neuer Build). Gestoppte Services übernehmen die Werte beim Start. Ein Service, der alle geänderten Schlüssel selbst überschreibt, ist nicht betroffen.
+Jede Änderung zeigt zuerst einen Plan mit den **Diensten, die neu starten**. Nach der Bestätigung werden die Werte gespeichert und die laufenden betroffenen Dienste mit der neuen Umgebung neu gestartet (kein neuer Build). Gestoppte Dienste übernehmen die Werte beim Start. Ein Dienst, der alle geänderten Schlüssel selbst überschreibt, ist nicht betroffen.
 
 ## .env importieren
 
@@ -8299,12 +8683,12 @@ Wenn Sie nicht sicher sind, wählen Sie **Statisch** oder **PHP**. Fragen Sie im
 
 ## Schritt für Schritt
 
-1. Öffnen Sie **Services** im Menü.
-2. Legen Sie einen neuen Service an und wählen Sie die Art **Website**.
+1. Öffnen Sie **Dienste** im Menü.
+2. Legen Sie einen neuen Dienst an und wählen Sie die Art **Website**.
 3. Geben Sie einen Namen ein. Der Name dient nur der Anzeige, er steckt nicht in der Adresse.
 4. Wählen Sie die Umgebungsart, falls das Panel sie anbietet. Für eine öffentliche Seite ist das die Produktion.
 5. Bestätigen Sie die Anlage. Das System startet die Einrichtung im Hintergrund. Der Status wechselt von „Einrichtung“ auf „online“.
-6. Öffnen Sie die Adresse des Services. Sie finden sie auf der Detailseite. Sie hat das Format `<service>.<abonnement>.<domain>`.
+6. Öffnen Sie die Adresse des Dienstes. Sie finden sie auf der Detailseite. Sie hat das Format `<service>.<abonnement>.<domain>`.
 7. Laden Sie Ihre Dateien hoch oder verbinden Sie Ihr Projekt, je nach Art. Die Details dazu stehen in den Entwickler-Seiten.
 
 ## Startverzeichnis festlegen
@@ -8317,7 +8701,7 @@ Die Website wird aus dem Ordner **www** Ihres Projekts ausgeliefert. Liegt Ihre 
 | Laravel, Symfony | `public` |
 | Contao, Drupal | `web` |
 
-1. Öffnen Sie den Service und dann den Reiter **Einstellungen**.
+1. Öffnen Sie den Dienst und dann den Reiter **Einstellungen**.
 2. Unter **Startverzeichnis** tippen Sie den Pfad ein oder wählen mit **Ordner wählen** einen Ordner unter `www` aus.
 3. Wählen Sie **Startverzeichnis anwenden** und bestätigen Sie den Plan.
 
@@ -8337,7 +8721,7 @@ Der Pfad gilt relativ zu `www`: ohne führenden Schrägstrich, ohne `..`, höchs
 | Zustand | Ursache | Nächster Schritt |
 |---|---|---|
 | Der Status bleibt auf „Einrichtung“. | Die Einrichtung hängt oder ist noch nicht abgeschlossen. | Warten Sie einige Minuten. Bleibt es so, öffnen Sie die Hilfe. |
-| Der Status ist „Fehler“. | Der Dienst konnte nicht starten. | Öffnen Sie den Service und lesen Sie den Grund. Die Anzeige nennt den nächsten Schritt. |
+| Der Status ist „Fehler“. | Der Dienst konnte nicht starten. | Öffnen Sie den Dienst und lesen Sie den Grund. Die Anzeige nennt den nächsten Schritt. |
 | Die Meldung „Kontingent erreicht“ erscheint. | Ihr Abonnement hat seine Grenze erreicht. | Wechseln Sie den Plan oder wenden Sie sich an den Betreiber. |
 | Die Seite zeigt eine Fehlermeldung. | Die Website ist gestartet, aber die Anwendung antwortet nicht. | Prüfen Sie die Dateien. Im Zweifel Hilfe anfordern (siehe kunden/hilfe-anfordern). |
 
@@ -9662,7 +10046,7 @@ Neu oder umbenannt (ersetzt `project.*`, `site.*`, `snapshot.*`):
 | Katalog | `catalog.not_found` (404) |
 | Domains | `domain.service_invalid` (422, Service nicht im selben Abonnement) |
 | Sicherungen | `backup.not_found` (404), `backup.not_ready` (409), `backup.in_progress` (409), `backup.last_verified` (409) |
-| Nodes | `node.not_found` (404), `node.offline` (409), `node.not_empty` (409), `node.local` (409), `node.no_target` (409), `node.role_missing` (422), `node.multi_disabled` (409), `node.not_active` (409), `node.not_admitted` (409), `node.not_pending` (409), `node.pin_mismatch` (409), `node.role_forbidden` (403), `node.address_invalid` (422), `node.join_proof_failed` (409), `node.move_unsupported` (409), `jointoken.not_found` (404), `jointoken.invalid` (401), `jointoken.used` (401), `jointoken.expired` (401) |
+| Nodes | `node.not_found` (404), `node.offline` (409), `node.not_empty` (409), `node.local` (409), `node.no_target` (409), `node.role_missing` (422), `node.multi_disabled` (409), `node.not_active` (409), `node.not_admitted` (409), `node.not_pending` (409), `node.pin_mismatch` (409), `node.role_forbidden` (403), `node.address_invalid` (422), `node.join_proof_failed` (409), `node.move_unsupported` (409, nur noch ohne Relay-Verbindung), `node.api_skew` (409, MN-32), `node.update_order` (409), `node.up_to_date` (409), `transfer.busy` (409, MN-30), `transfer.integrity` (400/409, MN-30), `jointoken.not_found` (404), `jointoken.invalid` (401), `jointoken.used` (401), `jointoken.expired` (401) |
 | Automatisierungen | `automation.not_found` (404), `automation.invalid` (422, `params.stepId`, `params.reason`; Gründe: `name_invalid`, `steps_count`, `step_id_invalid`, `step_id_duplicate`, `step_type_unsupported`, `trigger_invalid`, `trigger_unsupported`, `pattern_invalid`, `event_unknown`, `filter_invalid`, `schedule_invalid`, `schedule_too_frequent`, `timezone_invalid`, `operation_unknown`, `param_missing`, `param_unknown`, `body_field_unknown`, `method_invalid`, `url_not_https`, `url_forbidden`, `headers_invalid`, `header_forbidden`, `timeout_invalid`, `channel_invalid`, `recipient_invalid`, `operators_only_platform`, `severity_invalid`, `message_invalid`, `task_invalid`, `expression_invalid`, `branch_invalid`, `seconds_invalid`, `placeholder_unknown`, `secret_unsupported`, `limit_reached`), `automation.version_conflict` (409), `automation.trigger_invalid` (409), `automation.approval_required` (Laufdetail), `automation.http_url_forbidden` (Laufdetail), `automation.loop_detected` (Laufdetail), `automationrun.not_found` (404), `automationrun.not_retryable` (409), `automationrun.not_cancellable` (409), `automation.rate_limited` (409), `automation.operation_unknown`, `automation.target_invalid`, `automation.out_of_scope`, `automation.owner_unavailable`, `automation.max_steps`, `automation.expression_invalid`, `automation.step_unsupported`, `automation.http_status` (`params.status`), `automation.http_timeout`, `automation.http_unreachable`, `automation.http_response_too_large` (alle Laufdetail), `approval.not_found` (404), `approval.already_decided` (409), `approval.expired` (409), `approval.rejected` (Laufdetail) |
 | Eingehende Webhooks | `hook.not_found` (404), `hook.signature_invalid` (401), `hook.timestamp_stale` (401), `hook.payload_too_large` (413), `hook.rate_limited` (429) |
 | KI Verwaltung | `aiprovider.not_found`, `aimodel.not_found`, `aiassignment.not_found`, `aikey.not_found` (404), `ai.provider_url_forbidden` (422), `ai.location_invalid` (422), `ai.provider_not_ollama` (422), `ai.model_assigned` (409), `ai.assignment_exists` (409), `ai.provider_unreachable`, `ai.provider_rejected` (nur Betreiber: Anbieter lehnt ab, Grund im Protokoll), `ai.provider_auth_failed` (nur Betreiber) (502), `ai.provider_auth_failed` (Prüfergebnis und Auftragsfehler), `ai.provider_exists` (409), `ai.model_exists` (409), `ai.runtime_disabled` (409), `ai.runtime_not_ready` (409), Auftragsfehler der lokalen KI: `ai.checksum_mismatch`, `ai.provision_failed`, `ai.version_unknown`, `ai.model_pull_failed`, `ai.runtime_nexusd_failed` |
@@ -10474,7 +10858,8 @@ Pro Projekt gibt es **eine Zelle je Umgebung** (Produktion, Staging, Vorschau); 
 | `snapshot.restore` | `{cell, id}` | `{preRestoreSnapshotId}` (legt **immer zuerst** einen Schnappschuss des jetzigen Stands an) |
 | `snapshot.delete` | `{cell, id}` | `{}` (**2. Signatur**, zerstörend) |
 | `cell.export` | `{name, snapshotId}` | `{exportId, sizeBytes, sha256, transferToken, expiresAt}` |
-| `cell.import` | `{name, label?, isolation, limits:{cpu, memoryMB, diskGB}, from:{address, exportId, transferToken, sha256}}` | `Cell` |
+| `cell.import` | `{name, label?, isolation, limits:{cpu, memoryMB, diskGB}, from:{address?, exportId?, transferToken?, importId?, sha256}}` | `Cell` (`from` genau in einer Form: `{address, exportId, transferToken, sha256}` = der Ziel-Node holt den Strom selbst (gleicher Host, Wiederherstellungstest), oder `{importId, sha256}` = das Relay hat den Strom bereits in den Eingangsbereich dieses Nodes geschrieben, Umzug zwischen Nodes, **ADR-0029 MN-30**; gemischt → `args.invalid`; ein bereitgestellter Import wird genau einmal verbraucht) |
+| `cell.import.prepare` | `{sha256, sizeBytes}` | `{importId, ticket, expiresAt}` (MN-30: kündigt einen Import an, den das Relay mit `PUT /v1/imports/{ticket}` schreibt; `sizeBytes` 1 bis 8 GiB; Einmal-Ticket, 1 h; höchstens 8 wartende Importe, sonst `transfer.busy` (409); Strom mit anderer Größe oder anderem SHA-256: `transfer.integrity` (400), nichts bleibt liegen, das Ticket ist verbraucht) |
 | `build.run` | `{buildId, cell, source:{git, ref}, dockerfile?, limits:{cpu, memoryMB, diskGB, timeoutSeconds}}` | `{buildId, outcome:"succeeded"\|"failed"\|"timeout"\|"oom", imageDigest\|null, sbomRef\|null, durationSeconds}` |
 | `compose.check` | `{spec: string (Compose-YAML, ≤ 256 KiB), exceptions:[ruleId]}` | `{ok, violations:[{rule, service, path}]}` |
 | `workload.deploy` | `{cell, service, label?, kind, runtime, source:{git, ref}\|null, image:{name, tag?, digest}\|null (bei `runtime: image` Digest Pflicht, weitere Felder siehe „Container-Dienste“), catalog:{id, inputs}\|null, port (1–65535)\|null, env:{KEY:value}, healthCheck:{path, expectedStatus, timeoutSeconds, observeSeconds}\|null, exclusiveVolume:bool, policyExceptions:[ruleId], documentRoot?:string, nur bei `runtime: image`: ports, volumes, limits, egress, upstream, tlsInsecureInternal?, runAsNonRoot?}` | `{revision, startedAt, finishedAt, outcome:"switched"\|"rolled_back", verified:bool, observedFor, restarts}` |
@@ -10497,7 +10882,7 @@ Pro Projekt gibt es **eine Zelle je Umgebung** (Produktion, Staging, Vorschau); 
 | `node.revoke` | `{nodeId}` | `{nodeId, revokedAt}` (**nur Hauptserver**, **ohne** 2. Signatur: Sperren geht schnell, Aufnehmen ist schwer; Eintrag und Firewall-Ziel entfallen; **Phase 2, MN-20**) |
 | `node.admitted.list` | `{}` | `{nodes:[{nodeId, address, fingerprint, admittedAt}]}` (**nur Hauptserver**, nur lesend; **Phase 2, MN-20**) |
 | `node.join.expect` | `{nodeId, address, ttlSeconds}` | `{nodeId, expiresAt}` (**nur Hauptserver**, **ohne** 2. Signatur; `address` `<IP>:7701`, `ttlSeconds` 60 bis 3600: die Control Plane meldet beim Erzeugen der Beitrittsdatei die Adresse des künftigen Workers; nur diese Adresse darf das Relay für den Erstkontakt (`join-proof`) anwählen, nie eine Adresse aus einem Relay-Aufruf; der Eintrag verfällt von selbst und entfällt bei `node.revoke`; **Phase 2, MN-20**) |
-| `host.keys.rotate` | `{kind?:"signing"\|"transport", add:[pem], remove:[pem]}` | `{trustedKeys:int}` (**2. Signatur**, zerstörend; mindestens ein Schlüssel muss bleiben; `kind` Standard `signing` = Signierschlüssel der Control Plane in `trusted-keys.pem`; `transport` = Transportschlüssel des Relays in `peer-tls.pem`, **Phase 3, MN-31**; bis dahin `kind: transport` → `args.invalid`) |
+| `host.keys.rotate` | `{kind?:"signing"\|"transport", add:[pem], remove:[pem]}` | `{trustedKeys:int}` (**2. Signatur**, zerstörend; mindestens ein Schlüssel muss bleiben; `kind` Standard `signing` = Signierschlüssel der Control Plane in `trusted-keys.pem`; `transport` = Transportschlüssel des Relays in `peer-tls.pem` eines **Workers** (MN-31; nur einzelne Ed25519-SPKI-Blöcke, höchstens 8; auf einem Hauptserver oder Einzelserver `args.invalid`; der Listener liest die Datei bei jedem Handshake neu). Freigabe-Ziel `node/add:<fp,…>;remove:<fp,…>` für `signing`, `node/transport/add:…;remove:…` für `transport`: eine Freigabe für die eine Art gilt nie für die andere. Ablauf beim Tausch siehe „Betrieb mehrerer Server“) |
 | `system.update.apply` | `{version}` | `{previous, staged, rebootRequired}` (Incus: auf dem OpenNexus-OS-Image, siehe „Systemupdate auf Incus“, oder auf einem mit `scripts/install.sh` eingerichteten Debian-Host, siehe „Systemupdate im Installer-Modus“; sonst `update.unsupported_host`) |
 
 `GET /v1/events?after=<seq>&limit=<n>` (signiert, siehe „Ereignisstrom“) ist keine Operation, sondern ein lesender Zugriff.
@@ -10555,7 +10940,7 @@ Verbindlich ab 2026-12-06 (ADR-0029 (siehe adr/adr-0029-multi-node-sicher), ange
 | Kein Rückfall | kein Schalter für Klartext oder klassische Gruppen; der Start bricht ab, wenn `GODEBUG` `tlsmlkem=0` setzt |
 | Nachweis | nexusd schreibt beim Start das Ereignis `nexusd.start` mit `transport: tls13/X25519MLKEM768`; `node.baseline` hat die Prüfung `transport.hybrid_only` |
 
-**Schlüsselsatz und Fingerabdruck.** Die Identität (Node, Control Plane, Relay) ist eine **Liste** öffentlicher Schlüssel (`keys: [SPKI-PEM, …]`), heute genau ein Ed25519-Schlüssel, ab Phase 4 zusätzlich ML-DSA-65. Einzel-Fingerabdruck = SHA-256 über das DER des SPKI. **Fingerabdruck des Schlüsselsatzes** = SHA-256 über die Einzel-Fingerabdrücke (32 Byte je), **bytesortiert** hintereinander gelegt; als 64 Hex-Zeichen in Dateien und Feldern (`fingerprint`), dem Menschen angezeigt als die **ersten 32 Hex-Zeichen in Viererblöcken** (`ab12 cd34 …`). Eigene Signaturen des Identitätsschlüssels tragen das Präfix `opennexus-node-v1:<Zweck>\n`. Alle öffentlichen Schlüssel werden mit **einem** strengen Parser gelesen (`internal/pubkey`: genau `PUBLIC KEY`, kein Rest, keine Kopfzeilen, Größengrenze, Verfahren aus einer vom Aufrufer genannten Menge; beschädigte Dateien sind ein Fehler, nie ein stilles Weglassen).
+**Schlüsselsatz und Fingerabdruck.** Die Identität (Node, Control Plane, Relay) ist eine **Liste** öffentlicher Schlüssel (`keys: [SPKI-PEM, …]`), ein Ed25519-Schlüssel und ab Phase 4 bei neuen Identitäten zusätzlich ML-DSA-65 (siehe „Hybride Authentisierung“). Einzel-Fingerabdruck = SHA-256 über das DER des SPKI. **Fingerabdruck des Schlüsselsatzes** = SHA-256 über die Einzel-Fingerabdrücke (32 Byte je), **bytesortiert** hintereinander gelegt; als 64 Hex-Zeichen in Dateien und Feldern (`fingerprint`), dem Menschen angezeigt als die **ersten 32 Hex-Zeichen in Viererblöcken** (`ab12 cd34 …`). Eigene Signaturen des Identitätsschlüssels tragen das Präfix `opennexus-node-v1:<Zweck>\n`. Alle öffentlichen Schlüssel werden mit **einem** strengen Parser gelesen (`internal/pubkey`: genau `PUBLIC KEY`, kein Rest, keine Kopfzeilen, Größengrenze, Verfahren aus einer vom Aufrufer genannten Menge; beschädigte Dateien sind ein Fehler, nie ein stilles Weglassen).
 
 **Beitrittsdatei.** Eine Zeile `nxjoin1.<base64url ohne Auffüllung>` über diesem JSON (höchstens 16 KiB, UTF-8; unbekannte oder fehlende Felder, Version ≠ 1, Rest nach dem Wert, Ablauf in der Vergangenheit oder weiter als 60 Minuten entfernt sind Fehler):
 
@@ -10587,9 +10972,31 @@ Das Token gilt nur für diesen Node und diese Adresse, genau einmal, **15 Minute
 
 `node.info` liefert die Identität des Hosts und darf als einzige Operation auch ein Worker im Zustand `joined` beantworten.
 
+#### Betrieb mehrerer Server (ADR-0029, Phase 3)
+
+**Schlüsseltausch des Workers (MN-31).** `sudo opennexus node rekey` auf dem Worker (intern `nexusd node rekey`, nur root an der Konsole, kein Fernweg) erzeugt eine neue Identität; der bisherige private Schlüssel bleibt als `node.key.previous` (`0600`) liegen, `rekey.json` (`0600`) hält den Fingerabdruck der **aufgenommenen** Identität, Ablauf **24 h**, Zähler; `node.json` wird `active:false`. Ab jetzt ist der Worker für das Relay unbekannt (`node.pin_mismatch`, Alarm, Status `offline`). Im Panel „Neuen Schlüssel übernehmen“ (`POST /system/nodes/{nodeId}/rekey`, Job `node.rekey`): das Relay ruft an der **aufgenommenen** Adresse `POST /v1/rekey-proof` (TLS-Erstkontakt wie beim Beitritt, jeder Serverschlüssel im Handshake erlaubt). Antwort `{keys, fingerprint, signature}`: `signature` = Ed25519 der **alten** Identität über `"opennexus-node-v1:rekey\n" ‖ nodeId ‖ "\n" ‖ Exporter ‖ Fingerabdruck des neuen Satzes` (Exporter-Label `EXPORTER-opennexus-rekey-v1`, 32 Byte). Das Relay prüft mit dem Schlüsselsatz aus `admitted-nodes.json`, dass der Handshake-Schlüssel zum neuen Satz gehört und der neue Satz ein anderer ist. Gültig: der neue Satz wird **Kandidat** (nur `node.info`/`node.baseline`, nur solange der Node in der Liste steht; nichts wird geschrieben), Ereignis `node.rekeyed`, Status `joining` → Basisprüfung → `pending_approval` → Aufnahme mit **zweiter Signatur** über den neuen Fingerabdruck (`node.admit` ersetzt den Eintrag) → `node.activate`, das `node.key.previous` und `rekey.json` löscht. Ungültig: `node.join_proof_failed`, Alarm `node.pin_mismatch`, nichts ändert sich. Höchstens 5 Antworten je Schlüsseltausch, höchstens 5 Versuche je Node am Relay. Ein zweites `rekey` vor der Aufnahme behält die aufgenommene Identität als Bürgen.
+
+**Transportschlüssel des Relays tauschen (MN-31).** Am Hauptserver: `nexus-relay tls-key --next` legt `relay-tls.key.next` an und zeigt dessen öffentlichen Teil; `GET /v1/transport-key` nennt ihn als `next` (sonst `null`). Für jeden Worker `host.keys.rotate {kind:"transport", add:[next]}` (zweite Signatur); dann `nexus-relay tls-key --activate` (der bisherige Schlüssel wird `relay-tls.key.old`, `previous` in `GET /v1/transport-key`) und Relay neu starten; dann je Worker `host.keys.rotate {kind:"transport", remove:[previous]}`; zuletzt `nexus-relay tls-key --drop-old`. Kein Schritt lässt einen Worker ohne gültigen Relay-Schlüssel.
+
+**Adresse des Hauptservers ändert sich (MN-31).** `sudo opennexus node panel-address --set <IP>[,<IP>]` auf jedem Worker (intern `nexusd node panel-address`; IP-Literale, 1 bis 8, kein Loopback, Link-Local, Multicast, nicht die eigene Adresse) schreibt `panelAddresses` in `node.json`; `opennexus` erzeugt daraus `/etc/opennexus/worker-panel.nft` und lädt die Host-Firewall neu (Port 7701 nur von diesen Adressen). Ohne Argument zeigt der Befehl die hinterlegten Adressen.
+
+**Updates und Versionsabstand (MN-32).** Reihenfolge: zuerst der Hauptserver (`POST /system/updates/apply`), dann jeder Worker **einzeln** (`POST /system/nodes/{nodeId}/update`, Job `node.update`: `system.update.apply {version}` über das Relay, `version` = die Version, die der Hauptserver fährt). Verweigert mit `node.update_order` (Hauptserver-Update läuft noch oder Version unbekannt), `node.up_to_date`, `update.in_progress` (ein anderes Worker-Update ist offen), `node.offline`. Weicht das `apiLevel` eines Workers um **mehr als 1** von dem der Control Plane ab, schickt die Control Plane nur noch `node.info`, `node.baseline`, `host.health`, `host.info` und `system.update.*` (sonst `node.api_skew`, 409, ohne Aufruf). Die Basisprüfung liest die Control Plane stündlich und **sofort** nach einem Neustart (kleinere `uptimeSeconds`) oder einem Update (andere `version`).
+
+**Sperren und danach (MN-33).** `POST /system/nodes/{nodeId}/revoke` wirkt sofort (ohne zweite Signatur). `GET /system/nodes/{nodeId}/revoke-checklist` nennt, was danach zu tauschen ist: je betroffenem Projekt App-Geheimnisse, Datenbank-Passwörter, SMTP-Zugänge, API-Tokens fremder Dienste, Deploy-Schlüssel; für den Server Routen/DNS, Zertifikate mit Schlüssel auf dem Worker, Terminal-/Datei-Sitzungen und SSH-Zugänge, Zugänge zu Sicherungszielen, Neuinstallation vor einem neuen Beitritt. Nichts davon geschieht automatisch.
+
+#### Hybride Authentisierung (ADR-0029, Phase 4)
+
+**Schlüsselsatz {Ed25519, ML-DSA-65} (MN-40).** Eine neue Node-Identität (erster Start, `node rekey`) besteht aus `node.key` (Ed25519, TLS-Schlüssel) und `node.mldsa.key` (ML-DSA-65, PKCS #8 nur Seed, `0600`); `node.pub` enthält beide `PUBLIC KEY`-Blöcke (Ed25519 zuerst), `keys`/`fingerprint` überall (NodeInfo, Beitritt, `admitted-nodes.json`) umfassen beide. Eine bestehende klassische Identität bleibt klassisch bis `node rekey`. Das Relay hat `relay-tls.key.mldsa` neben `relay-tls.key`; `GET /v1/transport-key` liefert `keys: [Ed25519, ML-DSA-65]`, damit trägt die Beitrittsdatei (`relayKeys`) beide, der Worker pinnt beide in `peer-tls.pem`. Gültiger Satz: 1 bis 8 Schlüssel, nur Ed25519 oder ML-DSA-65, mindestens ein Ed25519-Schlüssel, kein Schlüssel doppelt. Nur Ed25519-Schlüssel sind TLS-Pins.
+
+**Kanalgebundener Zweitnachweis (MN-41).** Das Relay bietet beim Worker-Handshake ALPN `opennexus-pq1` zuerst an (dahinter `h2`/`http/1.1`). Wird es ausgehandelt, folgen nach dem Handshake und vor HTTP zwei Rahmen `[Version 1][Länge uint16 big-endian: 0 oder 3309][ML-DSA-65-Signatur]`: zuerst der Worker, dann das Relay. Signiert wird `"opennexus-node-v1:channel\n" ‖ Rolle ‖ "\n" ‖ nodeId ‖ "\n" ‖ Exporter` mit Rolle `worker` bzw. `relay`, Exporter-Label `EXPORTER-opennexus-pq-v1`, leerer Kontext, 32 Byte. Pflicht, sobald der für die Gegenseite gepinnte Satz einen ML-DSA-65-Schlüssel enthält: fehlt das ALPN, ist der Rahmen leer oder stimmt die Signatur nicht, wird die Verbindung geschlossen (Relay meldet `node.pin_mismatch`, 409). Ohne ML-DSA-65-Schlüssel auf der Gegenseite genügt TLS (klassische Nodes laufen weiter). Erstkontakt (`/v1/join-proof`, `/v1/rekey-proof`): das Relay prüft die Signatur des Workers gegen den Satz, den der Worker in der Antwort nennt; ein hybrider Satz ohne passende Kanalsignatur ergibt `proofValid: false`. Zeitgrenze für beide Rahmen 10 s.
+
+**Schlüsseltausch hybrid.** Antwort von `POST /v1/rekey-proof` zusätzlich `signaturePQ` (base64, ML-DSA-65 des **alten** Satzes über dieselbe Nachricht), Pflicht, wenn der aufgenommene Satz ML-DSA-65 enthält. Ein neuer Satz ohne ML-DSA-65 nach einem hybriden alten Satz wird abgelehnt (kein Rückfall).
+
+**Anfragesignatur (MN-42).** Das Relay reicht `X-Nexus-Signature-PQ` unverändert an den Worker weiter; Prüfung nach P7 (Sicherheitspaket, `internal/pqsig`).
+
 ### Zellen-Umzug
 
-`project.move` (je Zelle des Projekts) nutzt `snapshot.create` auf dem Quell-Node, `cell.export` (Quell-nexusd stellt den Snapshot als Datenstrom unter `GET /v1/exports/{exportId}` bereit; Header `X-Nexus-Transfer-Token`, Einmal-Token, Ablauf 1 h; **zwischen Nodes nur über das Relay** (ADR-0029, Phase 3, MN-30; bis dahin `node.move_unsupported`), nie direkt von Worker zu Worker), `cell.import` auf dem Ziel (zieht den Strom, prüft `sha256`, legt Zelle an), `route.set` auf dem Ziel, `route.delete`/`cell.delete` auf der Quelle. `GET /v1/exports/{exportId}` ist die einzige nicht über `POST /v1/ops` laufende Datenverbindung und die einzige Ausnahme von der Signaturpflicht (Autorisierung durch das Transfer-Token).
+`project.move` (je Zelle des Projekts) nutzt `snapshot.create` auf dem Quell-Node und `cell.export` (Quell-nexusd stellt den Snapshot als Datenstrom unter `GET /v1/exports/{exportId}` bereit; Header `X-Nexus-Transfer-Token`, Einmal-Token, Ablauf 1 h). **Zwischen Nodes läuft der Strom nur über das Relay** (ADR-0029, MN-30; nie von Worker zu Worker, kein Worker hat einen Weg zu einem anderen Node): `cell.import.prepare {sha256, sizeBytes}` am Ziel liefert `{importId, ticket}`; die Control Plane ruft `POST /v1/transfers` am Relay (Abschnitt „Relay als Node-Verbinder“), das Relay liest die Quelle und schreibt `PUT /v1/imports/{ticket}` am Ziel (strömend, nichts auf Platte des Relays; Größe und SHA-256 prüfen Relay **und** Ziel); dann `cell.import` am Ziel mit `from:{importId, sha256}`. Liegen Quelle und Ziel auf demselben Host (Entwicklung), holt das Ziel den Strom wie bisher selbst (`from:{address, exportId, transferToken, sha256}`). Danach `route.set` auf dem Ziel, `route.delete`/`cell.delete` auf der Quelle. `GET /v1/exports/{exportId}` und `PUT /v1/imports/{ticket}` sind die einzigen nicht über `POST /v1/ops` laufenden Datenverbindungen des Umzugs; statt der Signatur autorisiert sie das Einmal-Token bzw. Einmal-Ticket aus einer signierten Operation.
 
 Typen:
 
@@ -11126,8 +11533,10 @@ Das Relay ist der **einzige** Weg vom Hauptserver zu Workern (kein Ausgang von `
 | `GET /v1/nodes/{nodeId}/events?after=&limit=` | wie `GET /v1/events` des Workers |
 | `POST /v1/nodes/{nodeId}/join-proof` | Erstkontakt (Schritt 4 von „Node verbinden“); Body `{"checkValue":"<64 Hex>"}` (die Control Plane kennt das Token nach dem Erzeugen der Datei nicht mehr, nur den Prüfwert `SHA-256("nxjoin-v1" ‖ token)`, der zugleich der HMAC-Schlüssel des Nachweises ist; das Relay prüft den Nachweis damit), Antwort `{keys, fingerprint, proofValid}`; höchstens 5 Versuche je Node; Ziel hier ausnahmsweise die **eingetragene Adresse** des Nodes im Status `joining` (nie eine Adresse aus dem Aufruf) |
 | `GET /v1/nodes/{nodeId}/baseline` | Kandidatenprüfung vor der Aufnahme (`node.info`, `node.baseline` über den Kandidaten) |
+| `POST /v1/transfers` | Umzug zwischen Nodes (MN-30), signiert **ohne** Node-Bindung wie `POST /v1/streams`; Body `{source, exportId, transferToken, target, ticket, sha256, sizeBytes}` (unbekannte Felder → `args.invalid`), `source`/`target` je `unix:/<socket>` (lokaler Node) oder `node:<nodeId>` (**aufgenommener** Worker, Adresse und Schlüssel aus `admitted-nodes.json`, nie aus dem Aufruf); mindestens ein Ende ist ein Worker, beide Enden verschieden, `sizeBytes` 1 bis 8 GiB. Das Relay liest `GET /v1/exports/{exportId}` an der Quelle und schreibt `PUT /v1/imports/{ticket}` am Ziel, strömend, höchstens 2 h; abweichende Länge oder abweichender SHA-256 → `transfer.integrity` (409), auch wenn das Ziel zustimmen sollte. Antwort: die des Ziels (`{ok:true, result:{sizeBytes}}`) |
+| `POST /v1/nodes/{nodeId}/rekey-proof` | Wiederaufnahme nach `opennexus node rekey` (MN-31), signiert und node-gebunden, Body `{}`; Ziel ist die **aufgenommene** Adresse; Antwort `{keys, fingerprint, proofValid}` wie beim Beitrittsnachweis, siehe „Schlüsseltausch des Workers“ |
 
-Erlaubnisliste der Pfade zum Worker: `/v1/ops`, `/v1/events`, `/v1/join-proof`, `/v1/terminal/{ticket}`, `/v1/files/{ticket}`; alles andere `404`. `http://`-Ziele und `--allow-public-nodes` entfallen. Fehler: `node.not_admitted` (409), `node.pin_mismatch` (409), `node.unreachable` (502). Der Umzug von Zellen läuft in Phase 3 über dieselbe Verbindung (Quelle lesen, Ziel schreiben, Prüfsumme wie bisher; kein Datenstrom von Worker zu Worker).
+Erlaubnisliste der Pfade zum Worker: `/v1/ops`, `/v1/events`, `/v1/join-proof`, `/v1/rekey-proof`, `/v1/terminal/{ticket}`, `/v1/files/{ticket}`, `/v1/exports/{exportId}`, `/v1/imports/{ticket}`; alles andere `404`. `http://`-Ziele und `--allow-public-nodes` entfallen. Fehler: `node.not_admitted` (409), `node.pin_mismatch` (409), `node.unreachable` (502). Der Umzug von Zellen läuft über dieselbe Verbindung (`POST /v1/transfers`; kein Datenstrom von Worker zu Worker).
 
 ### Fehlercodes dieser Operationen
 
@@ -12730,6 +13139,9 @@ Nodes verbinden, Zellen mit Soll/Ist, Platzierung (Betreiber)
 | `previewCapacity` | POST | `/capacity/preview` | Was-wäre-wenn: Kapazitätsvorschau für eine Änderung | `subscription.limits | project.manage | project.move | subscription.create | project.create (je nach change)` |  |
 | `drainNode` | POST | `/system/nodes/{nodeId}/drain` | Node leeren (Plan, dann bestätigen) | `node.manage` |  |
 | `approveNode` | POST | `/system/nodes/{nodeId}/approve` | Node aufnehmen (Plan, dann bestätigen; zweite Signatur) | `node.manage` | reauth, approval |
+| `rekeyNode` | POST | `/system/nodes/{nodeId}/rekey` | Neuen Schlüssel eines Workers übernehmen (Plan, dann bestätigen) | `node.manage` |  |
+| `updateNode` | POST | `/system/nodes/{nodeId}/update` | Worker auf die Version des Hauptservers aktualisieren (Plan, dann bestätigen) | `system.update` |  |
+| `getNodeRevokeChecklist` | GET | `/system/nodes/{nodeId}/revoke-checklist` | Checkliste nach dem Sperren eines Workers | `system.read` |  |
 | `revokeNode` | POST | `/system/nodes/{nodeId}/revoke` | Node sofort sperren (Plan, dann bestätigen) | `node.manage` |  |
 | `listCells` | GET | `/system/cells` | Zellen mit Soll/Ist | `system.read` |  |
 

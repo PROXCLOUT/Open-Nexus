@@ -15,7 +15,7 @@ Open-Source-Hosting-Distribution: Panel wie Plesk (Kunden, Abos, Servicepläne, 
 | Control Plane | `components/control-plane` | Symfony 8.1 / PHP 8.4, SQLite (dev) / PostgreSQL (prod), Messenger-Worker | API, Jobs, Audit, Rechte |
 | UI | `components/ui` | Vue 3, TypeScript, Vite | Kunden- und Betreiberoberfläche |
 | CLI | `components/cli` | Go | 92 Befehle gegen den Vertrag |
-| Verträge | `contracts/` | OpenAPI (`openapi.yaml`, 715 Operationen), `nexusd-ops.md`, `i18n.md`, `audit-events.md` | **contract-first**: erst Vertrag, dann Code |
+| Verträge | `contracts/` | OpenAPI (`openapi.yaml`, 718 Operationen), `nexusd-ops.md`, `i18n.md`, `audit-events.md` | **contract-first**: erst Vertrag, dann Code |
 | Entscheidungen | `docs/decisions/` | ADR-0001 … ADR-0029 verbindlich, ADR-0030 vorgeschlagen |
 
 ## 2. Zahlen
@@ -87,7 +87,7 @@ Vor echten Kundendaten: nächster unabhängiger Sicherheitsprüfpunkt. Vorgemerk
 
 ## 7. Arbeitsweise
 
-- Verträge zuerst (`contracts/`), ContractTest zählt die Operationen (aktuell 715) – bei neuen Operationen anpassen.
+- Verträge zuerst (`contracts/`), ContractTest zählt die Operationen (aktuell 718) – bei neuen Operationen anpassen.
 - Jede Änderung mit Tests: PHPUnit gezielt (`--filter`), Go `make -C components/nexusd test` (bzw. `make test-go`), Vitest + `vue-tsc`. Nie zwei PHPUnit-Läufe gleichzeitig (gemeinsame SQLite).
 - Echte Host-Fehler bekommen einen Regressionstest, der die Wirklichkeit nachbildet (Incus-Mock).
 - UI: jedes Feld mit Hinweis, „Was ist das?“ und Beispiel; i18n de/en/fr/es; Lucide-Icons; Tabellen für große Datenmengen.
