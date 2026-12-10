@@ -8,6 +8,8 @@
 | Baut auf | [ADR-0002](adr-0002-cell-per-project.md) (Zelle pro Projekt), [ADR-0003](adr-0003-agent-not-ssh.md) (kein Shell-Zugriff von nexusd), [ADR-0015](adr-0015-extension-library.md) (Lieferkette, Compose nur in Zellen), [ADR-0017](adr-0017-pruefpunkt-1-entscheidungen.md) (Snapshot vor Datenvernichtung), [ADR-0018](adr-0018-store-editor-install-scripts.md) (Store-Vorlagen), [ADR-0021](adr-0021-operator-roles-content-access.md) (`content.access`), [ADR-0027](adr-0027-break-glass-system-terminal.md) (Terminal-Ausnahmen) |
 | Verträge | Verbindlich: [contracts/nexusd-ops.md](../../contracts/nexusd-ops.md) (Abschnitt „Container-Dienste“), [contracts/openapi.yaml](../../contracts/openapi.yaml) (`ImageSettings`, `/images/resolve`, `StoreItemSourceImage`, `/system/store/sources/registries`, `TerminalSession.target`), [security-rules.md](../../contracts/security-rules.md) (`container.*`), [i18n.md](../../contracts/i18n.md); Verweisdatei [entwurf-container-workloads.md](../../contracts/entwurf-container-workloads.md); BC-04: `image.approvals.list`, `image.not_approved`, `GET /system/store/items/{id}/image-approval` |
 
+> 2026-12-10: Crafty ist kein Ziel mehr; Referenzimage der Proben ist postgres:16.
+
 ## Kontext
 
 Der Betreiber will Docker-/OCI-Images als Dienste betreiben, zuerst per Einmalklick-Vorlage im Store, Beispiel **Crafty Controller** (`registry.gitlab.com/crafty-controller/crafty-4`), und aus dem Panel-Terminal in den laufenden Container gelangen.

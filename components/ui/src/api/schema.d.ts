@@ -20089,7 +20089,7 @@ export interface components {
             image: {
                 /**
                  * @description Registry-Host muss in der Allowlist stehen (`/system/store/sources/registries`), sonst `422 image.registry_forbidden`
-                 * @example registry.gitlab.com/crafty-controller/crafty-4
+                 * @example docker.io/library/postgres
                  */
                 name: string;
                 /** @description Pflicht; ohne Digest `422 platform.image_unpinned` */
@@ -20160,13 +20160,13 @@ export interface components {
                 digest: string;
                 /**
                  * @description Schlüssel der Liste: Registry/Name@Digest (Tags spielen keine Rolle)
-                 * @example registry.gitlab.com/crafty-controller/crafty-4@sha256:…
+                 * @example docker.io/library/postgres@sha256:…
                  */
                 key: string;
             };
             /**
              * @description Der Befehl, den der Betreiber auf dem Server ausführt
-             * @example sudo opennexus images approve 'registry.gitlab.com/crafty-controller/crafty-4@sha256:…'
+             * @example sudo opennexus images approve 'docker.io/library/postgres@sha256:…'
              */
             command: string;
             nodes: {

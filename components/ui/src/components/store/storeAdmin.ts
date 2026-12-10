@@ -68,20 +68,20 @@ export const newImageVolume = (): ImageVolumeDraft => ({ name: '', path: '', siz
 export const newImageEnv = (): ImageEnvDraft => ({ name: '', input: '', default: '' })
 
 /** Example template of contracts/entwurf-container-workloads.md: the digest stays empty on purpose, it is resolved (never guessed) before saving. */
-export function craftyPreset(): ImageDraft {
+export function examplePreset(): ImageDraft {
   return {
-    name: 'registry.gitlab.com/crafty-controller/crafty-4', tag: 'latest', digest: '', trust: 'community', tlsInsecureInternal: true,
+    name: 'registry.gitlab.com/example/app', tag: 'latest', digest: '', trust: 'community', tlsInsecureInternal: true,
     ports: [
       { name: 'panel', proto: 'tcp', containerPort: '8443', public: false, publicPort: '', upstream: 'https' },
       { name: 'game', proto: 'tcp', containerPort: '25565', public: true, publicPort: '25565', upstream: '' },
     ],
     volumes: [
-      { name: 'servers', path: '/crafty/servers', sizeGB: '10' }, { name: 'backups', path: '/crafty/backups', sizeGB: '5' }, { name: 'logs', path: '/crafty/logs', sizeGB: '1' },
-      { name: 'config', path: '/crafty/app/config', sizeGB: '1' }, { name: 'import', path: '/crafty/import', sizeGB: '3' },
+      { name: 'servers', path: '/app/servers', sizeGB: '10' }, { name: 'backups', path: '/app/backups', sizeGB: '5' }, { name: 'logs', path: '/app/logs', sizeGB: '1' },
+      { name: 'config', path: '/app/config', sizeGB: '1' }, { name: 'import', path: '/app/import', sizeGB: '3' },
     ],
     env: [{ name: 'TZ', input: 'TIMEZONE', default: 'Europe/Berlin' }],
     memoryMB: '4096', diskGB: '20', cpu: '2',
-    egress: ['piston-meta.mojang.com:443', 'launchermeta.mojang.com:443', 'api.papermc.io:443', 'api.adoptium.net:443'].join('\n'),
+    egress: ['api.example.com:443', 'cdn.example.com:443', 'registry.example.com:443', 'updates.example.com:443'].join('\n'),
     healthKind: 'tcp', healthValue: '8443',
   }
 }

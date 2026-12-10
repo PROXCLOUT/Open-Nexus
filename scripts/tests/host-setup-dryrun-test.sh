@@ -373,7 +373,7 @@ for pat in 'CapInh\|CapPrm\|CapEff\|CapBnd\|CapAmb' 'm1_verdict' '--images' 'V7-
 done
 # M1-Urteil: Verhalten von m1_verdict mit erfundenen Prozesszeilen
 eval "$(sed -n '/^KEEP_MASK=/p' "$RP")"; eval "$(awk '/^m1_verdict\(\)/{p=1} p{print} p&&/^}/{exit}' "$RP")"
-GOODL='1 crafty /usr/bin/python3 CapInh:0000000000000000 CapPrm:00000000a00405fb CapEff:00000000a00405fb CapBnd:00000000a00405fb CapAmb:0000000000000000 '
+GOODL='1 postgres /usr/bin/python3 CapInh:0000000000000000 CapPrm:00000000a00405fb CapEff:00000000a00405fb CapBnd:00000000a00405fb CapAmb:0000000000000000 '
 BADL='7 s6-svscan /bin/s6-svscan CapInh:0000000000000000 CapPrm:000001ffffffffff CapEff:000001ffffffffff CapBnd:00000000a00405fb CapAmb:0000000000000000 '
 INHL='9 x /bin/x CapInh:00000000a00405fb CapPrm:0000000000000000 CapEff:0000000000000000 CapBnd:00000000a00405fb CapAmb:0000000000000000 '
 v="$(m1_verdict <<<"$GOODL")"; grep -q 'alle 1 Prozesse' <<<"$v" && ok "m1_verdict: Prozess innerhalb der Grenze" || fail "m1_verdict gut: $v"

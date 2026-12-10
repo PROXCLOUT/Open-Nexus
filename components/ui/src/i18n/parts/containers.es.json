@@ -26,7 +26,7 @@
   "storeadmin.source.type.image": "Imagen de contenedor",
   "storeadmin.image.intro": "Una imagen de contenedor lista para usar (Docker/OCI) que se ejecuta como servicio propio y restringido. Solo se descarga por su resumen fijado; usted mantiene la plantilla y los clientes la instalan con un clic.",
   "storeadmin.image.allowlist_note": "La lista de permitidos no es un control de confianza: incluso un registro permitido aloja imágenes cualesquiera. La confianza viene de su revisión y del resumen fijado.",
-  "storeadmin.image.preset": "Cargar la plantilla de ejemplo Crafty",
+  "storeadmin.image.preset": "Cargar la plantilla de ejemplo Example App",
   "storeadmin.image.section_image": "Imagen",
   "storeadmin.image.name": "Nombre de la imagen",
   "storeadmin.image.name_hint": "Registro y ruta, sin etiqueta ni resumen.",

@@ -13,8 +13,8 @@ import (
 
 // Container services (runtime: image, ADR-0028, contracts/nexusd-ops.md "Container-Dienste").
 //
-// The reduction values below were measured one by one on a real host (Incus 7.0.2 LTS from Zabbly, Crafty 4.11.1, ADR-0028 "Reduktionsprobe", variants V2, V4, V5);
-// the capability bound, the seccomp profile and the user-namespace limit take effect and Crafty runs. The combination as nexusd sets it (target V7) is NOT yet measured. Everything else
+// The reduction values below were measured one by one on a real host (Incus 7.0.2 LTS from Zabbly, first reference image, ADR-0028 "Reduktionsprobe", variants V2, V4, V5);
+// the capability bound, the seccomp profile and the user-namespace limit take effect and the reference image runs. The combination as nexusd sets it (target V7) is NOT yet measured. Everything else
 // here follows the Incus documentation and is checked against the mock.
 //
 // The instance of a service is built ONLY from the allowlists of this file (serviceConfig, serviceDevice). Nothing a caller
@@ -52,7 +52,7 @@ const (
 // three fixed values only (checkServiceInstance and checkDrift accept exactly these values), never from input.
 var (
 	// the capabilities that stay (the Docker default set without mknod and net_raw): lxc.cap.keep is an allowlist, a capability a
-	// newer kernel adds stays out by itself. Measured: CapBnd 0xa00405fb, Crafty runs
+	// newer kernel adds stays out by itself. Measured: CapBnd 0xa00405fb, the reference image runs
 	ociKeptCaps = []string{"audit_write", "chown", "dac_override", "fowner", "fsetid", "kill", "net_bind_service", "setfcap", "setgid",
 		"setpcap", "setuid", "sys_chroot"}
 	// seccomp deny list, syscall names (BC-05): kernel modules and image loading, mounts and namespaces, tracing and cross-process
@@ -96,7 +96,7 @@ var (
 // they could open are closed on the host by the module block of scripts/host-setup.sh (modprobe.d, install <module> /bin/false).
 // clone3 cannot be filtered by flags (they are in a struct): it answers ENOSYS, glibc then falls back to clone, which is filtered
 // above. Names the installed libseccomp does not know are skipped by liblxc with a warning (BC-35: open_tree_attr of kernel 6.15
-// is not resolvable with libseccomp 2.6.0 and therefore missing; set_mempolicy_home_node is). Measured on Incus 7.0.2: unshare -U/-m and mount fail, Crafty runs. security.syscalls.deny cannot be used: Incus accepts
+// is not resolvable with libseccomp 2.6.0 and therefore missing; set_mempolicy_home_node is). Measured on Incus 7.0.2: unshare -U/-m and mount fail, the reference image runs. security.syscalls.deny cannot be used: Incus accepts
 // only plain names there and with its deny action the OCI init dies.
 func ociSeccompRules() []string {
 	var out []string

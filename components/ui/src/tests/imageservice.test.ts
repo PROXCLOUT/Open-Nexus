@@ -7,7 +7,7 @@ import ImageQuotaBars from '../components/ui/ImageQuotaBars.vue'
 import { hasNoWorkload, imageOf, isImageService } from '../views/services/workload'
 import { hiddenServiceSections } from '../views/services/serviceSections'
 import {
-  clone, craftyPreset, DIGEST_RE, emptyImage, imageBody, imageDiskTotal, imageProblems, patchBody, sourceBody, sourceDraft, draftFrom, SOURCE_TYPES, type Detail, type ImageDraft,
+  clone, examplePreset, DIGEST_RE, emptyImage, imageBody, imageDiskTotal, imageProblems, patchBody, sourceBody, sourceDraft, draftFrom, SOURCE_TYPES, type Detail, type ImageDraft,
 } from '../components/store/storeAdmin'
 
 async function render(component: Component, props: Record<string, unknown> = {}) {
@@ -17,7 +17,7 @@ async function render(component: Component, props: Record<string, unknown> = {})
 }
 
 const DIGEST = `sha256:${'a'.repeat(64)}`
-const valid = (): ImageDraft => ({ ...craftyPreset(), digest: DIGEST })
+const valid = (): ImageDraft => ({ ...examplePreset(), digest: DIGEST })
 
 beforeAll(async () => { await setLocale('de') })
 
@@ -26,8 +26,8 @@ describe('image source draft', () => {
     expect(SOURCE_TYPES).toContain('image')
   })
 
-  it('the Crafty preset carries NO digest: it is resolved, never guessed, and the draft is not valid before', () => {
-    const preset = craftyPreset()
+  it('the example preset carries NO digest: it is resolved, never guessed, and the draft is not valid before', () => {
+    const preset = examplePreset()
     expect(preset.digest).toBe('')
     expect(preset.trust).toBe('community')
     expect(imageProblems(preset)).toEqual(['digest'])
@@ -41,21 +41,21 @@ describe('image source draft', () => {
     const d = valid()
     const body = sourceBody({ ...sourceDraft(null), type: 'image', image: d }) as unknown as Record<string, any> // eslint-disable-line @typescript-eslint/no-explicit-any
     expect(body.type).toBe('image')
-    expect(body.image).toEqual({ name: 'registry.gitlab.com/crafty-controller/crafty-4', tag: 'latest', digest: DIGEST, trust: 'community' })
+    expect(body.image).toEqual({ name: 'registry.gitlab.com/example/app', tag: 'latest', digest: DIGEST, trust: 'community' })
     expect(body.ports[0]).toEqual({ name: 'panel', proto: 'tcp', containerPort: 8443, public: false, upstream: 'https' })
     expect(body.ports[1]).toEqual({ name: 'game', proto: 'tcp', containerPort: 25565, public: true, publicPort: 25565 })
     expect(body.volumes).toHaveLength(5)
-    expect(body.volumes[0]).toEqual({ name: 'servers', path: '/crafty/servers', sizeGB: 10 })
+    expect(body.volumes[0]).toEqual({ name: 'servers', path: '/app/servers', sizeGB: 10 })
     expect(body.env).toEqual({ TZ: { input: 'TIMEZONE', default: 'Europe/Berlin' } })
     expect(body.resources).toEqual({ memoryMB: 4096, diskGB: 20, cpu: 2 })
-    expect(body.network.egress).toContain('api.papermc.io:443')
+    expect(body.network.egress).toContain('registry.example.com:443')
     expect(body.healthCheck).toEqual({ tcp: 8443 })
     expect(body.tlsInsecureInternal).toBe(true)
     expect(sourceDraft(body).image).toEqual(d)
   })
 
   it('leaves out an empty digest instead of inventing one', () => {
-    const body = imageBody({ ...craftyPreset() }) as unknown as { image: Record<string, unknown> }
+    const body = imageBody({ ...examplePreset() }) as unknown as { image: Record<string, unknown> }
     expect('digest' in body.image).toBe(false)
   })
 
@@ -73,11 +73,11 @@ describe('image source draft', () => {
     expect(bad((d) => { d.ports[1].upstream = 'http' })).toContain('upstream')
     expect(bad((d) => { d.ports[0].upstream = '' })).toContain('tls')
     expect(bad((d) => { d.memoryMB = '10' })).toContain('resources')
-    for (const host of ['*.mojang.com:443', 'example.org:1000-2000', 'mail.example.org:25', '10.0.0.5:443', 'example.org']) expect(bad((d) => { d.egress = host })).toContain('egress')
+    for (const host of ['*.example.com:443', 'example.org:1000-2000', 'mail.example.org:25', '10.0.0.5:443', 'example.org']) expect(bad((d) => { d.egress = host })).toContain('egress')
   })
 
   it('a changed image source ends up in the PATCH body, an unchanged one does not', () => {
-    const detail = { id: 'local.crafty', kind: 'template', name: 'Crafty', description: null, icon: null, category: 'other', trust: 'local', status: 'draft', visibility: { mode: 'operators', planIds: [] }, headVersion: '1.0.0', publishedVersion: null, versions: 1, installations: 0, createdAt: '', updatedAt: '', head: { version: '1.0.0', digest: 'x', sealed: false, createdAt: '', installations: 0, hasScripts: false, permissions: [], egress: [], source: sourceBody({ ...sourceDraft(null), type: 'image', image: valid() }), inputs: [], resources: { memoryMB: 0, diskGB: 0, cpu: 0 }, scripts: { install: null, update: null, uninstall: null, healthcheck: null }, scriptSha256: {}, timeoutSeconds: 300, runAs: 'project' } } as unknown as Detail
+    const detail = { id: 'local.example-app', kind: 'template', name: 'Example App', description: null, icon: null, category: 'other', trust: 'local', status: 'draft', visibility: { mode: 'operators', planIds: [] }, headVersion: '1.0.0', publishedVersion: null, versions: 1, installations: 0, createdAt: '', updatedAt: '', head: { version: '1.0.0', digest: 'x', sealed: false, createdAt: '', installations: 0, hasScripts: false, permissions: [], egress: [], source: sourceBody({ ...sourceDraft(null), type: 'image', image: valid() }), inputs: [], resources: { memoryMB: 0, diskGB: 0, cpu: 0 }, scripts: { install: null, update: null, uninstall: null, healthcheck: null }, scriptSha256: {}, timeoutSeconds: 300, runAs: 'project' } } as unknown as Detail
     const base = draftFrom(detail)
     expect(base.source.type).toBe('image')
     const draft = clone(base)
@@ -102,7 +102,7 @@ describe('image source form', () => {
   })
 
   it('names what is missing for an unresolved preset', async () => {
-    const html = await render(ImageSourceForm, { modelValue: craftyPreset() })
+    const html = await render(ImageSourceForm, { modelValue: examplePreset() })
     expect(html).toContain('data-test="image-problems"')
     expect(html).toContain('Der Digest fehlt')
   })
@@ -115,7 +115,7 @@ describe('image source form', () => {
 
 describe('image service in the service views', () => {
   const image = { image: { name: 'ghcr.io/x/y', digest: DIGEST, trust: 'community' }, ports: [], volumes: [], resources: { memoryMB: 256, diskGB: 1, cpu: 0.5 } }
-  const service = { kind: 'catalog', catalog: { catalogId: 'local.crafty', version: '1.0.0', image }, runtime: { kind: 'container' } } as never
+  const service = { kind: 'catalog', catalog: { catalogId: 'local.example-app', version: '1.0.0', image }, runtime: { kind: 'container' } } as never
 
   it('is a workload (start, stop, restart, logs), unlike a script template', () => {
     expect(isImageService(service)).toBe(true)
@@ -127,7 +127,7 @@ describe('image service in the service views', () => {
   })
 
   it('keeps the terminal, hides files (no file access into the instance)', () => {
-    expect(hiddenServiceSections({ kind: 'catalog', catalog: { catalogId: 'local.crafty', image } })).toEqual(['files'])
+    expect(hiddenServiceSections({ kind: 'catalog', catalog: { catalogId: 'local.example-app', image } })).toEqual(['files'])
     expect(hiddenServiceSections({ kind: 'app' })).toEqual([])
   })
 })

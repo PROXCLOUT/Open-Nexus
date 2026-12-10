@@ -29,30 +29,30 @@ final class ImageServiceTest extends HostingTestCase
         parent::tearDown();
     }
 
-    /** @return array<string, mixed> a valid image source (the Crafty shape of contracts/entwurf-container-workloads.md) */
+    /** @return array<string, mixed> a valid image source (the example shape of contracts/entwurf-container-workloads.md) */
     private static function source(array $override = []): array
     {
         return $override + [
             'type' => 'image',
-            'image' => ['name' => 'registry.gitlab.com/crafty-controller/crafty-4', 'tag' => 'latest', 'digest' => self::DIGEST, 'trust' => 'community'],
+            'image' => ['name' => 'registry.gitlab.com/example/app', 'tag' => 'latest', 'digest' => self::DIGEST, 'trust' => 'community'],
             'tlsInsecureInternal' => true,
             'ports' => [
                 ['name' => 'panel', 'proto' => 'tcp', 'containerPort' => 8443, 'public' => false, 'upstream' => 'https'],
                 ['name' => 'game', 'proto' => 'tcp', 'containerPort' => 25565, 'public' => true, 'publicPort' => 25565],
             ],
-            'volumes' => [['name' => 'servers', 'path' => '/crafty/servers', 'sizeGB' => 2], ['name' => 'config', 'path' => '/crafty/app/config', 'sizeGB' => 1]],
+            'volumes' => [['name' => 'servers', 'path' => '/app/servers', 'sizeGB' => 2], ['name' => 'config', 'path' => '/app/config', 'sizeGB' => 1]],
             'env' => ['TZ' => ['input' => 'TZ', 'default' => 'Europe/Berlin']],
             'resources' => ['memoryMB' => 256, 'diskGB' => 2, 'cpu' => 0.5],
-            'network' => ['egress' => ['piston-meta.mojang.com:443', 'api.papermc.io:443']],
+            'network' => ['egress' => ['api.example.com:443', 'registry.example.com:443']],
             'healthCheck' => ['tcp' => 8443],
         ];
     }
 
     /** @return array<string, mixed> */
-    private function body(array $source = [], array $extra = [], string $slug = 'crafty'): array
+    private function body(array $source = [], array $extra = [], string $slug = 'example-app'): array
     {
         return $extra + [
-            'slug' => $slug, 'name' => 'Crafty Controller', 'kind' => 'template', 'category' => 'other', 'visibility' => ['mode' => 'all', 'planIds' => []],
+            'slug' => $slug, 'name' => 'Example App', 'kind' => 'template', 'category' => 'other', 'visibility' => ['mode' => 'all', 'planIds' => []],
             'source' => self::source($source), 'scripts' => [],
             'inputs' => [['key' => 'TZ', 'type' => 'text', 'label' => 'Zeitzone', 'required' => false, 'default' => 'Europe/Berlin']],
         ];
@@ -73,10 +73,10 @@ final class ImageServiceTest extends HostingTestCase
     }
 
     /** @return array<string, mixed> */
-    private function install(array $inputs = [], bool $confirm = true, string $name = 'crafty'): array
+    private function install(array $inputs = [], bool $confirm = true, string $name = 'example-app'): array
     {
         return $this->api('POST', "/environments/{$this->environment->getId()}/services", $this->owner, [
-            'name' => $name, 'kind' => 'catalog', 'confirm' => $confirm, 'catalog' => ['catalogId' => 'local.crafty', 'inputs' => $inputs],
+            'name' => $name, 'kind' => 'catalog', 'confirm' => $confirm, 'catalog' => ['catalogId' => 'local.example-app', 'inputs' => $inputs],
         ]);
     }
 
@@ -138,7 +138,7 @@ final class ImageServiceTest extends HostingTestCase
         yield 'env value with NUL' => [['env' => ['A' => ['default' => "a\0b"]]], 'validation.failed'];
         yield 'env without input or default' => [['env' => ['A' => []]], 'validation.failed'];
         yield 'env of an unknown input' => [['env' => ['A' => ['input' => 'NOPE']]], 'validation.failed'];
-        yield 'egress wildcard' => [['network' => ['egress' => ['*.adoptium.net:443']]], 'validation.failed'];
+        yield 'egress wildcard' => [['network' => ['egress' => ['*.example.com:443']]], 'validation.failed'];
         yield 'egress port range' => [['network' => ['egress' => ['example.org:1000-2000']]], 'validation.failed'];
         yield 'egress port 25' => [['network' => ['egress' => ['mail.example.org:25']]], 'storeitem.script_invalid'];
         yield 'egress private' => [['network' => ['egress' => ['10.0.0.5:443']]], 'storeitem.script_invalid'];
@@ -290,12 +290,12 @@ final class ImageServiceTest extends HostingTestCase
 
     public function testResolveIsOperatorOnlyAndShowsMetadataAsData(): void
     {
-        $info = $this->api('POST', '/images/resolve', $this->operator, ['name' => 'registry.gitlab.com/crafty-controller/crafty-4', 'tag' => 'latest']);
+        $info = $this->api('POST', '/images/resolve', $this->operator, ['name' => 'registry.gitlab.com/example/app', 'tag' => 'latest']);
         self::assertSame(200, $this->statusCode(), json_encode($info));
         self::assertMatchesRegularExpression('/^sha256:[0-9a-f]{64}$/', $info['digest']);
         self::assertSame(['registry.gitlab.com', 'community', ['8443/tcp', '25565/tcp']], [$info['registry'], $info['trust'], $info['exposedPorts']]);
         self::assertSame(['name', 'digest', 'registry', 'os', 'arch', 'entrypoint', 'cmd', 'user', 'exposedPorts', 'volumes', 'sizeBytes', 'layerCount', 'trust'], array_keys($info));
-        self::assertSame(['name' => 'registry.gitlab.com/crafty-controller/crafty-4', 'tag' => 'latest'], $this->nexusd->callsOf('image.resolve')[0]);
+        self::assertSame(['name' => 'registry.gitlab.com/example/app', 'tag' => 'latest'], $this->nexusd->callsOf('image.resolve')[0]);
 
         $audit = $this->api('GET', '/system/audit?action=image.resolved', $this->operator);
         self::assertSame($info['digest'], $audit['items'][0]['metadata']['digest'] ?? null);
@@ -381,7 +381,7 @@ final class ImageServiceTest extends HostingTestCase
         $quota = array_values(array_filter($plan['steps'], static fn ($s) => $s['key'] === 'plan.image_quota'))[0]['params'];
         // cell 0.25 CPU / 256 MB / 2 GB + service 0.5 / 256 / 2 + volumes 3 GB
         self::assertEquals([0.75, 1.0, 512, 1024, 7, 10], [$quota['cpu'], $quota['cpuMax'], $quota['memoryMB'], $quota['memoryMax'], $quota['diskGB'], $quota['diskMax']]);
-        self::assertNull($this->em->getRepository(Service::class)->findOneBy(['name' => 'crafty']));
+        self::assertNull($this->em->getRepository(Service::class)->findOneBy(['name' => 'example-app']));
         self::assertSame([], $this->nexusd->callsOf('workload.deploy'));
     }
 
@@ -395,13 +395,13 @@ final class ImageServiceTest extends HostingTestCase
 
         $deploy = $this->nexusd->callsOf('workload.deploy')[0];
         self::assertSame(['app', 'image', 8443, null, null], [$deploy['kind'], $deploy['runtime'], $deploy['port'], $deploy['catalog'], $deploy['source']]);
-        self::assertSame(['name' => 'registry.gitlab.com/crafty-controller/crafty-4', 'tag' => 'latest', 'digest' => self::DIGEST], $deploy['image']);
+        self::assertSame(['name' => 'registry.gitlab.com/example/app', 'tag' => 'latest', 'digest' => self::DIGEST], $deploy['image']);
         self::assertSame(['scheme' => 'https'], $deploy['upstream']);
         self::assertTrue($deploy['tlsInsecureInternal']);
         self::assertSame(['TZ' => 'Europe/Paris'], (array) $deploy['env'], 'only what the template maps, nothing from the customer environment');
         self::assertSame(['cpu' => 0.5, 'memoryMB' => 256, 'diskGB' => 2], $deploy['limits']);
-        self::assertSame([['name' => 'servers', 'path' => '/crafty/servers', 'sizeGB' => 2], ['name' => 'config', 'path' => '/crafty/app/config', 'sizeGB' => 1]], $deploy['volumes']);
-        self::assertEqualsCanonicalizing(['piston-meta.mojang.com:443', 'api.papermc.io:443'], $deploy['egress']);
+        self::assertSame([['name' => 'servers', 'path' => '/app/servers', 'sizeGB' => 2], ['name' => 'config', 'path' => '/app/config', 'sizeGB' => 1]], $deploy['volumes']);
+        self::assertEqualsCanonicalizing(['api.example.com:443', 'registry.example.com:443'], $deploy['egress']);
         self::assertSame(['tcp' => 8443], $deploy['healthCheck']);
         self::assertSame(['panel', 'game'], array_column($deploy['ports'], 'name'));
         self::assertArrayNotHasKey('upstream', $deploy['ports'][0]);
@@ -411,7 +411,7 @@ final class ImageServiceTest extends HostingTestCase
             self::assertArrayNotHasKey($never, $deploy);
         }
 
-        $service = $this->em->getRepository(Service::class)->findOneBy(['name' => 'crafty']);
+        $service = $this->em->getRepository(Service::class)->findOneBy(['name' => 'example-app']);
         self::assertTrue($service->isImageService());
         self::assertFalse($service->isScriptTemplate());
         $view = $this->api('GET', '/services/'.$service->getId(), $this->owner);
@@ -434,7 +434,7 @@ final class ImageServiceTest extends HostingTestCase
         $this->install();
         $set = $this->nexusd->callsOf('port.set');
         self::assertCount(0, $set, 'the plan of the test subscription has no public ports (maxPublicPorts 0): skipped, never a failure of the install');
-        self::assertSame('online', $this->em->getRepository(Service::class)->findOneBy(['name' => 'crafty'])->getStatus());
+        self::assertSame('online', $this->em->getRepository(Service::class)->findOneBy(['name' => 'example-app'])->getStatus());
     }
 
     public function testQuotaCountsCellServicesAndVolumesAgainstThePlan(): void
@@ -450,10 +450,10 @@ final class ImageServiceTest extends HostingTestCase
         $this->install();
         self::assertSame(202, $this->statusCode());
         // a second one: 0.25 + 0.5 + 0.5 = 1.25 CPU > 1.0 (the first one is counted)
-        $problem = $this->install([], false, 'crafty2');
+        $problem = $this->install([], false, 'example-app2');
         self::assertSame([409, 'limit.exceeded'], [$this->statusCode(), $this->problemCode()], json_encode($problem));
         self::assertEquals(['cpu', 1.0], [$problem['params']['limit'], $problem['params']['max']]);
-        self::assertNull($this->em->getRepository(Service::class)->findOneBy(['name' => 'crafty2']));
+        self::assertNull($this->em->getRepository(Service::class)->findOneBy(['name' => 'example-app2']));
     }
 
     public function testVolumeSizesCountAgainstTheDisk(): void
@@ -485,7 +485,7 @@ final class ImageServiceTest extends HostingTestCase
         self::assertSame(422, $this->statusCode());
         $this->install(['TZ' => str_repeat('a', 4097)], false);
         self::assertSame(422, $this->statusCode());
-        self::assertNull($this->em->getRepository(Service::class)->findOneBy(['name' => 'crafty']));
+        self::assertNull($this->em->getRepository(Service::class)->findOneBy(['name' => 'example-app']));
     }
 
     public function testDeployFailureOfNexusdSurfacesItsCode(): void
@@ -599,7 +599,7 @@ final class ImageServiceTest extends HostingTestCase
     public function testOperatorSessionOnAServiceTargetIsAContentAccessWithInstanceAndDigest(): void
     {
         $id = $this->imageService()['resource']['id'];
-        $session = $this->api('POST', "/environments/{$this->environment->getId()}/terminal-sessions", $this->operator, ['serviceId' => $id, 'asRoot' => true, 'reason' => 'Crafty startet nicht']);
+        $session = $this->api('POST', "/environments/{$this->environment->getId()}/terminal-sessions", $this->operator, ['serviceId' => $id, 'asRoot' => true, 'reason' => 'App startet nicht']);
         self::assertSame([201, 'service'], [$this->statusCode(), $session['target']], json_encode($session));
 
         $access = array_values(array_filter(
@@ -610,7 +610,7 @@ final class ImageServiceTest extends HostingTestCase
         $meta = $access[0]['metadata'];
         self::assertSame(['terminal', 'service', self::DIGEST, 0, true], [$meta['content_type'], $meta['target'], $meta['image_digest'], $meta['uid'], $meta['as_root']]);
         self::assertNotSame('', (string) $meta['instance']);
-        self::assertSame('Crafty startet nicht', $meta['access_reason']);
+        self::assertSame('App startet nicht', $meta['access_reason']);
         self::assertSame('support', $access[0]['actor']['type']);
         $customerSees = $this->api('GET', "/subscriptions/{$this->subscription->getId()}/audit?action=operator.content_access", $this->owner)['items'];
         self::assertNotEmpty($customerSees, 'visible in the access log of the customer');
@@ -633,36 +633,36 @@ final class ImageServiceTest extends HostingTestCase
         self::assertSame([], $this->api('GET', '/system/audit?action=terminal.session.started', $this->operator)['items'], 'a refused session leaves no "started" record');
     }
 
-    // ───────── Crafty seed ─────────
+    // ───────── example seed ─────────
 
     /** @return array<string, mixed> */
-    private static function craftyBundle(): array
+    private static function exampleBundle(): array
     {
-        return json_decode((string) file_get_contents(__DIR__.'/../../fixtures/store/crafty-controller.opennexus-store.json'), true, 512, JSON_THROW_ON_ERROR);
+        return json_decode((string) file_get_contents(__DIR__.'/../../fixtures/store/example-app.opennexus-store.json'), true, 512, JSON_THROW_ON_ERROR);
     }
 
-    public function testCraftySeedNeverCarriesAGuessedDigestAndStaysUnusableUntilOneIsResolved(): void
+    public function testExampleSeedNeverCarriesAGuessedDigestAndStaysUnusableUntilOneIsResolved(): void
     {
-        $bundle = self::craftyBundle();
+        $bundle = self::exampleBundle();
         self::assertArrayNotHasKey('digest', $bundle['item']['source']['image'], 'the digest is resolved by the operator, never guessed');
         self::assertStringNotContainsString('sha256:', (string) json_encode($bundle));
 
         $this->api('POST', '/system/store/items/import', $this->operator, $bundle);
         self::assertSame([422, 'platform.image_unpinned'], [$this->statusCode(), $this->problemCode()]);
 
-        $resolved = $this->api('POST', '/images/resolve', $this->operator, ['name' => 'registry.gitlab.com/crafty-controller/crafty-4', 'tag' => 'latest']);
+        $resolved = $this->api('POST', '/images/resolve', $this->operator, ['name' => 'registry.gitlab.com/example/app', 'tag' => 'latest']);
         $bundle['item']['source']['image']['digest'] = $resolved['digest'];
         $created = $this->api('POST', '/system/store/items/import', $this->operator, $bundle);
         self::assertSame(201, $this->statusCode(), json_encode($created));
         self::assertSame('draft', $created['status'], 'an import never publishes');
         self::assertSame(['mode' => 'operators', 'planIds' => []], $created['visibility']);
-        $this->api('POST', '/system/store/items/import', $this->owner, $bundle + ['newId' => 'crafty2']);
+        $this->api('POST', '/system/store/items/import', $this->owner, $bundle + ['newId' => 'example-app2']);
         self::assertSame(403, $this->statusCode());
     }
 
     // ───────── BC-04: the node's own list of approved images ─────────
 
-    private const CRAFTY_KEY = 'registry.gitlab.com/crafty-controller/crafty-4@'.self::DIGEST;
+    private const EXAMPLE_KEY = 'registry.gitlab.com/example/app@'.self::DIGEST;
 
     public function testApprovalStatusShowsEachNodeAndTheCommandToRunThere(): void
     {
@@ -672,19 +672,19 @@ final class ImageServiceTest extends HostingTestCase
         $this->em->flush();
         $local = $this->fleet->for(static::getContainer()->get(\App\Node\Nodes::class)->local());
         $remote = $this->fleet->for($worker);
-        $local->approved = [self::CRAFTY_KEY];
+        $local->approved = [self::EXAMPLE_KEY];
         $remote->approved = [];
         $url = "/system/store/items/{$item['id']}/image-approval";
         $states = fn (): array => array_column($this->api('GET', $url, $this->operator)['nodes'], 'state', 'name');
 
         $status = $this->api('GET', $url, $this->operator);
         self::assertSame(200, $this->statusCode(), json_encode($status));
-        self::assertSame(self::CRAFTY_KEY, $status['image']['key']);
-        self::assertSame("sudo opennexus images approve '".self::CRAFTY_KEY."'", $status['command']);
+        self::assertSame(self::EXAMPLE_KEY, $status['image']['key']);
+        self::assertSame("sudo opennexus images approve '".self::EXAMPLE_KEY."'", $status['command']);
         self::assertSame(['approved', 'pending'], [$states()['local'], $states()['worker']]);
         self::assertFalse($status['complete']);
         // the list of the worker is unusable (wrong owner or mode): nothing is approved there, and the panel says so
-        $remote->approved = [self::CRAFTY_KEY];
+        $remote->approved = [self::EXAMPLE_KEY];
         $remote->approvalsState = 'insecure';
         self::assertSame('insecure', $states()['worker']);
         $remote->approvalsState = 'ok';
@@ -694,7 +694,7 @@ final class ImageServiceTest extends HostingTestCase
         self::assertTrue($this->api('GET', $url, $this->operator)['complete']);
         self::assertNotEmpty($this->api('GET', '/system/audit?action=image.approval.checked', $this->operator)['items']);
         // the tag moved: another digest is not on the list
-        $local->approved = ['registry.gitlab.com/crafty-controller/crafty-4@sha256:'.str_repeat('b', 64)];
+        $local->approved = ['registry.gitlab.com/example/app@sha256:'.str_repeat('b', 64)];
         self::assertSame('pending', $states()['local']);
     }
 
@@ -735,7 +735,7 @@ final class ImageServiceTest extends HostingTestCase
     {
         $this->publish();
         $this->makeRoom();
-        $this->nexusd->approved = [self::CRAFTY_KEY]; // the operator ran the command on the host
+        $this->nexusd->approved = [self::EXAMPLE_KEY]; // the operator ran the command on the host
         $job = $this->install();
         self::assertSame('succeeded', $job['status'], json_encode($job));
     }

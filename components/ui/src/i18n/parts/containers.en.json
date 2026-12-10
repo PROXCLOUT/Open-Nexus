@@ -26,7 +26,7 @@
   "storeadmin.source.type.image": "Container image",
   "storeadmin.image.intro": "A ready-made container image (Docker/OCI) that runs as its own restricted service. It is only pulled by its pinned digest; you maintain the template, customers install it with one click.",
   "storeadmin.image.allowlist_note": "The allowlist is not a trust control: even an allowed registry hosts arbitrary images. Trust comes from your review and the pinned digest.",
-  "storeadmin.image.preset": "Load Crafty example template",
+  "storeadmin.image.preset": "Load Example App example template",
   "storeadmin.image.section_image": "Image",
   "storeadmin.image.name": "Image name",
   "storeadmin.image.name_hint": "Registry and path, without tag and without digest.",

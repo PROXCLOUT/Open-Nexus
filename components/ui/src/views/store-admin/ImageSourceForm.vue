@@ -11,7 +11,7 @@ import SelectField from '@/components/ui/SelectField.vue'
 import Switch from '@/components/ui/Switch.vue'
 import TextField from '@/components/ui/TextField.vue'
 import type { S } from '@/api/types'
-import { craftyPreset, imageDiskTotal, imageProblems, IMAGE_TRUST, newImageEnv, newImagePort, newImageVolume, type ImageDraft } from '@/components/store/storeAdmin'
+import { examplePreset, imageDiskTotal, imageProblems, IMAGE_TRUST, newImageEnv, newImagePort, newImageVolume, type ImageDraft } from '@/components/store/storeAdmin'
 
 /**
  * Source "Container-Image" (ADR-0028): one image, pinned by digest, curated by the operator. The digest is never typed from memory: "Digest auflösen" asks
@@ -40,7 +40,7 @@ async function resolve() {
 }
 const trustTone = (v: string) => (v === 'official' ? 'ok' : v === 'verified' ? 'info' : 'warn')
 const trustIcon = (v: string) => (v === 'official' ? ShieldCheck : v === 'verified' ? BadgeCheck : ShieldAlert)
-const loadPreset = () => { info.value = null; Object.assign(image.value, craftyPreset()) }
+const loadPreset = () => { info.value = null; Object.assign(image.value, examplePreset()) }
 const hasHttpsPanel = computed(() => image.value.ports.some((p) => p.upstream === 'https'))
 const cut = (list: string[] | undefined) => (list ?? []).join(' ')
 </script>
@@ -111,7 +111,7 @@ const cut = (list: string[] | undefined) => (list ?? []).join(' ')
       <p class="small muted">{{ t('storeadmin.image.volumes_help') }}</p>
       <div v-for="(v, i) in image.volumes" :key="i" class="form-row item" :data-test="`image-volume-${i}`">
         <TextField v-model="v.name" required :label="t('storeadmin.image.volume_name')" :hint="t('storeadmin.image.volume_name_hint')" :help="t('storeadmin.image.volume_name_help')" example="servers" />
-        <TextField v-model="v.path" required mono :label="t('storeadmin.image.volume_path')" :hint="t('storeadmin.image.volume_path_hint')" :help="t('storeadmin.image.volume_path_help')" example="/crafty/servers" />
+        <TextField v-model="v.path" required mono :label="t('storeadmin.image.volume_path')" :hint="t('storeadmin.image.volume_path_hint')" :help="t('storeadmin.image.volume_path_help')" example="/app/servers" />
         <TextField :model-value="v.sizeGB" required mono :label="t('storeadmin.image.volume_size')" :hint="t('storeadmin.image.volume_size_hint')" :help="t('storeadmin.image.volume_size_help')" example="10" @update:model-value="v.sizeGB = num($event)" />
         <IconButton :icon="Trash2" :label="t('storeadmin.image.remove', { name: v.name || String(i + 1) })" @click="image.volumes.splice(i, 1)" />
       </div>
@@ -144,7 +144,7 @@ const cut = (list: string[] | undefined) => (list ?? []).join(' ')
       <h3>{{ t('storeadmin.image.section_network') }}</h3>
       <TextField
         v-model="image.egress" multiline :rows="4" mono :label="t('storeadmin.image.egress')" :hint="t('storeadmin.image.egress_hint')" :help="t('storeadmin.image.egress_help')"
-        :example="'api.papermc.io:443\npiston-meta.mojang.com:443'"
+        :example="'registry.example.com:443\napi.example.com:443'"
       />
       <div class="form-row">
         <SelectField
@@ -153,7 +153,7 @@ const cut = (list: string[] | undefined) => (list ?? []).join(' ')
         />
         <TextField v-if="image.healthKind !== 'none'" v-model="image.healthValue" mono :label="t('storeadmin.image.health_value')" :hint="t('storeadmin.image.health_value_hint')" :help="t('storeadmin.image.health_help')" :example="image.healthKind === 'tcp' ? '8443' : '/health'" />
       </div>
-      <Switch v-model="image.tlsInsecureInternal" :label="t('storeadmin.image.tls')" :hint="t('storeadmin.image.tls_hint')" :help="t('storeadmin.image.tls_help')" example="Crafty" />
+      <Switch v-model="image.tlsInsecureInternal" :label="t('storeadmin.image.tls')" :hint="t('storeadmin.image.tls_hint')" :help="t('storeadmin.image.tls_help')" example="Example App" />
       <p v-if="image.tlsInsecureInternal" class="warn row" role="note" data-test="image-tls-warning"><AlertTriangle :size="16" aria-hidden="true" /> <span>{{ t('storeadmin.image.tls_warning') }}</span></p>
       <p v-if="image.tlsInsecureInternal && !hasHttpsPanel" class="err small" role="alert">{{ t('storeadmin.image.problem.tls') }}</p>
     </section>

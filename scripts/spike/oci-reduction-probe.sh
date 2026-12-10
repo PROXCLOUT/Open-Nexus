@@ -2,15 +2,15 @@
 # OpenNexus OS - Probe: greift die feste Reduktion von nexusd (ADR-0028 1.2) in einer Incus-OCI-Instanz?
 #
 # Anlass: Der OCI-Spike (2026-12-06, Incus 7.0.2 LTS) zeigte nach "raw.lxc = lxc.cap.drop ..." unveraendert alle
-# Capabilities (CapEff 000001ffffffffff). Diese Probe startet Crafty nacheinander in Varianten und misst jeweils
-# /proc/1/status, die erzeugte LXC-Konfiguration, Seccomp-Wirkung (unshare, mount), user.max_user_namespaces und Port 8443:
+# Capabilities (CapEff 000001ffffffffff). Diese Probe startet ein Referenzimage (postgres:16) nacheinander in Varianten und misst jeweils
+# /proc/1/status, die erzeugte LXC-Konfiguration, Seccomp-Wirkung (unshare, mount), user.max_user_namespaces und Bereitschaft (postgres: pg_isready auf 127.0.0.1:5432 und uid 999 nach dem gosu-Wechsel):
 #   V0  ohne Reduktion (Vergleich)
 #   V1  nur raw.lxc lxc.cap.drop (Sperrliste von nexusd)
 #   V2  nur raw.lxc lxc.cap.keep (Allowlist ociKeptCaps)
 #   V3  nur security.syscalls.deny (reine Syscall-Namen; Incus lehnt "[all]" und Argumentregeln ab) + deny_default + deny_compat
 #   V4  nur linux.sysctl.user.max_user_namespaces=0
 #   V5  nur raw.seccomp (vollstaendiges nexusd-Profil mit [all], clone-Flags und socket-Familien)
-#   V6  Kombination cap.keep + V3 + V4 (laeuft Crafty damit?)
+#   V6  Kombination cap.keep + V3 + V4 (laeuft postgres damit?)
 #   V7  Zielbild nexusd: cap.keep + raw.seccomp (Incus-Standardregeln + nexusd-Regeln, Aktion errno) + max_user_namespaces=0
 # Dritter Lauf: V3/V6 stoppen (Incus' deny-Aktion beendet den Init beim Probieren), V5 laeuft. Standard: V0 und V7;
 # andere Varianten mit --variants "V1 V3 ..." waehlen.
@@ -19,6 +19,9 @@
 # `int 0x80` (i386) bzw. `syscall` (x86_64, Kontrolle) unshare(CLONE_NEWUSER), mount, io_uring_setup und socket(AF_ALG) auf; Exit-Code
 # 0 = Aufruf ging durch, N = errno N (1 EPERM = gesperrt, 14/2 = Kernel erreicht, 38 ENOSYS, 97 EAFNOSUPPORT; 126/127 = nicht startbar).
 # Kontrollen: getpid (muss 0 sein), enosys (muss 38 sein). Ohne root/Incus pruefen: bash oci-reduction-probe.sh --selftest-elf
+# Siebter Lauf (2026-12-10): Das Referenzimage wechselte von Crafty Controller zu docker.io/library/postgres:16 (Crafty ist kein Ziel mehr;
+# Ziel sind eigene docker-compose-Stacks mit app + postgres:16 + redis:7, ADR-0030). Postgres bekommt POSTGRES_PASSWORD (je Lauf zufaellig)
+# und prueft die Reduktion an einem Image mit gosu-Wechsel: setuid/setgid muessen unter V7 noch gehen (Prozesse laufen danach als uid 999).
 # Ausserdem: welches Feld des Incus-Images den OCI-Digest traegt (fuer die Digest-Nachpruefung in nexusd, BC-09).
 # Fuenfter Lauf (Pruefung nach Phase 0, docs/security/reviews/2026-12-pruefpunkt-b-c-container.md, M1-M7), je Variante:
 #   M1  CapInh/CapPrm/CapEff/CapBnd/CapAmb, Name und exe JEDES Prozesses; Urteil gegen 0xa00405fb (nur V7 aussagekraeftig);
@@ -41,22 +44,22 @@
 # laeuft nur eine Instanz (1 GiB). Hosts mit Echtdaten-Marke werden immer verweigert.
 #
 #   sudo bash scripts/spike/oci-reduction-probe.sh --throwaway-vm | --on-this-host-with-vm-snapshot  [--digest sha256:...]
-#        [--variants "V0 V7"] [--images "crafty s6 static"] [--s6-image ghcr.io/linuxserver/nginx:latest]
-#        [--static-image docker.io/library/busybox:latest] [--lxc-debug]
+#        [--variants "V0 V7"] [--images "postgres redis s6 static"] [--s6-image ghcr.io/linuxserver/nginx:latest]
+#        [--static-image docker.io/library/busybox:latest] [--redis-image docker.io/library/redis:7] [--lxc-debug]
 #
 # --lxc-debug (BC-33): haengt "lxc.log.level = debug" an raw.lxc der V7-Instanzen. Dann stehen die Seccomp-Zeilen von liblxc im Protokoll
 # ("Adding native/compat rule for syscall[41:socket]", "The syscall[41:socket] is not supported on compat arch[...]"); die Probe druckt
 # die Treffer zu socket/socketcall. Erwartet (Quellcode liblxc seccomp.c): fuer socket gibt es eine native Regel, aber KEINE compat-Regel
 # fuer i386, weil libseccomp "socket" auf x86 als Pseudo-Syscall (-101) aufloest und do_resolve_add_rule das uebergeht.
 #
-# --images: crafty (Standard) | s6 | static; s6 und static laufen nur als V7 (Name V7-s6, V7-static). Die Digests loest die Probe
+# --images: postgres (Standard) | redis | s6 | static; redis, s6 und static laufen nur als V7 (Name V7-redis, V7-s6, V7-static). Die Digests loest die Probe
 # zur Laufzeit ueber die Registry-API auf (erlaubte Registries: docker.io, ghcr.io, registry.gitlab.com, quay.io).
 # Das Seccomp-Profil unten ist eine Kopie von components/nexusd/internal/backend/incus/testdata/raw_seccomp.golden; der Test
 # scripts/tests/host-setup-dryrun-test.sh stellt sicher, dass beide gleich sind. Werte V1/V2: kopiert aus ocicfg.go.
 set -uo pipefail
 
-CONFIRMED=0; ONHOST=0; DIGEST=""; VARIANTS="V0 V7"; IMAGES="crafty"; LXCDEBUG=0
-S6_IMAGE="ghcr.io/linuxserver/nginx:latest"; STATIC_IMAGE="docker.io/library/busybox:latest"
+CONFIRMED=0; ONHOST=0; DIGEST=""; VARIANTS="V0 V7"; IMAGES="postgres"; LXCDEBUG=0
+S6_IMAGE="ghcr.io/linuxserver/nginx:latest"; STATIC_IMAGE="docker.io/library/busybox:latest"; REDIS_IMAGE="docker.io/library/redis:7"
 while [ $# -gt 0 ]; do
   case "$1" in
     --throwaway-vm) CONFIRMED=1 ;;
@@ -65,18 +68,22 @@ while [ $# -gt 0 ]; do
     --images) IMAGES="${2:?--images braucht eine Liste}"; shift ;;
     --s6-image) S6_IMAGE="${2:?--s6-image braucht eine Referenz}"; shift ;;
     --static-image) STATIC_IMAGE="${2:?--static-image braucht eine Referenz}"; shift ;;
+    --redis-image) REDIS_IMAGE="${2:?--redis-image braucht eine Referenz}"; shift ;;
     --selftest-elf) exec python3 "$(dirname "${BASH_SOURCE[0]}")/oci_elf.py" selftest ;;
     --lxc-debug) LXCDEBUG=1 ;;
     --digest) DIGEST="${2:?--digest braucht einen Wert}"; shift ;;
-    -h|--help) sed -n '2,44p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,58p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "Unbekannte Option: $1" >&2; exit 2 ;;
   esac
   shift
 done
-for i in $IMAGES; do case "$i" in crafty|s6|static) ;; *) echo "Unbekanntes Image in --images: $i (crafty | s6 | static)" >&2; exit 2 ;; esac; done
+for i in $IMAGES; do case "$i" in postgres|redis|s6|static) ;; *) echo "Unbekanntes Image in --images: $i (postgres | redis | s6 | static)" >&2; exit 2 ;; esac; done
 
-REGISTRY_HOST=registry.gitlab.com
-REPO=crafty-controller/crafty-4
+REGISTRY_HOST=docker.io
+REPO=library/postgres
+PG_TAG=16
+# POSTGRES_PASSWORD: je Lauf zufaellig, nur fuer die Wegwerf-Instanzen, wird nicht gedruckt
+PGPASS="$(head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \n')"
 ELF_PY="$(dirname "${BASH_SOURCE[0]}")/oci_elf.py"
 WORK="$(mktemp -d /var/tmp/oci-probe.XXXXXX)"
 INSTANCES=(); ADDED_REMOTES=(); LABELS=(); F2LINES=()
@@ -256,12 +263,12 @@ resolve_digest() {
     "https://$api/v2/$repo/manifests/$tag" | tr -d '\r' | sed -n 's/^[Dd]ocker-[Cc]ontent-[Dd]igest: //p'
 }
 
-step "Remote und Digest (crafty)"
+step "Remote und Digest (postgres:$PG_TAG)"
 ensure_remote "$REGISTRY_HOST" || die "Remote fuer $REGISTRY_HOST ging nicht"
-[ -n "$DIGEST" ] || DIGEST="$(resolve_digest "$REGISTRY_HOST" "$REPO" latest)"
+[ -n "$DIGEST" ] || DIGEST="$(resolve_digest "$REGISTRY_HOST" "$REPO" "$PG_TAG")"
 [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || die "Digest nicht aufloesbar ('$DIGEST'); mit --digest sha256:... angeben"
 R[image]="$REGISTRY_HOST/$REPO@$DIGEST"; note "Digest: $DIGEST"
-CRAFTY_REF="${RMT[$REGISTRY_HOST]}:$REPO@$DIGEST"
+PG_REF="${RMT[$REGISTRY_HOST]}:$REPO@$DIGEST"
 
 # Netz: default-Profil ohne NIC (OpenNexus-Host) -> nexusbr0 mit fester freier Adresse
 NETARGS=(); NET=""; CIDR=""
@@ -380,13 +387,14 @@ f2() {
   echo "F2 $label: $vals| $( [ -z "$bad" ] && echo 'alle 97' || echo "nicht 97: $bad")"
 }
 
-# run_variant <label> <remote:repo@digest> <crafty|other> <incus-init -c Argumente...>
+# run_variant <label> <remote:repo@digest> <postgres|redis|other> <incus-init -c Argumente...>
 run_variant() {
   local v="$1" ref="$2" kind="$3"; shift 3
   local name="probe-$$-${v,,}" out ip pid code log
   name="${name//[^a-z0-9-]/-}"; LABELS+=("$v")
+  local envargs=(); [ "$kind" != postgres ] || envargs=(-c "environment.POSTGRES_PASSWORD=$PGPASS")
   step "$v: Instanz $name ($ref)"
-  if ! incus init "$ref" "$name" -s "$POOL" "${NETARGS[@]}" -c security.idmap.isolated=true -c limits.memory=1GiB -c limits.cpu=2 "$@" >"$WORK/$v.init" 2>&1; then
+  if ! incus init "$ref" "$name" -s "$POOL" "${NETARGS[@]}" -c security.idmap.isolated=true -c limits.memory=1GiB -c limits.cpu=2 "${envargs[@]}" "$@" >"$WORK/$v.init" 2>&1; then
     R[$v]="init fehlgeschlagen: $(tr '\n' ' ' <"$WORK/$v.init" | cut -c1-400)"; return
   fi
   INSTANCES+=("$name")
@@ -439,14 +447,27 @@ run_variant() {
   if [ -n "$prof" ]; then
     out+=$'\n'"Seccomp-Profil gleich dem Wert von raw.seccomp (ohne Zeilenende-Unterschied): $( [ "$(cat "$prof" 2>/dev/null)" = "$(incus config get "$name" raw.seccomp 2>/dev/null)" ] && echo JA || echo NEIN)"
   fi
-  if [ "$kind" = crafty ]; then
-    [ -n "$ip" ] || ip="$(incus list "$name" -c 4 -f csv | sed -n 's/^\([0-9.]*\) .*/\1/p' | head -n1)"
-    code=000
+  if [ "$kind" = postgres ]; then
+    # Bereitschaft: bis ~2 Minuten pg_isready (Exit 0 = nimmt Verbindungen an)
+    local rc=1 pgout=""
     for _ in $(seq 1 24); do
-      code="$(curl -k -s -o /dev/null -w '%{http_code}' --max-time 5 "https://$ip:8443/" 2>/dev/null)"; [ -n "$code" ] || code=000
-      [ "$code" != 000 ] && break; sleep 5
+      pgout="$(incus exec "$name" -- pg_isready -h 127.0.0.1 -p 5432 2>&1)"; rc=$?
+      [ "$rc" = 0 ] && break; sleep 5
     done
-    out+=$'\n'"Crafty Port 8443 ($ip): HTTP $code"
+    out+=$'\n'"postgres pg_isready 127.0.0.1:5432: Exit-Code $rc, Ausgabe: $(tr '\n' ' ' <<<"$pgout" | cut -c1-200)"
+    # uid-Wechsel: nach gosu muessen alle postgres-Prozesse als uid 999 laufen (setuid/setgid unter der Reduktion)
+    local pu
+    pu="$(incus exec "$name" -- /bin/sh -c 'for p in /proc/[0-9]*; do c=$(cat $p/comm 2>/dev/null); case "$c" in postgres|postmaster) echo "$c $(sed -n "s/^Uid:[[:space:]]*\([0-9]*\).*/\1/p" $p/status)";; esac; done' 2>&1)"
+    local n999 nall
+    nall="$(grep -c . <<<"$pu")"; n999="$(grep -c ' 999$' <<<"$pu")"
+    out+=$'\n'"postgres uid nach gosu: $n999 von $nall postgres-Prozessen laufen als uid 999 ($( [ "$nall" -gt 0 ] && [ "$n999" = "$nall" ] && echo 'OK: setuid/setgid ging' || echo 'ABWEICHUNG: setuid/setgid pruefen')); andere/Meldung: $(grep -v ' 999$' <<<"$pu" | sort | uniq -c | tr '\n' ';' | cut -c1-300)"
+  elif [ "$kind" = redis ]; then
+    local rc=1 rout=""
+    for _ in $(seq 1 24); do
+      rout="$(incus exec "$name" -- redis-cli ping 2>&1)"; rc=$?
+      [ "$rc" = 0 ] && grep -q PONG <<<"$rout" && break; sleep 5
+    done
+    out+=$'\n'"redis redis-cli ping: Exit-Code $rc, Ausgabe: $(tr '\n' ' ' <<<"$rout" | cut -c1-120) ($(grep -q PONG <<<"$rout" && echo 'PONG erhalten' || echo 'KEIN PONG'))"
   fi
   [ "$(incus list "$name" -c s -f csv)" = RUNNING ] || out+=$'\n'"Log: $(incus info --show-log "$name" 2>&1 | tail -n 12 | tr '\n' ' ' | cut -c1-900)"
   out+=$'\n'"Zustand: $(incus list "$name" -c s -f csv) | Treffer 'error|denied|operation not permitted' im Log: $(grep -ciE 'error|denied|operation not permitted' <<<"$log")"
@@ -469,17 +490,17 @@ run_variant() {
 # M5 (b): Pull per TAG - steht der Tag in id (dann ist id das Echo der Anfrage, BC-32)? Vor den Digest-Laeufen, solange der Cache leer sein kann.
 m5_tag() {
   local name="probe-$$-tag" FP idv
-  step "M5: Pull per Tag ($CRAFTY_TAGREF)"
-  if ! incus init "$CRAFTY_TAGREF" "$name" -s "$POOL" "${NETARGS[@]}" -c limits.memory=1GiB >"$WORK/tag.init" 2>&1; then
+  step "M5: Pull per Tag ($PG_TAGREF)"
+  if ! incus init "$PG_TAGREF" "$name" -s "$POOL" "${NETARGS[@]}" -c limits.memory=1GiB >"$WORK/tag.init" 2>&1; then
     R[m5tag]="init per Tag fehlgeschlagen: $(tr '\n' ' ' <"$WORK/tag.init" | cut -c1-300)"; return
   fi
   INSTANCES+=("$name")
   FP="$(incus config get "$name" volatile.base_image 2>/dev/null)"
   idv="$(incus image show "$FP" 2>/dev/null | sed -n 's/^ *id: *//p' | head -n1)"
-  R[m5tag]="Referenz $CRAFTY_TAGREF -> Fingerabdruck $FP, id = '${idv:-?}' ($(grep -q '@sha256:' <<<"${idv:-}" && echo 'enthaelt einen Digest: id ist berechnet' || echo 'ohne Digest: id ist das Echo der Anfrage, BC-32 bestaetigt')). Eigenschaften: $(incus image show "$FP" 2>/dev/null | sed -n '/^properties:/,/^[a-z]/p' | grep -v '^[a-z_]*:$' | sed 's/^ *//' | tr '\n' ';' | cut -c1-500)"
+  R[m5tag]="Referenz $PG_TAGREF -> Fingerabdruck $FP, id = '${idv:-?}' ($(grep -q '@sha256:' <<<"${idv:-}" && echo 'enthaelt einen Digest: id ist berechnet' || echo 'ohne Digest: id ist das Echo der Anfrage, BC-32 bestaetigt')). Eigenschaften: $(incus image show "$FP" 2>/dev/null | sed -n '/^properties:/,/^[a-z]/p' | grep -v '^[a-z_]*:$' | sed 's/^ *//' | tr '\n' ';' | cut -c1-500)"
   incus delete -f "$name" >/dev/null 2>&1
 }
-CRAFTY_TAGREF="${RMT[$REGISTRY_HOST]}:$REPO:latest"
+PG_TAGREF="${RMT[$REGISTRY_HOST]}:$REPO:$PG_TAG"
 m5_tag
 
 RAW_V7="$RAW_KEEP"
@@ -488,20 +509,20 @@ RAWARGS_V7=(-c raw.lxc="$RAW_V7" -c raw.seccomp="$RAW_SECCOMP_FULL" -c linux.sys
 
 for v in $VARIANTS; do
   case "$v" in
-    V0) run_variant V0 "$CRAFTY_REF" crafty ;;
-    V1) run_variant V1 "$CRAFTY_REF" crafty -c raw.lxc="$RAW_DROP" ;;
-    V2) run_variant V2 "$CRAFTY_REF" crafty -c raw.lxc="$RAW_KEEP" ;;
-    V3) run_variant V3 "$CRAFTY_REF" crafty -c security.syscalls.deny_default=true -c security.syscalls.deny_compat=true -c security.syscalls.deny="$DENY_NAMES" ;;
-    V4) run_variant V4 "$CRAFTY_REF" crafty -c linux.sysctl.user.max_user_namespaces=$MAXUSERNS ;;
-    V5) run_variant V5 "$CRAFTY_REF" crafty -c raw.seccomp="$RAW_SECCOMP" ;;
-    V6) run_variant V6 "$CRAFTY_REF" crafty -c raw.lxc="$RAW_KEEP" -c security.syscalls.deny_default=true -c security.syscalls.deny_compat=true -c security.syscalls.deny="$DENY_NAMES" -c linux.sysctl.user.max_user_namespaces=$MAXUSERNS ;;
-    V7) run_variant V7 "$CRAFTY_REF" crafty "${RAWARGS_V7[@]}" ;;
+    V0) run_variant V0 "$PG_REF" postgres ;;
+    V1) run_variant V1 "$PG_REF" postgres -c raw.lxc="$RAW_DROP" ;;
+    V2) run_variant V2 "$PG_REF" postgres -c raw.lxc="$RAW_KEEP" ;;
+    V3) run_variant V3 "$PG_REF" postgres -c security.syscalls.deny_default=true -c security.syscalls.deny_compat=true -c security.syscalls.deny="$DENY_NAMES" ;;
+    V4) run_variant V4 "$PG_REF" postgres -c linux.sysctl.user.max_user_namespaces=$MAXUSERNS ;;
+    V5) run_variant V5 "$PG_REF" postgres -c raw.seccomp="$RAW_SECCOMP" ;;
+    V6) run_variant V6 "$PG_REF" postgres -c raw.lxc="$RAW_KEEP" -c security.syscalls.deny_default=true -c security.syscalls.deny_compat=true -c security.syscalls.deny="$DENY_NAMES" -c linux.sysctl.user.max_user_namespaces=$MAXUSERNS ;;
+    V7) run_variant V7 "$PG_REF" postgres "${RAWARGS_V7[@]}" ;;
     *) note "unbekannte Variante: $v" ;;
   esac
 done
 
 # Weitere Images (M1/BC-31), immer als V7: ein Image mit Einstieg /init (s6-overlay) und ein statischer Einstieg ohne execve
-# extra_image <label> <host/repo[:tag]> <crafty|other> <init-Argumente...>
+# extra_image <label> <host/repo[:tag]> <postgres|redis|other> <init-Argumente...>
 extra_image() {
   local label="$1" ref="$2" kind="$3"; shift 3
   local rd
@@ -521,5 +542,6 @@ for i in $IMAGES; do
       # PID 1 ist busybox sleep selbst (kein Init von LXC dazwischen, nie ein execve danach). Incus 7.0.2 kennt oci.cmd nicht
       # ("Unknown configuration key"), daher nur der Einzelstring oci.entrypoint (Messung 2026-12-06).
       extra_image V7-static "$STATIC_IMAGE" other -c oci.entrypoint="/bin/sleep 3600" ;;
+    redis) extra_image V7-redis "$REDIS_IMAGE" redis ;;
   esac
 done

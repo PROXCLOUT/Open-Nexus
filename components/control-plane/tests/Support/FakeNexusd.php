@@ -569,7 +569,7 @@ final class FakeNexusd implements NexusdClientInterface
 
         return $this->imageInfo + [
             'name' => $args['name'], 'digest' => $args['digest'] ?? 'sha256:'.hash('sha256', $args['name'].':'.$args['tag']), 'registry' => $host, 'os' => 'linux', 'arch' => 'amd64',
-            'entrypoint' => ['/entrypoint.sh'], 'cmd' => ['crafty'], 'user' => 'root', 'exposedPorts' => ['8443/tcp', '25565/tcp'], 'volumes' => ['/crafty/servers'],
+            'entrypoint' => ['/entrypoint.sh'], 'cmd' => ['example-app'], 'user' => 'root', 'exposedPorts' => ['8443/tcp', '25565/tcp'], 'volumes' => ['/app/servers'],
             'sizeBytes' => 600000000, 'layerCount' => 12, 'trust' => 'community',
         ];
     }

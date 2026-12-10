@@ -35,14 +35,14 @@ func TestImagesApproveRevokeList(t *testing.T) {
 	file := filepath.Join(dir, "approved-images")
 	uid := os.Geteuid()
 	base := []string{"--file", file, "--state-dir", t.TempDir(), "--owner-uid", strconv.Itoa(uid)}
-	key := "registry.gitlab.com/crafty-controller/crafty-4@" + cliDigest
+	key := "registry.gitlab.com/example/app@" + cliDigest
 
 	// a non-root user cannot approve (the list belongs to root)
 	if _, err := imagesRun(t, uid+1, append([]string{"approve", key}, base...)...); err == nil || !strings.Contains(err.Error(), "sudo") {
 		t.Fatalf("a caller who is not the owner must be refused: %v", err)
 	}
 	// flags before the argument, as the flag package wants them
-	if out, err := imagesRun(t, uid, append(append([]string{"approve"}, base...), "--comment", "Crafty 4.4", key)...); err != nil || !strings.Contains(out, "approved") {
+	if out, err := imagesRun(t, uid, append(append([]string{"approve"}, base...), "--comment", "App 1.0", key)...); err != nil || !strings.Contains(out, "approved") {
 		t.Fatalf("approve: %q %v", out, err)
 	}
 	fi, err := os.Stat(file)
@@ -50,7 +50,7 @@ func TestImagesApproveRevokeList(t *testing.T) {
 		t.Fatalf("mode: %v %v", fi, err)
 	}
 	l := imageapproval.Load(file, imageapproval.Policy{UID: uid})
-	if l.State != imageapproval.StateOK || !l.Approved("registry.gitlab.com/crafty-controller/crafty-4", cliDigest) || l.Entries[0].Comment != "Crafty 4.4" {
+	if l.State != imageapproval.StateOK || !l.Approved("registry.gitlab.com/example/app", cliDigest) || l.Entries[0].Comment != "App 1.0" {
 		t.Fatalf("list after approve: %+v", l)
 	}
 	// idempotent
@@ -70,7 +70,7 @@ func TestImagesApproveRevokeList(t *testing.T) {
 	if out, err := imagesRun(t, uid, append(append([]string{"revoke"}, base...), key)...); err != nil || !strings.Contains(out, "revoked") {
 		t.Fatalf("revoke: %q %v", out, err)
 	}
-	if l := imageapproval.Load(file, imageapproval.Policy{UID: uid}); l.Approved("registry.gitlab.com/crafty-controller/crafty-4", cliDigest) {
+	if l := imageapproval.Load(file, imageapproval.Policy{UID: uid}); l.Approved("registry.gitlab.com/example/app", cliDigest) {
 		t.Error("revoked")
 	}
 }

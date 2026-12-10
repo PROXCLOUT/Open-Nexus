@@ -25,7 +25,7 @@ func write(t *testing.T, dir, body string, mode os.FileMode) string {
 func TestLoadAndMatch(t *testing.T) {
 	dir := t.TempDir()
 	pol := Policy{UID: os.Geteuid()}
-	p := write(t, dir, "# header\nregistry.gitlab.com/crafty-controller/crafty-4@"+dg+" # crafty\nnginx@"+dg+"\nnot an entry\nghcr.io/x/y@sha256:short\n", 0o644)
+	p := write(t, dir, "# header\nregistry.gitlab.com/example/app@"+dg+" # app\nnginx@"+dg+"\nnot an entry\nghcr.io/x/y@sha256:short\n", 0o644)
 	l := Load(p, pol)
 	if l.State != StateOK || len(l.Entries) != 2 {
 		t.Fatalf("%+v", l)
@@ -34,11 +34,11 @@ func TestLoadAndMatch(t *testing.T) {
 		name, digest string
 		ok           bool
 	}{
-		{"registry.gitlab.com/crafty-controller/crafty-4", dg, true},
+		{"registry.gitlab.com/example/app", dg, true},
 		{"docker.io/library/nginx", dg, true},
 		{"nginx", dg, true},
-		{"registry.gitlab.com/crafty-controller/crafty-4", "sha256:" + strings.Repeat("b", 64), false}, // tag moved
-		{"registry.gitlab.com/other/crafty-4", dg, false},                                              // same digest, other name
+		{"registry.gitlab.com/example/app", "sha256:" + strings.Repeat("b", 64), false}, // tag moved
+		{"registry.gitlab.com/other/app", dg, false},                                              // same digest, other name
 		{"nginx", "", false},
 	} {
 		if got := l.Approved(c.name, c.digest); got != c.ok {

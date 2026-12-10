@@ -77,3 +77,5 @@ Status: **behoben** (Code und Test, ggf. Einspielen nötig) · **offen** (Arbeit
 3. ~~**R-16** System-Terminal: nur im Notfall einschalten.~~ Entfallen: das System-Terminal ist entfernt (HP-10).
 4. **R-15** SSH-Gateway: so starten (mit Port-Begrenzung) oder vorher umbauen.
 5. **R-22** Zeitpunkt des Umstiegs vom Dev-Stack auf die Produktionsinstallation; vorher keine echten Daten.
+
+> Hinweis 2026-12-10: Wo diese Liste Crafty Controller nennt, ist es das frühere Referenzimage. Crafty ist kein Ziel mehr; Referenzimage der Proben ist postgres:16 (R-34 gilt unverändert für root im Benutzer-Namespace).

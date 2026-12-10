@@ -15,7 +15,7 @@ import (
 // BC-12 / ADR-0028 1.2: the reduction values are pinned LITERALLY, independent of the generator. Whoever adds a capability to the
 // kept ones or changes the seccomp profile must change this test (and the golden file) and so make a decision.
 func TestReductionValuesArePinned(t *testing.T) {
-	// measured on Incus 7.0.2: this allowlist gives CapBnd 0xa00405fb and Crafty runs
+	// measured on Incus 7.0.2: this allowlist gives CapBnd 0xa00405fb and the reference image runs
 	if got, want := ociRawLXC(), "lxc.cap.keep = audit_write chown dac_override fowner fsetid kill net_bind_service setfcap setgid setpcap setuid sys_chroot"; got != want {
 		t.Errorf("raw.lxc:\n%s\nwant\n%s", got, want)
 	}

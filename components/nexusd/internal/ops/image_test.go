@@ -112,7 +112,7 @@ func TestImageDeployAcceptsDeclaredPortsAndVolumes(t *testing.T) {
 
 func TestParseImageAndAllowlist(t *testing.T) {
 	for name, want := range map[string]string{"nginx": "docker.io/library/nginx", "grafana/grafana": "docker.io/grafana/grafana",
-		"ghcr.io/org/app": "ghcr.io/org/app", "registry.gitlab.com/crafty-controller/crafty-4": "registry.gitlab.com/crafty-controller/crafty-4"} {
+		"ghcr.io/org/app": "ghcr.io/org/app", "registry.gitlab.com/example/app": "registry.gitlab.com/example/app"} {
 		ref, err := ParseImage(name, "1", "")
 		if err != nil || ref.Registry+"/"+ref.Repo != want {
 			t.Errorf("%s: %+v %v", name, ref, err)

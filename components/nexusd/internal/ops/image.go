@@ -97,7 +97,7 @@ func (r ImageRef) String() string {
 	return s
 }
 
-// ParseImage splits a name like "registry.gitlab.com/crafty-controller/crafty-4" (or "nginx" = docker.io/library/nginx).
+// ParseImage splits a name like "registry.gitlab.com/example/app" (or "nginx" = docker.io/library/nginx).
 // A port in the registry part is not accepted (the allowlist names hosts only). The registry is NOT checked against a list here.
 func ParseImage(name, tag, digest string) (ImageRef, error) {
 	if len(name) == 0 || len(name) > 200 || strings.ContainsAny(name, "@:\\ ") {

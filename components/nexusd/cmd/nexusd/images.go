@@ -28,8 +28,8 @@ import (
 // host, never an operation and never reachable through the control plane (the daemon only reads the list, and its systemd unit
 // cannot write /etc/opennexus).
 //
-//	sudo nexusd images approve registry.gitlab.com/crafty-controller/crafty-4@sha256:<digest> [--comment TEXT] [--yes]
-//	sudo nexusd images revoke  registry.gitlab.com/crafty-controller/crafty-4@sha256:<digest>
+//	sudo nexusd images approve registry.gitlab.com/example/app@sha256:<digest> [--comment TEXT] [--yes]
+//	sudo nexusd images revoke  registry.gitlab.com/example/app@sha256:<digest>
 //	nexusd images list
 func imagesCmd(args []string) error {
 	return runImagesCmd(args, os.Stdin, os.Stdout, os.Geteuid())

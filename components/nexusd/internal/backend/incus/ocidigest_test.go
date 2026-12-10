@@ -52,7 +52,7 @@ func TestPulledDigestIsVerifiedFromTheImageID(t *testing.T) {
 // that form: the short name "nginx" must be stored as library/nginx, a third-party registry as its bare path, and an id that
 // still carries the registry host is NOT accepted.
 func TestPulledIDHasNoRegistryHostAndOfficialImagesCarryLibrary(t *testing.T) {
-	const lab = "registry.gitlab.com/crafty-controller/crafty-4"
+	const lab = "registry.gitlab.com/example/app"
 	for name, tc := range map[string]struct {
 		image, id string
 		ok        bool
@@ -60,7 +60,7 @@ func TestPulledIDHasNoRegistryHostAndOfficialImagesCarryLibrary(t *testing.T) {
 		"official short name":      {"nginx", "library/nginx@" + imgDigest, true},
 		"official without library": {"nginx", "nginx@" + imgDigest, false},
 		"official with docker.io":  {"nginx", "docker.io/library/nginx@" + imgDigest, false},
-		"third party bare path":    {lab, "crafty-controller/crafty-4@" + imgDigest, true},
+		"third party bare path":    {lab, "example/app@" + imgDigest, true},
 		"third party with host":    {lab, lab + "@" + imgDigest, false},
 	} {
 		m, b, _ := ociEnv(t)

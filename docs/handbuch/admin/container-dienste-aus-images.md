@@ -2,11 +2,11 @@
 
 Wie Sie ein fertiges Docker/OCI-Image als Dienst anbieten: Vorlage im Store pflegen, Digest auflösen, Registries festlegen und was Kunden dabei sehen und bekommen.
 
-> Stand: simuliert getestet (Fake-Backend, Mock). Auf dem echten Host ist noch kein Image-Dienst gelaufen (Crafty Controller ist der erste Kandidat). Entscheidung: [ADR-0028](../../decisions/adr-0028-container-workloads.md).
+> Stand: simuliert getestet (Fake-Backend, Mock). Auf dem echten Host ist noch kein Image-Dienst gelaufen (die Referenzimages der Proben sind postgres:16 und redis:7; eigene Compose-Stacks siehe ADR-0030). Entscheidung: [ADR-0028](../../decisions/adr-0028-container-workloads.md).
 
 ## Worum geht es?
 
-Manche Software gibt es nur als fertiges Container-Image, zum Beispiel Crafty Controller für Minecraft-Server. OpenNexus startet ein solches Image als **eigenen, eingeschränkten Dienst** in der Zelle des Kunden, mit festen Grenzen für Arbeitsspeicher, CPU und Speicher.
+Manche Software gibt es nur als fertiges Container-Image, zum Beispiel eine Datenbank wie PostgreSQL. OpenNexus startet ein solches Image als **eigenen, eingeschränkten Dienst** in der Zelle des Kunden, mit festen Grenzen für Arbeitsspeicher, CPU und Speicher.
 
 Wichtig vorab:
 
@@ -28,13 +28,13 @@ Wichtig vorab:
 
 ## Vorlage anlegen
 
-*Store verwalten → Neu → Art „Vorlage“ → Tab „Quelle“ → Art „Container-Image“.* Mit „Beispielvorlage Crafty laden“ füllen Sie die Felder mit dem Beispiel aus dem Vertrag. Der Digest bleibt dabei leer: Er wird aufgelöst, nie geraten.
+*Store verwalten → Neu → Art „Vorlage“ → Tab „Quelle“ → Art „Container-Image“.* Mit „Beispielvorlage ‚Example App‘ laden“ füllen Sie die Felder mit dem Beispiel aus dem Vertrag. Der Digest bleibt dabei leer: Er wird aufgelöst, nie geraten.
 
 ### Image
 
 | Feld | Kurz | Was ist das? | Beispiel |
 |---|---|---|---|
-| Image-Name | Registry und Pfad, ohne Tag und Digest. | Der vollständige Name des Images in Kleinbuchstaben. Die Registry muss in der Allowlist stehen. | `registry.gitlab.com/crafty-controller/crafty-4` |
+| Image-Name | Registry und Pfad, ohne Tag und Digest. | Der vollständige Name des Images in Kleinbuchstaben. Die Registry muss in der Allowlist stehen. | `docker.io/library/postgres` |
 | Tag | Nur Anzeige und zum Auflösen. | Ein Tag wie `latest` bewegt sich. Gestartet wird immer der feste Digest. | `latest` |
 | Digest | Pflicht: `sha256:` und 64 Zeichen. | Die Prüfsumme des Images. Sie legt fest, welche Bytes laufen. | `sha256:3f1a…` |
 | Digest auflösen | Holt den Digest bei der Registry. | Der Server fragt die Registry nach den Metadaten (nichts wird gestartet oder geladen) und trägt Digest und Vertrauensstufe ein. Nur Betreiber dürfen das. | Knopf neben dem Digest |
@@ -59,7 +59,7 @@ Die **Vertrauensstufe** (Offiziell, Verifiziert, Community) kommt aus der Auflö
 | Feld | Kurz | Was ist das? | Beispiel |
 |---|---|---|---|
 | Name | Kurzer, eindeutiger Name. | Nur zur Anzeige und Zuordnung. | `servers` |
-| Pfad im Container | Absolut, ohne `..`, ohne doppelten Schrägstrich, nicht `/proc`, `/sys`, `/dev`, `/run`. | Dort sieht das Programm die Daten. Pfade dürfen sich nicht überlappen. | `/crafty/servers` |
+| Pfad im Container | Absolut, ohne `..`, ohne doppelten Schrägstrich, nicht `/proc`, `/sys`, `/dev`, `/run`. | Dort sieht das Programm die Daten. Pfade dürfen sich nicht überlappen. | `/var/lib/postgresql/data` |
 | Größe in GB | Pflicht, mindestens 1. | Der Datenträger bekommt genau diese Größe. Es gibt keinen Datenträger ohne Obergrenze, und er zählt gegen das Kontingent des Kunden. | `10` |
 
 Daten auf dem Host (Bind-Mounts) gibt es nicht; nur diese deklarierten Datenträger.
@@ -88,7 +88,7 @@ Die Installation rechnet **Zelle, andere Image-Dienste, diesen Dienst und alle D
 |---|---|---|---|
 | Erlaubte Ziele im Internet | Eines pro Zeile als `host:port`, exakt. | Nur diese Ziele erreicht der Dienst von innen. Platzhalter und Portbereiche gibt es nicht; Port 25 und private Ziele sind gesperrt. | `api.papermc.io:443` |
 | Zustandsprüfung | Keine, Port erreichbar oder Webadresse antwortet. | Woran die Plattform erkennt, dass der Dienst läuft. Der Port muss unter „Ports“ vorkommen. | `Port erreichbar`, `8443` |
-| Selbstsigniertes Zertifikat intern | Nur wenn die Bedienoberfläche HTTPS mit eigenem Zertifikat spricht. | Die Verbindung zwischen Server und Dienst prüft das Zertifikat dann nicht. Das gilt nur für diesen internen Weg, nicht für Besucher. Das Panel warnt davor. | Crafty |
+| Selbstsigniertes Zertifikat intern | Nur wenn die Bedienoberfläche HTTPS mit eigenem Zertifikat spricht. | Die Verbindung zwischen Server und Dienst prüft das Zertifikat dann nicht. Das gilt nur für diesen internen Weg, nicht für Besucher. Das Panel warnt davor. | Beispiel-App mit HTTPS-Oberfläche |
 
 ## Veröffentlichen und installieren
 
@@ -106,7 +106,7 @@ Die Installation rechnet **Zelle, andere Image-Dienste, diesen Dienst und alle D
 
 - Eine Vorlage ist wie jede Version versioniert. Ändert sich das Image, pflegen Sie eine neue Version mit neuem Digest; nichts aktualisiert sich von selbst.
 - Dateien im Container sind über den Dateimanager nicht erreichbar; das Terminal und die Datenträger sind der Weg.
-- Die Egress-Liste des Crafty-Beispiels ist eine Annahme (Mojang, Paper, Adoptium) und vor dem Veröffentlichen an einem echten Lauf zu bestätigen.
+- Die Egress-Liste des Beispiels ist erfunden und vor dem Veröffentlichen an einem echten Lauf zu bestätigen.
 
 ## Auf dem Server freigeben (Pflicht)
 
@@ -120,7 +120,7 @@ So gehen Sie vor, wenn Sie eine Vorlage veröffentlichen:
 2. Führen Sie den Befehl **auf jedem Server** aus (als Administrator):
 
    ```
-   sudo opennexus images approve 'registry.gitlab.com/crafty-controller/crafty-4@sha256:<digest>'
+   sudo opennexus images approve 'docker.io/library/postgres@sha256:<digest>'
    ```
 
    Der Befehl zeigt Name und Digest groß an und verlangt zur Bestätigung die **letzten acht Zeichen des Digests**. **Vergleichen Sie den Digest vorher mit einer zweiten Quelle, nicht mit dem Panel:** die Seite der Registry (zum Beispiel die Tag-Übersicht des Herstellers), `skopeo inspect docker://<Name>:<Tag>` auf einem anderen Rechner oder die Veröffentlichung des Herstellers. Ein gehacktes Panel kann Ihnen Name und Digest seiner Wahl zeigen; nur dieser Vergleich fängt das ab. Für Skripte gibt es `--yes` (überspringt die Frage; der Vergleich bleibt Ihre Aufgabe). Der Kommentar (`--comment`) darf höchstens 200 Zeichen haben.

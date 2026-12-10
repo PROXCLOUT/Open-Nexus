@@ -26,7 +26,7 @@
   "storeadmin.source.type.image": "Image de conteneur",
   "storeadmin.image.intro": "Une image de conteneur prête à l'emploi (Docker/OCI) qui s'exécute comme service restreint. Elle n'est téléchargée que par son condensé fixé ; vous maintenez le modèle, les clients l'installent en un clic.",
   "storeadmin.image.allowlist_note": "La liste d'autorisation n'est pas un contrôle de confiance : même un registre autorisé héberge des images quelconques. La confiance vient de votre vérification et du condensé fixé.",
-  "storeadmin.image.preset": "Charger le modèle d'exemple Crafty",
+  "storeadmin.image.preset": "Charger le modèle d'exemple Example App",
   "storeadmin.image.section_image": "Image",
   "storeadmin.image.name": "Nom de l'image",
   "storeadmin.image.name_hint": "Registre et chemin, sans étiquette ni condensé.",

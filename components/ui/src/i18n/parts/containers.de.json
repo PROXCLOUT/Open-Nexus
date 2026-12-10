@@ -26,7 +26,7 @@
   "storeadmin.source.type.image": "Container-Image",
   "storeadmin.image.intro": "Ein fertiges Container-Image (Docker/OCI), das als eigener, eingeschränkter Dienst läuft. Es wird nur über seinen festen Digest geladen; Sie pflegen die Vorlage, Kunden installieren sie mit einem Klick.",
   "storeadmin.image.allowlist_note": "Die Allowlist ist keine Vertrauenskontrolle: Auch eine erlaubte Registry hostet beliebige Images. Vertrauen entsteht durch Ihre Prüfung und den festen Digest.",
-  "storeadmin.image.preset": "Beispielvorlage Crafty laden",
+  "storeadmin.image.preset": "Beispielvorlage „Example App“ laden",
   "storeadmin.image.section_image": "Image",
   "storeadmin.image.name": "Image-Name",
   "storeadmin.image.name_hint": "Registry und Pfad, ohne Tag und ohne Digest.",

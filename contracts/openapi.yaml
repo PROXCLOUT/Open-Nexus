@@ -18259,7 +18259,7 @@ components:
           type: object
           required: [name, digest]
           properties:
-            name: { type: string, maxLength: 255, example: 'registry.gitlab.com/crafty-controller/crafty-4', description: 'Registry-Host muss in der Allowlist stehen (`/system/store/sources/registries`), sonst `422 image.registry_forbidden`' }
+            name: { type: string, maxLength: 255, example: 'docker.io/library/postgres', description: 'Registry-Host muss in der Allowlist stehen (`/system/store/sources/registries`), sonst `422 image.registry_forbidden`' }
             digest: { type: string, pattern: '^sha256:[0-9a-f]{64}$', description: 'Pflicht; ohne Digest `422 platform.image_unpinned`' }
             tag: { type: string, maxLength: 128, description: 'Nur Anzeige' }
         upstream: { type: object, properties: { scheme: { type: string, enum: [http, https], default: http } } }
@@ -18319,8 +18319,8 @@ components:
           properties:
             name: { type: string }
             digest: { type: string, pattern: '^sha256:[0-9a-f]{64}$' }
-            key: { type: string, example: 'registry.gitlab.com/crafty-controller/crafty-4@sha256:…', description: 'Schlüssel der Liste: Registry/Name@Digest (Tags spielen keine Rolle)' }
-        command: { type: string, example: "sudo opennexus images approve 'registry.gitlab.com/crafty-controller/crafty-4@sha256:…'", description: 'Der Befehl, den der Betreiber auf dem Server ausführt' }
+            key: { type: string, example: 'docker.io/library/postgres@sha256:…', description: 'Schlüssel der Liste: Registry/Name@Digest (Tags spielen keine Rolle)' }
+        command: { type: string, example: "sudo opennexus images approve 'docker.io/library/postgres@sha256:…'", description: 'Der Befehl, den der Betreiber auf dem Server ausführt' }
         nodes:
           type: array
           items:

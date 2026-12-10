@@ -5,9 +5,9 @@ import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { i18n, setLocale } from '../i18n'
 
 // BC-04: the panel shows where an image template is approved and the command to run on the server. It can only read.
-const KEY = `registry.gitlab.com/crafty-controller/crafty-4@sha256:${'a'.repeat(64)}`
+const KEY = `registry.gitlab.com/example/app@sha256:${'a'.repeat(64)}`
 const status = {
-  itemId: 'local.crafty', version: '1.0.0', image: { name: 'registry.gitlab.com/crafty-controller/crafty-4', digest: `sha256:${'a'.repeat(64)}`, key: KEY },
+  itemId: 'local.example-app', version: '1.0.0', image: { name: 'registry.gitlab.com/example/app', digest: `sha256:${'a'.repeat(64)}`, key: KEY },
   command: `sudo opennexus images approve '${KEY}'`, complete: false,
   nodes: [{ id: 'n1', name: 'local', state: 'approved' }, { id: 'n2', name: 'worker', state: 'pending' }, { id: 'n3', name: 'old', state: 'insecure' }, { id: 'n4', name: 'far', state: 'unreachable' }],
 }
@@ -24,7 +24,7 @@ import ImageApprovalCard from '../views/store-admin/ImageApprovalCard.vue'
 beforeAll(async () => { await setLocale('de') })
 
 async function render() {
-  const app = createSSRApp({ render: () => h(ImageApprovalCard, { itemId: 'local.crafty' }) })
+  const app = createSSRApp({ render: () => h(ImageApprovalCard, { itemId: 'local.example-app' }) })
   app.use(i18n)
   return renderToString(app)
 }
