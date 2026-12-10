@@ -116,7 +116,7 @@ Instanz- und Volume-Namen sind **opak, von nexusd erzeugt** (z. B. `s-<zufallsid
 
 - Neue additive `source.type: image` (Einzel-Image-Dienst); `compose` bleibt für Mehrcontainer. `kind: template` erlaubt künftig `script|binary|image`, **in Phase 1 nur durch den Betreiber gepflegt**.
 - Manifest deklariert alles: `ports`, `volumes` (mit Größe), `env`, `resources`, `network.egress`, `permissions`, `tlsInsecureInternal`. Änderungen am Manifest nie automatisch.
-- Beispiel Crafty: [contracts/entwurf-container-workloads.md](../../contracts/entwurf-container-workloads.md). Weitere Spielserver-Ports nur durch den Betreiber (Eingabe `extraGamePorts`, typisiert, siehe 2).
+- Beispiel (bis 2026-12-10 Crafty, seitdem neutral `example-app`): [contracts/entwurf-container-workloads.md](../../contracts/entwurf-container-workloads.md). Weitere Spielserver-Ports nur durch den Betreiber (Eingabe `extraGamePorts`, typisiert, siehe 2).
 
 ### 6. Compose (später)
 

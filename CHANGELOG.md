@@ -7,6 +7,11 @@ Versionierung geplant nach [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+### Crafty Controller aus dem Produkt entfernt (Entscheidung des Betreibers, 2026-12-10)
+
+- **Ziel geändert:** Crafty Controller ist kein Ziel mehr; Ziel sind eigene Docker-Compose-Stacks (ADR-0030). Die Proben `scripts/spike/oci-reduction-probe.sh` und `scripts/spike/oci-spike.sh` nutzen `docker.io/library/postgres:16` als Referenzimage, `redis:7` als zusätzliches V7-Image (`--images "postgres redis s6 static"`).
+- **Neutrale Beispiele:** Store-Fixture heißt jetzt `example-app.opennexus-store.json`; Beispiele in Code, Tests, Verträgen (`contracts/`), Oberfläche (i18n) und Handbuch sind neutral. Die Historie der Messungen in ADR-0028 bleibt unverändert, mit Hinweis auf die Änderung.
+
 ### Abnahme: alle Suiten, Altlasten, Doku (2026-12-09)
 
 - **Fehler behoben:** `/api/v1/health` antwortete in `prod` ohne Datenbank mit 500, weil die Rollen-Anpassungen (HP-10) bei jeder Anfrage gelesen wurden; sie werden jetzt erst bei der ersten Rollenprüfung geladen (`ProdKernelTest`). `release-hardening-test.sh`: der Go-Stub beantwortet `go env GOVERSION` (Bau-Prüfung Go 1.27 aus MN-11; 14 Prüfungen waren rot). Test-Hilfe `ApiTestCase::api()` ohne Benutzer schickt kein Sitzungs-Cookie eines früheren Logins mehr mit: seit HP-04 ergab ein solcher anonymer Schreibaufruf 403 `auth.csrf_failed` statt 401 (`PlatformOperationsAuthzTest`). `make test-scripts` führt jetzt auch install-join, release-hardening, update-feeds und `pqsig-test.sh` aus.
