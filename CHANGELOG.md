@@ -7,6 +7,12 @@ Versionierung geplant nach [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+### ADR-0030 Phase 1, Paket P1a: Stack-Schlüssel, Stack-Netz und Deploy von Stacks mit gezogenen Images (2026-12-13)
+
+- **Neu in nexusd:** `stack.key.create|rotate|delete` und `stack.approvals.list` (Schlüssel in Go erzeugt, kein `os/exec`); `workload.deploy` mit `stack` für Stacks, deren Dienste alle `image:` nutzen: eine OCI-Instanz je Compose-Dienst mit voller Reduktion, Volumes (überleben Neubereitstellungen), Umgebung je Dienst ohne Geheimnisse im Protokoll, `depends_on` mit `service_healthy`, Befehl/Einstiegspunkt als eine zitierte `oci.entrypoint`-Zeichenkette (Fuzz-Saat), Rückfall nach Abschnitt 6 und `composeService` bei `workload.status|logs|start|stop|restart|delete`. Die Freigabe der Images wird als Menge geprüft (`image.not_approved` nennt alle fehlenden). `build:` und der Fetch aus Git folgen in P1b (bis dahin `backend.error` mit `params.reason`).
+- **Netz und Firewall:** je Stack eine verwaltete Brücke `n-…` (`ipv4.nat=false`, Subnetz aus `--stack-pool`, statische Adressen, `host-record=` per `raw.dnsmasq`), Regeln im selben nft-Satz wie die Instanzen (Isolation, Port 25 nie, Ausgang nur nach `stack.egress`, Rand-Caddy nur auf den `routePort`). `ocicfg.go` erlaubt Stack-Instanzen genau eine NIC am eigenen Stack-Netz; alles andere bleibt `container.config_forbidden`. `host-setup.sh`: Brücken `n-*` erreichen den Host nur für DHCP und DNS (Dry-run-Test ergänzt).
+- **Weitere Änderungen:** Fake-Backend mit gleicher Adressierung; Optionen `--approved-stacks`, `--stack-keys-dir`, `--stack-pool`, `--stack-dns`; Widerruf einer Stack-Freigabe hält die Instanzen beim nächsten Abgleich an; Vertrag (`composeService?` in den `workload.*`-Zeilen) und Fake-Tabelle der Control Plane nachgezogen. Auf echtem Host ungetestet.
+
 ### OCI: NoNewPrivs in der Reduktion, Root-Quota als Plattengrenze (2026-12-13)
 
 - **nexusd setzt `lxc.no_new_privs = 1`** in `raw.lxc` jeder Container-Dienst-Instanz (neben `lxc.cap.keep`): ohne NNP machte ein setuid-root-Binary im Image uid 1000 zu Container-root (euid 0), mit NNP bleibt euid 1000; postgres:16, redis:7, s6-overlay und busybox laufen weiter (Messungen Lauf 3 und Lauf 8 vom 2026-12-13). Allowlist, Abweichungsprüfung, Tests und Contracts nachgezogen; bestehende Instanzen mit altem `raw.lxc` gelten als Abweichung und müssen neu bereitgestellt werden. Die Probe `oci-reduction-probe.sh` behält V7/V8, nexusd entspricht jetzt V8.

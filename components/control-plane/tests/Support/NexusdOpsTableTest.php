@@ -41,8 +41,8 @@ final class NexusdOpsTableTest extends TestCase
     {
         $table = NexusdOps::table();
         $documented = $this->documented();
-        // fields the contract adds in prose, not in the table row ("Laufzeiten und Pakete": `workload.deploy` gets `node`, `php` and, for runtime binary, `binary`)
-        foreach (['workload.deploy' => ['node', 'php', 'binary']] as $op => $fields) {
+        // fields the contract adds in prose, not in the table row ("Laufzeiten und Pakete": `workload.deploy` gets `node`, `php` and, for runtime binary, `binary`; "Eigene Compose-Stacks": `stack`)
+        foreach (['workload.deploy' => ['node', 'php', 'binary', 'stack']] as $op => $fields) {
             $documented[$op][1] = [...$documented[$op][1], ...$fields];
         }
         // the image fields are written as "nur bei `runtime: image`: ports, volumes, limits, egress, upstream" (read as required fields by this parser) and `tag\|digest` as one field
