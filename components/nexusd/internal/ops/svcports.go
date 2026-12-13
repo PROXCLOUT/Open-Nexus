@@ -66,7 +66,7 @@ func reservedPublicPort(p int) bool {
 // Validate checks names, protocol, ports and sources. It is also the check the stored list gets at start-up, so a
 // damaged or edited file cannot open anything the contract forbids.
 func (p ServicePort) Validate() error {
-	if err := (ServiceRef{p.Cell, p.Service}).Validate(); err != nil {
+	if err := (ServiceRef{Cell: p.Cell, Service: p.Service}).Validate(); err != nil {
 		return err
 	}
 	if p.Proto != "tcp" && p.Proto != "udp" {
@@ -146,7 +146,7 @@ type PortDeleteArgs struct {
 
 // Validate checks names, protocol and port.
 func (a PortDeleteArgs) Validate() error {
-	if err := (ServiceRef{a.Cell, a.Service}).Validate(); err != nil {
+	if err := (ServiceRef{Cell: a.Cell, Service: a.Service}).Validate(); err != nil {
 		return err
 	}
 	if a.Proto != "tcp" && a.Proto != "udp" {

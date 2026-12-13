@@ -56,6 +56,13 @@ type Backend interface {
 	ImageResolve(context.Context, ops.ImageResolveArgs) (ops.ImageResolveResult, error)
 	// ImageApprovals reads the node's own list of approved images (BC-04). READ-ONLY: there is no write method and no op to approve.
 	ImageApprovals(context.Context, ops.NoArgs) (ops.ImageApprovalsResult, error)
+	// StackKeyCreate, StackKeyRotate and StackKeyDelete manage the deploy key of an operator stack (ADR-0030 2.1); only the public
+	// half ever leaves the node.
+	StackKeyCreate(context.Context, ops.StackKeyArgs) (ops.StackKeyResult, error)
+	StackKeyRotate(context.Context, ops.StackKeyArgs) (ops.StackKeyResult, error)
+	StackKeyDelete(context.Context, ops.StackKeyArgs) (ops.Empty, error)
+	// StackApprovals reads the node's own list of approved stacks. READ-ONLY: only the console command writes it.
+	StackApprovals(context.Context, ops.NoArgs) (ops.StackApprovalsResult, error)
 	WorkloadLogs(context.Context, ops.LogsArgs) (ops.LogsResult, error)
 	WorkloadStart(context.Context, ops.ServiceRef) (ops.WorkloadStatus, error)
 	WorkloadStop(context.Context, ops.ServiceRef) (ops.WorkloadStatus, error)
@@ -198,6 +205,26 @@ func unsupported(what string) error {
 // ImageApprovals is not implemented.
 func (Unsupported) ImageApprovals(context.Context, ops.NoArgs) (ops.ImageApprovalsResult, error) {
 	return ops.ImageApprovalsResult{}, unsupported("image.approvals.list")
+}
+
+// StackKeyCreate is not implemented.
+func (Unsupported) StackKeyCreate(context.Context, ops.StackKeyArgs) (ops.StackKeyResult, error) {
+	return ops.StackKeyResult{}, unsupported("stack.key.create")
+}
+
+// StackKeyRotate is not implemented.
+func (Unsupported) StackKeyRotate(context.Context, ops.StackKeyArgs) (ops.StackKeyResult, error) {
+	return ops.StackKeyResult{}, unsupported("stack.key.rotate")
+}
+
+// StackKeyDelete is not implemented.
+func (Unsupported) StackKeyDelete(context.Context, ops.StackKeyArgs) (ops.Empty, error) {
+	return ops.Empty{}, unsupported("stack.key.delete")
+}
+
+// StackApprovals is not implemented.
+func (Unsupported) StackApprovals(context.Context, ops.NoArgs) (ops.StackApprovalsResult, error) {
+	return ops.StackApprovalsResult{}, unsupported("stack.approvals.list")
 }
 
 // ImageResolve is not implemented.

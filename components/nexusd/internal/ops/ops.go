@@ -461,6 +461,8 @@ type DeployResult struct {
 	Verified    bool   `json:"verified"`
 	ObservedFor int    `json:"observedFor"` // seconds
 	Restarts    int    `json:"restarts"`
+	// Services is set for a stack deploy: one entry per compose service.
+	Services []StackServiceResult `json:"services,omitempty"`
 }
 
 // LogLine is one line of workload.logs.

@@ -91,7 +91,7 @@ var readOnly = map[string]bool{
 	"workload.status": true, "platform.cell.status": true, "ingress.tunnel.status": true, "files.list": true,
 	"files.stat": true, "ai.runtime.status": true, "ai.model.list": true, "files.read": true, "metrics.sample": true,
 	"ips.decisions.list": true, "malware.scan.status": true, "malware.scan.report": true, "wp.inventory": true,
-	"node.admitted.list": true, "image.resolve": true, "image.approvals.list": true, "backup.restic.check": true, "backup.restic.status": true, "backup.restic.snapshots": true, "backup.restic.ls": true,
+	"node.admitted.list": true, "image.resolve": true, "image.approvals.list": true, "stack.approvals.list": true, "backup.restic.check": true, "backup.restic.status": true, "backup.restic.snapshots": true, "backup.restic.ls": true,
 }
 
 // ReadOnly reports whether the op changes nothing on the node.
@@ -178,6 +178,13 @@ func init() {
 
 	def[ImageResolveArgs]("image.resolve", Spec{Resource: func(a any) (string, string) { return "image", a.(ImageResolveArgs).Name }})
 	def[NoArgs]("image.approvals.list", Spec{Resource: resNode})
+	// operator compose stacks (ADR-0030): the deploy key of a stack and the node's own list of approved stacks (read only: there is
+	// no operation that writes the list, only the console command does)
+	stackRes := func(a any) (string, string) { return "stack", a.(StackKeyArgs).StackID }
+	def[StackKeyArgs]("stack.key.create", Spec{Resource: stackRes})
+	def[StackKeyArgs]("stack.key.rotate", Spec{Resource: stackRes})
+	def[StackKeyArgs]("stack.key.delete", Spec{Resource: stackRes, Destructive: func(any) bool { return true }})
+	def[NoArgs]("stack.approvals.list", Spec{Resource: resNode})
 	def[DeployArgs]("workload.deploy", Spec{Resource: func(a any) (string, string) { return "service", a.(DeployArgs).Service }})
 	def[LogsArgs]("workload.logs", Spec{Resource: func(a any) (string, string) { return "service", a.(LogsArgs).Service }})
 	def[ServiceRef]("workload.start", Spec{Resource: svcRes})
@@ -197,6 +204,18 @@ func init() {
 	def[DatabaseCreateArgs]("database.create", Spec{Resource: func(a any) (string, string) { return "service", a.(DatabaseCreateArgs).Service }})
 	def[ServiceRef]("database.delete", Spec{Resource: svcRes, Destructive: func(any) bool { return true }, Protect: func(a any) string { return a.(ServiceRef).Cell }})
 	def[ServiceRef]("database.rotate_password", Spec{Resource: svcRes})
+	for _, n := range []string{"database.delete", "database.rotate_password"} { // composeService belongs to workload.* only
+		spec := Specs[n]
+		inner := spec.Decode
+		spec.Decode = func(raw []byte) (any, *Error) {
+			v, e := inner(raw)
+			if e == nil && v.(ServiceRef).ComposeService != "" {
+				return nil, Errorf(CodeArgsInvalid, "composeService is only for workload operations")
+			}
+			return v, e
+		}
+		Specs[n] = spec
+	}
 
 	// ADR-0018: runs an operator-authored store script inside the cell (fixed argv, project user). Async: up to 30 minutes.
 	def[StoreScriptRunArgs]("store.script.run", Spec{

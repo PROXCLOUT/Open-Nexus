@@ -198,6 +198,8 @@ type DeployArgs struct {
 	Upstream            *ImageUpstream `json:"upstream,omitempty"`
 	TLSInsecureInternal bool           `json:"tlsInsecureInternal,omitempty"`
 	RunAsNonRoot        bool           `json:"runAsNonRoot,omitempty"`
+	// Only for kind app, runtime compose: an operator stack (ADR-0030); absent otherwise.
+	Stack *StackDeploy `json:"stack,omitempty"`
 }
 
 func opInvalid(format string, a ...any) error { return Errorf(CodeOpInvalid, format, a...) }
@@ -214,6 +216,11 @@ func (a DeployArgs) Validate() error {
 	}
 	if err := ValidLabel(a.Label); err != nil {
 		return err
+	}
+	if a.Stack != nil {
+		if err := a.validateStack(); err != nil {
+			return err
+		}
 	}
 	if a.Php != nil && (a.Kind != "website" || (a.Runtime != "php" && a.Runtime != "php-legacy")) {
 		return opInvalid("php is only allowed for kind website with runtime php or php-legacy")
@@ -266,7 +273,7 @@ func (a DeployArgs) Validate() error {
 		if a.Catalog != nil {
 			return opInvalid("catalog must be null for kind app")
 		}
-		if a.Port == nil && a.Runtime != "image" { // a container service may have no web port (a game server)
+		if a.Port == nil && a.Runtime != "image" && a.Stack == nil { // a container service may have no web port (a game server)
 			return opInvalid("port is required for kind app")
 		}
 	case "catalog":
@@ -346,16 +353,17 @@ func (a DeployArgs) Validate() error {
 // RestartArgs are the arguments of workload.restart. Env, if set, replaces
 // the complete environment of the service (no new revision).
 type RestartArgs struct {
-	Cell    string `json:"cell"`
-	Service string `json:"service"`
-	Env     *Env   `json:"env"`
+	Cell           string `json:"cell"`
+	Service        string `json:"service"`
+	ComposeService string `json:"composeService,omitempty"`
+	Env            *Env   `json:"env"`
 	// DocumentRoot (websites only): when set, the start directory is changed (Caddyfile re-rendered, no new revision).
 	DocumentRoot *string `json:"documentRoot,omitempty"`
 }
 
 // Validate checks names and env shape.
 func (a RestartArgs) Validate() error {
-	if err := (ServiceRef{a.Cell, a.Service}).Validate(); err != nil {
+	if err := (ServiceRef{Cell: a.Cell, Service: a.Service, ComposeService: a.ComposeService}).Validate(); err != nil {
 		return err
 	}
 	if a.DocumentRoot != nil {
@@ -374,6 +382,9 @@ func (a RestartArgs) Validate() error {
 type ServiceRef struct {
 	Cell    string `json:"cell"`
 	Service string `json:"service"`
+	// ComposeService names one compose service of the stack Service (workload.status|start|stop|restart|logs|delete only;
+	// empty = the whole stack, or a service that is not a stack). Database operations refuse it.
+	ComposeService string `json:"composeService,omitempty"`
 }
 
 // Validate checks cell and service names.
@@ -381,19 +392,23 @@ func (a ServiceRef) Validate() error {
 	if err := ValidName(a.Cell); err != nil {
 		return err
 	}
-	return ValidService(a.Service)
+	if err := ValidService(a.Service); err != nil {
+		return err
+	}
+	return ValidComposeService(a.ComposeService)
 }
 
 // LogsArgs are the arguments of workload.logs.
 type LogsArgs struct {
-	Cell    string `json:"cell"`
-	Service string `json:"service"`
-	Lines   int    `json:"lines"`
+	Cell           string `json:"cell"`
+	Service        string `json:"service"`
+	ComposeService string `json:"composeService,omitempty"`
+	Lines          int    `json:"lines"`
 }
 
 // Validate checks cell, service and line count.
 func (a LogsArgs) Validate() error {
-	if err := (ServiceRef{a.Cell, a.Service}).Validate(); err != nil {
+	if err := (ServiceRef{Cell: a.Cell, Service: a.Service, ComposeService: a.ComposeService}).Validate(); err != nil {
 		return err
 	}
 	if a.Lines < 1 || a.Lines > 1000 {
@@ -404,13 +419,16 @@ func (a LogsArgs) Validate() error {
 
 // WorkloadDeleteArgs are the arguments of workload.delete.
 type WorkloadDeleteArgs struct {
-	Cell      string `json:"cell"`
-	Service   string `json:"service"`
-	PurgeData bool   `json:"purgeData"`
+	Cell           string `json:"cell"`
+	Service        string `json:"service"`
+	ComposeService string `json:"composeService,omitempty"`
+	PurgeData      bool   `json:"purgeData"`
 }
 
 // Validate checks cell and service names.
-func (a WorkloadDeleteArgs) Validate() error { return ServiceRef{a.Cell, a.Service}.Validate() }
+func (a WorkloadDeleteArgs) Validate() error {
+	return ServiceRef{Cell: a.Cell, Service: a.Service, ComposeService: a.ComposeService}.Validate()
+}
 
 // WorkloadStatus is the status of a service or database.
 type WorkloadStatus struct {
@@ -422,6 +440,8 @@ type WorkloadStatus struct {
 	Revision  string `json:"revision"`
 	StartedAt string `json:"startedAt"`
 	Restarts  int    `json:"restarts"`
+	// Services is set for a stack (workload.status without composeService): one entry per compose service.
+	Services []StackServiceState `json:"services,omitempty"`
 }
 
 // DatabaseCreateArgs are the arguments of database.create.
@@ -436,7 +456,7 @@ type DatabaseCreateArgs struct {
 
 // Validate checks names, engine, version and database name.
 func (a DatabaseCreateArgs) Validate() error {
-	if err := (ServiceRef{a.Cell, a.Service}).Validate(); err != nil {
+	if err := (ServiceRef{Cell: a.Cell, Service: a.Service}).Validate(); err != nil {
 		return err
 	}
 	if err := ValidLabel(a.Label); err != nil {

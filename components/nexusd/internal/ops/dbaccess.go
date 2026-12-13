@@ -15,7 +15,9 @@ type DatabaseAccessSetArgs struct {
 }
 
 // Validate checks cell and service names.
-func (a DatabaseAccessSetArgs) Validate() error { return ServiceRef{a.Cell, a.Service}.Validate() }
+func (a DatabaseAccessSetArgs) Validate() error {
+	return ServiceRef{Cell: a.Cell, Service: a.Service}.Validate()
+}
 
 // DatabaseAccessSetResult reports the state the engine is in now.
 type DatabaseAccessSetResult struct {
