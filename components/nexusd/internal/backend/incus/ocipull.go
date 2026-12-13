@@ -107,9 +107,10 @@ type incusImage struct {
 
 var pinnedID = regexp.MustCompile(`^([a-z0-9][a-z0-9._/-]*)@(sha256:[0-9a-f]{64})$`)
 
-// verifyPulledDigest checks the digest Incus recorded for a pulled image. Measured on Incus 7.0.2 (M5): Incus computes the image
-// property "id" (and the instance key image.id) from the manifest it resolved, as "<repo>@sha256:<64 hex>" - also for a pull by
-// TAG, so it is not an echo of the requested reference. The repo has no registry host (docker.io official images: "library/<name>",
+// verifyPulledDigest checks the digest Incus recorded for a pulled image. Measured on Incus 7.0.2 (M5): for a pull by DIGEST Incus
+// records the image property "id" (and the instance key image.id) as "<repo>@sha256:<64 hex>". For a pull by TAG it depends on the
+// registry: registry.gitlab.com gave repo@digest (run 5), docker.io gave the tag echo "library/postgres:16" (run 7, 2026-12-13), and a
+// later pull by digest reused that cached image with the tag id. Such an image fails this check (fail closed, never accepted). The repo has no registry host (docker.io official images: "library/<name>",
 // which ops.ParseImage puts in ImageRef.Repo). The id is not the image fingerprint (that is Incus' hash of the unpacked image).
 // Both parts must equal what nexusd asked for. A missing or different value is a mismatch (fail closed). There is NO fallback to
 // update_source.alias: that is the text nexusd sent itself, comparing it would always be true (BC-09, BC-32).

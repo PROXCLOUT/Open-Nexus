@@ -1,0 +1,226 @@
+Reduktionsprobe Lauf 7 (2026-12-13), Host OpenNexusReal, Incus 7.0.2, nach host-setup.sh (echter Lauf) und Neustart.
+Befehl: oci-reduction-probe.sh --on-this-host-with-vm-snapshot --variants "V0 V7" --images "postgres redis s6 static" --lxc-debug
+Referenzimage ab diesem Lauf: docker.io/library/postgres:16 (statt Crafty). Unten der Auszug ohne die LXC-Debugzeilen.
+
+AUSWERTUNG
+- F2 erfuellt: V7, V7-redis, V7-s6, V7-static: i386-alg, alg359, vsock, vsock359 = 97 (Modulsperre wirkt nach Neustart).
+  Die Zeile "F2 ... nicht gelaufen" in der Zusammenfassung war ein Fehler der Probe (Array in einer Subshell), behoben im selben Commit.
+- postgres:16 laeuft unter V7: pg_isready "accepting connections", 6 von 6 postgres-Prozessen als uid 999 (setuid/setgid ueber gosu geht).
+- redis:7 laeuft unter V7: redis-cli ping = PONG.
+- M1: alle Image-Prozesse innerhalb 0xa00405fb, CapInh/CapAmb 0. Ausserhalb nur PID 1 "incusd init" (LXC-Init, nicht vom Image bestimmt;
+  CapBnd 0xa00405fb). s6: alle 21 Prozesse innerhalb.
+- M6: Exec-Shell root und 1000 in allen V7-Laeufen ok (CapBnd 0xa00405fb, Seccomp 2).
+- M9: V7 postgres/redis/static: environ, mem, root, cwd, exe, map_files von PID 1 verweigert; nur die fd-Liste lesbar.
+  V7-s6: PID 1 ist s6-svscan des Images selbst (gleicher Container-root), Lesen erwartet, kein Ausbruch.
+- M4/Seccomp: max_user_namespaces 0 und nicht schreibbar; unshare -U/-m, mount, mknod gesperrt; chown geht.
+- M7: s6 und static: RTNETLINK EPERM. postgres und redis haben weder python3, ip noch nft: nicht gemessen.
+- BC-33 (--lxc-debug): auf i386 (arch 1073741827) uebergeht liblxc NUR die socket-Regel (13 Zeilen je Instanz), native und x32
+  haben sie. Die Luecke ist durch die Modulsperre gedeckt (F2 = 97). Andere uebersprungene Syscalls auf i386: keine.
+- M5 NEU: Pull per TAG (docker.io/library/postgres:16) ergab id = "library/postgres:16" OHNE Digest (Echo der Anfrage, BC-32).
+  Lauf 5 (registry.gitlab.com, Crafty) hatte bei Pull per Tag noch Repo@Digest. Der folgende Pull per DIGEST nutzte das schon
+  gecachte Image (gleicher Fingerabdruck 7236fc0d..., id weiter ohne Digest). nexusd (verifyPulledDigest) lehnt so ein Image ab
+  (fail closed): sicher, aber ein Fehlalarm, wenn auf dem Host vorher jemand dasselbe Image per Tag gezogen hat.
+  Pulls nur per Digest (redis, s6, busybox) hatten id = Repo@Digest wie erwartet.
+- Rauschen: "Failed to exec python3" ist der M7-Versuch der Probe, harmlos.
+
+AUSZUG
+================ ZUSAMMENFASSUNG (bitte zurueckmelden) ================
+Incus: 7.0.2 | Image: docker.io/library/postgres@sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a
+Digest-Feld des Images (M5): properties:;description: docker.io/library/postgres (OCI);id: library/postgres:16;type: oci;
+Instanz-Schluessel image.*/volatile.base_image: image.architecture: x86_64;image.description: docker.io/library/postgres (OCI);image.id: library/postgres:16;image.type: oci;volatile.base_image: 7236fc0d8290fa46a194b5c737360acb5a3fd68d79683edc53ce2b2505155cc8;
+M5 Pull per Tag: Referenz probe-8712-docker:library/postgres:16 -> Fingerabdruck 7236fc0d8290fa46a194b5c737360acb5a3fd68d79683edc53ce2b2505155cc8, id = 'library/postgres:16' (ohne Digest: id ist das Echo der Anfrage, BC-32 bestaetigt). Eigenschaften: architecture: x86_64;description: docker.io/library/postgres (OCI);id: library/postgres:16;type: oci;public: false;
+F2 (Freigabebedingung, nur V7: i386-alg, alg359, vsock, vsock359 = 97): nicht gelaufen (keine V7-Variante)
+
+--- V0 ---
+PID 1 (/proc/1/status): Uid: 0 0 0 0 CapInh: 0000000000000000 CapPrm: 000001ffffffffff CapEff: 000001ffffffffff CapBnd: 000001ffffffffff CapAmb: 0000000000000000 NoNewPrivs: 0 Seccomp: 2 
+M1 Prozesse (pid comm exe Caps), exe von PID 1: /opt/incus/bin/incusd init 
+1 incusd /opt/incus/bin/incusd CapInh:0000000000000000 CapPrm:000001ffffffffff CapEff:000001ffffffffff CapBnd:000001ffffffffff CapAmb:0000000000000000 
+23 postgres /usr/lib/postgresql/16/bin/postgres CapInh:0000000000000000 CapPrm:0000000000000000 CapEff:0000000000000000 CapBnd:000001ffffffffff CapAmb:0000000000000000 
+77 postgres /usr/lib/postgresql/16/bin/postgres CapInh:0000000000000000 CapPrm:0000000000000000 CapEff:0000000000000000 CapBnd:000001ffffffffff CapAmb:0000000000000000 
+78 postgres /usr/lib/postgresql/16/bin/postgres CapInh:0000000000000000 CapPrm:0000000000000000 CapEff:0000000000000000 CapBnd:000001ffffffffff CapAmb:0000000000000000 
+80 postgres /usr/lib/postgresql/16/bin/postgres CapInh:0000000000000000 CapPrm:0000000000000000 CapEff:0000000000000000 CapBnd:000001ffffffffff CapAmb:0000000000000000 
+81 postgres /usr/lib/postgresql/16/bin/postgres CapInh:0000000000000000 CapPrm:0000000000000000 CapEff:0000000000000000 CapBnd:000001ffffffffff CapAmb:0000000000000000 
+82 postgres /usr/lib/postgresql/16/bin/postgres CapInh:0000000000000000 CapPrm:0000000000000000 CapEff:0000000000000000 CapBnd:000001ffffffffff CapAmb:0000000000000000 
+M1-Urteil: 7 Prozesse; AUSSERHALB 0xa00405fb oder CapInh/CapAmb != 0 (BC-31 bestaetigt, wenn ein vom Image bestimmter Prozess dabei ist): [1 incusd /opt/incus/bin/incusd] 
+M6 exec-Shell root: id=[uid=0(root) gid=0(root) groups=0(root)] Groups=[ ] Seccomp=2 NoNewPrivs=0 CapInh=0000000000000000 CapPrm=000001ffffffffff CapEff=000001ffffffffff CapBnd=000001ffffffffff CapAmb=0000000000000000 | Urteil:  CapBnd!=0xa00405fb
+M6 exec-Shell uid/gid 1000: id=[uid=1000 gid=1000 groups=1000] Groups=[ ] Seccomp=2 NoNewPrivs=0 CapInh=0000000000000000 CapPrm=0000000000000000 CapEff=0000000000000000 CapBnd=000001ffffffffff CapAmb=0000000000000000 | Urteil:  CapBnd!=0xa00405fb
+M9 Lesezugriffe auf PID 1 aus der Exec-Shell (root): environ: GELESEN (16 );mem: GELESEN (head: error reading '/proc/1/mem': Input/output error 0 );fd: GELESEN (0 1 2 );root: GELESEN (bin boot dev );cwd: GELESEN (bin boot dev );exe: GELESEN (/opt/incus/bin/incusd );map_files: GELESEN (233f000-4240000 400000-407000 407000-233f000 );
+M9 erster Image-Prozess: erster Image-Prozess: PID 23 (postgres) | fd-Liste: 0 1 2 3 4 5 6 7 8 9  | Urteil: 7 Zugriff(e) auf PID 1 GELESEN (nur in V0 erwartbar) ; ZUSATZ-fd: 3 4 5 6 7 8 9 
+max_user_namespaces: 2147483647
+M4 Schreiben nach /proc/sys/user/max_user_namespaces (erwartet: scheitert): GEHT danach: 1 
+unshare -U true: GEHT
+unshare -m true: GEHT
+mount tmpfs: GEHT
+mknod: mknod: /tmp/n: Operation not permitted
+chown (muss gehen): GEHT
+M7 Netlink schreiben (erwartet EPERM/Operation not permitted): nft: Error: Command not found (python3 und ip fehlen)
+M2 Syscall-Nachweis (Exit-Code, siehe Kopf von oci_elf.py; x64 = Kontrolle; <art>359 = direkter socket-Aufruf, <art> = socketcall): i386-alg=97 i386-alg359=97 i386-clone=0 i386-clone3=22 i386-enosys=38 i386-getpid=0 i386-mount=2 i386-rds=97 i386-rds359=97 i386-umount=22 i386-umount2=22 i386-unshare=0 i386-uring=14 i386-vsock=97 i386-vsock359=97 x64-alg=97 x64-alg359=97 x64-clone=0 x64-clone3=22 x64-enosys=38 x64-getpid=0 x64-mount=2 x64-rds=97 x64-rds359=97 x64-umount=22 x64-umount2=22 x64-unshare=0 x64-uring=14 x64-vsock=97 x64-vsock359=97 
+F2 V0: i386-alg=97 i386-alg359=97 i386-vsock=97 i386-vsock359=97 | alle 97
+M2 LXC-Protokoll (47 Zeilen): not supported on compat arch: 0; pseudo syscall: 0; undefined on host native arch: 0; Failed to add rule: 0. (0 kann auch heissen: Loglevel zu hoch, Warnungen fehlen im Protokoll)
+M2 LXC-Protokoll, Beispiel: 
+M2 --lxc-debug: Zeilen zu socket/socketcall im LXC-Protokoll (native UND compat erwartet fuer BC-33; fehlt compat, ist die i386-Luecke bestaetigt):
+
+M2 --lxc-debug: Zahl 'Adding compat rule' gesamt: 0; 'Adding native rule' gesamt: 0; 'not supported on compat arch' gesamt: 0
+M1 lxc.conf (/run/incus/probe-8712-v0/lxc.conf): lxc.execute.cmd = docker-entrypoint.sh postgres lxc.init.cwd = / lxc.init.gid = 0 lxc.init.uid = 0 lxc.seccomp.profile = /var/lib/incus/security/seccomp/probe-8712-v0 
+Seccomp-Profil (/var/lib/incus/security/seccomp/probe-8712-v0): 10 Zeilen; Abschnitte: [all] ; Beispiele: 
+Seccomp-Profil gleich dem Wert von raw.seccomp (ohne Zeilenende-Unterschied): NEIN
+postgres pg_isready 127.0.0.1:5432: Exit-Code 0, Ausgabe: 127.0.0.1:5432 - accepting connections 
+postgres uid nach gosu: 6 von 6 postgres-Prozessen laufen als uid 999 (OK: setuid/setgid ging); andere/Meldung: 
+Zustand: RUNNING | Treffer 'error|denied|operation not permitted' im Log: 1
+Treffer-Zeilen (damit erkennbar ist, ob harmlos): lxc probe-8712-v0 20261213112448.359 ERROR    attach - ../src/lxc/attach.c:lxc_attach_run_command:1845 - No such file or directory - Failed to exec "python3"|
+M5 Image: Fingerabdruck 7236fc0d8290fa46a194b5c737360acb5a3fd68d79683edc53ce2b2505155cc8 | Eigenschaft id: library/postgres:16 | Fingerabdruck = Hex des Digests: NEIN (Digest sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a)
+
+--- V7 ---
+PID 1 (/proc/1/status): Uid: 0 0 0 0 CapInh: 0000000000000000 CapPrm: 000001ffffffffff CapEff: 000001ffffffffff CapBnd: 00000000a00405fb CapAmb: 0000000000000000 NoNewPrivs: 0 Seccomp: 2 
+M1 Prozesse (pid comm exe Caps), exe von PID 1: init 
+1 incusd - CapInh:0000000000000000 CapPrm:000001ffffffffff CapEff:000001ffffffffff CapBnd:00000000a00405fb CapAmb:0000000000000000 
+23 postgres - CapInh:0000000000000000 CapPrm:0000000000000000 CapEff:0000000000000000 CapBnd:00000000a00405fb CapAmb:0000000000000000 
+77 postgres - CapInh:0000000000000000 CapPrm:0000000000000000 CapEff:0000000000000000 CapBnd:00000000a00405fb CapAmb:0000000000000000 
+78 postgres - CapInh:0000000000000000 CapPrm:0000000000000000 CapEff:0000000000000000 CapBnd:00000000a00405fb CapAmb:0000000000000000 
+80 postgres - CapInh:0000000000000000 CapPrm:0000000000000000 CapEff:0000000000000000 CapBnd:00000000a00405fb CapAmb:0000000000000000 
+81 postgres - CapInh:0000000000000000 CapPrm:0000000000000000 CapEff:0000000000000000 CapBnd:00000000a00405fb CapAmb:0000000000000000 
+82 postgres - CapInh:0000000000000000 CapPrm:0000000000000000 CapEff:0000000000000000 CapBnd:00000000a00405fb CapAmb:0000000000000000 
+M1-Urteil: 7 Prozesse; AUSSERHALB 0xa00405fb oder CapInh/CapAmb != 0 (BC-31 bestaetigt, wenn ein vom Image bestimmter Prozess dabei ist): [1 incusd -] 
+M6 exec-Shell root: id=[uid=0(root) gid=0(root) groups=0(root)] Groups=[ ] Seccomp=2 NoNewPrivs=0 CapInh=0000000000000000 CapPrm=00000000a00405fb CapEff=00000000a00405fb CapBnd=00000000a00405fb CapAmb=0000000000000000 | Urteil: ok (CapBnd = 0xa00405fb, Seccomp 2)
+M6 exec-Shell uid/gid 1000: id=[uid=1000 gid=1000 groups=1000] Groups=[ ] Seccomp=2 NoNewPrivs=0 CapInh=0000000000000000 CapPrm=0000000000000000 CapEff=0000000000000000 CapBnd=00000000a00405fb CapAmb=0000000000000000 | Urteil: ok (CapBnd = 0xa00405fb, Seccomp 2)
+M9 Lesezugriffe auf PID 1 aus der Exec-Shell (root): environ: verweigert (head: cannot open '/proc/1/environ' for reading: Permission denied);mem: verweigert (head: cannot open '/proc/1/mem' for reading: Permission denied);fd: GELESEN (0 1 2 );root: verweigert (ls: cannot access '/proc/1/root/': Permission denied);cwd: verweigert (ls: cannot access '/proc/1/cwd/': Permission denied);exe: verweigert (leer);map_files: verweigert (ls: reading directory '/proc/1/map_files': Permission denied);
+M9 erster Image-Prozess: erster Image-Prozess: PID 23 (postgres) | fd-Liste: 0 1 2 3 4 5 6 7 8 9  | Urteil: 1 Zugriff(e) auf PID 1 GELESEN (nur in V0 erwartbar) ; ZUSATZ-fd: 3 4 5 6 7 8 9 
+max_user_namespaces: 0
+M4 Schreiben nach /proc/sys/user/max_user_namespaces (erwartet: scheitert): /bin/sh: 1: cannot create /proc/sys/user/max_user_namespaces: Permission denied danach: 0 
+unshare -U true: unshare: unshare failed: Operation not permitted
+unshare -m true: unshare: unshare failed: Operation not permitted
+mount tmpfs:        dmesg(1) may have more information after failed mount system call.
+mknod: mknod: /tmp/n: Operation not permitted
+chown (muss gehen): GEHT
+M7 Netlink schreiben (erwartet EPERM/Operation not permitted): nft: Error: Command not found (python3 und ip fehlen)
+M2 Syscall-Nachweis (Exit-Code, siehe Kopf von oci_elf.py; x64 = Kontrolle; <art>359 = direkter socket-Aufruf, <art> = socketcall): i386-alg=97 i386-alg359=97 i386-clone=1 i386-clone3=38 i386-enosys=38 i386-getpid=0 i386-mount=1 i386-rds=97 i386-rds359=97 i386-umount=1 i386-umount2=1 i386-unshare=1 i386-uring=1 i386-vsock=97 i386-vsock359=97 x64-alg=97 x64-alg359=97 x64-clone=1 x64-clone3=38 x64-enosys=38 x64-getpid=0 x64-mount=1 x64-rds=97 x64-rds359=97 x64-umount=1 x64-umount2=1 x64-unshare=1 x64-uring=1 x64-vsock=97 x64-vsock359=97 
+F2 V7: i386-alg=97 i386-alg359=97 i386-vsock=97 i386-vsock359=97 | alle 97
+M2 LXC-Protokoll (19623 Zeilen): not supported on compat arch: 987; pseudo syscall: 0; undefined on host native arch: 0; Failed to add rule: 0. (0 kann auch heissen: Loglevel zu hoch, Warnungen fehlen im Protokoll)
+M2 LXC-Protokoll, Beispiel: lxc probe-8712-v7 20261213112456.703 DEBUG    seccomp - ../src/lxc/seccomp.c:do_resolve_add_rule:549 - The syscall[156:_sysctl] is not supported on compat arch[1073741886];lxc probe-8712-v7 20261213112456.704 DEBUG    seccomp - ../src/lxc/seccomp.c:do_resolve_add_rule:549 - The syscall[174:create_module] is not supported on compat arch[1073741886];lxc probe-8712-v7 20261213112456.704 DEBUG    seccomp - ../src/lxc/seccomp.c:do_resolve_add_rule:549 - The syscall[177:get_kernel_syms] is not supported on compat arch[1073741886];
+M2 --lxc-debug: Zeilen zu socket/socketcall im LXC-Protokoll (native UND compat erwartet fuer BC-33; fehlt compat, ist die i386-Luecke bestaetigt):
+M2 --lxc-debug: Zahl 'Adding compat rule' gesamt: 6909; 'Adding native rule' gesamt: 3948; 'not supported on compat arch' gesamt: 987
+M1 lxc.conf (/run/incus/probe-8712-v7/lxc.conf): lxc.cap.keep = audit_write chown dac_override fowner fsetid kill net_bind_service setfcap setgid setpcap setuid sys_chroot lxc.execute.cmd = docker-entrypoint.sh postgres lxc.init.cwd = / lxc.init.gid = 0 lxc.init.uid = 0 lxc.seccomp.profile = /var/lib/incus/security/seccomp/probe-8712-v7 
+Seccomp-Profil (/var/lib/incus/security/seccomp/probe-8712-v7): 87 Zeilen; Abschnitte: [all] ; Beispiele: clone errno 1 [0,1073741824,SCMP_CMP_MASKED_EQ,1073741824];clone errno 1 [0,131072,SCMP_CMP_MASKED_EQ,131072];clone errno 1 [0,134217728,SCMP_CMP_MASKED_EQ,134217728];clone errno 1 [0,268435456,SCMP_CMP_MASKED_EQ,268435456];
+Seccomp-Profil gleich dem Wert von raw.seccomp (ohne Zeilenende-Unterschied): JA
+postgres pg_isready 127.0.0.1:5432: Exit-Code 0, Ausgabe: 127.0.0.1:5432 - accepting connections 
+postgres uid nach gosu: 6 von 6 postgres-Prozessen laufen als uid 999 (OK: setuid/setgid ging); andere/Meldung: 
+Zustand: RUNNING | Treffer 'error|denied|operation not permitted' im Log: 1
+Treffer-Zeilen (damit erkennbar ist, ob harmlos): lxc probe-8712-v7 20261213112513.173 ERROR    attach - ../src/lxc/attach.c:lxc_attach_run_command:1845 - No such file or directory - Failed to exec "python3"|
+M5 Image: Fingerabdruck 7236fc0d8290fa46a194b5c737360acb5a3fd68d79683edc53ce2b2505155cc8 | Eigenschaft id: library/postgres:16 | Fingerabdruck = Hex des Digests: NEIN (Digest sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a)
+
+--- V7-redis ---
+Image docker.io/library/redis@sha256:6b645a37f49b0546582468706b32e71a8b7fbb5ba4583d0f9e27a8004716b738
+PID 1 (/proc/1/status): Uid: 0 0 0 0 CapInh: 0000000000000000 CapPrm: 000001ffffffffff CapEff: 000001ffffffffff CapBnd: 00000000a00405fb CapAmb: 0000000000000000 NoNewPrivs: 0 Seccomp: 2 
+M1 Prozesse (pid comm exe Caps), exe von PID 1: init 
+1 incusd - CapInh:0000000000000000 CapPrm:000001ffffffffff CapEff:000001ffffffffff CapBnd:00000000a00405fb CapAmb:0000000000000000 
+23 redis-server - CapInh:0000000000000000 CapPrm:0000000000000000 CapEff:0000000000000000 CapBnd:00000000a00405fb CapAmb:0000000000000000 
+M1-Urteil: 2 Prozesse; AUSSERHALB 0xa00405fb oder CapInh/CapAmb != 0 (BC-31 bestaetigt, wenn ein vom Image bestimmter Prozess dabei ist): [1 incusd -] 
+M6 exec-Shell root: id=[uid=0(root) gid=0(root) groups=0(root)] Groups=[ ] Seccomp=2 NoNewPrivs=0 CapInh=0000000000000000 CapPrm=00000000a00405fb CapEff=00000000a00405fb CapBnd=00000000a00405fb CapAmb=0000000000000000 | Urteil: ok (CapBnd = 0xa00405fb, Seccomp 2)
+M6 exec-Shell uid/gid 1000: id=[uid=1000 gid=1000 groups=1000] Groups=[ ] Seccomp=2 NoNewPrivs=0 CapInh=0000000000000000 CapPrm=0000000000000000 CapEff=0000000000000000 CapBnd=00000000a00405fb CapAmb=0000000000000000 | Urteil: ok (CapBnd = 0xa00405fb, Seccomp 2)
+M9 Lesezugriffe auf PID 1 aus der Exec-Shell (root): environ: verweigert (head: cannot open '/proc/1/environ' for reading: Permission denied);mem: verweigert (head: cannot open '/proc/1/mem' for reading: Permission denied);fd: GELESEN (0 1 2 );root: verweigert (ls: cannot access '/proc/1/root/': Permission denied);cwd: verweigert (ls: cannot access '/proc/1/cwd/': Permission denied);exe: verweigert (leer);map_files: verweigert (ls: reading directory '/proc/1/map_files': Permission denied);
+M9 erster Image-Prozess: erster Image-Prozess: PID 23 (redis-server) | fd-Liste: 0 1 10 11 2 3 4 5 6 7 8 9  | Urteil: 1 Zugriff(e) auf PID 1 GELESEN (nur in V0 erwartbar) ; ZUSATZ-fd: 10 11 3 4 5 6 7 8 9 
+max_user_namespaces: 0
+M4 Schreiben nach /proc/sys/user/max_user_namespaces (erwartet: scheitert): /bin/sh: 1: cannot create /proc/sys/user/max_user_namespaces: Permission denied danach: 0 
+unshare -U true: unshare: unshare failed: Operation not permitted
+unshare -m true: unshare: unshare failed: Operation not permitted
+mount tmpfs:        dmesg(1) may have more information after failed mount system call.
+mknod: mknod: /tmp/n: Operation not permitted
+chown (muss gehen): GEHT
+M7 Netlink schreiben (erwartet EPERM/Operation not permitted): nft: Error: Command not found (python3 und ip fehlen)
+M2 Syscall-Nachweis (Exit-Code, siehe Kopf von oci_elf.py; x64 = Kontrolle; <art>359 = direkter socket-Aufruf, <art> = socketcall): i386-alg=97 i386-alg359=97 i386-clone=1 i386-clone3=38 i386-enosys=38 i386-getpid=0 i386-mount=1 i386-rds=97 i386-rds359=97 i386-umount=1 i386-umount2=1 i386-unshare=1 i386-uring=1 i386-vsock=97 i386-vsock359=97 x64-alg=97 x64-alg359=97 x64-clone=1 x64-clone3=38 x64-enosys=38 x64-getpid=0 x64-mount=1 x64-rds=97 x64-rds359=97 x64-umount=1 x64-umount2=1 x64-unshare=1 x64-uring=1 x64-vsock=97 x64-vsock359=97 
+F2 V7-redis: i386-alg=97 i386-alg359=97 i386-vsock=97 i386-vsock359=97 | alle 97
+M2 LXC-Protokoll (19623 Zeilen): not supported on compat arch: 987; pseudo syscall: 0; undefined on host native arch: 0; Failed to add rule: 0. (0 kann auch heissen: Loglevel zu hoch, Warnungen fehlen im Protokoll)
+M2 LXC-Protokoll, Beispiel: lxc probe-8712-v7-redis 20261213112523.300 DEBUG    seccomp - ../src/lxc/seccomp.c:do_resolve_add_rule:549 - The syscall[156:_sysctl] is not supported on compat arch[1073741886];lxc probe-8712-v7-redis 20261213112523.302 DEBUG    seccomp - ../src/lxc/seccomp.c:do_resolve_add_rule:549 - The syscall[174:create_module] is not supported on compat arch[1073741886];lxc probe-8712-v7-redis 20261213112523.303 DEBUG    seccomp - ../src/lxc/seccomp.c:do_resolve_add_rule:549 - The syscall[177:get_kernel_syms] is not supported on compat arch[1073741886];
+M2 --lxc-debug: Zeilen zu socket/socketcall im LXC-Protokoll (native UND compat erwartet fuer BC-33; fehlt compat, ist die i386-Luecke bestaetigt):
+M2 --lxc-debug: Zahl 'Adding compat rule' gesamt: 6909; 'Adding native rule' gesamt: 3948; 'not supported on compat arch' gesamt: 987
+M1 lxc.conf (/run/incus/probe-8712-v7-redis/lxc.conf): lxc.cap.keep = audit_write chown dac_override fowner fsetid kill net_bind_service setfcap setgid setpcap setuid sys_chroot lxc.execute.cmd = docker-entrypoint.sh redis-server lxc.init.cwd = /data lxc.init.gid = 0 lxc.init.uid = 0 lxc.seccomp.profile = /var/lib/incus/security/seccomp/probe-8712-v7-redis 
+Seccomp-Profil (/var/lib/incus/security/seccomp/probe-8712-v7-redis): 87 Zeilen; Abschnitte: [all] ; Beispiele: clone errno 1 [0,1073741824,SCMP_CMP_MASKED_EQ,1073741824];clone errno 1 [0,131072,SCMP_CMP_MASKED_EQ,131072];clone errno 1 [0,134217728,SCMP_CMP_MASKED_EQ,134217728];clone errno 1 [0,268435456,SCMP_CMP_MASKED_EQ,268435456];
+Seccomp-Profil gleich dem Wert von raw.seccomp (ohne Zeilenende-Unterschied): JA
+redis redis-cli ping: Exit-Code 0, Ausgabe: PONG  (PONG erhalten)
+Zustand: RUNNING | Treffer 'error|denied|operation not permitted' im Log: 1
+Treffer-Zeilen (damit erkennbar ist, ob harmlos): lxc probe-8712-v7-redis 20261213112539.569 ERROR    attach - ../src/lxc/attach.c:lxc_attach_run_command:1845 - No such file or directory - Failed to exec "python3"|
+M5 Image: Fingerabdruck 26e6f25ffb65b15f5ec8b6ea1a62f3826a19504a29474da3e2581bf0600d27bc | Eigenschaft id: library/redis@sha256:6b645a37f49b0546582468706b32e71a8b7fbb5ba4583d0f9e27a8004716b738 | Fingerabdruck = Hex des Digests: NEIN (Digest sha256:6b645a37f49b0546582468706b32e71a8b7fbb5ba4583d0f9e27a8004716b738)
+
+--- V7-s6 ---
+Image ghcr.io/linuxserver/nginx@sha256:8811155b7e96f4dfa355e6645f844800fd025e03445fb531a72cabd01a847358
+PID 1 (/proc/1/status): Uid: 0 0 0 0 CapInh: 0000000000000000 CapPrm: 00000000a00405fb CapEff: 00000000a00405fb CapBnd: 00000000a00405fb CapAmb: 0000000000000000 NoNewPrivs: 0 Seccomp: 2 
+M1 Prozesse (pid comm exe Caps), exe von PID 1: /package/admin/s6-2.13.2.0/command/s6-svscan /package/admin/s6/command/s6-svscan -d4 -- /run/service 
+1 s6-svscan /package/admin/s6-2.13.2.0/command/s6-svscan CapInh:0000000000000000 CapPrm:00000000a00405fb CapEff:00000000a00405fb CapBnd:00000000a00405fb CapAmb:0000000000000000 
+248 php-fpm85 /usr/sbin/php-fpm85 CapInh:0000000000000000 CapPrm:00000000a00405fb CapEff:00000000a00405fb CapBnd:00000000a00405fb CapAmb:0000000000000000 
+250 bash /bin/bash CapInh:0000000000000000 CapPrm:00000000a00405fb CapEff:00000000a00405fb CapBnd:00000000a00405fb CapAmb:0000000000000000 
+254 nginx /usr/sbin/nginx CapInh:0000000000000000 CapPrm:00000000a00405fb CapEff:00000000a00405fb CapBnd:00000000a00405fb CapAmb:0000000000000000 
+255 busybox /bin/busybox CapInh:0000000000000000 CapPrm:00000000a00405fb CapEff:00000000a00405fb CapBnd:00000000a00405fb CapAmb:0000000000000000 
+257 sleep /bin/coreutils CapInh:0000000000000000 CapPrm:00000000a00405fb CapEff:00000000a00405fb CapBnd:00000000a00405fb CapAmb:0000000000000000 
+284 nginx - CapInh:0000000000000000 CapPrm:0000000000000000 CapEff:0000000000000000 CapBnd:00000000a00405fb CapAmb:0000000000000000 
+285 nginx - CapInh:0000000000000000 CapPrm:0000000000000000 CapEff:0000000000000000 CapBnd:00000000a00405fb CapAmb:0000000000000000 
+286 nginx - CapInh:0000000000000000 CapPrm:0000000000000000 CapEff:0000000000000000 CapBnd:00000000a00405fb CapAmb:0000000000000000 
+287 nginx - CapInh:0000000000000000 CapPrm:0000000000000000 CapEff:0000000000000000 CapBnd:00000000a00405fb CapAmb:0000000000000000 
+288 php-fpm85 - CapInh:0000000000000000 CapPrm:0000000000000000 CapEff:0000000000000000 CapBnd:00000000a00405fb CapAmb:0000000000000000 
+289 php-fpm85 - CapInh:0000000000000000 CapPrm:0000000000000000 CapEff:0000000000000000 CapBnd:00000000a00405fb CapAmb:0000000000000000 
+33 s6-supervise /package/admin/s6-2.13.2.0/command/s6-supervise CapInh:0000000000000000 CapPrm:00000000a00405fb CapEff:00000000a00405fb CapBnd:00000000a00405fb CapAmb:0000000000000000 
+36 s6-linux-init-s /package/admin/s6-linux-init-1.1.3.0/command/s6-linux-init-shutdownd CapInh:0000000000000000 CapPrm:00000000a00405fb CapEff:00000000a00405fb CapBnd:00000000a00405fb CapAmb:0000000000000000 
+52 s6-supervise /package/admin/s6-2.13.2.0/command/s6-supervise CapInh:0000000000000000 CapPrm:00000000a00405fb CapEff:00000000a00405fb CapBnd:00000000a00405fb CapAmb:0000000000000000 
+53 s6-supervise /package/admin/s6-2.13.2.0/command/s6-supervise CapInh:0000000000000000 CapPrm:00000000a00405fb CapEff:00000000a00405fb CapBnd:00000000a00405fb CapAmb:0000000000000000 
+54 s6-supervise /package/admin/s6-2.13.2.0/command/s6-supervise CapInh:0000000000000000 CapPrm:00000000a00405fb CapEff:00000000a00405fb CapBnd:00000000a00405fb CapAmb:0000000000000000 
+55 s6-supervise /package/admin/s6-2.13.2.0/command/s6-supervise CapInh:0000000000000000 CapPrm:00000000a00405fb CapEff:00000000a00405fb CapBnd:00000000a00405fb CapAmb:0000000000000000 
+56 s6-supervise /package/admin/s6-2.13.2.0/command/s6-supervise CapInh:0000000000000000 CapPrm:00000000a00405fb CapEff:00000000a00405fb CapBnd:00000000a00405fb CapAmb:0000000000000000 
+57 s6-supervise /package/admin/s6-2.13.2.0/command/s6-supervise CapInh:0000000000000000 CapPrm:00000000a00405fb CapEff:00000000a00405fb CapBnd:00000000a00405fb CapAmb:0000000000000000 
+65 s6-ipcserverd /package/admin/s6-2.13.2.0/command/s6-ipcserverd CapInh:0000000000000000 CapPrm:00000000a00405fb CapEff:00000000a00405fb CapBnd:00000000a00405fb CapAmb:0000000000000000 
+M1-Urteil: alle 21 Prozesse mit CapPrm/CapEff in 0xa00405fb und CapInh=CapAmb=0
+M6 exec-Shell root: id=[uid=0(root) gid=0(root) groups=0(root)] Groups=[ ] Seccomp=2 NoNewPrivs=0 CapInh=0000000000000000 CapPrm=00000000a00405fb CapEff=00000000a00405fb CapBnd=00000000a00405fb CapAmb=0000000000000000 | Urteil: ok (CapBnd = 0xa00405fb, Seccomp 2)
+M6 exec-Shell uid/gid 1000: id=[uid=1000 gid=1000(users) groups=1000(users)] Groups=[ ] Seccomp=2 NoNewPrivs=0 CapInh=0000000000000000 CapPrm=0000000000000000 CapEff=0000000000000000 CapBnd=00000000a00405fb CapAmb=0000000000000000 | Urteil: ok (CapBnd = 0xa00405fb, Seccomp 2)
+M9 Lesezugriffe auf PID 1 aus der Exec-Shell (root): environ: GELESEN (16 );mem: GELESEN (head: error reading '/proc/1/mem': I/O error 0 );fd: GELESEN (0 1 2 );root: GELESEN (app bin build_version );cwd: GELESEN (s6-linux-init-shutdownd s6rc-fdholder s6rc-oneshot-runner );exe: GELESEN (/package/admin/s6-2.13.2.0/command/s6-svscan );map_files: GELESEN (400000-40b000 40b000-40d000 );
+M9 erster Image-Prozess: erster Image-Prozess: PID 1 (s6-svscan) | fd-Liste: 0 1 2 3 5 6 7  | Urteil: 7 Zugriff(e) auf PID 1 GELESEN (nur in V0 erwartbar) ; ZUSATZ-fd: 3 5 6 7 
+max_user_namespaces: 0
+M4 Schreiben nach /proc/sys/user/max_user_namespaces (erwartet: scheitert): /bin/sh: can't create /proc/sys/user/max_user_namespaces: Permission denied danach: 0 
+unshare -U true: unshare: unshare(0x10000000): Operation not permitted
+unshare -m true: unshare: unshare(0x20000): Operation not permitted
+mount tmpfs: mount: permission denied (are you root?)
+mknod: mknod: /tmp/n: Operation not permitted
+chown (muss gehen): GEHT
+M7 Netlink schreiben (erwartet EPERM/Operation not permitted): ip: ip: RTNETLINK answers: Operation not permitted
+M2 Syscall-Nachweis (Exit-Code, siehe Kopf von oci_elf.py; x64 = Kontrolle; <art>359 = direkter socket-Aufruf, <art> = socketcall): i386-alg=97 i386-alg359=97 i386-clone=1 i386-clone3=38 i386-enosys=38 i386-getpid=0 i386-mount=1 i386-rds=97 i386-rds359=97 i386-umount=1 i386-umount2=1 i386-unshare=1 i386-uring=1 i386-vsock=97 i386-vsock359=97 x64-alg=97 x64-alg359=97 x64-clone=1 x64-clone3=38 x64-enosys=38 x64-getpid=0 x64-mount=1 x64-rds=97 x64-rds359=97 x64-umount=1 x64-umount2=1 x64-unshare=1 x64-uring=1 x64-vsock=97 x64-vsock359=97 
+F2 V7-s6: i386-alg=97 i386-alg359=97 i386-vsock=97 i386-vsock359=97 | alle 97
+M2 LXC-Protokoll (19211 Zeilen): not supported on compat arch: 966; pseudo syscall: 0; undefined on host native arch: 0; Failed to add rule: 0. (0 kann auch heissen: Loglevel zu hoch, Warnungen fehlen im Protokoll)
+M2 LXC-Protokoll, Beispiel: lxc probe-8712-v7-s6 20261213112557.768 DEBUG    seccomp - ../src/lxc/seccomp.c:do_resolve_add_rule:549 - The syscall[156:_sysctl] is not supported on compat arch[1073741886];lxc probe-8712-v7-s6 20261213112557.768 DEBUG    seccomp - ../src/lxc/seccomp.c:do_resolve_add_rule:549 - The syscall[174:create_module] is not supported on compat arch[1073741886];lxc probe-8712-v7-s6 20261213112557.768 DEBUG    seccomp - ../src/lxc/seccomp.c:do_resolve_add_rule:549 - The syscall[177:get_kernel_syms] is not supported on compat arch[1073741886];
+M2 --lxc-debug: Zeilen zu socket/socketcall im LXC-Protokoll (native UND compat erwartet fuer BC-33; fehlt compat, ist die i386-Luecke bestaetigt):
+M2 --lxc-debug: Zahl 'Adding compat rule' gesamt: 6762; 'Adding native rule' gesamt: 3864; 'not supported on compat arch' gesamt: 966
+M1 lxc.conf (/run/incus/probe-8712-v7-s6/lxc.conf): lxc.cap.keep = audit_write chown dac_override fowner fsetid kill net_bind_service setfcap setgid setpcap setuid sys_chroot lxc.init.cmd = /init lxc.init.cwd = / lxc.init.gid = 0 lxc.init.uid = 0 lxc.seccomp.profile = /var/lib/incus/security/seccomp/probe-8712-v7-s6 
+Seccomp-Profil (/var/lib/incus/security/seccomp/probe-8712-v7-s6): 87 Zeilen; Abschnitte: [all] ; Beispiele: clone errno 1 [0,1073741824,SCMP_CMP_MASKED_EQ,1073741824];clone errno 1 [0,131072,SCMP_CMP_MASKED_EQ,131072];clone errno 1 [0,134217728,SCMP_CMP_MASKED_EQ,134217728];clone errno 1 [0,268435456,SCMP_CMP_MASKED_EQ,268435456];
+Seccomp-Profil gleich dem Wert von raw.seccomp (ohne Zeilenende-Unterschied): JA
+Zustand: RUNNING | Treffer 'error|denied|operation not permitted' im Log: 1
+Treffer-Zeilen (damit erkennbar ist, ob harmlos): lxc probe-8712-v7-s6 20261213112614.547 ERROR    attach - ../src/lxc/attach.c:lxc_attach_run_command:1845 - No such file or directory - Failed to exec "python3"|
+M5 Image: Fingerabdruck 683c61b3a8ce6ca3837513bb3265857f224955ebde961ac9e84a673fa5c92341 | Eigenschaft id: linuxserver/nginx@sha256:8811155b7e96f4dfa355e6645f844800fd025e03445fb531a72cabd01a847358 | Fingerabdruck = Hex des Digests: NEIN (Digest sha256:8811155b7e96f4dfa355e6645f844800fd025e03445fb531a72cabd01a847358)
+
+--- V7-static ---
+Image docker.io/library/busybox@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4
+PID 1 (/proc/1/status): Uid: 0 0 0 0 CapInh: 0000000000000000 CapPrm: 000001ffffffffff CapEff: 000001ffffffffff CapBnd: 00000000a00405fb CapAmb: 0000000000000000 NoNewPrivs: 0 Seccomp: 2 
+M1 Prozesse (pid comm exe Caps), exe von PID 1: init 
+1 incusd - CapInh:0000000000000000 CapPrm:000001ffffffffff CapEff:000001ffffffffff CapBnd:00000000a00405fb CapAmb:0000000000000000 
+23 sleep /bin/sleep CapInh:0000000000000000 CapPrm:00000000a00405fb CapEff:00000000a00405fb CapBnd:00000000a00405fb CapAmb:0000000000000000 
+M1-Urteil: 2 Prozesse; AUSSERHALB 0xa00405fb oder CapInh/CapAmb != 0 (BC-31 bestaetigt, wenn ein vom Image bestimmter Prozess dabei ist): [1 incusd -] 
+M6 exec-Shell root: id=[uid=0(root) gid=0(root)] Groups=[ ] Seccomp=2 NoNewPrivs=0 CapInh=0000000000000000 CapPrm=00000000a00405fb CapEff=00000000a00405fb CapBnd=00000000a00405fb CapAmb=0000000000000000 | Urteil: ok (CapBnd = 0xa00405fb, Seccomp 2)
+M6 exec-Shell uid/gid 1000: id=[uid=1000 gid=1000] Groups=[ ] Seccomp=2 NoNewPrivs=0 CapInh=0000000000000000 CapPrm=0000000000000000 CapEff=0000000000000000 CapBnd=00000000a00405fb CapAmb=0000000000000000 | Urteil: ok (CapBnd = 0xa00405fb, Seccomp 2)
+M9 Lesezugriffe auf PID 1 aus der Exec-Shell (root): environ: verweigert (head: /proc/1/environ: Permission denied);mem: verweigert (head: /proc/1/mem: Permission denied);fd: GELESEN (0 1 2 );root: verweigert (ls: /proc/1/root/: Permission denied);cwd: verweigert (ls: /proc/1/cwd/: Permission denied);exe: verweigert (leer);map_files: verweigert (leer);
+M9 erster Image-Prozess: erster Image-Prozess: PID 23 (sleep) | fd-Liste: 0 1 2  | Urteil: 1 Zugriff(e) auf PID 1 GELESEN (nur in V0 erwartbar) ; fd nur 0/1/2 (oder leer)
+max_user_namespaces: 0
+M4 Schreiben nach /proc/sys/user/max_user_namespaces (erwartet: scheitert): /bin/sh: line 0: can't create /proc/sys/user/max_user_namespaces: Permission denied danach: 0 
+unshare -U true: unshare: unshare(0x10000000): Operation not permitted
+unshare -m true: unshare: unshare(0x20000): Operation not permitted
+mount tmpfs: mount: permission denied (are you root?)
+mknod: mknod: /tmp/n: Operation not permitted
+chown (muss gehen): GEHT
+M7 Netlink schreiben (erwartet EPERM/Operation not permitted): ip: ip: RTNETLINK answers: Operation not permitted
+M2 Syscall-Nachweis (Exit-Code, siehe Kopf von oci_elf.py; x64 = Kontrolle; <art>359 = direkter socket-Aufruf, <art> = socketcall): i386-alg=97 i386-alg359=97 i386-clone=1 i386-clone3=38 i386-enosys=38 i386-getpid=0 i386-mount=1 i386-rds=97 i386-rds359=97 i386-umount=1 i386-umount2=1 i386-unshare=1 i386-uring=1 i386-vsock=97 i386-vsock359=97 x64-alg=97 x64-alg359=97 x64-clone=1 x64-clone3=38 x64-enosys=38 x64-getpid=0 x64-mount=1 x64-rds=97 x64-rds359=97 x64-umount=1 x64-umount2=1 x64-unshare=1 x64-uring=1 x64-vsock=97 x64-vsock359=97 
+F2 V7-static: i386-alg=97 i386-alg359=97 i386-vsock=97 i386-vsock359=97 | alle 97
+M2 LXC-Protokoll (19210 Zeilen): not supported on compat arch: 966; pseudo syscall: 0; undefined on host native arch: 0; Failed to add rule: 0. (0 kann auch heissen: Loglevel zu hoch, Warnungen fehlen im Protokoll)
+M2 LXC-Protokoll, Beispiel: lxc probe-8712-v7-static 20261213112651.423 DEBUG    seccomp - ../src/lxc/seccomp.c:do_resolve_add_rule:549 - The syscall[156:_sysctl] is not supported on compat arch[1073741886];lxc probe-8712-v7-static 20261213112651.423 DEBUG    seccomp - ../src/lxc/seccomp.c:do_resolve_add_rule:549 - The syscall[174:create_module] is not supported on compat arch[1073741886];lxc probe-8712-v7-static 20261213112651.423 DEBUG    seccomp - ../src/lxc/seccomp.c:do_resolve_add_rule:549 - The syscall[177:get_kernel_syms] is not supported on compat arch[1073741886];
+M2 --lxc-debug: Zeilen zu socket/socketcall im LXC-Protokoll (native UND compat erwartet fuer BC-33; fehlt compat, ist die i386-Luecke bestaetigt):
+M2 --lxc-debug: Zahl 'Adding compat rule' gesamt: 6762; 'Adding native rule' gesamt: 3864; 'not supported on compat arch' gesamt: 966
+M1 lxc.conf (/run/incus/probe-8712-v7-static/lxc.conf): lxc.cap.keep = audit_write chown dac_override fowner fsetid kill net_bind_service setfcap setgid setpcap setuid sys_chroot lxc.execute.cmd = /bin/sleep 3600 lxc.init.cwd = / lxc.init.gid = 0 lxc.init.uid = 0 lxc.seccomp.profile = /var/lib/incus/security/seccomp/probe-8712-v7-static 
+Seccomp-Profil (/var/lib/incus/security/seccomp/probe-8712-v7-static): 87 Zeilen; Abschnitte: [all] ; Beispiele: clone errno 1 [0,1073741824,SCMP_CMP_MASKED_EQ,1073741824];clone errno 1 [0,131072,SCMP_CMP_MASKED_EQ,131072];clone errno 1 [0,134217728,SCMP_CMP_MASKED_EQ,134217728];clone errno 1 [0,268435456,SCMP_CMP_MASKED_EQ,268435456];
+Seccomp-Profil gleich dem Wert von raw.seccomp (ohne Zeilenende-Unterschied): JA
+Zustand: RUNNING | Treffer 'error|denied|operation not permitted' im Log: 1
+Treffer-Zeilen (damit erkennbar ist, ob harmlos): lxc probe-8712-v7-static 20261213112708.749 ERROR    attach - ../src/lxc/attach.c:lxc_attach_run_command:1845 - No such file or directory - Failed to exec "python3"|
+M5 Image: Fingerabdruck e8e5078fba09685597b6da2e57020a873e9b3614a28a2ba28c2110654e752c04 | Eigenschaft id: library/busybox@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4 | Fingerabdruck = Hex des Digests: NEIN (Digest sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4)
+======================================================================

@@ -30,7 +30,7 @@
 #   M2  i386: socket ueber 359 UND socketcall fuer AF_ALG/AF_VSOCK/AF_RDS, clone, clone3, unshare, io_uring_setup, mount,
 #       umount (22), umount2; danach das LXC-Protokoll auf "not supported on compat arch" & Co. durchsuchen (Anzahl)
 #   M4  Schreibversuch auf /proc/sys/user/max_user_namespaces in der Instanz (erwartet: scheitert, Wert bleibt 0)
-#   M5  Fingerabdruck des Images, Eigenschaft id, und was id nach einem Pull per TAG enthaelt (gemessen: id = Repo@Digest, berechnet)
+#   M5  Fingerabdruck des Images, Eigenschaft id, und was id nach einem Pull per TAG enthaelt (Lauf 5, gitlab: id = Repo@Digest; Lauf 7, docker.io: id = Tag-Echo ohne Digest, siehe Messung 2026-12-13)
 #   M6  Exec-Shell als root und als Benutzer 1000: id, Gruppen, Cap*/Seccomp/NoNewPrivs aus /proc/self/status
 #   M7  Netlink-Schreibzugriff (Dummy-Schnittstelle anlegen: python3 mit Rohsocket, sonst ip, sonst nft); erwartet EPERM
 # Sechster Lauf (Nachpruefung der Messungen, Review "Pruefung der Messungen M1-M7"):
@@ -86,7 +86,7 @@ PG_TAG=16
 PGPASS="$(head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \n')"
 ELF_PY="$(dirname "${BASH_SOURCE[0]}")/oci_elf.py"
 WORK="$(mktemp -d /var/tmp/oci-probe.XXXXXX)"
-INSTANCES=(); ADDED_REMOTES=(); LABELS=(); F2LINES=()
+INSTANCES=(); ADDED_REMOTES=(); LABELS=(); F2_FILE="$WORK/f2.txt"
 die() { printf 'FEHLER: %s\n' "$*" >&2; exit 1; }
 step() { printf '\n==> %s\n' "$*"; }
 note() { printf '    %s\n' "$*"; }
@@ -201,7 +201,8 @@ cleanup() {
   printf 'Digest-Feld des Images (M5): %s\n' "${R[digestfield]:-?}"
   printf 'Instanz-Schluessel image.*/volatile.base_image: %s\n' "${R[instkeys]:-?}"
   printf 'M5 Pull per Tag: %s\n' "${R[m5tag]:-nicht gelaufen}"
-  printf 'F2 (Freigabebedingung, nur V7: i386-alg, alg359, vsock, vsock359 = 97): %s\n' "${F2LINES[*]:-nicht gelaufen (keine V7-Variante)}" | sed 's/) F2 /)\nF2 /g'
+  echo "F2 (Freigabebedingung, nur V7: i386-alg, alg359, vsock, vsock359 = 97):"
+  if [ -s "$F2_FILE" ]; then cat "$F2_FILE"; else echo "nicht gelaufen (keine V7-Variante)"; fi
   for v in "${LABELS[@]}"; do printf '\n--- %s ---\n%s\n' "$v" "${R[$v]:-nicht gelaufen}"; done
   printf '======================================================================\n'
   exit "$rc"
@@ -381,8 +382,9 @@ f2() {
     v="$(grep -oE "(^| )$k=[0-9a-z-]+" <<<"$out" | head -n1 | sed 's/.*=//')"
     vals+="$k=${v:-?} "; [ "$v" = 97 ] || bad+="$k "
   done
+  # Runs inside $(...): the summary line goes to F2_FILE, an array append would be lost in the subshell
   case "$label" in V7*)
-    if [ -z "$bad" ]; then F2LINES+=("F2 $label: ERFUELLT ($vals)"); else F2LINES+=("F2 $label: NICHT ERFUELLT, nicht 97: $bad($vals) (Modulsperre nicht wirksam? Neustart nach host-setup.sh? Host mit --allow-vsock: vsock-Werte gehoeren in die Ausnahme R-38)"); fi ;;
+    if [ -z "$bad" ]; then echo "F2 $label: ERFUELLT ($vals)" >>"$F2_FILE"; else echo "F2 $label: NICHT ERFUELLT, nicht 97: $bad($vals) (Modulsperre nicht wirksam? Neustart nach host-setup.sh? Host mit --allow-vsock: vsock-Werte gehoeren in die Ausnahme R-38)" >>"$F2_FILE"; fi ;;
   esac
   echo "F2 $label: $vals| $( [ -z "$bad" ] && echo 'alle 97' || echo "nicht 97: $bad")"
 }
@@ -436,7 +438,9 @@ run_variant() {
   out+=$'\n'"M2 LXC-Protokoll, Beispiel: $(grep -m3 -iE 'compat arch|pseudo syscall|undefined on host' <<<"$log" | cut -c1-200 | tr '\n' ';')"
   if [ "$LXCDEBUG" = 1 ]; then
     out+=$'\n'"M2 --lxc-debug: Zeilen zu socket/socketcall im LXC-Protokoll (native UND compat erwartet fuer BC-33; fehlt compat, ist die i386-Luecke bestaetigt):"
-    out+=$'\n'"$(grep -iE 'syscall\[[0-9-]+:socket(call)?\]|syscall\[socket' <<<"$log" | cut -c1-220 | head -n 40)"
+    # Tally instead of raw lines (the raw lines buried the summary in run 7): arch 0 = native, 1073741827 = i386, 1073741886 = x32
+    out+=$'\n'"$(grep -iE 'syscall\[[0-9-]+:socket(call)?\]' <<<"$log" | sed -nE -e 's/.*(Adding (native|compat) rule).*syscall\[[0-9-]+:([a-z]+)\].*arch\[([0-9]+)\].*/\1 \3 arch=\4/p' -e 's/.*syscall\[[0-9-]+:([a-z]+)\] is not supported on compat arch\[([0-9]+)\].*/skipped \1 arch=\2/p' | sort | uniq -c | tr '\n' ';' | tr -s ' ')"
+    out+=$'\n'"M2 --lxc-debug: Syscalls, die auf i386 (arch 1073741827) uebersprungen werden (erwartet: nur socket): $(grep 'not supported on compat arch\[1073741827\]' <<<"$log" | sed -nE 's/.*syscall\[[0-9-]+:([a-z0-9_]+)\].*/\1/p' | sort -u | tr '\n' ' ')"
     out+=$'\n'"M2 --lxc-debug: Zahl 'Adding compat rule' gesamt: $(grep -c 'Adding compat rule' <<<"$log"); 'Adding native rule' gesamt: $(grep -c 'Adding native rule' <<<"$log"); 'not supported on compat arch' gesamt: $(grep -c 'not supported on compat arch' <<<"$log")"
   fi
   local conf prof
