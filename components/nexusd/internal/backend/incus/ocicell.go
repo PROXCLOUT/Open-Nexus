@@ -33,7 +33,7 @@ func (b *Backend) ownedServices(ctx context.Context, cell string) ([]instance, e
 // hasImageServices: does the cell carry container services (export, clone and backup do not include them).
 func (b *Backend) hasImageServices(in instance) bool {
 	for _, svc := range serviceNames(in) {
-		if m, ok := b.meta(in, svc); ok && m.Image != nil {
+		if m, ok := b.meta(in, svc); ok && (m.Image != nil || m.Stack != nil) {
 			return true
 		}
 	}

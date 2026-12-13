@@ -271,7 +271,9 @@ func (b *Backend) PortSet(ctx context.Context, a ops.PortSetArgs) (ops.PortSetRe
 	if _, perr := netip.ParseAddr(in.Config[keyIP]); perr != nil || in.Config[keyRole] != "" || in.Config[keyPurge] != "" {
 		return ops.PortSetResult{}, ops.Errorf(ops.CodePortsForbidden, "cell '%s' is not a usable project cell for a service port", p.Cell)
 	}
-	if m, ok := b.meta(in, p.Service); ok && m.Image != nil {
+	if m, ok := b.meta(in, p.Service); ok && m.Stack != nil { // typed public ports of a stack come with the control plane (ADR-0030 phase 2)
+		return ops.PortSetResult{}, ops.Errorf(ops.CodePortsForbidden, "service '%s' is a stack: public ports of a stack are not available yet", p.Service)
+	} else if ok && m.Image != nil {
 		if err := notLocked(in); err != nil {
 			return ops.PortSetResult{}, err
 		}

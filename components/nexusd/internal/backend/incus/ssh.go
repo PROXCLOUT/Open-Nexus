@@ -214,7 +214,7 @@ func (b *Backend) SSHUserSet(ctx context.Context, a ops.SSHUserSetArgs) (ops.SSH
 	kind := ""
 	if a.Service != nil {
 		if m, ok := b.meta(in, *a.Service); ok {
-			if m.Image != nil {
+			if m.Image != nil || m.Stack != nil {
 				return ops.SSHUserSetResult{}, ops.Errorf(ops.CodeOpInvalid, "service '%s' is a container service: no ssh access", *a.Service)
 			}
 			kind = m.Kind

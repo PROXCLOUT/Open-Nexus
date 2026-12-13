@@ -179,10 +179,21 @@ var serviceConfigShape = map[string]*regexp.Regexp{
 	keyPrev:         regexp.MustCompile(`^(running|stopped|)$`),
 	keyWant:         regexp.MustCompile(`^(true|false|)$`),
 	keyNonRoot:      regexp.MustCompile(`^true$`),
+	// instances of a stack (ADR-0030, stacknet.go): every value is made by nexusd
+	keyStack:     regexp.MustCompile(`^st-` + ulidChars + `$`),
+	keyStackNet:  regexp.MustCompile(`^n-[0-9a-hjkmnp-tv-z]{12}$`),
+	keyCompose:   regexp.MustCompile(`^[a-z][a-z0-9-]{0,30}$`),
+	keyRevision:  regexp.MustCompile(`^[0-9A-Za-z._-]{1,64}$`),
+	keyRoutePort: regexp.MustCompile(`^[0-9]{1,5}$`),
+	// user and working directory of a stack service (compose user, working_dir), numbers and a normalised path only
+	"oci.uid": regexp.MustCompile(`^[0-9]{1,5}$`),
+	"oci.gid": regexp.MustCompile(`^[0-9]{1,5}$`),
+	"oci.cwd": regexp.MustCompile(`^/[A-Za-z0-9._@%+=,-]*(/[A-Za-z0-9._@%+=,-]+)*$`),
 }
 
-// serviceConfigText lists keys with free text (JSON written by nexusd) and their length limit.
-var serviceConfigText = map[string]int{keyEgress: 8192, keyEvid: 4096, keyAutoSn: 4096}
+// serviceConfigText lists keys with free text (JSON written by nexusd) and their length limit. oci.entrypoint is the command of a
+// stack service, quoted by entrypointString.
+var serviceConfigText = map[string]int{keyEgress: 8192, keyEvid: 4096, keyAutoSn: 4096, "oci.entrypoint": maxEntrypointBytes + 8}
 
 var (
 	envConfigKey = regexp.MustCompile(`^environment\.[A-Z_][A-Z0-9_]{0,63}$`)
@@ -268,7 +279,7 @@ func (b *Backend) checkServiceInstance(cfg map[string]string, devices map[string
 		}
 		switch d["type"] {
 		case "nic":
-			if !b.nicAllowed(d) {
+			if !b.nicAllowed(d, cfg) {
 				bad(ops.RuleNoDevices, "nic "+name, "compose.no_host_network", ops.RuleNoNesting)
 			}
 		case "disk":
@@ -286,7 +297,30 @@ func (b *Backend) checkServiceInstance(cfg map[string]string, devices map[string
 }
 
 // nicAllowed: exactly the bridged cell NIC with the address filters, port isolation and a static address. No other network type.
-func (b *Backend) nicAllowed(d map[string]string) bool {
+// An instance of a stack (user.opennexus.stack) is the other case: its ONE NIC is on its own stack network (user.opennexus.stacknet,
+// a network nexusd made: startInstance compares the network's owner key with the instance's), with the address filters and a static
+// address but without port isolation (the instances of a stack talk to each other). It can never sit on the cell bridge, and a
+// cell service can never sit on a stack network.
+func (b *Backend) nicAllowed(d map[string]string, cfg map[string]string) bool {
+	if stack := cfg[keyStack]; stack != "" {
+		net := cfg[keyStackNet]
+		if !stackNetName.MatchString(net) || net == b.Network || d["network"] != net || d["name"] != "eth0" || d["ipv4.address"] == "" {
+			return false
+		}
+		for k, v := range nicFilters {
+			if d[k] != v {
+				return false
+			}
+		}
+		for k := range d {
+			switch k {
+			case "type", "network", "name", "ipv4.address", "security.mac_filtering", "security.ipv4_filtering", "security.ipv6_filtering":
+			default: // in particular no security.port_isolation, no nictype/parent, no hwaddr
+				return false
+			}
+		}
+		return true
+	}
 	if d["network"] != b.Network || d["name"] != "eth0" || d["security.port_isolation"] != "true" || d["ipv4.address"] == "" {
 		return false
 	}
@@ -313,6 +347,10 @@ func (b *Backend) diskAllowed(name string, d map[string]string) bool {
 	for k := range d {
 		switch k {
 		case "type", "pool", "path", "source", "size":
+		case "readonly": // a compose volume mounted :ro
+			if d[k] != "true" {
+				return false
+			}
 		default:
 			return false
 		}
@@ -331,9 +369,23 @@ type svcSpec struct {
 	Egress                                 []string
 	NonRoot                                bool
 	Vols                                   []volAttach
+	Stack                                  *stackSpec // set for an instance of a stack
 }
 
-type volAttach struct{ Vol, Path string }
+// stackSpec is what an instance of a compose service adds (ADR-0030): the stack, its network, the service name and the compose
+// settings that map onto oci.* keys.
+type stackSpec struct {
+	ID, Net, Service, Revision string
+	RoutePort                  int
+	Entrypoint                 string // the quoted value of oci.entrypoint; "" = the image decides
+	UID, GID                   *int
+	Cwd                        string
+}
+
+type volAttach struct {
+	Vol, Path string
+	ReadOnly  bool
+}
 
 // serviceBody builds the POST body of the instance and checks it against the allowlist. profiles is an EXPLICIT empty list
 // (Incus must not add the implicit "default" profile): everything the instance needs is set here.
@@ -354,6 +406,25 @@ func (b *Backend) serviceBody(sp svcSpec, fingerprint string) (map[string]any, e
 		cfg["environment."+k] = v
 	}
 	nic := map[string]string{"type": "nic", "network": b.Network, "name": "eth0", "ipv4.address": sp.IP, "security.port_isolation": "true"}
+	if st := sp.Stack; st != nil { // the NIC of a stack instance is on the stack's own network, without port isolation
+		nic = map[string]string{"type": "nic", "network": st.Net, "name": "eth0", "ipv4.address": sp.IP}
+		cfg[keyStack], cfg[keyStackNet], cfg[keyCompose], cfg[keyRevision] = st.ID, st.Net, st.Service, st.Revision
+		if st.RoutePort > 0 {
+			cfg[keyRoutePort] = strconv.Itoa(st.RoutePort)
+		}
+		if st.Entrypoint != "" {
+			cfg["oci.entrypoint"] = st.Entrypoint
+		}
+		if st.UID != nil {
+			cfg["oci.uid"] = strconv.Itoa(*st.UID)
+		}
+		if st.GID != nil {
+			cfg["oci.gid"] = strconv.Itoa(*st.GID)
+		}
+		if st.Cwd != "" {
+			cfg["oci.cwd"] = st.Cwd
+		}
+	}
 	for k, v := range nicFilters {
 		nic[k] = v
 	}
@@ -362,7 +433,11 @@ func (b *Backend) serviceBody(sp svcSpec, fingerprint string) (map[string]any, e
 		"eth0": nic,
 	}
 	for i, v := range sp.Vols {
-		devices[fmt.Sprintf("vol%d", i)] = map[string]string{"type": "disk", "pool": b.Pool, "source": v.Vol, "path": v.Path}
+		d := map[string]string{"type": "disk", "pool": b.Pool, "source": v.Vol, "path": v.Path}
+		if v.ReadOnly {
+			d["readonly"] = "true"
+		}
+		devices[fmt.Sprintf("vol%d", i)] = d
 	}
 	if err := b.checkServiceInstance(cfg, devices); err != nil {
 		return nil, err

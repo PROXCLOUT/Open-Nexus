@@ -72,6 +72,7 @@ type svcMeta struct {
 	PhpConf    *ops.PhpConfigSetArgs `json:"phpConf,omitempty"`      // last php.config.set (kept when the pool is rewritten)
 	DocRoot    string                `json:"documentRoot,omitempty"` // start directory of a website below www ("" = www itself)
 	Image      *imageMeta            `json:"image,omitempty"`        // runtime image: the instance and declaration of the container service (ocisvc.go)
+	Stack      *stackMeta            `json:"stack,omitempty"`        // runtime compose with stack: the instances of an operator stack (stackdeploy.go)
 }
 
 func (b *Backend) meta(in instance, service string) (svcMeta, bool) {
@@ -199,6 +200,9 @@ func (b *Backend) WorkloadDeploy(ctx context.Context, a ops.DeployArgs) (ops.Dep
 	if old, ok := b.meta(in, a.Service); ok && old.Image != nil && a.Runtime != "image" {
 		return ops.DeployResult{}, ops.Errorf(ops.CodeArgsInvalid, "service is a container service: delete it first")
 	}
+	if old, ok := b.meta(in, a.Service); ok && (old.Stack != nil) != (a.Stack != nil) {
+		return ops.DeployResult{}, ops.Errorf(ops.CodeArgsInvalid, "service exists as something else (stack or not): delete it first")
+	}
 	hc := ops.HealthCheck{Path: "/", TimeoutSeconds: 5, ObserveSeconds: 60}
 	if a.HealthCheck != nil {
 		h := *a.HealthCheck
@@ -225,6 +229,8 @@ func (b *Backend) WorkloadDeploy(ctx context.Context, a ops.DeployArgs) (ops.Dep
 		res, err = b.deployBinary(ctx, in, a, hc)
 	case a.Kind == "app" && a.Runtime == "image":
 		res, err = b.deployImage(ctx, in, a)
+	case a.Kind == "app" && a.Runtime == "compose" && a.Stack != nil:
+		res, err = b.deployStack(ctx, in, a)
 	default:
 		return ops.DeployResult{}, notImplemented("workload kind " + a.Kind + " runtime " + a.Runtime)
 	}
@@ -730,11 +736,22 @@ func (b *Backend) service(ctx context.Context, cell, service string) (instance, 
 	return in, m, nil
 }
 
+// notAStack is the answer for composeService on a service that is not a stack.
+func notAStack(service string) error {
+	return ops.Errorf(ops.CodeArgsInvalid, "service '%s' is not a stack: composeService does not apply", service)
+}
+
 // WorkloadStatus maps systemd state and a quick health probe.
 func (b *Backend) WorkloadStatus(ctx context.Context, a ops.ServiceRef) (ops.WorkloadStatus, error) {
 	in, m, err := b.service(ctx, a.Cell, a.Service)
 	if err != nil {
 		return ops.WorkloadStatus{}, err
+	}
+	if m.Stack != nil {
+		return b.stackStatus(ctx, b.stackHandleOf(in, a.Service, m), a.ComposeService)
+	}
+	if a.ComposeService != "" {
+		return ops.WorkloadStatus{}, notAStack(a.Service)
 	}
 	if m.Image != nil {
 		h, err := b.imageHandle(ctx, in, a.Service, m)
@@ -791,6 +808,12 @@ func (b *Backend) lifecycle(ctx context.Context, a ops.ServiceRef, verb string) 
 	if err != nil {
 		return ops.WorkloadStatus{}, err
 	}
+	if m.Stack != nil {
+		return b.stackLifecycle(ctx, b.stackHandleOf(in, a.Service, m), a.ComposeService, verb)
+	}
+	if a.ComposeService != "" {
+		return ops.WorkloadStatus{}, notAStack(a.Service)
+	}
 	if m.Image != nil {
 		h, err := b.imageHandle(ctx, in, a.Service, m)
 		if err != nil {
@@ -810,6 +833,12 @@ func (b *Backend) WorkloadRestart(ctx context.Context, a ops.RestartArgs) (ops.W
 	in, m, err := b.service(ctx, a.Cell, a.Service)
 	if err != nil {
 		return ops.WorkloadStatus{}, err
+	}
+	if m.Stack != nil {
+		return b.stackRestart(ctx, b.stackHandleOf(in, a.Service, m), a)
+	}
+	if a.ComposeService != "" {
+		return ops.WorkloadStatus{}, notAStack(a.Service)
 	}
 	if m.Image != nil {
 		h, err := b.imageHandle(ctx, in, a.Service, m)
@@ -870,6 +899,12 @@ func (b *Backend) WorkloadLogs(ctx context.Context, a ops.LogsArgs) (ops.LogsRes
 	if err != nil {
 		return ops.LogsResult{}, err
 	}
+	if m.Stack != nil {
+		return b.stackLogs(ctx, b.stackHandleOf(in, a.Service, m), a.ComposeService, a.Lines)
+	}
+	if a.ComposeService != "" {
+		return ops.LogsResult{}, notAStack(a.Service)
+	}
 	if m.Image != nil {
 		h, err := b.imageHandle(ctx, in, a.Service, m)
 		if err != nil {
@@ -925,6 +960,12 @@ func (b *Backend) WorkloadDelete(ctx context.Context, a ops.WorkloadDeleteArgs) 
 	in, m, err := b.service(ctx, a.Cell, a.Service)
 	if err != nil {
 		return ops.Empty{}, err
+	}
+	if m.Stack != nil {
+		return ops.Empty{}, b.stackDelete(ctx, b.stackHandleOf(in, a.Service, m), a.ComposeService, a.PurgeData)
+	}
+	if a.ComposeService != "" {
+		return ops.Empty{}, notAStack(a.Service)
 	}
 	if m.Image != nil {
 		h, err := b.imageHandle(ctx, in, a.Service, m)

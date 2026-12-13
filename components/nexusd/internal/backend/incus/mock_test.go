@@ -78,8 +78,10 @@ type mockIncus struct {
 	imageMeta   map[string]map[string]any
 	volumes     map[string]map[string]any // custom volume name -> {name, config}
 	volSnaps    map[string][]string
-	console     map[string]string // instance -> console log
-	headType    map[string]string // cell + "\x00" + path -> X-Incus-Type of a HEAD (default "file")
+	console     map[string]string         // instance -> console log
+	networks    map[string]map[string]any // managed networks (stack bridges): name -> {name, config}
+	netPosts    []map[string]any          // bodies of POST /1.0/networks
+	headType    map[string]string         // cell + "\x00" + path -> X-Incus-Type of a HEAD (default "file")
 	// sock and caddySock let a test start a second Backend against the same mock (a restart of nexusd)
 	sock, caddySock string
 }
@@ -194,6 +196,8 @@ func (m *mockIncus) serve(w http.ResponseWriter, r *http.Request) {
 		sync_(w, map[string]any{"api_extensions": m.extensions, "config": m.serverCfg})
 	case strings.HasPrefix(p, "/1.0/storage-pools/") && strings.Contains(p, "/volumes/custom"):
 		m.volumePath(w, r, p)
+	case p == "/1.0/networks" || strings.HasPrefix(p, "/1.0/networks/"):
+		m.networkPath(w, r, p)
 	case strings.HasPrefix(p, "/1.0/operations/") && strings.HasSuffix(p, "/wait"):
 		id := strings.TrimSuffix(strings.TrimPrefix(p, "/1.0/operations/"), "/wait")
 		meta := m.opm[id]
@@ -635,6 +639,56 @@ func (m *mockIncus) volumePath(w http.ResponseWriter, r *http.Request, p string)
 		sync_(w, nil)
 	default:
 		fail(w, 404, "no such mock volume route: "+r.Method+" "+p)
+	}
+}
+
+// networkPath imitates /1.0/networks (managed bridges of the stacks): list, create, get, patch (config merge), delete.
+func (m *mockIncus) networkPath(w http.ResponseWriter, r *http.Request, p string) {
+	if m.networks == nil {
+		m.networks = map[string]map[string]any{}
+	}
+	name := strings.TrimPrefix(strings.TrimPrefix(p, "/1.0/networks"), "/")
+	switch {
+	case name == "" && r.Method == "GET":
+		list := []any{}
+		for _, n := range m.networks {
+			list = append(list, n)
+		}
+		sync_(w, list)
+	case name == "" && r.Method == "POST":
+		var body map[string]any
+		json.NewDecoder(r.Body).Decode(&body)
+		n := fmt.Sprint(body["name"])
+		if m.networks[n] != nil {
+			fail(w, 409, "already exists")
+			return
+		}
+		cfg := map[string]string{}
+		if c, ok := body["config"].(map[string]any); ok {
+			for k, v := range c {
+				cfg[k] = fmt.Sprint(v)
+			}
+		}
+		m.networks[n] = map[string]any{"name": n, "type": "bridge", "managed": true, "config": cfg}
+		m.netPosts = append(m.netPosts, body)
+		sync_(w, nil)
+	case m.networks[name] == nil:
+		fail(w, 404, "Network not found")
+	case r.Method == "GET":
+		sync_(w, m.networks[name])
+	case r.Method == "PATCH":
+		var body map[string]map[string]any
+		json.NewDecoder(r.Body).Decode(&body)
+		cfg := m.networks[name]["config"].(map[string]string)
+		for k, v := range body["config"] {
+			cfg[k] = fmt.Sprint(v)
+		}
+		sync_(w, nil)
+	case r.Method == "DELETE":
+		delete(m.networks, name)
+		sync_(w, nil)
+	default:
+		fail(w, 404, "no such mock network route: "+r.Method+" "+p)
 	}
 }
 

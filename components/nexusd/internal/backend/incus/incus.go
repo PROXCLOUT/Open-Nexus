@@ -35,6 +35,7 @@ import (
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/hostexec"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/node"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/ops"
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/stackapprove"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/ticket"
 )
 
@@ -115,7 +116,15 @@ type Backend struct {
 	// ImageRegistries can only narrow that allowlist, OCIMinFree/OCIPullTimeout override the defaults of a pull.
 	Images ImageResolver
 	// Approved is the node's own list of approved images (BC-04, imageapproval): read on every check, never cached. nil: nothing is approved.
-	Approved        imageapproval.Source
+	Approved imageapproval.Source
+	// Operator compose stacks (ADR-0030, stack*.go): the node's own list of approved stacks (read on every check, never cached;
+	// nil: nothing is approved), the deploy keys, the pool the stack networks' subnets come from, the resolvers upstream of the
+	// stack DNS and the source of the compose file (P1b: fetch from git; nil answers backend.unsupported).
+	StackApproved   stackapprove.Source
+	StackKeys       stackapprove.KeyStore
+	StackPool       netip.Prefix // default 10.80.0.0/16, one /27 per stack
+	StackDNS        []netip.Addr // upstream resolvers for the domains of a stack's egress list (none: no forwarding at all)
+	StackSource     StackSource  // fetches the compose file (and later builds); nil: fetching is not available
 	ImageRegistries []string
 	OCIMinFree      int64
 	OCIPullTimeout  time.Duration
