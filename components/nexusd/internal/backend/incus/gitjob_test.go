@@ -103,10 +103,10 @@ func TestGitKeyLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.HasPrefix(k1.PublicKey, "ssh-ed25519 ") || !strings.HasPrefix(k1.Fingerprint, "SHA256:") || k1.Pending {
+	if !strings.HasPrefix(k1.PublicKey, "ssh-ed25519 ") || !strings.HasPrefix(k1.Fingerprint, "SHA256:") || !k1.Created {
 		t.Fatalf("key: %+v", k1)
 	}
-	if again, _ := b.GitKeyCreate(ctx, a); again.Fingerprint != k1.Fingerprint {
+	if again, _ := b.GitKeyCreate(ctx, a); again.Fingerprint != k1.Fingerprint || again.Created {
 		t.Error("create must be idempotent")
 	}
 	path := filepath.Join(b.GitKeysDir, cellA, gitSvc, "deploy_key")
@@ -124,7 +124,7 @@ func TestGitKeyLifecycle(t *testing.T) {
 		t.Error("keys are per service")
 	}
 	k2, err := b.GitKeyRotate(ctx, a)
-	if err != nil || k2.Fingerprint == k1.Fingerprint || k2.Pending {
+	if err != nil || k2.Fingerprint == k1.Fingerprint || !k2.Created {
 		t.Fatalf("rotate: %+v %v", k2, err)
 	}
 	if _, err := b.GitKeyDelete(ctx, a); err != nil {

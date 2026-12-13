@@ -25,14 +25,16 @@ func (b *Backend) gitKeys(cell string) stackapprove.KeyStore {
 		}}
 }
 
-func gitKey(r ops.StackKeyResult) ops.GitKeyResult {
-	return ops.GitKeyResult{PublicKey: r.PublicKey, Fingerprint: r.Fingerprint, Pending: r.Pending}
+func gitKey(r ops.StackKeyResult, created bool) ops.GitKeyResult {
+	return ops.GitKeyResult{PublicKey: r.PublicKey, Fingerprint: r.Fingerprint, Created: created}
 }
 
 // GitKeyCreate makes (or returns) the deploy key of a service.
 func (b *Backend) GitKeyCreate(_ context.Context, a ops.GitKeyArgs) (ops.GitKeyResult, error) {
-	r, err := b.gitKeys(a.Cell).Create(a.Service)
-	return gitKey(r), err
+	ks := b.gitKeys(a.Cell)
+	_, statErr := os.Lstat(stackapprove.KeyPath(ks.Dir, a.Service))
+	r, err := ks.Create(a.Service)
+	return gitKey(r, statErr != nil && err == nil), err
 }
 
 // GitKeyRotate replaces the key at once.
@@ -45,7 +47,7 @@ func (b *Backend) GitKeyRotate(_ context.Context, a ops.GitKeyArgs) (ops.GitKeyR
 		return ops.GitKeyResult{}, err
 	}
 	r, err := ks.Create(a.Service)
-	return gitKey(r), err
+	return gitKey(r, err == nil), err
 }
 
 // GitKeyDelete removes the key.

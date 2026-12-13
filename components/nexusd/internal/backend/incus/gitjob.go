@@ -63,14 +63,16 @@ func gitKeyMissing(service string) error {
 	return e
 }
 
-func toGitKey(r ops.StackKeyResult) ops.GitKeyResult {
-	return ops.GitKeyResult{PublicKey: r.PublicKey, Fingerprint: r.Fingerprint, Pending: r.Pending}
+func toGitKey(r ops.StackKeyResult, created bool) ops.GitKeyResult {
+	return ops.GitKeyResult{PublicKey: r.PublicKey, Fingerprint: r.Fingerprint, Created: created}
 }
 
 // GitKeyCreate makes the deploy key of a service (the same key again when there is one).
 func (b *Backend) GitKeyCreate(_ context.Context, a ops.GitKeyArgs) (ops.GitKeyResult, error) {
-	r, err := b.gitKeyStore(a.Cell).Create(a.Service)
-	return toGitKey(r), err
+	ks := b.gitKeyStore(a.Cell)
+	_, statErr := os.Lstat(stackapprove.KeyPath(ks.Dir, a.Service))
+	r, err := ks.Create(a.Service)
+	return toGitKey(r, statErr != nil && err == nil), err
 }
 
 // GitKeyRotate replaces the key at once: the old one is deleted, a new one made. Deploys fail with git.auth_failed until the new
@@ -84,7 +86,7 @@ func (b *Backend) GitKeyRotate(_ context.Context, a ops.GitKeyArgs) (ops.GitKeyR
 		return ops.GitKeyResult{}, err
 	}
 	r, err := ks.Create(a.Service)
-	return toGitKey(r), err
+	return toGitKey(r, err == nil), err
 }
 
 // GitKeyDelete removes the key (deleting what is not there is not an error).

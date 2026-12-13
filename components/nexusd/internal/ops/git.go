@@ -89,9 +89,9 @@ func (a GitKeyArgs) Validate() error {
 
 // GitKeyResult is the answer of git.key.create|rotate: only the public half ever leaves the node.
 type GitKeyResult struct {
-	PublicKey   string `json:"publicKey"`   // "ssh-ed25519 AAAA... opennexus-<service>"
-	Fingerprint string `json:"fingerprint"` // "SHA256:<43 base64>"
-	Pending     bool   `json:"pending,omitempty"`
+	PublicKey   string `json:"publicKey"`         // "ssh-ed25519 AAAA... opennexus-<service>"
+	Fingerprint string `json:"fingerprint"`       // "SHA256:<43 base64>"
+	Created     bool   `json:"created,omitempty"` // true when this call made the key (false: it was there already)
 }
 
 // GitCheckArgs are the arguments of git.check: can the key of the service read this ref?
