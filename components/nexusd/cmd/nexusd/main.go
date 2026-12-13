@@ -43,6 +43,8 @@ import (
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/pqsig"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/pubkey"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/stackapprove"
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/stackfetch"
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/stackregistry"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/tlspolicy"
 )
 
@@ -110,6 +112,9 @@ func serve(args []string) error {
 	approvedStacks := fs.String("approved-stacks", env("NEXUSD_APPROVED_STACKS", stackapprove.DefaultPath), "node-local list of approved operator stacks (root-owned, 0644; ADR-0030). nexusd only reads it; without it no stack deploys")
 	stackKeysDir := fs.String("stack-keys-dir", env("NEXUSD_STACK_KEYS_DIR", stackapprove.DefaultKeysDir), "directory of the deploy keys of stacks (one 0700 directory per stack)")
 	stackPool := fs.String("stack-pool", env("NEXUSD_STACK_POOL", ""), "IPv4 pool the stack networks (/27 each) are taken from; default 10.80.0.0/16; must not overlap --subnet")
+	stackFetchImage := fs.String("stack-fetch-image", env("NEXUSD_STACK_FETCH_IMAGE", ""), "platform image of the fetch instance of stacks, registry/repo@sha256:<digest> (needs sh, git, openssh-client, timeout, awk, du, wc, grep); must be on the approved-images list; empty: stacks cannot be fetched")
+	stackBuildImage := fs.String("stack-build-image", env("NEXUSD_STACK_BUILD_IMAGE", ""), "platform image of the build instance (kaniko), registry/repo@sha256:<digest>; must be on the approved-images list; empty: services with build: are refused")
+	stackRegistryListen := fs.String("stack-registry-listen", env("NEXUSD_STACK_REGISTRY_LISTEN", stackregistry.DefaultAddr), "loopback address of the node's registry of built images (127.0.0.1:<port>); the certs.d entry of host-setup.sh must name the same port")
 	stackDNS := fs.String("stack-dns", env("NEXUSD_STACK_DNS", ""), "upstream resolver(s) for the allowed egress domains of stacks, comma separated; empty: stack instances resolve only the names of their own stack")
 	cfDir := fs.String("cloudflared-dir", env("NEXUSD_CLOUDFLARED_DIR", "/etc/cloudflared"), "cloudflared configuration directory")
 	imgFP := fs.String("image-fingerprint", env("NEXUSD_IMAGE_FINGERPRINT", ""), "expected fingerprint of images:debian/13 (empty: pin on first use)")
@@ -219,6 +224,24 @@ func serve(args []string) error {
 			ib.StackDNS = append(ib.StackDNS, a)
 		}
 		ib.NodeDir, ib.Mode = *stateDir, *mode
+		ib.StackFetchImage, ib.StackBuildImage = *stackFetchImage, *stackBuildImage
+		if *stackFetchImage != "" || *stackBuildImage != "" {
+			if err := stackfetch.CheckPin(); err != nil {
+				return fmt.Errorf("the pinned github.com host key is damaged: %w", err)
+			}
+		}
+		if *stackBuildImage != "" {
+			store, serr := stackregistry.Open(filepath.Join(*stateDir, "registry"))
+			if serr != nil {
+				return fmt.Errorf("registry of built images: %w", serr)
+			}
+			srv, serr := stackregistry.Listen(store, *stackRegistryListen)
+			if serr != nil {
+				return fmt.Errorf("--stack-registry-listen %q: %w", *stackRegistryListen, serr)
+			}
+			defer srv.Close()
+			ib.StackRegistry, ib.StackRegistryAddr = store, srv.Addr
+		}
 		sp, perr := netip.ParsePrefix(*subnet)
 		if perr != nil || !sp.Addr().Is4() || sp.Bits() > 28 {
 			return fmt.Errorf("--subnet %q: want an IPv4 prefix of at most /28", *subnet)

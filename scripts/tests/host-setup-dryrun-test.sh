@@ -451,6 +451,17 @@ if [ "$(id -u)" != 0 ] && [ -z "${HS_IMG_DRY:-}" ] && ! unshare -Ur true 2>/dev/
   case "$(bash "$HS" --images-volume-size abc 2>&1)" in *"als root"*|*"muss eine Zahl"*) ok "--images-volume-size abc: abgelehnt" ;; *) fail "--images-volume-size abc" ;; esac
 fi
 
+echo "== ADR-0030 P1b: Registry fuer gebaute Images (certs.d, Plattform-Images)"
+has   "Port Standard 5810"                      '^STACK_REGISTRY_PORT=5810'
+has   "Option --stack-fetch-image"              '--stack-fetch-image\) STACK_FETCH_IMAGE='
+has   "Option --stack-build-image"              '--stack-build-image\) STACK_BUILD_IMAGE='
+has   "Option --stack-registry-port"            '--stack-registry-port\) STACK_REGISTRY_PORT='
+has   "Images nur mit Digest"                   '_stack_img_re=.*@sha256:\[0-9a-f\]\{64\}'
+has   "certs.d fuer Incus/containers"           '/etc/containers/certs\.d /etc/docker/certs\.d'
+has   "ca.crt ist ein Symlink in den Zustand"   'ln -sfn "\$REGISTRY_CA" "\$_certs/127\.0\.0\.1:\$STACK_REGISTRY_PORT/ca\.crt"'
+has   "Ziel liegt in nexusds Zustandsverzeichnis" '^REGISTRY_CA="\$STATE_DIR/nexusd/registry/tls/ca\.crt"'
+has   "nexusd bekommt das Build-Image"          'NEXUSD_EXTRA --stack-fetch-image'
+has   "Registry-Adresse nur Loopback"           '--stack-registry-listen 127\.0\.0\.1:\$STACK_REGISTRY_PORT'
 echo "== Rueckwaertsprobe: Trockenlauf bricht ohne root sauber ab"
 out="$(bash "$HS" --dry-run 2>&1 || true)"
 if [ "$(id -u)" = 0 ]; then ok "(als root: Trockenlauf-Probe uebersprungen)"; elif grep -q 'als root ausfuehren' <<<"$out"; then ok "ohne root: klare Meldung"; else fail "ohne root: $out"; fi

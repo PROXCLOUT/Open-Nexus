@@ -305,6 +305,9 @@ func (b *Backend) createNetKind(ctx context.Context, kind, stackID, cell, rawDNS
 		"raw.dnsmasq":  rawDNS,
 		keyKind:        kind, keyStack: stackID, keyParent: cell,
 	}}
+	if cell == "" {
+		delete(n.Config, keyParent)
+	}
 	err = b.do(ctx, http.MethodPost, netPath(""), map[string]any{"name": n.Name, "type": "bridge", "config": n.Config}, nil)
 	return n, err
 }

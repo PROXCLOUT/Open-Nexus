@@ -50,6 +50,9 @@ APPROVAL_LISTEN=""        # Freigabeseite von nexusd (eigene Herkunft, B-04), z.
 APPROVAL_ORIGIN=""        # https-Herkunft der Freigabeseite (eigener Hostname = eigene rpId), z. B. https://freigabe.example.com
 APPROVAL_CERT=""          # TLS-Zertifikat/-Schluessel der Freigabeseite (PEM); ohne: nur hinter einem Terminator, den DU betreibst
 APPROVAL_KEY=""
+STACK_FETCH_IMAGE=""      # Plattform-Image der Fetch-Instanz fuer Compose-Stacks (registry/repo@sha256:..., ADR-0030 2.2)
+STACK_BUILD_IMAGE=""      # Plattform-Image der Build-Instanz (kaniko), ADR-0030 4.2
+STACK_REGISTRY_PORT=5810  # Loopback-Port der Registry fuer gebaute Images (nexusd, 127.0.0.1)
 PANEL_EGRESS=""           # weitere Ziele der Control-Plane-Zelle p-panel (host:port, z. B. der SMTP-Relay), ADR-0022
 EXPECTED_PORTS=""         # weitere Ports, die auf einer Nicht-Loopback-Adresse lauschen duerfen (node.baseline ports.expected)
 IMAGE_FINGERPRINT=""      # erwarteter Fingerabdruck von images:debian/13 (B-15); ohne: Pin beim ersten Abruf, Baseline meldet image.verified rot
@@ -131,6 +134,11 @@ Optionen:
   --approval-listen <h:p> Freigabeseite von nexusd (B-04): Adresse, z. B. 127.0.0.1:18730 (hinter Cloudflare-Tunnel: Loopback-Port 18000-18999). Mit --approval-origin.
   --approval-origin <url> https-Herkunft der Freigabeseite, EIGENER Hostname (nicht die Herkunft der Anmeldung)
   --approval-tls-cert <f> TLS-Zertifikat der Freigabeseite (PEM) und --approval-tls-key <f> (Schluessel)
+  --stack-fetch-image <ref>  Plattform-Image der Fetch-Instanz fuer Compose-Stacks, registry/repo@sha256:<digest> (braucht sh, git,
+                          openssh-client, timeout, awk, du, wc, grep). Muss zusaetzlich freigegeben sein: opennexus images approve <ref>.
+                          Ohne die Option werden keine Stacks aus git geholt.
+  --stack-build-image <ref>  Plattform-Image der Build-Instanz (kaniko), gleiches Format und gleiche Freigabe. Ohne: build: wird abgelehnt.
+  --stack-registry-port <n>  Loopback-Port der nexusd-Registry fuer gebaute Images (Standard 5810); bestimmt den certs.d-Eintrag.
   --panel-egress <h:p,..> weitere Ziele der Zelle p-panel (Control Plane), z. B. smtp.example.com:587 fuer MAILER_DSN.
                           Web (80/443) und DNS sind immer erlaubt, Port 25 nie (ADR-0022, scripts/install-panel.sh)
   --expected-ports <p,..> weitere Ports, die nach aussen lauschen duerfen (node.baseline ports.expected)
@@ -198,6 +206,9 @@ while [ $# -gt 0 ]; do
     --approval-tls-cert) APPROVAL_CERT="${2:?}"; shift ;;
     --approval-tls-key) APPROVAL_KEY="${2:?}"; shift ;;
     --expected-ports) EXPECTED_PORTS="${2:?}"; shift ;;
+    --stack-fetch-image) STACK_FETCH_IMAGE="${2:?--stack-fetch-image braucht registry/repo@sha256:<digest>}"; shift ;;
+    --stack-build-image) STACK_BUILD_IMAGE="${2:?--stack-build-image braucht registry/repo@sha256:<digest>}"; shift ;;
+    --stack-registry-port) STACK_REGISTRY_PORT="${2:?--stack-registry-port braucht eine Portnummer}"; shift ;;
     --panel-egress) PANEL_EGRESS="${2:?--panel-egress braucht host:port[,host:port]}"; shift ;;
     --image-fingerprint) IMAGE_FINGERPRINT="${2:?}"; shift ;;
     --login-origin) LOGIN_ORIGIN="${2:?--login-origin braucht eine URL}"; shift ;;
@@ -448,6 +459,10 @@ if [ -n "$APPROVAL_LISTEN" ] || [ -n "$APPROVAL_ORIGIN" ]; then
   [ -z "$APPROVAL_KEY" ] || [ -r "$APPROVAL_KEY" ] || die "--approval-tls-key nicht lesbar: $APPROVAL_KEY"
   { [ -n "$APPROVAL_CERT" ] && [ -n "$APPROVAL_KEY" ]; } || { [ -z "$APPROVAL_CERT" ] && [ -z "$APPROVAL_KEY" ]; } || die "--approval-tls-cert und --approval-tls-key gehoeren zusammen"
 fi
+_stack_img_re='^[a-z0-9][a-z0-9.-]*(:[0-9]+)?/[a-z0-9][a-z0-9._/-]*@sha256:[0-9a-f]{64}$'
+[ -z "$STACK_FETCH_IMAGE" ] || [[ "$STACK_FETCH_IMAGE" =~ $_stack_img_re ]] || die "--stack-fetch-image: registry/repo@sha256:<64 hex> (mit Digest, kein Tag)"
+[ -z "$STACK_BUILD_IMAGE" ] || [[ "$STACK_BUILD_IMAGE" =~ $_stack_img_re ]] || die "--stack-build-image: registry/repo@sha256:<64 hex> (mit Digest, kein Tag)"
+[[ "$STACK_REGISTRY_PORT" =~ ^[0-9]+$ ]] && [ "$STACK_REGISTRY_PORT" -ge 1024 ] && [ "$STACK_REGISTRY_PORT" -le 65535 ] || die "--stack-registry-port: Port 1024-65535"
 [ -z "$PANEL_EGRESS" ] || [[ "$PANEL_EGRESS" =~ ^[A-Za-z0-9.-]+:[0-9]+(,[A-Za-z0-9.-]+:[0-9]+)*$ ]] || die "--panel-egress: host:port, durch Komma getrennt"
 [ -z "$EXPECTED_PORTS" ] || [[ "$EXPECTED_PORTS" =~ ^[0-9]+(,[0-9]+)*$ ]] || die "--expected-ports: Zahlen, durch Komma getrennt"
 [ -z "$IMAGE_FINGERPRINT" ] || [[ "$IMAGE_FINGERPRINT" =~ ^[0-9a-f]{12,64}$ ]] || die "--image-fingerprint: hexadezimaler Fingerabdruck erwartet"
@@ -1194,6 +1209,16 @@ if [ ! -e "$CONF_DIR/approved-stacks" ]; then
 # Nur root aendert diese Datei: sudo opennexus stacks approve|revoke|list. nexusd liest sie, ohne Eintrag laeuft kein Stack.
 EOF_STACKS
 fi
+# Registry fuer gebaute Images (ADR-0030 4.2): nexusd bedient 127.0.0.1:<Port> mit einem selbst erzeugten Zertifikat. Incus (Pull) und
+# Docker-kompatible Clients vertrauen ihm nur ueber certs.d/<host:port>/ca.crt. nexusd darf ausserhalb seines Zustandsverzeichnisses
+# nichts schreiben (ProtectSystem=strict); darum legt DIESES Skript den Eintrag an, als Symlink auf die Datei, die nexusd selbst
+# erzeugt und erneuert ($STATE_DIR/nexusd/registry/tls/ca.crt). Der Symlink hat bis zum ersten Start von nexusd kein Ziel; ein Port
+# darf nicht mit dem einer anderen Registry kollidieren (loopback, nur dieser Host).
+REGISTRY_CA="$STATE_DIR/nexusd/registry/tls/ca.crt"
+for _certs in /etc/containers/certs.d /etc/docker/certs.d; do
+  run install -d -m 0755 -o root -g root "$_certs/127.0.0.1:$STACK_REGISTRY_PORT"
+  run ln -sfn "$REGISTRY_CA" "$_certs/127.0.0.1:$STACK_REGISTRY_PORT/ca.crt"
+done
 [ -f "$CONF_DIR/approvers.json" ] || { [ "$DRY_RUN" = 1 ] || { echo '[]' >"$CONF_DIR/approvers.json"; chmod 0644 "$CONF_DIR/approvers.json"; }; }
 
 # Installationsvermerk fuer system.update.apply im Installer-Modus (nexusd liest ihn; scripts/lib/install-record.sh): nur auf einem
@@ -1328,6 +1353,9 @@ NEXUSD_LOGIN=""; [ -z "$LOGIN_ORIGIN" ] || NEXUSD_LOGIN="  --login-origin $LOGIN
 [ -z "$EXPECTED_PORTS" ] || NEXUSD_EXTRA="$NEXUSD_EXTRA --expected-ports $EXPECTED_PORTS"
 [ -z "$IMAGE_FINGERPRINT" ] || NEXUSD_EXTRA="$NEXUSD_EXTRA --image-fingerprint $IMAGE_FINGERPRINT"
 [ -z "$PANEL_EGRESS" ] || NEXUSD_EXTRA="$NEXUSD_EXTRA --panel-egress $PANEL_EGRESS"
+[ -z "$STACK_FETCH_IMAGE" ] || NEXUSD_EXTRA="$NEXUSD_EXTRA --stack-fetch-image $STACK_FETCH_IMAGE"
+[ -z "$STACK_BUILD_IMAGE" ] || NEXUSD_EXTRA="$NEXUSD_EXTRA --stack-build-image $STACK_BUILD_IMAGE --stack-registry-listen 127.0.0.1:$STACK_REGISTRY_PORT"
+[ -z "$STACK_FETCH_IMAGE$STACK_BUILD_IMAGE" ] || note "Stack-Plattform-Images muessen freigegeben sein: sudo opennexus images approve <Image@sha256:...> (Fetch: $STACK_FETCH_IMAGE, Build: $STACK_BUILD_IMAGE)"
 [ -z "$EDGE_CADDY" ] || NEXUSD_EXTRA="$NEXUSD_EXTRA --edge-caddy-binary $EDGE_DIR/caddy --edge-caddy-pubkey $STORE_PUBKEY"
 [ -n "$APPROVAL_LISTEN" ] || note "Keine Freigabeseite (--approval-listen/--approval-origin): Freigaben koennen dem Menschen nicht zeigen, was er signiert (B-04)."
 [ -n "$IMAGE_FINGERPRINT" ] || note "Kein --image-fingerprint: das Basis-Image wird beim ersten Abruf gepinnt (node.baseline image.verified bleibt rot) (B-15)."

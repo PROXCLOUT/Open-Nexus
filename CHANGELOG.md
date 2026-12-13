@@ -7,6 +7,13 @@ Versionierung geplant nach [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+### ADR-0030 Phase 1, Paket P1b: Fetch, Bau und lokale Registry (2026-12-13)
+
+- **Neu in nexusd:** `stack.inspect` (ändert nichts; Incus- und Fake-Backend, Fuzz-Ziel, Fake-Tabelle der Control Plane); Fetch aus Git in einer Wegwerf-Instanz `b-<id>` (volle Reduktion, eigene Brücke, Egress nur `github.com:22`, gepinnter Host-Key, Größenlimit, optionale Signaturprüfung, `composeSha256` aus dem Commit); Bau von `build:`-Diensten mit kaniko in einer zweiten Wegwerf-Instanz (Grenzen `build.timeout`, `build.oom`, `image.too_large`, ein Bau je Node, `build.queue_full`); Schlüssel-Probe für `stack.key.rotate`.
+- **Lokale Registry in nexusd** (reines Go, `127.0.0.1:5810`, nur lesend, nur nach Digest, selbst erzeugtes TLS-Zertifikat): gebaute Images sind an Stack und Commit gebunden (`user.opennexus.built`), nur dieser Stack startet sie, keine Freigabe je Build-Digest. nexusd berechnet den Digest selbst (Docker-Archiv zu OCI).
+- **Betrieb:** neue Optionen `--stack-fetch-image`, `--stack-build-image`, `--stack-registry-listen` (nexusd) und `--stack-fetch-image`, `--stack-build-image`, `--stack-registry-port` (`host-setup.sh`, legt die `certs.d`-Symlinks an). Die Plattform-Images haben keinen Standardwert und müssen mit `opennexus images approve` freigegeben werden.
+- **Nicht gemessen:** kaniko unter `lxc.no_new_privs=1`, die Registry mit dem `certs.d`-Symlink in den Zustand, Fetch mit Deploy-Key gegen ein privates Repository, die OOM-Erkennung über das Konsolenprotokoll. Alles mit Mock-Tests; auf echtem Host ungetestet. Abweichung von der ADR: eigene Brücke je Auftrag statt `nexusbr0`.
+
 ### ADR-0030 Phase 1, Paket P1a: Stack-Schlüssel, Stack-Netz und Deploy von Stacks mit gezogenen Images (2026-12-13)
 
 - **Neu in nexusd:** `stack.key.create|rotate|delete` und `stack.approvals.list` (Schlüssel in Go erzeugt, kein `os/exec`); `workload.deploy` mit `stack` für Stacks, deren Dienste alle `image:` nutzen: eine OCI-Instanz je Compose-Dienst mit voller Reduktion, Volumes (überleben Neubereitstellungen), Umgebung je Dienst ohne Geheimnisse im Protokoll, `depends_on` mit `service_healthy`, Befehl/Einstiegspunkt als eine zitierte `oci.entrypoint`-Zeichenkette (Fuzz-Saat), Rückfall nach Abschnitt 6 und `composeService` bei `workload.status|logs|start|stop|restart|delete`. Die Freigabe der Images wird als Menge geprüft (`image.not_approved` nennt alle fehlenden). `build:` und der Fetch aus Git folgen in P1b (bis dahin `backend.error` mit `params.reason`).

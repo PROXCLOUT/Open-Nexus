@@ -202,6 +202,9 @@ func (b *Backend) jobBody(name string, s jobSpec, net stackNet, ip, fingerprint 
 	for k, f := range serviceConfigFixed {
 		cfg[k] = f()
 	}
+	if s.Cell == "" { // a probe fetch of a key rotation belongs to no cell
+		delete(cfg, keyParent)
+	}
 	if s.Entrypoint != "" {
 		cfg["oci.entrypoint"] = s.Entrypoint
 	}

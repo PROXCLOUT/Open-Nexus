@@ -171,3 +171,28 @@ func TestStackInspectReportsViolationsAndNothingElse(t *testing.T) {
 		t.Fatalf("a violating file reports only the violations: %+v", res)
 	}
 }
+
+// The probe of a key rotation is a fetch with the NEXT key: promoted when it passes, pending when it does not.
+func TestKeyRotationProbeIsAFetchWithTheNextKey(t *testing.T) {
+	m, b, f := jobEnvSetup(t)
+	fs := &fetchSim{status: "failed"}
+	fs.install(m, f)
+	ctx := context.Background()
+	first, err := b.StackKeyRotate(ctx, ops.StackKeyArgs{StackID: tStack})
+	if err != nil || !first.Pending {
+		t.Fatalf("first rotate: %+v %v", first, err)
+	}
+	if r, _ := b.StackKeyRotate(ctx, ops.StackKeyArgs{StackID: tStack}); !r.Pending {
+		t.Fatal("a failing probe must not promote")
+	}
+	noJobLeft(t, m)
+	fs.status, fs.commit, fs.archive = "ok", tCommit, repoTar(map[string]string{"compose.yaml": tCompose})
+	done, err := b.StackKeyRotate(ctx, ops.StackKeyArgs{StackID: tStack})
+	if err != nil || done.Pending || done.Fingerprint != first.Fingerprint {
+		t.Fatalf("promotion: %+v %v", done, err)
+	}
+	if _, has := fs.cfg[keyParent]; has {
+		t.Error("a probe belongs to no cell")
+	}
+	noJobLeft(t, m)
+}

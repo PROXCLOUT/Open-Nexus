@@ -2,9 +2,11 @@ package incus
 
 import (
 	"context"
+	"strings"
 
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/ops"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/stackapprove"
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/stackfetch"
 )
 
 // Deploy keys and the approval list of operator stacks (ADR-0030 2.1 and 2.4). The keys are generated in Go on the node and never
@@ -24,7 +26,34 @@ func (b *Backend) keyStore() stackapprove.KeyStore {
 	if ks.Dir == "" {
 		ks.Dir = stackapprove.DefaultKeysDir
 	}
+	if ks.Probe == nil {
+		if src := b.stackSource(); src != nil {
+			ks.Probe = func(ctx context.Context, stackID, nextKeyPath string) error {
+				return b.probeFetch(ctx, src, stackID, nextKeyPath)
+			}
+		}
+	}
 	return ks
+}
+
+// probeFetch is the probe of a key rotation (ADR-0030 5): a fetch of the approved ref with the NEXT key, in the same throw-away
+// instance as a deploy fetch (where git runs). Only the outcome counts; the archive is dropped at once. Signatures are not asked
+// here: the probe says whether the key can read, not whether the commit is signed.
+func (b *Backend) probeFetch(ctx context.Context, src StackSource, stackID, nextKeyPath string) error {
+	e := b.stackList().Lookup(stackID)
+	if e == nil {
+		return ops.Errorf(ops.CodeStackNotApproved, "stack %q is not on the approved-stacks list of this node", stackID)
+	}
+	ref := e.Ref
+	if strings.Contains(ref, "*") { // a tag pattern names no ref that could be fetched: the key stays pending
+		return ops.Errorf(ops.CodeStackRefNotAllowed, "the approval of %q is a tag pattern: the probe needs a branch or a commit", stackID)
+	}
+	rev, err := src.Fetch(ctx, StackFetch{StackID: stackID, Repo: e.Repo, Ref: ref, KeyPath: nextKeyPath, MaxBytes: stackfetch.MaxBytes})
+	if err != nil {
+		return err
+	}
+	rev.Close()
+	return nil
 }
 
 // StackKeyCreate makes the deploy key of a stack (the same key again when there is one).
