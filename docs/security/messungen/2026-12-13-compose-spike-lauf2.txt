@@ -1,0 +1,56 @@
+Compose-Spike Lauf 2 (2026-12-13), Host OpenNexusReal, Incus 7.0.2, btrfs. Firewall-Freigaben nur waehrend des Laufs (entfernt).
+
+AUSWERTUNG
+- [B] Lokale Image-Ablage ueber eine Loopback-Registry GEHT (Zertifikat nur fuer diese Registry, incus init per Digest, RUNNING).
+  "incus image import" eines OCI-Archivs geht nicht (Incus erwartet metadata.yaml). Weg fuer gebaute Stack-Images: Loopback-Registry.
+- [C] Stack-Netz: Namen der Dienste (db, redis) loesen per raw.dnsmasq host-record auf, TCP app->db geht.
+  Externe Namen (example.com): REFUSED auf dem Stack-Netz (kein Upstream) - gewollte Isolation; Internet fuer Stacks braucht eigene Regel.
+  /etc/hosts per push wird beim Start ueberschrieben (kein Weg).
+- [N]/[A]/[E] nicht gemessen: Wegwerf-Instanz auf dem NAT-Netz ohne Internet, Grund nicht erfasst (vermutlich noch keine
+  DHCP-Adresse beim Test). Builder und GitHub darum offen -> Lauf 3.
+- [D] oci.entrypoint mit Leerzeichen/Klammern: vom Skript falsch gesetzt (YAML-Fehler) -> Lauf 3.
+- [F] Volume-Pfad fuer restic: falsch gesucht (Loop-Pool liegt anderswo) -> Lauf 3.
+- Aufraeumen vollstaendig: Instanzen, Volume, Netze, Images, Remotes (auch Rest cs-36113-docker aus Lauf 1), Zertifikate, 4 nft-Regeln.
+
+ZUSAMMENFASSUNG
+Incus: 7.0.2 | Pool: default (btrfs) | Kernel: 6.12.118+deb13-amd64 | Basis: images:debian/13
+
+[N] Spike-Netz mit NAT: Internet aus Wegwerf-Instanz: NEIN (); Host-Firewall/nft pruefen: nft list ruleset | grep -n csn82915
+    Temporaere nft-Regeln (nach dem Lauf entfernt): inet/opennexus_host/input#24[iifname csn82915 udp dport { 53, 67 } accept]; inet/opennexus_host/input#25[iifname csn82915 tcp dport 53 accept]; inet/opennexus_host/input#27[iifname csb82915 udp dport { 53, 67 } accept]; inet/opennexus_host/input#28[iifname csb82915 tcp dport 53 accept];
+    Forward-Ketten mit policy drop: ; | Reste frueherer Laeufe: cs-36113-docker (entfernt) 
+
+[A] Builder (R0 = Incus-Standard ohne Nesting, V7 = Reduktion ADR-0028):
+  R0 Container: uebersprungen: kein Internet aus Wegwerf-Instanzen (N)
+  R0 buildah  nicht gelaufen
+  R0 buildkit nicht gelaufen
+  R0 kaniko   nicht gelaufen
+  V7 Container: uebersprungen: kein Internet aus Wegwerf-Instanzen (N)
+  V7 buildah  nicht gelaufen
+  V7 buildkit nicht gelaufen
+  V7 kaniko   nicht gelaufen
+  BuildKit v0.35.1 sha256 b248c2b91698: geladen, Pruefsumme stimmt | Kaniko ?
+
+[B] Lokale Image-Ablage:
+  incus image import (OCI-Archiv): geht nicht: Error: Metadata tarball is missing metadata.yaml
+  Loopback-Registry: GEHT (https selbstsigniert, Zertifikat nur fuer diese Registry in certs.d, Remote-Add ok, incus init per Digest ok, Zustand nach Start: RUNNING; Abrufe: 7)
+  Quelle des Images: Rueckfall: OCI-Layout mit statischem /pause (kein Builder-Ergebnis)
+
+[C] Stack-Netz und DNS:
+  Netz: angelegt (10.233.135.1/27, ipv4.nat=false, ipv6 aus, raw.dnsmasq angenommen)
+  dnsmasq-Datei: /var/lib/incus/networks/csb82915/dnsmasq.raw: 2 host-record
+  Aufloesung in app: db -> [Address: 10.233.135.10 ** server can't find db: REFUSED ] redis -> [Address: 10.233.135.11 ** server can't find redis: REFUSED ] example.com -> [** server can't find example.com: REFUSED ** server can't find example.com: REFUSED ] cs-82915-db.incus -> [Address: 10.233.135.10 ] resolv.conf: nameserver 10.233.135.1 
+  TCP app->db: pong
+  /etc/hosts-Rueckfall: vorher im Image: [] push: ok | nach Start: [127.0.0.1   localhost 127.0.1.1   cs-82915-app  ::1     localhost ip6-localhost ip6-loopback fe00::0 ip6-localnet ff00::0 ip6-mcastprefix ff02::1 ip6-allnodes f] | db-hosts loest auf: ping: bad address 'db-hosts' | Symlink: nein
+
+[D] oci.entrypoint (Wert -> Ausgabe von printf [%s]):
+  /bin/printf [%s] a b  =>  abgelehnt: Error: yaml: construct errors: line 1: cannot construct !!str `/bin/pr...` into api.InstancePut
+
+[E] github.com:22 mit gepinntem Host-Key (SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU):
+  uebersprungen: kein Internet aus Wegwerf-Instanzen (N)
+
+[F] restic-Pfad eines Instanz-Volumes:
+  Treiber: btrfs | Volume-Ansicht: name: cs-82915-vol type: custom location: none content_type: filesystem 
+  Datei im laufenden Volume auf dem Host: nicht gefunden unter /var/lib/incus/storage-pools/default/custom
+  Datei im Snapshot auf dem Host: nicht gefunden unter /var/lib/incus/storage-pools/default/custom-snapshots (Snapshot: )
+  Mounts mit dem Volume-Namen: 
+======================================================================
