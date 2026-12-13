@@ -170,7 +170,16 @@ for arch in "${arch_list[@]}"; do
     && GOOS=linux GOARCH="$arch" CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=$VERSION" -o "$stage/$top/components/nexusd/bin/nexus-relay" ./cmd/nexus-relay )
   ( cd "$ROOT/components/cli" && GOOS=linux GOARCH="$arch" CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o "$stage/$top/components/cli/bin/nexus" ./cmd/nexus )
   cp -a "$ROOT/scripts/." "$stage/$top/scripts/"
+  # host-setup.sh reads the kernel module blocklist from the same path as in the repo (one source for nexusd and the host)
+  mkdir -p "$stage/$top/components/nexusd/internal/modblock"
+  cp "$ROOT/components/nexusd/internal/modblock/blocklist.txt" "$stage/$top/components/nexusd/internal/modblock/"
   rm -rf "$stage/$top/scripts/dev-autostart"   # nur fuer die Test-VM, gehoert nicht in ein Release
+  # every repo file the host scripts read at run time must be in the bundle (v0.1.23 shipped without the module blocklist)
+  for f in components/nexusd/internal/modblock/blocklist.txt components/nexusd/bin/nexusd components/nexusd/bin/nexus-relay \
+    scripts/lib/install-record.sh scripts/lib/nexusd-call.sh scripts/lib/sshpw.sh scripts/opennexus.sh scripts/opennexus-status.sh \
+    scripts/opennexus.bash-completion scripts/host-setup.sh; do
+    [ -f "$stage/$top/$f" ] || die "Host-Bundle unvollstaendig: $f fehlt"
+  done
   cp "$ROOT/LICENSE.md" "$stage/$top/" 2>/dev/null || true
   cp -a "$ROOT/docs/betrieb" "$stage/$top/docs/betrieb"
   echo "$VERSION" >"$stage/$top/VERSION"
