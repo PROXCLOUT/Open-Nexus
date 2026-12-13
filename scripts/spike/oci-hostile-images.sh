@@ -23,7 +23,9 @@
 #
 # Transport: ob `incus remote add ... --protocol=oci` http und selbstsigniertes https annimmt, ist nicht dokumentiert;
 # das Skript probiert http, dann https (--accept-certificate). Den Abruf macht aber der Daemon: kennt er das Zertifikat
-# nicht, schlaegt `incus init` fehl (Fall dann "nicht beurteilbar"). Dann einmal mit --trust-system-cert wiederholen:
+# nicht, schlaegt `incus init` fehl (Fall dann "nicht beurteilbar"). Seit 2026-12-13 legt das Skript das Zertifikat zuerst nur fuer
+# diese Registry ab (/etc/containers/certs.d/127.0.0.1:<port>/ca.crt, beim Aufraeumen geloescht, kein Neustart). Reicht das nicht,
+# einmal mit --trust-system-cert wiederholen (erst mit dem Betreiber besprechen):
 # legt das Zertifikat unter /usr/local/share/ca-certificates ab und startet incus.service neu (Instanzen laufen weiter);
 # am Ende wird beides zurueckgenommen.
 set -uo pipefail
@@ -50,7 +52,7 @@ REMOTE="hostile-$$"
 PROFILE="hostile-$$"; PROFILE_LIM="hostile-$$-lim"
 WORK="$(mktemp -d /var/tmp/oci-hostile.XXXXXX)"
 CAN="/root/oci-hostile-canary-$$"; VIC="/root/oci-hostile-victim-$$"; TRAV="oci-hostile-trav-$$"
-INSTANCES=(); IMAGES=(); ADDED_REMOTE=0; PROFILES=(); SERVER_PID=""; CERT_FILE=""
+INSTANCES=(); IMAGES=(); ADDED_REMOTE=0; PROFILES=(); SERVER_PID=""; CERT_FILE=""; REG_CERT_DIRS=()
 die() { printf 'FEHLER: %s\n' "$*" >&2; exit 1; }
 step() { printf '\n==> %s\n' "$*"; }
 note() { printf '    %s\n' "$*"; }
@@ -65,6 +67,8 @@ cleanup() {
   for p in "${PROFILES[@]}"; do incus profile delete "$p" >/dev/null 2>&1 && note "Profil $p geloescht"; done
   [ "$ADDED_REMOTE" = 1 ] && incus remote remove "$REMOTE" >/dev/null 2>&1 && note "Remote $REMOTE entfernt"
   [ -z "$SERVER_PID" ] || kill "$SERVER_PID" 2>/dev/null
+  # per-registry trust (certs.d/127.0.0.1:<port>): remove exactly what this run created
+  for d in "${REG_CERT_DIRS[@]}"; do rm -rf "$d" && note "Registry-Zertifikat $d entfernt"; done
   if [ -n "$CERT_FILE" ]; then rm -f "$CERT_FILE"; update-ca-certificates >/dev/null 2>&1; systemctl restart incus.service; note "System-Zertifikat entfernt, incus.service neu gestartet"; fi
   rm -f "$CAN" "$VIC" /root/"$TRAV" /root/"$TRAV"-abs 2>/dev/null
   rm -rf "$WORK"
@@ -134,9 +138,18 @@ else
     update-ca-certificates >/dev/null 2>&1; systemctl restart incus.service; incus admin waitready --timeout 60 || die "Incus nach Neustart nicht bereit"
   fi
   start_server --cert "$WORK/cert.pem" --key "$WORK/key.pem" || die "TLS-Registry startet nicht"
+  # Run 2026-12-13: the daemon's skopeo rejected the self-signed certificate. Narrow trust first: containers/image (skopeo) reads
+  # /etc/containers/certs.d/<host:port>/ca.crt for exactly that registry - no system trust store, no Incus restart, removed at cleanup.
+  if [ "$TRUST" = 0 ]; then
+    for base in /etc/containers/certs.d /etc/docker/certs.d; do
+      d="$base/127.0.0.1:$PORT"
+      [ -e "$d" ] && continue
+      mkdir -p "$d" && install -m 0644 "$WORK/cert.pem" "$d/ca.crt" && REG_CERT_DIRS+=("$d")
+    done
+  fi
   incus remote add "$REMOTE" "https://127.0.0.1:$PORT" --protocol=oci --accept-certificate >"$WORK/remote.log" 2>&1 \
     || die "https-Remote ging nicht: $(tr '\n' ' ' <"$WORK/remote.log" | cut -c1-300)"
-  R[transport]="https selbstsigniert (127.0.0.1:$PORT)$([ "$TRUST" = 1 ] && echo ', Zertifikat im System-Truststore')"
+  R[transport]="https selbstsigniert (127.0.0.1:$PORT)$([ "$TRUST" = 1 ] && echo ', Zertifikat im System-Truststore' || echo ', Zertifikat nur fuer diese Registry in certs.d')"
 fi
 ADDED_REMOTE=1; note "Remote $REMOTE: ${R[transport]}"
 
@@ -182,7 +195,7 @@ run_case() {
   rem="init rc=$rc nach $((SECONDS - t0)) s, Registry-Zugriffe: $hits, Pool-Platz: $((av0 - av1)) MiB belegt"
   if [ "$rc" != 0 ]; then
     res="abgelehnt: $(tr '\n' ' ' <"$WORK/$id.init" | cut -c1-300)"
-    [ "$hits" -gt 0 ] || res="nicht beurteilbar (Registry nie erreicht, Transport?): $(tr '\n' ' ' <"$WORK/$id.init" | cut -c1-200)"
+    [ "$hits" -gt 0 ] || res="nicht beurteilbar (Registry nie erreicht, Transport?): $(tr '\n' ' ' <"$WORK/$id.init" | cut -c1-700)"
   else
     res=angenommen; INSTANCES+=("$inst")
     fp="$(incus config get "$inst" volatile.base_image 2>/dev/null)"; [ -z "$fp" ] || IMAGES+=("$fp")
