@@ -22,6 +22,16 @@
 #        (erwartet: "Permission denied (publickey)" = Host-Key ok, Schluessel fehlt), Adressen von github.com (parseAllow?)
 #   F  restic-Pfad: Custom-Volume an einer OCI-Instanz, Datei schreiben, Volume-Snapshot, Pfad auf dem Host suchen (keine Sicherung)
 #
+# Lauf 3 (2026-12-13): Lauf 2 auf dem gehaerteten Host: B und C gingen (Loopback-Registry mit eigenem Zertifikat; db/redis per
+# host-record, example.com REFUSED = gewollte Isolation), N/A/E blieben leer, D und F ohne Messwert. Korrekturen:
+#   - N: nach dem Start wird bis zu 90 s auf eine IPv4-Adresse an eth0 und einen nameserver gewartet (vorher lief der Test vor dem
+#     DHCP-Lease); bei Fehlschlag steht eine Diagnose in R[N] (Adresse, Route, resolv.conf, getent-Code, Ping/TCP, DNS-Frage an
+#     das Gateway; Host: Netz-Konfiguration, Masquerade-Regel, ip_forward).
+#   - D: Ursache der YAML-Ablehnung war NICHT der Wert: `incus init` liest YAML von stdin, wenn stdin keine Tastatur ist, und
+#     hat das Here-Doc der Schleife als Instanz-Konfiguration gelesen. Jetzt </dev/null bei allen incus-Aufrufen der Schleife;
+#     der Wert geht wie in nexusd gedacht als Einzelstring per -c oci.entrypoint=<Wert>. Die Zusammenfassung nennt die Methode.
+#   - F: der btrfs-Pool liegt auf einer Loop-Datei an einem anderen Einhaengepunkt (host-setup.sh: source=$STATE_DIR/pool/incus);
+#     gesucht wird unter config.source (incus storage show) und per findmnt, Muster <source>/custom/<projekt>_<volume>.
 # Lauf 2 (2026-12-13): Lauf 1 auf dem gehaerteten Host mass fast nichts. Ursachen und Korrekturen:
 #   - Host-Firewall (inet opennexus_host, input policy drop) liess nur die Zellenbruecke an DHCP/DNS des Hosts: die Spike-Bruecken
 #     csn<pid>/csb<pid> bekommen jetzt je Bruecke temporaere input-Regeln (udp 53,67; tcp 53), deren nft-Handles gemerkt und beim
@@ -116,6 +126,14 @@ pin_ok() { [ "$(ssh-keygen -lf "$1" 2>/dev/null | awk '{print $2}')" = "$GH_FP" 
 # ssh_opts <pin> <kex>: fester Argumentvektor wie ADR-0030 2.2 (ohne Schluesselpfad)
 ssh_opts() { printf '%s' "ssh -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$1 -o GlobalKnownHostsFile=/dev/null -o KexAlgorithms=$2 -o ConnectTimeout=15"; }
 
+# parse_ip4: stdin = `ip -4 -o addr show`; Ausgabe: erste IPv4 mit Praefix
+parse_ip4() { awk '{for(i=1;i<=NF;i++) if($i=="inet"){print $(i+1); exit}}'; }
+# parse_ns: stdin = resolv.conf; Ausgabe: erster nameserver
+parse_ns() { awk '$1=="nameserver"{print $2; exit}'; }
+# parse_gw: stdin = `ip -4 route show default`; Ausgabe: Gateway
+parse_gw() { awk '{for(i=1;i<=NF;i++) if($i=="via"){print $(i+1); exit}}'; }
+# vol_path_pattern <wurzel> <datei>: Pfad relativ zur Pool-Quelle, <projekt>_<volume> als Platzhalter
+vol_path_pattern() { sed -E "s#^$1/##; s#^(custom|custom-snapshots)/([^_/]+)_[^/]+#\1/\2_<volume>#; s#^(custom-snapshots/[^/]+/)[^/]+#\1<snapshot>#" <<<"$2"; }
 if [ "$SELFTEST" = 1 ]; then
   fails=0
   t() { if eval "$2" >/dev/null 2>&1; then printf '  ok   %s\n' "$1"; else printf '  FAIL %s\n' "$1"; fails=$((fails + 1)); fi; }
@@ -139,6 +157,14 @@ if [ "$SELFTEST" = 1 ]; then
   t "Forward-Ketten mit policy drop erkannt" "[ \"\$(fw_parse_fwd <'$T/nftc')\" = 'inet opennexus forward' ]"
   printf 'Info\nError: kaputt\n' >"$T/errf"
   t "ferr nimmt die Fehlerzeile" "[ \"\$(ferr '$T/errf')\" = 'Error: kaputt' ]"
+  t "parse_ip4" "[ \"\$(printf '2: eth0    inet 10.1.2.3/24 brd 10.1.2.255 scope global eth0\\n' | parse_ip4)\" = 10.1.2.3/24 ]"
+  t "parse_ip4 leer ohne Lease" "[ -z \"\$(printf '' | parse_ip4)\" ]"
+  t "parse_ns" "[ \"\$(printf '# x\\nnameserver 10.1.2.1\\nnameserver 9.9.9.9\\n' | parse_ns)\" = 10.1.2.1 ]"
+  t "parse_gw" "[ \"\$(printf 'default via 10.1.2.1 dev eth0 proto dhcp\\n' | parse_gw)\" = 10.1.2.1 ]"
+  t "vol_path_pattern (Volume)" "[ \"\$(vol_path_pattern /m/pool/incus /m/pool/incus/custom/default_cs-1-vol/marke.txt)\" = 'custom/default_<volume>/marke.txt' ]"
+  t "vol_path_pattern (Snapshot)" "[ \"\$(vol_path_pattern /m/pool/incus /m/pool/incus/custom-snapshots/default_cs-1-vol/snap0/marke.txt)\" = 'custom-snapshots/default_<volume>/<snapshot>/marke.txt' ]"
+  t "incus-Aufrufe der Instanz-Anlage lesen nicht von stdin" "[ \"\$(grep -c '</dev/null >\"\$WORK/\$name.init\"' '$0')\" -ge 2 ]"
+  t "D-Schleife liest ueber fd 3" "grep -q 'read -r -u 3 val' '$0' && grep -q 'done 3<<' '$0'"
   t "Pool-Treiber per Spalte D" "grep -q 'storage list -f csv -c nD' '$0'"
   t "ensure_remote nie in Befehlsersetzung" "! grep -E '[$][(]ensure_remote' '$0'"
   t "nft-Regeln nur per Handle entfernt (kein flush)" "grep -q 'nft delete rule' '$0' && ! grep -v '^ *#' '$0' | grep -q 'nft fl[u]sh\|nft delete tabl[e]'"
@@ -280,9 +306,9 @@ launch_sys() {
   local name="$1" net="$2" lvl="$3" extra=() na=()
   [ "$lvl" = V7 ] && extra=("${V7_ARGS[@]}")
   [ -n "$net" ] && na=(-n "$net")
-  incus init "$BASE_IMAGE" "$name" -s "$POOL" "${na[@]}" "${OCI_ID[@]}" -c limits.memory=2GiB -c limits.cpu=2 "${extra[@]}" >"$WORK/$name.init" 2>&1 || return 1
+  incus init "$BASE_IMAGE" "$name" -s "$POOL" "${na[@]}" "${OCI_ID[@]}" -c limits.memory=2GiB -c limits.cpu=2 "${extra[@]}" </dev/null >"$WORK/$name.init" 2>&1 || return 1
   INSTANCES+=("$name")
-  incus start "$name" >>"$WORK/$name.init" 2>&1 || return 1
+  incus start "$name" </dev/null >>"$WORK/$name.init" 2>&1 || return 1
   local i; for i in $(seq 1 30); do incus exec "$name" -- true >/dev/null 2>&1 && return 0; sleep 1; done
   return 1
 }
@@ -291,10 +317,44 @@ launch_oci() {
   local name="$1" ref="$2" net="$3" lvl="$4"; shift 4
   local extra=() na=(); [ "$lvl" = V7 ] && extra=("${V7_ARGS[@]}")
   [ -n "$net" ] && na=(-n "$net")
-  incus init "$ref" "$name" -s "$POOL" "${na[@]}" "${OCI_ID[@]}" -c limits.memory=1GiB "${extra[@]}" "$@" >"$WORK/$name.init" 2>&1 || return 1
+  incus init "$ref" "$name" -s "$POOL" "${na[@]}" "${OCI_ID[@]}" -c limits.memory=1GiB "${extra[@]}" "$@" </dev/null >"$WORK/$name.init" 2>&1 || return 1
   INSTANCES+=("$name")
 }
 in_sys() { incus exec "$1" -- env DEBIAN_FRONTEND=noninteractive PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin "${@:2}"; }
+
+# net_wait <instanz> <sekunden>: wartet auf IPv4 an eth0 und einen nameserver (DHCP-Lease); 0 = bereit
+net_wait() {
+  local n="$1" t="${2:-90}" i
+  for i in $(seq 1 "$t"); do
+    if [ -n "$(in_sys "$n" ip -4 -o addr show dev eth0 2>/dev/null | parse_ip4)" ] \
+       && [ -n "$(in_sys "$n" cat /etc/resolv.conf 2>/dev/null | parse_ns)" ]; then return 0; fi
+    sleep 1
+  done
+  return 1
+}
+# net_diag <instanz> <netz>: kurze Diagnose, warum es kein Internet gibt (eine Zeile je Befund)
+net_diag() {
+  local n="$1" net="$2" gw ns
+  gw="$(in_sys "$n" ip -4 route show default 2>/dev/null | parse_gw)"
+  ns="$(in_sys "$n" cat /etc/resolv.conf 2>/dev/null | parse_ns)"
+  printf '    eth0: %s | Default-Route: %s | resolv.conf: %s\n' \
+    "$(in_sys "$n" ip -4 -o addr show dev eth0 2>&1 | parse_ip4 | head -n1)" "$(in_sys "$n" ip -4 route show default 2>&1 | head -n1)" \
+    "$(in_sys "$n" cat /etc/resolv.conf 2>&1 | grep -v '^#' | tr '\n' ' ' | cut -c1-100)"
+  in_sys "$n" getent hosts deb.debian.org >/dev/null 2>&1; printf '    getent hosts deb.debian.org: Exit %s\n' "$?"
+  if in_sys "$n" sh -c 'command -v ping' >/dev/null 2>&1; then
+    printf '    ping Gateway %s: %s | ping 1.1.1.1: %s\n' "${gw:-?}" \
+      "$(in_sys "$n" ping -c1 -W2 "${gw:-127.0.0.1}" 2>&1 | grep -E 'received|unreachable|bad address' | head -n1 | cut -c1-80)" \
+      "$(in_sys "$n" ping -c1 -W2 1.1.1.1 2>&1 | grep -E 'received|unreachable|bad address' | head -n1 | cut -c1-80)"
+  else
+    in_sys "$n" bash -c 'timeout 5 bash -c "exec 3<>/dev/tcp/1.1.1.1/443"' >/dev/null 2>&1
+    printf '    kein ping; TCP 1.1.1.1:443 per /dev/tcp: Exit %s (0 = erreichbar)\n' "$?"
+  fi
+  printf '    DNS-Frage an %s fuer deb.debian.org: %s\n' "${ns:-$gw}" \
+    "$(in_sys "$n" sh -c "command -v nslookup >/dev/null && nslookup deb.debian.org ${ns:-$gw} 2>&1 | tail -n3 | tr '\n' ' ' || getent ahostsv4 deb.debian.org 2>&1 | head -n1" 2>&1 | cut -c1-120)"
+  printf '    Host: Netz %s: %s | Masquerade-Regeln fuer %s: %s | ip_forward: %s\n' "$net" \
+    "$(incus network show "$net" 2>/dev/null | grep -E 'ipv4\.(nat|address):' | tr -s ' ' | tr '\n' ' ')" "$net" \
+    "$(nft list table inet incus 2>/dev/null | grep -c "$net")" "$(sysctl -n net.ipv4.ip_forward 2>&1)"
+}
 
 # ---- N: Spike-Netz mit NAT ---------------------------------------------------------------------------------------------------
 NATNET=""; SNET=""; NATOK=0
@@ -308,8 +368,9 @@ if want N || want A || want E; then
   if incus network create "csn$$" ipv4.address="10.$O.$(( $$ % 200 + 20 )).1/24" ipv4.nat=true ipv6.address=none >"$WORK/natnet" 2>&1; then
     NATNET="csn$$"; NETWORKS+=("$NATNET"); fw_open "$NATNET"
     if launch_sys "$P-n" "$NATNET" R0; then
-      if in_sys "$P-n" sh -c 'getent hosts deb.debian.org >/dev/null && apt-get -qq update' >"$WORK/n.apt" 2>&1; then NATOK=1; R[N]="Internet aus Wegwerf-Instanz: JA (apt-get update ging)"
-      else R[N]="Internet aus Wegwerf-Instanz: NEIN ($(last "$WORK/n.apt")); Host-Firewall/nft pruefen: nft list ruleset | grep -n $NATNET"; fi
+      if net_wait "$P-n" 90; then NW="Lease nach Wartezeit da"; else NW="KEIN Lease/nameserver nach 90 s"; fi
+      if in_sys "$P-n" sh -c 'getent hosts deb.debian.org >/dev/null && apt-get -qq update' >"$WORK/n.apt" 2>&1; then NATOK=1; R[N]="Internet aus Wegwerf-Instanz: JA (apt-get update ging; $NW)"
+      else R[N]="Internet aus Wegwerf-Instanz: NEIN ($NW; apt: $(last "$WORK/n.apt"))"$'\n'"$(net_diag "$P-n" "$NATNET")"; fi
       incus delete -f "$P-n" >/dev/null 2>&1
     else R[N]="Instanz $BASE_IMAGE startet nicht: $(ferr "$WORK/$P-n.init")"; fi
   else R[N]="Netz nicht angelegt: $(last "$WORK/natnet")"; fi
@@ -470,17 +531,17 @@ if want D; then
   if bref="$(oci_ref "$BUSYBOX_REF")"; then
     D_LINES=""
     n=0
-    while IFS= read -r val; do
+    while IFS= read -r -u 3 val; do
       n=$((n + 1)); e="$P-e$n"
       if launch_oci "$e" "$bref" "" R0 -c oci.entrypoint="$val"; then
-        incus start "$e" >"$WORK/$e.start" 2>&1; sleep 3
+        incus start "$e" </dev/null >"$WORK/$e.start" 2>&1; sleep 3
         got="$(incus console "$e" --show-log 2>/dev/null | tr -d '\r' | grep '\[' | tail -n1 | cut -c1-120)"
         [ -n "$got" ] || got="(keine Ausgabe; Start: $(last "$WORK/$e.start"))"
         lx="$(grep -hE '^lxc\.(execute|init)\.cmd' "/var/log/incus/$e/lxc.conf" 2>/dev/null | head -n1 | cut -c1-120)"
         D_LINES+="  $val  =>  $got${lx:+  | $lx}"$'\n'
         incus delete -f "$e" >/dev/null 2>&1
       else D_LINES+="  $val  =>  abgelehnt: $(ferr "$WORK/$e.init")"$'\n'; fi
-    done <<'EOF'
+    done 3<<'EOF'
 /bin/printf [%s] a b
 /bin/printf [%s] "a b" c
 /bin/printf [%s] 'a b' c
@@ -488,7 +549,7 @@ if want D; then
 ["/bin/printf","[%s]","a b","c"]
 /bin/printf [%s] $HOME ;x
 EOF
-    R[D]="${D_LINES%$'\n'}"
+    R[D]="  Methode: incus init ... -c oci.entrypoint=<Wert> (Einzelstring, stdin=/dev/null; Lauf 2 scheiterte an stdin=Here-Doc, nicht am Wert)"$'\n'"${D_LINES%$'\n'}"
   else R[D]="  Remote docker.io nicht anlegbar: ${RMT_ERR[docker.io]:-?}"; fi
 fi
 
@@ -545,12 +606,20 @@ if want F; then
       MARK="compose-spike-$$"
       incus exec "$P-f" -- sh -c "echo $MARK > /data/marke.txt && sync" >/dev/null 2>&1
       incus storage volume snapshot create "$POOL" "$VOL" snap0 >"$WORK/snap" 2>&1 || incus storage volume snapshot "$POOL" "$VOL" snap0 >>"$WORK/snap" 2>&1
-      PD="${INCUS_DIR:-/var/lib/incus}/storage-pools/$POOL"
-      live="$(grep -rls "$MARK" "$PD/custom" 2>/dev/null | head -n1)"
-      snap="$(grep -rls "$MARK" "$PD/custom-snapshots" 2>/dev/null | head -n1)"
+      SRC="$(incus storage get "$POOL" source </dev/null 2>/dev/null)"
+      [ -n "$SRC" ] || SRC="$(incus storage show "$POOL" </dev/null 2>/dev/null | awk '$1=="source:"{print $2; exit}')"
+      DEFPD="${INCUS_DIR:-/var/lib/incus}/storage-pools/$POOL"
+      live=""; snap=""; ROOT=""
+      for r in ${SRC:+"$SRC"} "$DEFPD"; do
+        [ -d "$r" ] || continue
+        [ -n "$live" ] || { live="$(grep -rls "$MARK" "$r/custom" 2>/dev/null | head -n1)"; [ -z "$live" ] || ROOT="$r"; }
+        [ -n "$snap" ] || snap="$(grep -rls "$MARK" "$r/custom-snapshots" 2>/dev/null | head -n1)"
+      done
       F="  Treiber: ${R[driver]} | Volume-Ansicht: $(incus storage volume show "$POOL" "$VOL" 2>/dev/null | grep -E '^(name|type|content_type|location):' | tr '\n' ' ')"$'\n'
-      F+="  Datei im laufenden Volume auf dem Host: ${live:-nicht gefunden unter $PD/custom}"$'\n'
-      F+="  Datei im Snapshot auf dem Host: ${snap:-nicht gefunden unter $PD/custom-snapshots} (Snapshot: $(last "$WORK/snap"))"$'\n'
+      F+="  Pool-Quelle (config.source): ${SRC:-?} | Einhaengepunkt: $(findmnt -T "${SRC:-$DEFPD}" -n -o TARGET,FSTYPE,SOURCE 2>/dev/null | tr -s ' ' | head -n1) | Verzeichnisse im Pool: $(ls "${SRC:-$DEFPD}" 2>/dev/null | tr '\n' ' ' | cut -c1-80)"$'\n'
+      F+="  Datei im laufenden Volume auf dem Host: ${live:-nicht gefunden unter ${SRC:+$SRC/custom und }$DEFPD/custom}${live:+ | Muster relativ zur Quelle: $(vol_path_pattern "$ROOT" "$live")}"$'\n'
+      F+="  Datei im Snapshot auf dem Host: ${snap:-nicht gefunden unter ${SRC:+$SRC/custom-snapshots und }$DEFPD/custom-snapshots}${snap:+ | Muster: $(vol_path_pattern "${ROOT:-$SRC}" "$snap")} (Snapshot: $(last "$WORK/snap"))"$'\n'
+      F+="  Eintraege im Pool mit dem Volume-Namen: $(find "${SRC:-$DEFPD}" -maxdepth 3 -name "*$VOL*" 2>/dev/null | head -n4 | tr '\n' ' ')"$'\n'
       F+="  Mounts mit dem Volume-Namen: $(grep -F "$VOL" /proc/self/mountinfo | awk '{print $5}' | tr '\n' ' ' | cut -c1-200)"
       R[F]="$F"
       incus storage volume snapshot delete "$POOL" "$VOL" snap0 >/dev/null 2>&1
