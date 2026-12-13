@@ -26,6 +26,9 @@ Alle Unterbefehle außer `version`, `help` und `completion` verlangen root. Die 
 | `opennexus ssh password status` | zeigt die wirksamen sshd-Werte (`passwordauthentication`, `kbdinteractiveauthentication`, `kexalgorithms`, nur als root) und welche opennexus-Drop-ins existieren |
 | `opennexus ssh password off` | schaltet die SSH-Passwort-Anmeldung ab (Opt-in; Standard ist AN): schreibt `01-opennexus-password.conf`, prüft `sshd -t` (bei Fehler wird die Datei wieder entfernt), lädt sshd neu. Verweigert, solange weder `root` noch `$SUDO_USER` einen gültigen Schlüssel in `authorized_keys` hat (`ssh-copy-id`). **Danach erst in einer zweiten Sitzung den Schlüssel testen, dann abmelden.** Gleichwertig: `host-setup.sh --ssh-disable-password` |
 | `opennexus ssh password on` | entfernt nur `01-opennexus-password.conf`, prüft `sshd -t`, lädt sshd neu |
+| `opennexus ssh kex status` | zeigt den wirksamen `kexalgorithms`-Wert (nur als root) und ob das Drop-in `00-opennexus-classic-kex.conf` existiert (Standard: nur PQ-Hybrid) |
+| `opennexus ssh kex classic-on` | erlaubt zusätzlich `curve25519-sha256` (Opt-in, z. B. für das eingebaute OpenSSH 9.5 von Windows, das keinen PQ-Kex hat): schreibt `00-opennexus-classic-kex.conf` (volle Liste, PQ zuerst; muss vor `00-opennexus-hardening.conf` sortieren), prüft `sshd -t` (bei Fehler Rollback), lädt sshd neu |
+| `opennexus ssh kex classic-off` | entfernt nur dieses Drop-in, prüft `sshd -t`, lädt neu; danach wieder PQ-only |
 | `opennexus backup now` | startet `opennexus-backup.service` in `p-panel` (Richtlinien, Ziele, Aufbewahrung kommen aus der Control Plane) und zeigt das Ergebnis |
 | `opennexus version` | Version des Pakets, nexusd (Versionsstempel und Prüfsumme), Relay, Panel-Release, Incus |
 | `opennexus completion` | gibt die Bash-Vervollständigung aus |

@@ -65,6 +65,30 @@ expect_out "ssh password on: entfernt nur 01-" "rm -f $SSHD/01-opennexus-passwor
 expect_out "ssh password status" 'Drop-in (vorhanden|fehlt).*01-opennexus-password' sshcli password status
 expect_fail "ssh password unbekannt" sshcli password maybe
 expect_fail "ssh ohne password" sshcli foo
+echo "== ssh kex (Trockenlauf)"
+expect_out "ssh kex classic-on: Drop-in 00-opennexus-classic-kex" '00-opennexus-classic-kex\.conf' sshcli kex classic-on
+expect_out "ssh kex classic-on: PQ zuerst, curve25519 dahinter" '^KexAlgorithms .*curve25519-sha256,curve25519-sha256@libssh\.org$' sshcli kex classic-on
+expect_out "ssh kex classic-on: sshd -t und Reload" 'sshd -t' sshcli kex classic-on
+reject_out() { local name="$1" pat="$2"; shift 2; local out; out="$("$@" 2>&1)"; if grep -Eq -- "$pat" <<<"$out"; then fail "$name (Muster darf nicht vorkommen: $pat)"; else ok "$name"; fi; }
+reject_out "ssh kex classic-on: kein '+' (sshd nimmt den ersten Treffer)" '^KexAlgorithms \+' sshcli kex classic-on
+expect_out "ssh kex classic-off: entfernt nur das Kex-Drop-in" "rm -f $SSHD/00-opennexus-classic-kex\.conf" sshcli kex classic-off
+expect_out "ssh kex status" 'Drop-in (vorhanden|fehlt).*classic-kex' sshcli kex status
+expect_fail "ssh kex unbekannt" sshcli kex maybe
+expect_fail "ssh kex ohne Argument" sshcli kex
+if [ "$(id -u)" != 0 ]; then expect_fail "ssh kex classic-on ohne root (kein --dry-run)" env OPENNEXUS_SSHD_DIR="$SSHD" bash "$CLI" ssh kex classic-on; fi
+# Wirkung mit echtem sshd: das Drop-in muss VOR dem Hardening-Drop-in greifen (erster Treffer gewinnt), PQ bleibt zuerst
+if command -v ssh >/dev/null 2>&1 && [ -x /usr/sbin/sshd ] && command -v ssh-keygen >/dev/null 2>&1; then
+  KD="$TMP/kexd"; mkdir -p "$KD/d"; ssh-keygen -q -t ed25519 -N '' -f "$KD/hk"
+  printf 'KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512\n' >"$KD/d/00-opennexus-hardening.conf"
+  printf 'Include %s/d/*.conf\nHostKey %s/hk\n' "$KD" "$KD" >"$KD/sshd_config"
+  eff() { /usr/sbin/sshd -T -f "$KD/sshd_config" 2>/dev/null | sed -n 's/^kexalgorithms //p'; }
+  if [ -n "$(eff)" ]; then
+    case "$(eff)" in *curve25519*) fail "ohne Drop-in ist curve25519 erlaubt" ;; *) ok "sshd -T: Standard nur PQ" ;; esac
+    ( . "$HERE/../lib/sshkex.sh"; sshkex_content ) >"$KD/d/00-opennexus-classic-kex.conf"
+    e="$(eff)"
+    case "$e" in mlkem*curve25519-sha256*) ok "sshd -T: mit Drop-in PQ zuerst + curve25519 ($e)" ;; *) fail "sshd -T mit Drop-in: $e" ;; esac
+  else ok "(sshd -T ohne root nicht moeglich: Wirkungsprobe uebersprungen)"; fi
+fi
 if [ "$(id -u)" != 0 ]; then expect_fail "ssh password off ohne root (kein --dry-run)" env OPENNEXUS_SSHD_DIR="$SSHD" bash "$CLI" ssh password off; fi
 
 echo "== update nexusd (Pruefsumme, ELF, Archiv)"
@@ -116,7 +140,8 @@ if [[ "$(comp opennexus update "")" == "nexusd panel" ]]; then ok "update-Ziele"
 if [[ "$(comp opennexus update nexusd --)" == *--sha256* ]]; then ok "update nexusd Optionen"; else fail "update nexusd Optionen"; fi
 if [[ "$(comp opennexus restart p)" == "panel" ]]; then ok "restart p -> panel"; else fail "restart p: $(comp opennexus restart p)"; fi
 
-if [[ "$(comp opennexus ssh "")" == "password" ]]; then ok "ssh -> password"; else fail "ssh-Vervollstaendigung"; fi
+if [[ "$(comp opennexus ssh "")" == "password kex" ]]; then ok "ssh -> password kex"; else fail "ssh-Vervollstaendigung: $(comp opennexus ssh "")"; fi
+if [[ "$(comp opennexus ssh kex "")" == "status classic-on classic-off" ]]; then ok "ssh kex -> status classic-on classic-off"; else fail "ssh kex-Vervollstaendigung"; fi
 if [[ "$(comp opennexus ssh password "")" == "status on off" ]]; then ok "ssh password -> status on off"; else fail "ssh password-Vervollstaendigung"; fi
 
 echo

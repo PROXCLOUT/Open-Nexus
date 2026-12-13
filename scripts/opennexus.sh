@@ -14,6 +14,7 @@
 #   opennexus node rekey | panel-address [--set IP,..] Worker: neuer Schluessel / neue Adresse des Hauptservers (ADR-0029)
 #   opennexus cell exec <name> [-- befehl...]       Shell in einer Zelle
 #   opennexus ssh password status|on|off            SSH-Passwort-Anmeldung (Standard AN; off nur mit authorized_keys)
+#   opennexus ssh kex status|classic-on|classic-off SSH-Kex: Standard nur PQ-Hybrid; classic-on erlaubt zusaetzlich curve25519 (z. B. Windows-OpenSSH)
 #   opennexus backup now                            Sicherung sofort starten (Control Plane in p-panel)
 #   opennexus version
 #   opennexus completion                            gibt die Bash-Vervollstaendigung aus
@@ -64,7 +65,7 @@ repo_dir() {
   return 1
 }
 
-usage() { sed -n '2,22p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,23p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
 # ---------------------------------------------------------------- version
 cmd_version() {
@@ -417,6 +418,7 @@ cmd_cell() {
 SSH_DIR="${OPENNEXUS_SSHD_DIR:-/etc/ssh/sshd_config.d}"
 SSH_PW_DROPIN="$SSH_DIR/01-opennexus-password.conf"
 SSH_HARDEN_DROPIN="$SSH_DIR/00-opennexus-hardening.conf"
+SSH_KEX_DROPIN="$SSH_DIR/00-opennexus-classic-kex.conf"
 
 load_sshpw() {
   local f d
@@ -434,8 +436,80 @@ ssh_reload() {
 }
 
 cmd_ssh() {
-  [ "${1:-}" = password ] || die "ssh: password status|on|off"
-  shift
+  local what="${1:-}"
+  case "$what" in
+    password) shift; cmd_ssh_password "$@" ;;
+    kex) shift; cmd_ssh_kex "$@" ;;
+    *) die "ssh: password status|on|off  |  kex status|classic-on|classic-off" ;;
+  esac
+}
+
+load_sshkex() {
+  local f d
+  for f in "$SELF_DIR/lib/sshkex.sh" /usr/local/lib/opennexus/sshkex.sh /usr/lib/opennexus/sshkex.sh; do
+    # shellcheck disable=SC1090
+    [ -r "$f" ] && { . "$f"; SSHKEX_DROPIN="$SSH_KEX_DROPIN"; return 0; }
+  done
+  if d="$(repo_dir)" && [ -r "$d/scripts/lib/sshkex.sh" ]; then . "$d/scripts/lib/sshkex.sh"; SSHKEX_DROPIN="$SSH_KEX_DROPIN"; return 0; fi
+  die "scripts/lib/sshkex.sh nicht gefunden (host-setup.sh erneut ausfuehren)"
+}
+
+cmd_ssh_kex() {
+  local act="${1:-}"
+  load_sshkex
+  case "$act" in
+    status)
+      if have sshd || [ -x /usr/sbin/sshd ]; then
+        if [ "$(id -u)" = 0 ] || [ "$DRY" = 1 ]; then run /usr/sbin/sshd -T 2>/dev/null | grep -E '^kexalgorithms' || true
+        else note "(wirksame Werte: sudo opennexus ssh kex status)"; fi
+      else note "sshd nicht installiert"; fi
+      local f
+      for f in "$SSH_HARDEN_DROPIN" "$SSH_KEX_DROPIN"; do
+        if [ -f "$f" ]; then note "Drop-in vorhanden: $f"; else note "Drop-in fehlt:     $f"; fi
+      done
+      if [ -f "$SSH_KEX_DROPIN" ]; then note "Klassischer Kex: ERLAUBT (opennexus ssh kex classic-off)"
+      else note "Klassischer Kex: laut opennexus-Drop-ins nicht erlaubt (Standard: nur PQ-Hybrid; Windows-OpenSSH 9.5 hat keinen: opennexus ssh kex classic-on)"; fi ;;
+    classic-on)
+      need_root
+      if [ "$DRY" = 1 ]; then
+        printf '+ schreibe %s:\n' "$SSH_KEX_DROPIN"; sshkex_content
+        printf '+ /usr/sbin/sshd -t\n'; ssh_reload; return 0
+      fi
+      install -d -m 0755 "$SSH_DIR"
+      local tmp existed=0 bak=""; tmp="$(mktemp)"; sshkex_content >"$tmp"
+      if [ -f "$SSH_KEX_DROPIN" ]; then existed=1; bak="$(mktemp)"; cp -p "$SSH_KEX_DROPIN" "$bak"; fi
+      install -m 0644 -o root -g root "$tmp" "$SSH_KEX_DROPIN"; rm -f "$tmp"
+      local err; err="$(mktemp)"
+      if ! /usr/sbin/sshd -t 2>"$err"; then
+        if [ "$existed" = 1 ]; then install -m 0644 -o root -g root "$bak" "$SSH_KEX_DROPIN"; else rm -f "$SSH_KEX_DROPIN"; fi
+        rm -f "$bak"
+        local msg; msg="$(tr '\n' ' ' <"$err")"; rm -f "$err"
+        die "sshd -t meldet einen Fehler ($msg): Drop-in zurueckgesetzt, nichts geaendert"
+      fi
+      rm -f "$err" "$bak"
+      ssh_reload
+      note "Klassischer Kex (curve25519) ist zusaetzlich ERLAUBT: $SSH_KEX_DROPIN. Pruefen: sudo opennexus ssh kex status"
+      note "Hinweis: das ist schwaecher als PQ-only (ein heutiger Mitschnitt waere spaeter lesbar). Wieder zurueck: sudo opennexus ssh kex classic-off" ;;
+    classic-off)
+      need_root
+      if [ "$DRY" = 1 ]; then printf '+ rm -f %s\n+ /usr/sbin/sshd -t\n' "$SSH_KEX_DROPIN"; ssh_reload; return 0; fi
+      local bak=""
+      if [ -f "$SSH_KEX_DROPIN" ]; then bak="$(mktemp)"; cp -p "$SSH_KEX_DROPIN" "$bak"; fi
+      rm -f "$SSH_KEX_DROPIN"
+      if ! /usr/sbin/sshd -t; then
+        [ -z "$bak" ] || install -m 0644 -o root -g root "$bak" "$SSH_KEX_DROPIN"
+        rm -f "$bak"
+        die "sshd -t meldet einen Fehler: Drop-in wiederhergestellt, nichts geaendert"
+      fi
+      rm -f "$bak"
+      ssh_reload
+      note "Klassischer Kex: Drop-in entfernt, es gilt wieder nur PQ-Hybrid. Clients ohne PQ-Kex (Windows-OpenSSH 9.5) koennen sich nicht mehr verbinden."
+      note "Pruefen: sudo opennexus ssh kex status" ;;
+    *) die "ssh kex: status|classic-on|classic-off" ;;
+  esac
+}
+
+cmd_ssh_password() {
   local act="${1:-}"
   load_sshpw
   case "$act" in

@@ -240,6 +240,17 @@ has   "Passwort nur mit Schluessel abschalten"  'if SSH_KEY_USERS="\$\(sshpw_key
 has   "Option --ssh-disable-password"           '--ssh-disable-password\) SSH_DISABLE_PASSWORD=1'
 has   "Passwort-Drop-in 01-opennexus-password.conf" 'sshd_config\.d/01-opennexus-password\.conf'
 hasnt "00-Drop-in ohne Passwort-Schluesselwoerter" '^\$SSH_PW$'
+has   "Option --ssh-classic-kex (Opt-in)"        '--ssh-classic-kex\) SSH_CLASSIC_KEX=1'
+has   "Standard: klassischer Kex AUS"           '^SSH_CLASSIC_KEX=0'
+has   "Kex-Drop-in 00-opennexus-classic-kex.conf" 'sshd_config\.d/00-opennexus-classic-kex\.conf'
+has   "vorhandenes Kex-Drop-in bleibt"          'klassischer Kex ist erlaubt und bleibt es'
+has   "Drop-in wird bei sshd -t-Fehler nur entfernt, wenn neu" '\[ "\$SSH_KEX_NEW" = 1 \] && rm -f "\$SSH_KEX_DROPIN"'
+has   "WARNUNG vor der ersten PQ-Einschraenkung"  'WARNUNG: Clients ohne PQ-Kex verbinden sich danach NICHT mehr - z\. B\. Windows'
+has   "Rueckweg classic-on in der Warnung"       'Rueckweg: sudo opennexus ssh kex classic-on'
+has   "Zusammenfassung SSH nennt den Kex-Zustand" 'SSH_STATE="gehaertet: Kex \$SSH_KEX \[\$SSH_KEX_TXT\]'
+has   "Option --check-only"                     '--check-only\) CHECK_ONLY=1'
+has   "--check-only endet nach den Voraussetzungen" '^if \[ "\$CHECK_ONLY" = 1 \]; then'
+has   "sshkex.sh wird installiert"              'lib/sshkex\.sh" /usr/local/lib/opennexus/sshkex\.sh'
 has   "Option --no-ssh-hardening"               '--no-ssh-hardening\) SSH_HARDEN=0'
 has   "Option --ssh-keep-password"              '--ssh-keep-password\) SSH_KEEP_PASSWORD=1'
 hasnt "kein Debian-Caddy-Rueckfall im Hinweis"  'p-edge laeuft mit Debians Caddy'
@@ -251,7 +262,7 @@ if command -v ssh >/dev/null 2>&1 && command -v ssh-keygen >/dev/null 2>&1; then
   sshsec() {
     local h="$1"; shift
     (
-      DRY_RUN=1; SSH_HARDEN=1; SSH_KEEP_PASSWORD=0; SSH_DISABLE_PASSWORD=0; SSH_DROPIN="$T/dropin.conf"; SSH_PW_DROPIN="$T/pw.conf"; SUDO_USER_NAME=""
+      DRY_RUN=1; SSH_HARDEN=1; SSH_KEEP_PASSWORD=0; SSH_DISABLE_PASSWORD=0; SSH_DROPIN="$T/dropin.conf"; SSH_PW_DROPIN="$T/pw.conf"; SSH_KEX_DROPIN="$T/kex.conf"; SSH_CLASSIC_KEX=0; SUDO_USER_NAME=""
       REPO_DIR="$HERE/../.."; FAKE_HOME="$h"
       for kv in "$@"; do eval "$kv"; done
       step() { :; }; note() { :; }; have() { command -v "$1" >/dev/null 2>&1; }
@@ -281,6 +292,44 @@ if command -v ssh >/dev/null 2>&1 && command -v ssh-keygen >/dev/null 2>&1; then
   grep -q '^### '"$T"'/pw.conf' <<<"$OUTM" && grep -q '^PasswordAuthentication no' <<<"$OUTM" && grep -q 'Passwort-Anmeldung: AUS' <<<"$OUTM" && ok "Migration: altes PasswordAuthentication no bleibt (01-Drop-in geschrieben)" || fail "Migration: $OUTM"
   if awk '/^### .*dropin.conf/{f=1;next} /^### /{f=0} f&&/PasswordAuthentication/{bad=1} END{exit !bad}' <<<"$OUTM"; then fail "Migration: neues 00-Drop-in enthaelt noch PasswordAuthentication"; else ok "Migration: neues 00-Drop-in ohne PasswordAuthentication"; fi
   rm -f "$T/dropin.conf"
+  # Kex-Opt-in: Standard schreibt KEIN Kex-Drop-in; --ssh-classic-kex schreibt es (PQ zuerst, curve25519 dahinter); ein vorhandenes bleibt
+  rm -f "$T/kex.conf"
+  OUTX="$(sshsec "$SH" 2>&1)"
+  grep -q 'kex\.conf' <<<"$OUTX" && fail "Standard schreibt ein Kex-Drop-in: $OUTX" || ok "Standard: kein klassischer Kex (kein Kex-Drop-in)"
+  grep -q 'nur PQ' <<<"$OUTX" && ok "Zusammenfassung: Kex nur PQ" || fail "Zusammenfassung Kex nur PQ: $OUTX"
+  OUTC="$(sshsec "$SH" SSH_CLASSIC_KEX=1 2>&1)"
+  grep -q '^### '"$T"'/kex.conf' <<<"$OUTC" && grep -qE '^KexAlgorithms mlkem768x25519-sha256,.*curve25519-sha256,curve25519-sha256@libssh.org$' <<<"$OUTC" && ok "--ssh-classic-kex: Drop-in mit PQ zuerst, dann curve25519" || fail "--ssh-classic-kex: $OUTC"
+  grep -q 'klassisch erlaubt' <<<"$OUTC" && ok "Zusammenfassung: klassischer Kex erlaubt" || fail "Zusammenfassung klassisch: $OUTC"
+  grep -q '^KexAlgorithms +' <<<"$OUTC" && fail "Kex-Drop-in darf kein '+' nutzen (sshd nimmt den ersten Treffer)" || ok "Kex-Drop-in ohne '+' (sshd: erster Treffer gewinnt)"
+  printf 'KexAlgorithms handgepflegt\n' >"$T/kex.conf"
+  OUTP="$(sshsec "$SH" 2>&1)"
+  grep -q 'kex\.conf' <<<"$OUTP" && fail "vorhandenes Kex-Drop-in wird ueberschrieben/entfernt: $OUTP" || ok "vorhandenes Kex-Drop-in bleibt ohne Flag unberuehrt"
+  grep -q 'klassisch erlaubt' <<<"$OUTP" && ok "vorhanden: Zusammenfassung klassisch erlaubt" || fail "vorhanden: $OUTP"
+  [ "$(cat "$T/kex.conf")" = 'KexAlgorithms handgepflegt' ] && ok "vorhandenes Drop-in unveraendert (Datei)" || fail "Drop-in veraendert"
+  rm -f "$T/kex.conf"
+  # WARNUNG, wenn der Host heute klassischen Kex zulaesst und noch kein 00-Drop-in existiert
+  printf '#!/bin/sh\necho "kexalgorithms curve25519-sha256,mlkem768x25519-sha256,diffie-hellman-group14-sha256"\n' >"$T/fake-sshd"; chmod +x "$T/fake-sshd"
+  rm -f "$T/dropin.conf"
+  OUTW="$(sshsec "$SH" SSHKEX_SSHD="$T/fake-sshd" 2>&1)"
+  grep -q 'ACHTUNG: Clients ohne PQ-Kex' <<<"$OUTW" && ok "Zusammenfassung SSH: Hinweis auf ausgesperrte Clients" || fail "SSH-Zusammenfassung ohne Hinweis: $OUTW"
+  OUTW2="$(cd "$T" && (
+    DRY_RUN=1; SSH_HARDEN=1; SSH_KEEP_PASSWORD=0; SSH_DISABLE_PASSWORD=0; SSH_DROPIN="$T/dropin.conf"; SSH_PW_DROPIN="$T/pw.conf"; SSH_KEX_DROPIN="$T/kex.conf"; SSH_CLASSIC_KEX=0; SUDO_USER_NAME=""
+    REPO_DIR="$HERE/../.."; FAKE_HOME="$SH"; SSHKEX_SSHD="$T/fake-sshd"; export SSHKEX_SSHD
+    step() { :; }; note() { echo "NOTE: $*"; }; have() { command -v "$1" >/dev/null 2>&1; }
+    getent() { echo "root:x:0:0::$FAKE_HOME:/bin/sh"; }; write_file() { echo "### $1"; cat >/dev/null; }
+    eval "$(sed -n '/^SSH_STATE="nicht angefasst/,/^fi$/p' "$HS")"
+  ) 2>&1)"
+  grep -q 'WARNUNG: Clients ohne PQ-Kex verbinden sich danach NICHT mehr - z. B. Windows' <<<"$OUTW2" && grep -q 'opennexus ssh kex classic-on' <<<"$OUTW2" && ok "WARNUNG vor der ersten PQ-Einschraenkung (klassischer Kex aktiv)" || fail "WARNUNG fehlt: $OUTW2"
+  : >"$T/dropin.conf"
+  OUTW3="$(cd "$T" && (
+    DRY_RUN=1; SSH_HARDEN=1; SSH_KEEP_PASSWORD=0; SSH_DISABLE_PASSWORD=0; SSH_DROPIN="$T/dropin.conf"; SSH_PW_DROPIN="$T/pw.conf"; SSH_KEX_DROPIN="$T/kex.conf"; SSH_CLASSIC_KEX=0; SUDO_USER_NAME=""
+    REPO_DIR="$HERE/../.."; FAKE_HOME="$SH"; SSHKEX_SSHD="$T/fake-sshd"; export SSHKEX_SSHD
+    step() { :; }; note() { echo "NOTE: $*"; }; have() { command -v "$1" >/dev/null 2>&1; }
+    getent() { echo "root:x:0:0::$FAKE_HOME:/bin/sh"; }; write_file() { echo "### $1"; cat >/dev/null; }
+    eval "$(sed -n '/^SSH_STATE="nicht angefasst/,/^fi$/p' "$HS")"
+  ) 2>&1)"
+  grep -q 'WARNUNG: Clients ohne PQ-Kex' <<<"$OUTW3" && fail "WARNUNG darf nur bei der ERSTEN Einschraenkung kommen" || ok "keine WARNUNG, wenn das 00-Drop-in schon existiert"
+  rm -f "$T/dropin.conf" "$T/kex.conf"
 else ok "(ssh/ssh-keygen fehlt: Funktionsprobe des Drop-ins uebersprungen)"; fi
 if [ -n "${D:-}" ] && grep -q 'Incus aus Debian' <<<"$D"; then
   grep -q 'cloudflared: entfaellt' <<<"$D" && ok "Standard-Trockenlauf: kein cloudflared" || fail "Standard-Trockenlauf: cloudflared nicht uebersprungen"
@@ -294,6 +343,9 @@ hasnt "kein blacklist-Eintrag (haelt nur Aliase auf)"  "printf '[^']*blacklist"
 if grep -q 'modprobe.d/opennexus-blocklist.conf' "$HERE/../host-uninstall.sh"; then ok "host-uninstall.sh entfernt die Sperrdatei"; else fail "host-uninstall.sh entfernt die Sperrdatei nicht"; fi
 if grep -qE '^  if have update-initramfs; then run update-initramfs -u; fi' "$HERE/../host-uninstall.sh"; then ok "host-uninstall.sh baut die Initramfs nach dem Entfernen neu"; else fail "host-uninstall.sh: kein update-initramfs nach dem Entfernen der Sperrdatei"; fi
 if grep -q '^SSH_DROPIN=/etc/ssh/sshd_config.d/00-opennexus-hardening.conf' "$HERE/../host-uninstall.sh" && grep -q 'run rm -f "$SSH_DROPIN"' "$HERE/../host-uninstall.sh"; then ok "host-uninstall.sh entfernt das sshd-Drop-in (HP-06)"; else fail "host-uninstall.sh entfernt das sshd-Drop-in nicht"; fi
+if grep -q '^SSH_KEX_DROPIN=/etc/ssh/sshd_config.d/00-opennexus-classic-kex.conf' "$HERE/../host-uninstall.sh" && grep -q 'run rm -f "$SSH_DROPIN" "$SSH_PW_DROPIN" "$SSH_KEX_DROPIN"' "$HERE/../host-uninstall.sh"; then ok "host-uninstall.sh entfernt das Kex-Drop-in"; else fail "host-uninstall.sh entfernt das Kex-Drop-in nicht"; fi
+grep -q 'klassischer Kex ist erlaubt' "$HERE/../opennexus-status.sh" && ok "opennexus-status: zeigt erlaubten klassischen Kex (Warnung)" || fail "opennexus-status ohne Kex-Pruefung"
+grep -q 'warn "$(tr_ .SSH: klassischer Kex' "$HERE/../opennexus-status.sh" && ok "opennexus-status: klassischer Kex ist WARN, nicht FAIL" || fail "opennexus-status: Kex-Pruefung nicht als warn"
 kload() {
   eval "$(sed -n '/^KMOD_LIST=/p;/^KMOD_EXC_FILE=/p;/^CRYPTTAB=/p' "$HS" | sed 's#\$REPO_DIR#'"$REPO_DIR_T"'#')"
   have() { command -v "$1" >/dev/null 2>&1; }

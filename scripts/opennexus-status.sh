@@ -65,6 +65,13 @@ fi
 if systemctl is-enabled opennexus-dev.service >/dev/null 2>&1; then warn "opennexus-dev.service $(tr_ 'ist aktiv geschaltet (nur Test-VM, nicht fuer Produktion)' 'is enabled (test VM only, not for production)')"; fi
 
 head_ "$(tr_ '== Betrieb (Kernel, Speicher, Haertung) ==' '== Operations (kernel, memory, hardening) ==')"
+# SSH-Kex: Standard ist PQ-only (host-setup.sh, HP-06). Klassisch erlaubt = bewusste Ausnahme (opennexus ssh kex classic-on), nur eine Warnung, kein Fehler.
+if [ -x /usr/sbin/sshd ]; then
+  _kex="$(/usr/sbin/sshd -T 2>/dev/null | sed -n 's/^kexalgorithms //p' | head -1)"
+  if [ -z "$_kex" ]; then ok "SSH-Kex: $(tr_ 'nicht lesbar (sshd -T)' 'unreadable (sshd -T)')"
+  elif tr ',' '\n' <<<"$_kex" | grep -qvE '^(mlkem|sntrup)'; then warn "$(tr_ 'SSH: klassischer Kex ist erlaubt (kein reines PQ). Reines PQ: sudo opennexus ssh kex classic-off (Windows-OpenSSH 9.5 hat keinen PQ-Kex)' 'SSH: classic key exchange is allowed (not PQ-only). PQ-only: sudo opennexus ssh kex classic-off (Windows OpenSSH 9.5 has no PQ kex)')"
+  else ok "SSH-Kex: $(tr_ 'nur PQ-Hybrid' 'PQ hybrid only')"; fi
+fi
 # sysctl-Werte fuer Incus (scripts/host-setup.sh schreibt /etc/sysctl.d/90-opennexus.conf)
 sysctl_min() { # schluessel minimum
   local v; v="$(sysctl -n "$1" 2>/dev/null || true)"

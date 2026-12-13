@@ -22,6 +22,7 @@ set -euo pipefail
 # Standardwerte (alle per Option aenderbar)
 # --------------------------------------------------------------------------
 DRY_RUN=0
+CHECK_ONLY=0             # 1 (--check-only): nur Argumente und Voraussetzungen pruefen (Preflight von install.sh), nichts veraendern
 ALLOW_VSOCK=0             # Betreiber-Ausnahme: vsock nicht sperren (BC-40)
 FORCE_AF_ALG=0            # af_alg auch auf einem Host sperren, der es nutzt (BC-43)
 TRUST_KEY=""              # Pflicht: oeffentlicher Schluessel der Control Plane (PEM, Ed25519)
@@ -43,6 +44,8 @@ SSH_KEEP_PASSWORD=0       # --ssh-keep-password: ohne Wirkung (Passwort-Anmeldun
 SSH_DISABLE_PASSWORD=0    # 1: Passwort-Anmeldung abschalten (--ssh-disable-password, nur mit gueltigem authorized_keys)
 SSH_DROPIN=/etc/ssh/sshd_config.d/00-opennexus-hardening.conf
 SSH_PW_DROPIN=/etc/ssh/sshd_config.d/01-opennexus-password.conf
+SSH_CLASSIC_KEX=0         # 1: klassischen Kex (curve25519) zusaetzlich erlauben (--ssh-classic-kex, Opt-in; Drop-in 00-opennexus-classic-kex.conf)
+SSH_KEX_DROPIN=/etc/ssh/sshd_config.d/00-opennexus-classic-kex.conf
 DNS_PUBLIC=0              # 1: Port 53 (tcp/udp) von aussen oeffnen (Nameserver-Adresse, p-dns; docs/platform/dns.md)
 WORKER=0                  # 1 (--worker, ADR-0029): Worker-Profil. Kein Relay, kein cloudflared, keine Control Plane; nexusd --mode worker startet erst nach `nexusd join`
 WORKER_FROM=""            # Worker (ADR-0029): Adresse(n) des Hauptservers, die Port 7701 erreichen duerfen (leer: Port bleibt zu)
@@ -104,6 +107,7 @@ usage() {
 
 Optionen:
   --dry-run               nur anzeigen, nichts veraendern
+  --check-only            nur Optionen und Voraussetzungen pruefen (braucht root, veraendert nichts); Preflight von install.sh vor dem Umschalten
   --trust-key <pfad>      oeffentlicher Control-Plane-Schluessel (PEM). Pflicht.
   --pool-size <GB|auto>   Groesse des btrfs-Loop-Pools (Standard auto: freier Platz minus 20 GB; ein bestehender
                           auto-Pool waechst mit, er schrumpft nie)
@@ -130,6 +134,8 @@ Optionen:
   --ssh-disable-password  Passwort-Anmeldung per SSH abschalten (Opt-in; wie `opennexus ssh password off`: Drop-in
                           01-opennexus-password.conf, nur wenn fuer root oder den aufrufenden Benutzer ein Schluessel in
                           authorized_keys steht). Ohne dieses Flag bleibt die Anmeldung wie sie ist.
+  --ssh-classic-kex       klassischen Kex (curve25519-sha256) zusaetzlich zu den PQ-Hybriden erlauben (Opt-in; wie `opennexus ssh kex classic-on`).
+                          Noetig fuer Clients ohne PQ-Kex, z. B. Windows' eingebautes OpenSSH 9.5. Ein vorhandenes Drop-in bleibt immer erhalten.
   --ssh-keep-password     Alias ohne Wirkung (Passwort-Anmeldung behalten ist jetzt Standard)
   --approval-listen <h:p> Freigabeseite von nexusd (B-04): Adresse, z. B. 127.0.0.1:18730 (hinter Cloudflare-Tunnel: Loopback-Port 18000-18999). Mit --approval-origin.
   --approval-origin <url> https-Herkunft der Freigabeseite, EIGENER Hostname (nicht die Herkunft der Anmeldung)
@@ -185,6 +191,7 @@ EOF
 while [ $# -gt 0 ]; do
   case "$1" in
     --dry-run) DRY_RUN=1 ;;
+    --check-only) CHECK_ONLY=1 ;;
     --trust-key) TRUST_KEY="${2:?--trust-key braucht einen Pfad}"; shift ;;
     --pool-size) POOL_SIZE_GB="${2:?}"; shift ;;
     --pool-driver) POOL_DRIVER="${2:?}"; shift ;;
@@ -199,6 +206,7 @@ while [ $# -gt 0 ]; do
     --no-ssh-hardening) SSH_HARDEN=0 ;;
     --ssh-keep-password) SSH_KEEP_PASSWORD=1 ;;
     --ssh-disable-password) SSH_DISABLE_PASSWORD=1 ;;
+    --ssh-classic-kex) SSH_CLASSIC_KEX=1 ;;
     --public-dns) DNS_PUBLIC=1 ;;
     --allow-host-shell) note "--allow-host-shell wird ignoriert: das System-Terminal (Root-Shell auf dem Host, ADR-0027) wurde entfernt." ;;
     --approval-listen) APPROVAL_LISTEN="${2:?--approval-listen braucht host:port}"; shift ;;
@@ -483,6 +491,12 @@ note "Debian 13, Repo $REPO_DIR, Bruecke $BRIDGE $BRIDGE_ADDR"
 if [ ! -x "$NEXUSD_BIN" ]; then
   note "Hinweis: $NEXUSD_BIN fehlt. Vorher bauen: (cd components/nexusd && make build)"
   [ "$DRY_RUN" = 1 ] || die "nexusd-Binary fehlt"
+fi
+
+if [ "$CHECK_ONLY" = 1 ]; then
+  step "Voraussetzungen erfuellt (--check-only)"
+  note "Nichts wurde veraendert."
+  exit 0
 fi
 
 export DEBIAN_FRONTEND=noninteractive
@@ -1008,7 +1022,7 @@ if [ "$SSH_HARDEN" = 1 ]; then
   # Passwort-Anmeldung (Standard: unveraendert). Eigenes Drop-in 01-; das 00- enthaelt keine Passwort-Schluesselwoerter (scripts/lib/sshpw.sh).
   # shellcheck source=lib/sshpw.sh
   . "$REPO_DIR/scripts/lib/sshpw.sh"
-  SSH_PW_OFF=0; SSH_PW_NEW=0
+  SSH_PW_OFF=0; SSH_PW_NEW=0; SSH_KEX_WARNED=0
   [ "$SSH_KEEP_PASSWORD" != 1 ] || note "--ssh-keep-password: ohne Wirkung, Passwort-Anmeldung bleibt jetzt ohnehin Standard."
   if [ -f "$SSH_DROPIN" ] && grep -qiE '^[[:space:]]*PasswordAuthentication[[:space:]]+no' "$SSH_DROPIN"; then
     # Migration: Host, der mit dem alten Standard eingerichtet wurde - die damalige Entscheidung bleibt, nie still wieder einschalten
@@ -1028,10 +1042,29 @@ if [ "$SSH_HARDEN" = 1 ]; then
     SSH_PW_OFF=1   # frueher bewusst abgeschaltet (opennexus ssh password off): bleibt
   fi
   SSH_PW_TXT="$([ "$SSH_PW_OFF" = 1 ] && echo AUS || echo AN)"
+  # Klassischer Kex (Opt-in, eigenes Drop-in; scripts/lib/sshkex.sh). Ein vorhandenes Drop-in bleibt immer erhalten (nie still entfernt).
+  # shellcheck source=lib/sshkex.sh
+  . "$REPO_DIR/scripts/lib/sshkex.sh"
+  SSHKEX_DROPIN="$SSH_KEX_DROPIN"
+  SSH_KEX_NEW=0; SSH_CLASSIC_ON=0
+  if [ -f "$SSH_KEX_DROPIN" ]; then
+    SSH_CLASSIC_ON=1; note "klassischer Kex ist erlaubt und bleibt es ($SSH_KEX_DROPIN). Wieder nur PQ: sudo opennexus ssh kex classic-off"
+  elif [ "$SSH_CLASSIC_KEX" = 1 ]; then
+    SSH_CLASSIC_ON=1; SSH_KEX_NEW=1
+  fi
+  SSH_KEX_TXT="$([ "$SSH_CLASSIC_ON" = 1 ] && echo 'klassisch erlaubt (opennexus ssh kex classic-off)' || echo 'nur PQ')"
+  # Erste Einschraenkung auf PQ-only auf einem Host, der klassischen Kex noch zulaesst: Clients ohne PQ-Kex (Windows' OpenSSH 9.5) sperren sich aus.
+  if [ ! -f "$SSH_DROPIN" ] && [ "$SSH_CLASSIC_ON" = 0 ] && SSH_KEX_BEFORE="$(sshkex_effective)" && sshkex_has_classic "$SSH_KEX_BEFORE"; then
+    note "WARNUNG: sshd erlaubt heute klassischen Kex ($SSH_KEX_BEFORE). Dieser Lauf beschraenkt ihn auf PQ-Hybride."
+    note "WARNUNG: Clients ohne PQ-Kex verbinden sich danach NICHT mehr - z. B. Windows' eingebautes OpenSSH 9.5 (OpenSSH_for_Windows_9.5p2). Vorher am Client 'ssh -Q kex' pruefen."
+    note "WARNUNG: Eine ZWEITE Anmeldung testen, bevor diese Sitzung geschlossen wird. Rueckweg: sudo opennexus ssh kex classic-on (oder Konsole des Anbieters)."
+    SSH_KEX_WARNED=1
+  fi
   if [ -z "$SSH_KEX" ]; then
     note "WARNUNG: der installierte OpenSSH kennt keinen PQ-Hybrid-Kex (ssh -Q kex): sshd bleibt unveraendert."
     SSH_STATE="NICHT gehaertet (OpenSSH ohne PQ-Kex)"
   else
+    [ "$SSH_KEX_NEW" = 0 ] || sshkex_content | write_file "$SSH_KEX_DROPIN" 0644 root:root
     # Dateiname 00-: sshd nimmt je Schluesselwort den ERSTEN Treffer, also gewinnt dieses Drop-in vor 50-cloud-init.conf & Co.
     write_file "$SSH_DROPIN" 0644 root:root <<EOF
 # Von scripts/host-setup.sh erzeugt (HP-06). Entfernen = alte Vorgaben (Rueckweg: Konsole des Anbieters).
@@ -1043,16 +1076,19 @@ MACs ${SSH_MACS:-hmac-sha2-512-etm@openssh.com}
 EOF
     if [ "$DRY_RUN" = 1 ]; then
       note "(Trockenlauf: wuerde danach 'sshd -t' pruefen und ssh neu laden; bei Fehler wird das Drop-in wieder entfernt.)"
-      SSH_STATE="gehaertet (Trockenlauf): Kex $SSH_KEX; Passwort-Anmeldung: $SSH_PW_TXT"
+      SSH_STATE="gehaertet (Trockenlauf): Kex $SSH_KEX [$SSH_KEX_TXT]; Passwort-Anmeldung: $SSH_PW_TXT"
+      [ "$SSH_KEX_WARNED" != 1 ] || SSH_STATE="$SSH_STATE - ACHTUNG: Clients ohne PQ-Kex (Windows' OpenSSH 9.5) waeren ausgesperrt; Rueckweg: opennexus ssh kex classic-on"
     else
       SSHT_ERR="$(mktemp)"
       if /usr/sbin/sshd -t 2>"$SSHT_ERR"; then
         systemctl reload ssh.service 2>/dev/null || systemctl reload sshd.service 2>/dev/null || note "WARNUNG: sshd konnte nicht neu geladen werden (systemctl reload ssh): das Drop-in gilt erst nach dem naechsten Laden."
-        SSH_STATE="gehaertet: Kex $SSH_KEX; Passwort-Anmeldung: $SSH_PW_TXT"
+        SSH_STATE="gehaertet: Kex $SSH_KEX [$SSH_KEX_TXT]; Passwort-Anmeldung: $SSH_PW_TXT"
+        [ "$SSH_KEX_WARNED" != 1 ] || SSH_STATE="$SSH_STATE - ACHTUNG: Clients ohne PQ-Kex (Windows' OpenSSH 9.5) sind ausgesperrt; Rueckweg: opennexus ssh kex classic-on"
         note "sshd -t ok, ssh neu geladen. Bestehende Sitzungen bleiben. NICHT abmelden, bevor eine ZWEITE Sitzung mit Schluessel funktioniert."
       else
         rm -f "$SSH_DROPIN"
         [ "$SSH_PW_NEW" = 1 ] && rm -f "$SSH_PW_DROPIN"
+        [ "$SSH_KEX_NEW" = 1 ] && rm -f "$SSH_KEX_DROPIN"
         note "sshd -t meldet einen Fehler ($(tr '\n' ' ' <"$SSHT_ERR")): Drop-in wieder entfernt, sshd unveraendert."
         SSH_STATE="NICHT gehaertet (sshd -t schlug fehl)"
       fi
@@ -1712,6 +1748,7 @@ if [ -f "$CLI_SRC" ]; then
   # gemeinsame Hilfsfunktionen fuer `opennexus ssh password` (der Befehl laeuft ausserhalb des Repos)
   run install -d -m 0755 /usr/local/lib/opennexus
   run install -m 0644 -o root -g root "$REPO_DIR/scripts/lib/sshpw.sh" /usr/local/lib/opennexus/sshpw.sh
+  run install -m 0644 -o root -g root "$REPO_DIR/scripts/lib/sshkex.sh" /usr/local/lib/opennexus/sshkex.sh
   # Pfade, die der Befehl braucht (er laeuft ausserhalb des Repos): Repo, Zustand, Freigabeseite, Anmelde-Herkunft
   write_file "$CONF_DIR/opennexus.env" 0644 root:root <<EOF
 # von scripts/host-setup.sh geschrieben; gelesen von /usr/local/sbin/opennexus (keine Geheimnisse)

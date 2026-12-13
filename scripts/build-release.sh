@@ -179,7 +179,7 @@ for arch in "${arch_list[@]}"; do
   rm -rf "$stage/$top/scripts/dev-autostart"   # nur fuer die Test-VM, gehoert nicht in ein Release
   # every repo file the host scripts read at run time must be in the bundle (v0.1.23 shipped without the module blocklist)
   for f in components/nexusd/internal/modblock/blocklist.txt components/edge-caddy/build.sh components/edge-caddy/pins.json scripts/lib/pqsig.sh components/nexusd/bin/nexusd components/nexusd/bin/nexus-relay \
-    scripts/lib/install-record.sh scripts/lib/nexusd-call.sh scripts/lib/sshpw.sh scripts/opennexus.sh scripts/opennexus-status.sh \
+    scripts/lib/install-record.sh scripts/lib/nexusd-call.sh scripts/lib/sshpw.sh scripts/lib/sshkex.sh scripts/opennexus.sh scripts/opennexus-status.sh \
     scripts/opennexus.bash-completion scripts/host-setup.sh; do
     [ -f "$stage/$top/$f" ] || die "Host-Bundle unvollstaendig: $f fehlt"
   done
