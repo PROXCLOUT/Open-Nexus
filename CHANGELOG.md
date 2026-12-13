@@ -7,6 +7,10 @@ Versionierung geplant nach [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+### Image-Volume wird eingerichtet: Container-Images lassen sich wieder laden (2026-12-13)
+
+- **`host-setup.sh` legt das Volume `opennexus-images` an** (Quota, Option `--images-volume-size <GB|auto>`, auto = 15 % des Pools, 10 bis 100 GB) und setzt `storage.images_volume`. Vorher verweigerte nexusd jeden OCI-Pull (BC-06: ohne Quota keine Grenze für eine Dekompressionsbombe), weil nichts das Volume anlegte; Containerdienste und Compose-Stacks (ADR-0030) konnten so kein Image laden. Bestehende Volumes wachsen nur, ein anders gesetzter Schlüssel bleibt mit Warnung. `opennexus-status` prüft Schlüssel und Quota; `host-uninstall.sh --purge-data` räumt Schlüssel und Volume ab.
+
 ### SSH-Passwort-Anmeldung bleibt nach dem Update an (Entscheidung des Betreibers, 2026-12-13)
 
 - **HP-06 angepasst:** das sshd-Drop-in `00-opennexus-hardening.conf` setzt nur noch PQ-Hybrid-Kex, Chiffren und MACs (weiter Standard), **kein** `PasswordAuthentication` mehr. Abschalten der Passwort-Anmeldung ist Opt-in: `host-setup.sh --ssh-disable-password` oder `sudo opennexus ssh password on|off|status` (eigenes Drop-in `01-opennexus-password.conf`, nur mit gültigem `authorized_keys`, `sshd -t` vor dem Neuladen; gemeinsame Logik in `scripts/lib/sshpw.sh`). `--ssh-keep-password` bleibt als wirkungsloser Alias. Hosts mit dem alten Standard behalten ihre Wahl (Migration); die Zusammenfassung nennt `Passwort-Anmeldung: AN|AUS`. `host-uninstall.sh` entfernt auch das neue Drop-in.

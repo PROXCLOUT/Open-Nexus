@@ -106,6 +106,19 @@ if have incus && incus storage show default >/dev/null 2>&1; then
   pool_line="$(incus storage info default 2>/dev/null | awk '/space used:|total space:/ {print $NF}' | paste -sd' ' || true)"
   [ -z "$pool_line" ] || ok "Incus-Pool default: $(tr_ 'belegt/gesamt' 'used/total') $pool_line"
 fi
+# OCI-Images: nexusd laedt nur in ein Volume MIT Quota (storage.images_volume, BC-06; host-setup.sh legt es an)
+if have incus; then
+  iv="$(incus config show 2>/dev/null | sed -n "s/^[[:space:]]*storage\.images_volume:[[:space:]]*//p" | tr -d "'\"" | sed -n 1p)"
+  if [ -z "$iv" ]; then
+    bad "$(tr_ 'Container-Images koennen nicht geladen werden: storage.images_volume ist nicht gesetzt (host-setup.sh erneut ausfuehren)' 'container images cannot be pulled: storage.images_volume is not set (re-run host-setup.sh)')"
+  else
+    iq="$(incus storage volume get "${iv%%/*}" "${iv#*/}" size 2>/dev/null || true)"
+    case "$iq" in
+      ''|0|0B*) bad "$(tr_ "Container-Images koennen nicht geladen werden: Image-Volume $iv hat kein Quota (incus storage volume set ${iv%%/*} ${iv#*/} size=<n>GiB)" "container images cannot be pulled: images volume $iv has no quota (incus storage volume set ${iv%%/*} ${iv#*/} size=<n>GiB)")" ;;
+      *) ok "$(tr_ "Image-Volume $iv, Quota $iq" "images volume $iv, quota $iq")" ;;
+    esac
+  fi
+fi
 
 head_ "$(tr_ '== nexusd ==' '== nexusd ==')"
 # Unix-Socket ist der Weg (HP-05); TCP 127.0.0.1:7710 gibt es nur mit host-setup.sh --nexusd-tcp (Dev-Stack) und wird dann zusaetzlich gemeldet

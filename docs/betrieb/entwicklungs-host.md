@@ -24,6 +24,8 @@ Dazu: Gruppe `opennexus`, Benutzer `cloudflared`, Pool, Bruecke `nexusbr0` (10.7
 
 **Speicherpool:** ZFS nur, wenn das Modul sich schon laden lässt (`modprobe zfs`) oder du `--pool-driver zfs` erzwingst (DKMS-Build aus `contrib`, braucht Kernel-Header). Sonst eine **btrfs-Loop-Datei** `/var/lib/opennexus/pool.img` (Standard 20 GB, `--pool-size`), per fstab eingehängt. Das Skript nennt die Wahl (`>>> Gewaehlt: ...`).
 
+**Image-Volume (OCI-Images, Compose):** `host-setup.sh` legt im Pool das Volume `opennexus-images` mit Größenlimit an und setzt `storage.images_volume`. nexusd entpackt Container-Images als root und lädt **nur** in ein Volume mit Quota (BC-06, Schutz vor Dekompressionsbomben); ohne diesen Schritt scheitert jeder Pull, also jeder Containerdienst und jeder Compose-Stack. `--images-volume-size <GB|auto>`: auto = 15 % des Pools, mindestens 10, höchstens 100 GB. Ein bestehendes Volume wächst nur, schrumpft nie; ohne Quota bekommt es eins. Zeigt `storage.images_volume` schon auf ein anderes Volume, bleibt es und die Ausgabe warnt, falls dort das Quota fehlt. `opennexus-status` prüft den Schlüssel und das Quota (rot: „Container-Images können nicht geladen werden“).
+
 ## Ausführen
 
 ```bash
@@ -36,7 +38,7 @@ sudo bash scripts/host-setup.sh           --trust-key <pub> --login-origin https
 
 `<pub>` ist der öffentliche Schlüssel der Control Plane. **Für echte Daten ein neues Schlüsselpaar außerhalb des Repo-Baums** (B-17): `bin/nexusd keygen --out /etc/opennexus-cp` (Besitzer: der eigene Systembenutzer der Control Plane, Datei `0600`), nicht den Dev-Schlüssel aus `components/nexusd/.dev/`. Zum Ausprobieren auf einer Wegwerf-VM genügt `components/nexusd/.dev/nexusd-client.pub`.
 
-Wichtige Optionen: `--login-origin <url>` (**Pflicht**), `--pool-size <GB>`, `--pool-driver auto|zfs|btrfs`, `--bridge-addr`, `--allow-tcp <port>` (wiederholbar), `--ssh-gateway-port <p>` (Standard 2222, vorbereitet), `--replace-trust-key`, `--cloudflared-version <v>`, `--no-nexusd-tcp` (kein TCP-Listener, B-12), `--approval-listen`/`--approval-origin`/`--approval-tls-cert`/`--approval-tls-key` (Freigabeseite, B-04), `--expected-ports`, `--image-fingerprint <h>` (B-15), `--dev-redeploy` (nur Wegwerf-Host, siehe unten).
+Wichtige Optionen: `--login-origin <url>` (**Pflicht**), `--pool-size <GB>`, `--images-volume-size <GB|auto>` (Quota des Image-Volumes, s. u.), `--pool-driver auto|zfs|btrfs`, `--bridge-addr`, `--allow-tcp <port>` (wiederholbar), `--ssh-gateway-port <p>` (Standard 2222, vorbereitet), `--replace-trust-key`, `--cloudflared-version <v>`, `--no-nexusd-tcp` (kein TCP-Listener, B-12), `--approval-listen`/`--approval-origin`/`--approval-tls-cert`/`--approval-tls-key` (Freigabeseite, B-04), `--expected-ports`, `--image-fingerprint <h>` (B-15), `--dev-redeploy` (nur Wegwerf-Host, siehe unten).
 
 **`--trust-key`** ist der **öffentliche** Schlüssel, mit dem die Control Plane ihre Anfragen an nexusd signiert (PEM, Ed25519). Ein privater Schlüssel wird abgelehnt. Er liegt danach in `/var/lib/opennexus/nexusd/trusted-keys.pem` (für `host.keys.rotate` beschreibbar); ein zweiter Lauf **ersetzt eine vorhandene Datei nicht** (dafür `--replace-trust-key`). Die Genehmiger (`/etc/opennexus/approvers.json`) liegen dagegen unter `/etc`, wo nexusd nur lesen darf: nexusd kann seine eigenen Genehmiger nie ändern.
 

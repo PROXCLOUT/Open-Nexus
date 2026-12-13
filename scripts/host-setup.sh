@@ -29,6 +29,8 @@ POOL_SIZE_GB=auto         # Groesse des btrfs-Loop-Pools: auto = freier Platz mi
 POOL_RESERVE_GB=20        # auto: so viel bleibt auf der Platte frei (System, Logs, Releases)
 POOL_NAME="default"       # Name des Incus-Speicherpools
 POOL_DRIVER="auto"        # auto | zfs | btrfs
+IMAGES_VOLUME_NAME="opennexus-images"  # Custom-Volume im Pool fuer OCI-Images (Incus storage.images_volume)
+IMAGES_VOLUME_GB=auto     # auto = 15 % des Pools, mind. 10, hoechstens 100 GB (BC-06: das Quota begrenzt eine Dekompressionsbombe)
 BRIDGE="nexusbr0"         # Bruecke der Zellen
 BRIDGE_ADDR="10.77.0.1/24"  # Gateway der Bruecke; Zellen: .10 aufwaerts, Plattformzellen .2-.9
 ALLOW_TCP=()              # zusaetzlich offene Eingangs-Ports (Standard: 22, damit du dich nicht aussperrst)
@@ -102,6 +104,10 @@ Optionen:
   --trust-key <pfad>      oeffentlicher Control-Plane-Schluessel (PEM). Pflicht.
   --pool-size <GB|auto>   Groesse des btrfs-Loop-Pools (Standard auto: freier Platz minus 20 GB; ein bestehender
                           auto-Pool waechst mit, er schrumpft nie)
+  --images-volume-size <GB|auto>
+                          Quota des Image-Volumes opennexus-images (OCI-Images; nexusd laedt ohne Quota nichts).
+                          Standard auto: 15 % des Pools, mind. 10, hoechstens 100 GB. Ein bestehendes Volume waechst
+                          nur, schrumpft nie.
   --pool-driver <d>       auto | zfs | btrfs (Standard auto: ZFS nur, wenn es sich laden laesst)
   --bridge-addr <cidr>    Adresse der Zellenbruecke (Standard 10.77.0.1/24, nur IPv4, /16-/28)
   --allow-tcp <port>      weiteren TCP-Port eingehend oeffnen (wiederholbar; 22 ist immer offen)
@@ -174,6 +180,7 @@ while [ $# -gt 0 ]; do
     --trust-key) TRUST_KEY="${2:?--trust-key braucht einen Pfad}"; shift ;;
     --pool-size) POOL_SIZE_GB="${2:?}"; shift ;;
     --pool-driver) POOL_DRIVER="${2:?}"; shift ;;
+    --images-volume-size) IMAGES_VOLUME_GB="${2:?}"; shift ;;
     --bridge-addr) BRIDGE_ADDR="${2:?}"; shift ;;
     --allow-tcp) ALLOW_TCP+=("${2:?}"); shift ;;
     --ssh-gateway-port) SSH_GATEWAY_PORT="${2:?}"; shift ;;
@@ -411,6 +418,7 @@ if [ "$POOL_SIZE_GB" = auto ]; then
 fi
 case "$POOL_SIZE_GB" in ''|*[!0-9]*) die "--pool-size muss eine Zahl oder auto sein" ;; esac
 [ "$POOL_SIZE_GB" -ge 5 ] || die "--pool-size: mindestens 5 GB"
+case "$IMAGES_VOLUME_GB" in auto) ;; ''|*[!0-9]*) die "--images-volume-size muss eine Zahl oder auto sein" ;; *) [ "$IMAGES_VOLUME_GB" -ge 5 ] || die "--images-volume-size: mindestens 5 GB" ;; esac
 case "$POOL_DRIVER" in auto|zfs|btrfs) ;; *) die "--pool-driver: auto | zfs | btrfs" ;; esac
 case "$SSH_GATEWAY_PORT" in ''|*[!0-9]*) die "--ssh-gateway-port muss eine Zahl sein" ;; esac
 case "$NEXUSD_PORT" in ''|*[!0-9]*) die "--nexusd-port muss eine Zahl sein" ;; esac
@@ -643,6 +651,77 @@ else
   [ -d "$MNT/incus" ] || run btrfs subvolume create "$MNT/incus"
   run incus storage create "$POOL_NAME" btrfs source="$MNT/incus"
 fi
+
+# --------------------------------------------------------------------------
+# 3b. Image-Volume: nexusd entpackt OCI-Images als root; ohne Custom-Volume MIT Groessenlimit (Quota) verweigert es jeden
+# Pull (BC-06, ocipull.go imagesVolumeQuota). Ohne diesen Schritt kann kein Container-Dienst und kein Compose-Stack starten.
+# Incus: storage.images_volume muss auf ein vorhandenes Volume "<pool>/<volume>" zeigen; ein spaeteres Aendern
+# verschiebt bereits gecachte Images in das neue Volume (und scheitert, wenn es dort nicht passt). Darum wird es hier
+# gesetzt, bevor Images existieren. Einen schon gesetzten Wert aendern wir nie, Images loeschen wir nie.
+# --------------------------------------------------------------------------
+step "Image-Volume '$POOL_NAME/$IMAGES_VOLUME_NAME'"
+# size_gib <incus-groesse>: "15GiB" / "10GB" / "512MiB" / "1TiB" / Bytes -> ganze GiB (abgerundet; 0 = leer/unbekannt)
+size_gib() {
+  awk -v s="$1" 'BEGIN {
+    if (!match(s, /^[0-9.]+/)) { print 0; exit }
+    n = substr(s, 1, RLENGTH) + 0; u = substr(s, RLENGTH + 1)
+    if (u ~ /^T/) n *= 1024; else if (u ~ /^M/) n /= 1024; else if (u ~ /^K/) n /= 1048576; else if (u !~ /^G/) n /= 1073741824
+    printf "%d\n", n }'
+}
+IMG_VOL_INFO="?"
+img_vol_prepare() {
+  local total="$POOL_SIZE_GB" want cur setting cursize _t op ov osize
+  # Pool-Groesse: neuer Pool = POOL_SIZE_GB; bestehender Pool = von Incus gemeldet
+  if have incus && pool_exists; then
+    _t="$(incus storage info "$POOL_NAME" 2>/dev/null | awk '/total space:/ {print $NF}' | sed -n 1p)"
+    [ -z "$_t" ] || [ "$(size_gib "$_t")" -lt 1 ] || total="$(size_gib "$_t")"
+  fi
+  if [ "$IMAGES_VOLUME_GB" = auto ]; then
+    want=$(( total * 15 / 100 )); [ "$want" -ge 10 ] || want=10; [ "$want" -le 100 ] || want=100
+    note "Quota auto: 15 % von ${total} GB Pool, begrenzt auf 10..100 -> ${want} GiB"
+  else want="$IMAGES_VOLUME_GB"; fi
+
+  if have incus && incus storage volume show "$POOL_NAME" "$IMAGES_VOLUME_NAME" >/dev/null 2>&1; then
+    cursize="$(incus storage volume get "$POOL_NAME" "$IMAGES_VOLUME_NAME" size 2>/dev/null || true)"
+    cur="$(size_gib "$cursize")"
+    if [ "$cur" -lt 1 ]; then
+      note "Volume $IMAGES_VOLUME_NAME hat KEIN Quota: setze size=${want}GiB"
+      run incus storage volume set "$POOL_NAME" "$IMAGES_VOLUME_NAME" size="${want}GiB"
+      cur="$want"
+    elif [ "$IMAGES_VOLUME_GB" != auto ] && [ "$want" -gt "$cur" ]; then
+      note "Volume waechst: ${cur} GiB -> ${want} GiB (schrumpfen tun wir nie)"
+      run incus storage volume set "$POOL_NAME" "$IMAGES_VOLUME_NAME" size="${want}GiB"
+      cur="$want"
+    else
+      note "Volume $IMAGES_VOLUME_NAME existiert (Quota ${cur} GiB): unveraendert"
+    fi
+    IMG_VOL_INFO="$POOL_NAME/$IMAGES_VOLUME_NAME, Quota ${cur} GiB"
+  else
+    run incus storage volume create "$POOL_NAME" "$IMAGES_VOLUME_NAME" size="${want}GiB"
+    IMG_VOL_INFO="$POOL_NAME/$IMAGES_VOLUME_NAME, Quota ${want} GiB"
+  fi
+
+  setting=""  # Serverschluessel ueber "config show" lesen (stabil; "config get" mit einem Argument ist je nach Version mehrdeutig)
+  if have incus; then setting="$(incus config show 2>/dev/null | sed -n "s/^[[:space:]]*storage\.images_volume:[[:space:]]*//p" | tr -d "'\"" | sed -n 1p)" || true; fi
+  case "$setting" in */*) ;; *) setting="" ;; esac
+  if [ -z "$setting" ]; then
+    run incus config set storage.images_volume "$POOL_NAME/$IMAGES_VOLUME_NAME"
+  elif [ "$setting" = "$POOL_NAME/$IMAGES_VOLUME_NAME" ]; then
+    note "storage.images_volume ist schon $setting"
+  else
+    note "WARNUNG: storage.images_volume zeigt auf '$setting', nicht auf $POOL_NAME/$IMAGES_VOLUME_NAME: bleibt unveraendert."
+    op="${setting%%/*}"; ov="${setting#*/}"
+    osize="$(incus storage volume get "$op" "$ov" size 2>/dev/null || true)"
+    if [ "$(size_gib "$osize")" -lt 1 ]; then
+      note "WARNUNG: dieses Volume hat KEIN Quota: nexusd laedt keine Images (Abhilfe: incus storage volume set $op $ov size=<n>GiB)"
+      IMG_VOL_INFO="$setting (vorhanden, bleibt), OHNE Quota: nexusd kann keine Images laden"
+    else
+      note "dieses Volume hat Quota $osize: nexusd kann damit arbeiten"
+      IMG_VOL_INFO="$setting (vorhanden, bleibt), Quota $(size_gib "$osize") GiB"
+    fi
+  fi
+}
+img_vol_prepare
 
 # --------------------------------------------------------------------------
 # 4. Netzwerk: eigene Bruecke fuer Zellen (nur IPv4, NAT, DHCP/DNS durch Incus)
@@ -1641,6 +1720,7 @@ fi
 step "Fertig"
 cat <<EOF
     Pool:        $CHOSEN ($POOL_NAME)
+    Image-Volume: $IMG_VOL_INFO
     Bruecke:     $BRIDGE ($BRIDGE_ADDR)
     nexusd:      Unix-Socket /run/nexusd/nexusd.sock (Gruppe opennexus)$([ "$NEXUSD_TCP" = 0 ] || printf ', TCP 127.0.0.1:%s' "$NEXUSD_PORT")
     Freigabe:    $([ -n "$APPROVAL_LISTEN" ] && echo "$APPROVAL_ORIGIN (Seite auf $APPROVAL_LISTEN; Genehmiger-Passkey: im Panel als Administrator unter Sicherheit > Anmeldung > Freigabe-Passkey einrichten; die Seite funktioniert nur vom Panel aus)" || echo "KEINE Freigabeseite (--approval-listen/--approval-origin)")

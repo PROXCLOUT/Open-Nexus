@@ -5,7 +5,7 @@
 #   sudo bash scripts/host-uninstall.sh [--purge-data --yes] [--remove-packages]
 #
 # Standard: Dienste, Konfiguration, Firewall-Tabellen, sudoers-Eintrag, Hilfsprogramm und
-# die Gruppe opennexus werden entfernt. Zellen, Speicherpool, Bruecke und Pakete BLEIBEN,
+# die Gruppe opennexus werden entfernt. Zellen, Speicherpool (samt Image-Volume), Bruecke und Pakete BLEIBEN,
 # solange du es nicht ausdruecklich verlangst. Die Zellen werden aber GESTOPPT (und ihr
 # Autostart abgeschaltet), bevor die Firewall faellt: keine Zelle laeuft ohne Regeln weiter.
 #   --purge-data       loescht ALLE Zellen (inkl. p-*), die Bruecke, den Incus-Pool und
@@ -125,6 +125,10 @@ if [ "$PURGE" = 1 ]; then
     for n in $(incus list --format csv -c n 2>/dev/null | grep -E '^(c|p|b)-' || true); do
       try incus delete --force "$n"
     done
+    # Image-Volume (host-setup.sh Schritt 3b): Schluessel zuruecknehmen, nur unseren Volume loeschen; er haengt am Pool
+    # und muss vor dem Pool weg. Nur mit --purge-data --yes, wie Zellen und Pool.
+    incus config show 2>/dev/null | tr -d "'\"" | grep -qE "^[[:space:]]*storage\.images_volume:[[:space:]]*$POOL_NAME/opennexus-images\$" && try incus config unset storage.images_volume
+    try incus storage volume delete "$POOL_NAME" opennexus-images
     try incus network delete "$BRIDGE"
     try incus storage delete "$POOL_NAME"
   fi

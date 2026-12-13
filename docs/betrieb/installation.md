@@ -53,6 +53,8 @@ Was der Installer dafür tut: `edge.acme.set` (E-Mail, Produktion oder Staging) 
 
 ## Optionen
 
+> Container-Images (Compose, Containerdienste) brauchen das Image-Volume `opennexus-images` mit Quota; `host-setup.sh` legt es an (`--images-volume-size <GB|auto>`, siehe [Entwicklungs-Host](entwicklungs-host.md)).
+
 | Option | Bedeutung |
 |---|---|
 | `--join <datei>` | **Worker (ADR-0029):** diesen Server an einen bestehenden Hauptserver anschließen (der **einzige** Beitrittsweg, siehe [Worker anschließen](#worker-anschließen---join)). Schließt `--domain`, `--email`, `--ingress`, `--panel-port`, `--acme-staging` und `--tunnel-token-file` aus. Ein Token auf der Befehlszeile gibt es nicht. |

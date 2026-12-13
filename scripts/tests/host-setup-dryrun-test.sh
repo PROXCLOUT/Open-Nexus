@@ -188,6 +188,11 @@ if unshare -Ur true 2>/dev/null && [ "$(. /etc/os-release; echo "${ID}${VERSION_
   KEY="$T/k.pem"; printf -- '-----BEGIN PUBLIC KEY-----\nAAAA\n-----END PUBLIC KEY-----\n' >"$KEY"
   dry() { unshare -Ur bash "$HS" --dry-run --trust-key "$KEY" --login-origin https://panel.example.com "$@" 2>&1; }
   D="$(dry)"
+  # Zabbly-Hosts verweigern den Debian-Pfad: dann mit --incus-source zabbly (der Image-Volume-Schritt ist derselbe)
+  DV="$D"; grep -q 'Downgrade' <<<"$D" && DV="$(dry --incus-source zabbly)"
+  grep -q 'incus storage volume create default opennexus-images size=' <<<"$DV" && grep -q 'incus config set storage.images_volume default/opennexus-images' <<<"$DV" && ok "Trockenlauf: Image-Volume anlegen und storage.images_volume setzen" || fail "Trockenlauf ohne Image-Volume-Schritte"
+  grep -q 'Image-Volume: default/opennexus-images, Quota [0-9]* GiB' <<<"$DV" && ok "Trockenlauf: Zusammenfassung Image-Volume" || fail "Trockenlauf ohne Image-Volume-Zusammenfassung"
+  grep -q 'size=33GiB' <<<"$(dry --incus-source zabbly --images-volume-size 33)" && ok "--images-volume-size 33 wird uebernommen" || fail "--images-volume-size 33"
   if ! grep -q 'Incus aus Debian' <<<"$D"; then ok "(Host nutzt schon Zabbly: Standardpfad-Probe uebersprungen)"
   else
     grep -q 'apt-get install .* incus dnsmasq-base' <<<"$D" && ok "Standardlauf: installiert Debians incus" || fail "Standardlauf installiert Debians incus nicht"
@@ -420,6 +425,24 @@ grep -q 'ipv4.nat=false' "$CS" && grep -q 'host-record' "$HERE/../spike/compose_
 # V7-Werte gleich wie in der Reduktionsprobe (cap.keep) und raw.seccomp aus dem Golden-File von nexusd
 [ "$(sed -n "s/^RAW_KEEP='\(.*\)'$/\1/p" "$CS")" = "$(sed -n "s/^RAW_KEEP='\(.*\)'$/\1/p" "$RP")" ] && ok "compose-spike: lxc.cap.keep = Reduktionsprobe" || fail "compose-spike: lxc.cap.keep weicht ab"
 grep -q 'raw_seccomp.golden' "$CS" && ok "compose-spike: raw.seccomp aus raw_seccomp.golden" || fail "compose-spike: raw.seccomp-Quelle"
+
+echo "== Image-Volume (BC-06: ohne storage.images_volume mit Quota kann nexusd kein Image laden)"
+has   "Option --images-volume-size"            '--images-volume-size\) IMAGES_VOLUME_GB='
+has   "Volume wird angelegt (mit Quota)"       'incus storage volume create "\$POOL_NAME" "\$IMAGES_VOLUME_NAME" size='
+has   "Schluessel wird gesetzt"                'incus config set storage\.images_volume "\$POOL_NAME/\$IMAGES_VOLUME_NAME"'
+has   "Quota nachtraeglich setzen"             'incus storage volume set "\$POOL_NAME" "\$IMAGES_VOLUME_NAME" size='
+hasnt "nie schrumpfen/loeschen im Setup"       'incus storage volume delete|incus image delete'
+has   "Zusammenfassung Image-Volume"           'Image-Volume: \$IMG_VOL_INFO'
+grep -q 'Container-Images koennen nicht geladen werden' "$HERE/../opennexus-status.sh" && grep -q 'storage\\.images_volume' "$HERE/../opennexus-status.sh" && ok "opennexus-status: prueft storage.images_volume (rot ohne Quota)" || fail "opennexus-status ohne Image-Volume-Pruefung"
+grep -q 'storage volume delete "\$POOL_NAME" opennexus-images' "$HERE/../host-uninstall.sh" && grep -q 'config unset storage.images_volume' "$HERE/../host-uninstall.sh" && ok "host-uninstall: Volume und Schluessel nur im --purge-data-Zweig" || fail "host-uninstall ohne Image-Volume"
+eval "$(sed -n '/^size_gib()/,/^}/p' "$HS")"
+chk_sz() { local got; got="$(size_gib "$1")"; if [ "$got" = "$2" ]; then ok "size_gib $1 = $2"; else fail "size_gib $1 = $got (erwartet $2)"; fi; }
+chk_sz 15GiB 15; chk_sz 10GB 10; chk_sz 2048MiB 2; chk_sz 1TiB 1024; chk_sz "" 0; chk_sz 0B 0; chk_sz 16106127360 15
+if [ "$(id -u)" != 0 ] && [ -z "${HS_IMG_DRY:-}" ] && ! unshare -Ur true 2>/dev/null; then ok "(keine User-Namespace: Optionsproben uebersprungen)"; else
+  IV="$(bash -c 'sed -n "/^IMAGES_VOLUME_GB=/p" "$1"' _ "$HS")"
+  [ -n "$IV" ] && ok "Standard: auto" || fail "Standardwert fehlt"
+  case "$(bash "$HS" --images-volume-size abc 2>&1)" in *"als root"*|*"muss eine Zahl"*) ok "--images-volume-size abc: abgelehnt" ;; *) fail "--images-volume-size abc" ;; esac
+fi
 
 echo "== Rueckwaertsprobe: Trockenlauf bricht ohne root sauber ab"
 out="$(bash "$HS" --dry-run 2>&1 || true)"
