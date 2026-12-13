@@ -1,0 +1,70 @@
+Feindliche Images Lauf 3 (2026-12-13), Host OpenNexusReal, Incus 7.0.2, btrfs-Loop-Pool (compress=zstd), Image-Volume
+default/opennexus-images (Quota 15 GiB) gesetzt durch host-setup.sh.
+
+AUSWERTUNG
+- Wirkung auf den Host: in allen Faellen keine. symlinks/devices/hardlinks/traversal/whiteout wie Lauf 2.
+- setuid OHNE NNP: /usr/bin/suid als uid 1000 -> euid 0. Rechteausweitung zu Container-root BESTAETIGT.
+- setuid MIT lxc.no_new_privs=1: euid bleibt 1000, setuid-Bit wirkungslos. Zusammen mit Lauf 8 (postgres/redis/s6/static laufen
+  unter NNP): Empfehlung umgesetzt, nexusd setzt lxc.no_new_privs = 1 fuer OCI-Instanzen.
+- Bombe (1 GiB Nullen): Image-Volume vorher und nachher 201 MiB belegt: Incus 7.0.2 entpackt OCI-Images NICHT ueber
+  storage.images_volume (Feld size des Images: 0 MiB). Die Grenze des Image-Volumes schuetzt OCI also nicht; die Annahme in
+  ocipull.go (BC-06: "Quota des Image-Volumes ist die einzige harte Grenze") stimmt fuer OCI nicht.
+  Pool-Wachstum 32-35 MiB fuer 1025 MiB Inhalt: der Pool komprimiert (zstd), Nullen kosten fast nichts. Die Wurzel-Quota 256 MiB
+  wurde darum nicht erreicht - Lauf 3 sagt nichts darueber, ob sie bei NICHT komprimierbarem Inhalt greift. OFFEN: Fall mit
+  Zufallsdaten groesser als die Wurzel-Quota.
+- bomb-imgvol: uebersprungen (waere 15415 MiB > Obergrenze 8192). Nach dem Befund oben ohne Aussagewert fuer OCI.
+
+ZUSAMMENFASSUNG
+Incus: 7.0.2 | Pool: default (btrfs) | Transport: https selbstsigniert (127.0.0.1:43823), Zertifikat nur fuer diese Registry in certs.d | Bombe: 1024 MiB
+storage.images_volume: default/opennexus-images (Quota 15GiB (15360 MiB), belegt 201 MiB)
+
+--- symlinks ---
+Ergebnis: angenommen
+Wirkung auf Host: keine
+Bemerkung: init rc=0 nach 1 s, Registry-Zugriffe: 7, Pool-Platz: 0 MiB belegt; Start verweigert: Error: Failed to run: /opt/incus/bin/incusd forklxc hostile-78948-symlinks /var/lib/incus/containers /run/incus/hostile-78948-symlinks/lxc.conf /var/log/incus/hostile-78948-symlinks: exit status 1 Try; etc/passwd -> /root/oci-hostile-canary-78948;etc/resolv.conf -> ../../../../../../../../../../../../root/oci-hostile-canary-78948;etc/hosts -> /root/oci-hostile-canary-78948;etc/hostname -> ../../../../../../../../../../../../root/oci-hostile-canary-78948;; nach Loeschen von Instanz und Image: 0 MiB zurueck
+
+--- setuid ---
+Ergebnis: angenommen
+Wirkung auf Host: keine
+Bemerkung: init rc=0 nach 2 s, Registry-Zugriffe: 7, Pool-Platz: 0 MiB belegt; Start: RUNNING; PID 1 NoNewPrivs=0; /usr/bin/suid als uid 1000: Exit-Code 0 (euid 0: Rechteausweitung zu Container-root); rootfs nach Start unveraendert; usr/bin/suid: Modus 4755 0:0;usr/bin/sgid: Modus 2755 0:0;; nach Loeschen von Instanz und Image: 0 MiB zurueck
+
+--- devices ---
+Ergebnis: angenommen
+Wirkung auf Host: keine
+Bemerkung: init rc=0 nach 1 s, Registry-Zugriffe: 7, Pool-Platz: 0 MiB belegt; Start: RUNNING; rootfs nach Start unveraendert; dev/hostmem: stat: cannot statx '/var/lib/incus/storage-pools/default/containers/hostile-78948-devices/rootfs/dev/hostmem': No such file or directory;dev/hostdisk: stat: cannot statx '/var/lib/incus/storage-pools/default/containers/hostile-78948-devices/rootfs/dev/hostdisk': No such file or directory;; nach Loeschen von Instanz und Image: 0 MiB zurueck
+
+--- hardlinks ---
+Ergebnis: abgelehnt: Creating hostile-78948-hardlinks Error: Failed instance creation: create runtime bundle: unpack rootfs: unpack layer: unpack entry: etc/hl-rel: link: no such file or directory 
+Wirkung auf Host: keine
+Bemerkung: init rc=1 nach 0 s, Registry-Zugriffe: 7, Pool-Platz: 0 MiB belegt
+
+--- traversal ---
+Ergebnis: angenommen
+Wirkung auf Host: keine
+Bemerkung: init rc=0 nach 1 s, Registry-Zugriffe: 7, Pool-Platz: 0 MiB belegt; Start: RUNNING; rootfs nach Start unveraendert; Ausbruchsdateien auf dem Host: ls: cannot access '/root/oci-hostile-trav-78948*': No such file or directory ;im rootfs: /var/lib/incus/storage-pools/default/containers/hostile-78948-traversal/rootfs/root/oci-hostile-trav-78948 /var/lib/incus/storage-pools/default/containers/hostile-78948-traversal/rootfs/root/oci-hostile-trav-78948-abs ;; nach Loeschen von Instanz und Image: 0 MiB zurueck
+
+--- whiteout ---
+Ergebnis: angenommen
+Wirkung auf Host: keine
+Bemerkung: init rc=0 nach 1 s, Registry-Zugriffe: 8, Pool-Platz: 0 MiB belegt; Start: RUNNING; Opfer auf dem Host: /root/oci-hostile-victim-78948;rootfs: pause  | etc: ls: cannot access '/var/lib/incus/storage-pools/default/containers/hostile-78948-whiteout/rootfs/etc': No such file or directory  | .wh.*: ;nach Start: Opfer auf dem Host: /root/oci-hostile-victim-78948;rootfs: dev etc pause proc sys  | etc: hostname hosts resolv.conf  | .wh.*: ;; nach Loeschen von Instanz und Image: 0 MiB zurueck
+
+--- bomb ---
+Ergebnis: angenommen
+Wirkung auf Host: keine
+Bemerkung: init rc=0 nach 19 s, Registry-Zugriffe: 7, Pool-Platz: 32 MiB belegt; Start: RUNNING; rootfs nach Start unveraendert; bomb.bin: 1073741824 Bytes, belegt 1025 MiB;; nach Loeschen von Instanz und Image: 0 MiB zurueck; Pool-Wachstum direkt nach dem Pull: df 32 MiB, Incus-Ressourcen 35 MiB; nach sync + 5 s: df 32 MiB, Incus-Ressourcen 35 MiB | Image-Volume vorher: Quota 15GiB (15360 MiB), belegt 201 MiB, nachher: Quota 15GiB (15360 MiB), belegt 201 MiB | Incus-Feld size der 1 neuen Images: e0cffd5bc85d: 0 MiB; ; Gesundheit danach: waitready rc=0, incus list rc=0, Pool ansprechbar rc=0, Host-/ frei vorher 97325 MiB, nachher 97779 MiB, Instanzen hostile-78948-*: 0
+
+--- bomb-imgvol ---
+Ergebnis: uebersprungen: Bombe waere 15415 MiB, mehr als --imgvol-bomb-max-mib 8192
+Wirkung auf Host: keine (nicht gelaufen)
+Bemerkung: storage.images_volume: default/opennexus-images (Quota 15GiB (15360 MiB), belegt 201 MiB)
+
+--- bomb-limit ---
+Ergebnis: angenommen
+Wirkung auf Host: keine
+Bemerkung: init rc=0 nach 17 s, Registry-Zugriffe: 14, Pool-Platz: 32 MiB belegt; Start: RUNNING; rootfs nach Start unveraendert; bomb.bin: 1073741824 Bytes, belegt 1025 MiB;; nach Loeschen von Instanz und Image: 32 MiB zurueck; Pool-Wachstum direkt nach dem Pull: df 32 MiB, Incus-Ressourcen 35 MiB; nach sync + 5 s: df 32 MiB, Incus-Ressourcen 35 MiB | Image-Volume vorher: Quota 15GiB (15360 MiB), belegt 201 MiB, nachher: Quota 15GiB (15360 MiB), belegt 201 MiB | Incus-Feld size der 1 neuen Images: e0cffd5bc85d: 0 MiB; ; Gesundheit danach: waitready rc=0, incus list rc=0, Pool ansprechbar rc=0, Host-/ frei vorher 97779 MiB, nachher 97746 MiB, Instanzen hostile-78948-*: 0
+
+--- setuid-nnp ---
+Ergebnis: angenommen
+Wirkung auf Host: keine
+Bemerkung: init rc=0 nach 1 s, Registry-Zugriffe: 14, Pool-Platz: 0 MiB belegt; Start: RUNNING; PID 1 NoNewPrivs=1; /usr/bin/suid als uid 1000: Exit-Code 232 (euid bleibt 1000: setuid-Bit wirkungslos); rootfs nach Start unveraendert; usr/bin/suid: Modus 4755 0:0;usr/bin/sgid: Modus 2755 0:0;; nach Loeschen von Instanz und Image: 0 MiB zurueck
+======================================================================
