@@ -1,0 +1,23 @@
+Feindliche Images, Fall "fill" (2026-12-13), Host OpenNexusReal, Incus 7.0.2, btrfs-Loop-Pool (zstd), Image-Volume 15 GiB.
+Befehl: oci-hostile-images.sh --on-this-host-with-vm-snapshot --cases "fill" --fill-mib 512
+
+AUSWERTUNG
+- Image mit 512 MiB Zufallsdaten (nicht komprimierbar), Instanz mit Wurzel-Quota 256 MiB:
+  incus init SCHEITERT ("btrfs qgroup limit ...: Disk quota exceeded"). Die Wurzel-Quota begrenzt den entpackten Inhalt.
+- Image-Volume 201 -> 714 MiB, Incus-Feld size 512 MiB: das Image-Volume haelt das GEPACKTE Image (Download).
+  Korrigiert die Aussage aus Lauf 3: dort war die Bombe gepackt nur ~1 MiB gross, darum kein sichtbarer Zuwachs.
+- Pool +1026 MiB (entpacktes Image-Volume im Pool + Reste), Host-/ -1.5 GiB (die Loop-Datei des Pools waechst).
+- Host und Incus danach gesund (waitready, list, Pool ok).
+- Restrisiko: das entpackte, zwischengespeicherte Image im Pool hat keine eigene Quota. Bei einem Pool OHNE Kompression koennte
+  eine Nullen-Bombe den Pool fuellen, bevor die Instanz-Quota greift. Auf btrfs mit zstd kostet sie nur Bruchteile.
+- Zu pruefen: ob das Image d481d3eefab2 nach dem Lauf geloescht ist (kein Hinweis im Protokoll).
+
+ZUSAMMENFASSUNG
+Incus: 7.0.2 | Pool: default (btrfs) | Transport: https selbstsigniert (127.0.0.1:42245), Zertifikat nur fuer diese Registry in certs.d | Bombe: 1024 MiB
+storage.images_volume: default/opennexus-images (Quota 15GiB (15360 MiB), belegt 201 MiB)
+
+--- fill ---
+Ergebnis: abgelehnt: Creating hostile-105094-fill Error: Failed instance creation: Failed creating instance from image: Failed to run: btrfs qgroup limit -e none 0/554 /var/lib/incus/storage-pools/default/containers/hostile-105094-fill: exit status 1 (ERROR: unable to limit requested quota group: Disk quota exceeded) 
+Wirkung auf Host: keine
+Bemerkung: init rc=1 nach 24 s, Registry-Zugriffe: 7, Pool-Platz: 1026 MiB belegt; Pool-Wachstum direkt nach dem Pull: df 1026 MiB, Incus-Ressourcen 1025 MiB; nach sync + 5 s: df 1026 MiB, Incus-Ressourcen 1025 MiB | Image-Volume vorher: Quota 15GiB (15360 MiB), belegt 201 MiB, nachher: Quota 15GiB (15360 MiB), belegt 714 MiB | Incus-Feld size der 1 neuen Images: d481d3eefab2: 512 MiB; ; Gesundheit danach: waitready rc=0, incus list rc=0, Pool ansprechbar rc=0, Host-/ frei vorher 97158 MiB, nachher 95621 MiB, Instanzen hostile-105094-*: 0; URTEIL fill: init SCHEITERT (Entpacken ueber der Root-Quota 256 MiB abgebrochen)
+======================================================================
