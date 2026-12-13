@@ -96,6 +96,7 @@ Die Produktbeschreibung stützt sich auf verbindliche Verträge. Wenn Sie ein De
 - [E-Mail](kunden/e-mail.md)
 - [Temporäre Adresse ausstellen](kunden/temporaere-adresse.md)
 - [Öffentliche Ports freigeben](kunden/oeffentliche-ports.md)
+- [App aus einem privaten GitHub-Repository bereitstellen](kunden/private-git-repos.md)
 - [Sicherungen und Zeitreise](kunden/sicherungen-und-zeitreise.md)
 - [Hilfe anfordern](kunden/hilfe-anfordern.md)
 - [KI nutzen](kunden/ki-nutzen.md)

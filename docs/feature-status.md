@@ -203,6 +203,7 @@ Aus den Zahlen abgeleitet; Reihenfolge nach Gewicht für den Weg zum ersten echt
 | 0026 | Lokale KI in der Plattformzelle `p-ai` (Ollama nie auf dem Host) | angenommen, auf echtem Host nicht erprobt |
 | 0027 | Break-glass System-Terminal: Root-Shell auf dem Host nur mit zweiter Signatur, aufgezeichnet und befristet | **überholt** (2026-12-06, HP-10: System-Terminal entfernt; `asRoot` in der Zelle bleibt) |
 | 0028 | Container-Workloads (OCI-Images als Dienste) und Terminal in den Container | angenommen, auf echtem Host nicht erprobt |
+| 0031 | Private Git-Repositories für Kunden-Services: Deploy-Key je Service auf dem Server, Abruf außerhalb der Zelle (System-Container, kein OCI), nur GitHub mit gepinntem Host-Key, Betreiber-Schalter plus Zugangsschalter, Zugangsdaten in URLs verboten | angenommen (2026-12-13), mit Mock-Tests umgesetzt, auf echtem Host ungetestet |
 | 0029 | Mehrknoten sicher: kein WireGuard, Worker nur über mTLS 1.3 mit `X25519MLKEM768` und gepinnten Schlüsseln, Beitritt per Datei mit Fingerabdruck-Vergleich, Aufnahme nur mit zweiter Signatur | angenommen, Phasen 0 bis 4 umgesetzt (gesperrt bis zur Abnahme) |
 | 0030 | Eigene Compose-Stacks aus privaten Git-Repositories (nur Betreiber): Deploy-Key auf dem Server, gepinnter Host-Key von github.com, root-eigene Freigabe `approved-stacks`, strikte Compose-Teilmenge, ein Netz je Stack, Builds ohne Docker-Daemon | angenommen (2026-12-09), Phase 0 und Phase 1 (reiner Code) begonnen |
 

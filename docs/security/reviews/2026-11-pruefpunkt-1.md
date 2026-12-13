@@ -382,7 +382,7 @@ Zählung: **0 Kritisch · 8 Hoch · 12 Mittel · 6 Niedrig (26 Befunde).**
 
 #### B-24 · Niedrig · Schicht 2 — stderr von Befehlen in der Zelle landet im Host-Journal
 
-- **Beleg:** `run()` hängt die letzten 300 Zeichen stderr an den Fehler (`rest.go`, `run`/`tail`); `finish()` loggt ihn (`api.go:375`). `source.git` darf Zugangsdaten in der URL tragen (`ops.go`, `validGit` lässt `user:token@` zu); `git` kann die URL in Fehlermeldungen ausgeben.
+- **Beleg:** `run()` hängt die letzten 300 Zeichen stderr an den Fehler (`rest.go`, `run`/`tail`); `finish()` loggt ihn (`api.go:375`). `source.git` darf Zugangsdaten in der URL tragen (`ops.go`, `validGit` lässt `user:token@` zu); `git` kann die URL in Fehlermeldungen ausgeben. **Seit 2026-12-13 umgesetzt (ADR-0031): `source.git` lehnt Zugangsdaten ab.**
 - **Auswirkung:** Deploy-Token eines Kunden im Journal des Hosts (lesbar für root/`adm`). Nicht in Ereignissen oder Antworten.
 - **Gegenmaßnahme:** URLs mit Benutzerteil ablehnen und Zugangsdaten getrennt übergeben (Credential-Helfer in der Zelle), oder stderr vor dem Loggen durch denselben Schwärzer schicken.
 - **Aufwand:** ½ Tag.
@@ -596,7 +596,7 @@ Zu den Pflichttests aus Stufe A kommen: **T-04** (mit der Freigabeseite: echter 
 2. **Wer prüft den ersten Genehmiger-Schlüssel** (Entscheidung 10 aus Abschnitt 6): `#register` gibt den Schlüssel aus, `nexusd approver add` trägt ihn lokal ein; die Gegenprüfung (zweiter Mensch, Fingerabdruck) bleibt ein Betriebsablauf.
 3. **TCP-Listener von nexusd:** bleibt Standard (Dev-Stack nutzt ihn); `--no-nexusd-tcp` schaltet ihn ab. Empfehlung: für den Echtbetrieb abschalten und `NEXUSD_URL=unix:///run/nexusd/nexusd.sock` nutzen.
 4. **`--image-fingerprint` verpflichtend machen?** Sicherer Standard wäre ja; bleibt optional, weil der Fingerabdruck bewusst ermittelt werden muss. `node.baseline` ist bis dahin rot für `image.verified`.
-5. **`source.git` mit Zugangsdaten in der URL** weiter erlauben (Folge: nur Schwärzung) oder ablehnen und Zugangsdaten über einen Credential-Helfer in der Zelle geben (Vertragsänderung, bricht bestehende Deploy-Tokens).
+5. **`source.git` mit Zugangsdaten in der URL** weiter erlauben (Folge: nur Schwärzung) oder ablehnen und Zugangsdaten über einen Credential-Helfer in der Zelle geben (Vertragsänderung, bricht bestehende Deploy-Tokens). **Entschieden (2026-12-13, [ADR-0031](../../decisions/adr-0031-private-git-repos.md)): abgelehnt.** Zugangsdaten in `source.git` sind verboten (Control Plane `422 git.url_credentials`, nexusd `args.invalid`); private Repositories nutzen einen serverseitigen Deploy-Key. Bestehende Services mit Zugangsdaten in der URL werden nicht mehr bereitgestellt (kein stilles Entfernen), die URL wird nie im Klartext ausgegeben.
 6. **Dateimanager:** Restrisiko des nicht atomaren Auflösens akzeptieren (Fehlerfall bleibt in der Zelle) oder festen Helfer mit `openat2(RESOLVE_BENEATH)` bauen (3–5 Tage).
 7. **Quarantäne:** nft-Sperre statt NIC-Entfernung; ohne Speicherabbild, ohne Ersatzzelle-Übergabe, ohne Wartungsseite. Akzeptabel für den Start oder Ausbau vor R1?
 8. **Unit-Härtung:** `CapabilityBoundingSet`/`SystemCallFilter` erst nach einem Lauf mit `systemd-analyze security` und VM-Test.

@@ -7,6 +7,15 @@ Versionierung geplant nach [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+### ADR-0031: Private Git-Repositories für Kunden-Services (2026-12-13)
+
+- **Neu:** „App aus Git“ und die Git-Quelle einer Website können aus einem **privaten GitHub-Repository** bereitgestellt werden, gelesen mit einem serverseitig erzeugten, nur lesenden Ed25519-Deploy-Key je Service (`source.private`). Nur GitHub, gepinnter Host-Key, kein Trust-on-first-use. Der Schlüssel verlässt den Node nie und gelangt nie in die Kundenzelle; der Abruf läuft in einer Wegwerf-Instanz (normaler System-Container, kein OCI, Ausgang nur `github.com:22`), in die Zelle kommt nur der Dateibaum.
+- **Schalter:** Einstellung des Betreibers „Private Git-Repos erlauben“ (Standard aus, gilt auch für Betreiber) und Zugangsschalter `privateGit` (Standard aus, Betreiber bestehen ihn). API: `GET /environments/{id}/private-git`, `GET|DELETE /services/{id}/git-key`, `POST .../git-key/rotate`, `POST .../git-key/check`. Audit: `git_key.created|rotated|deleted|checked`.
+- **Neu in nexusd:** `git.key.create|rotate|delete`, `git.check`, `workload.deploy` mit `source.private`; Fehler `git.auth_failed`, `git.host_key_mismatch`, `git.fetch_failed`, `git.too_large`, `git.timeout`, `git.key_missing`, `git.ref_not_found`.
+- **Oberfläche:** Schalter „Privates Repository“, Karte mit öffentlichem Schlüssel, Fingerabdruck, Anleitung, „Verbindung prüfen“, Erneuern, Löschen; Schalter in globalen Einstellungen und Tarifen (de, en, fr, es).
+- **Geändert (bricht):** Zugangsdaten in Git-URLs (`https://user:token@…`) sind **verboten** (`422 git.url_credentials`, nexusd `args.invalid`). Bestehende Dienste mit Zugangsdaten in der URL werden nicht mehr bereitgestellt (kein stilles Entfernen), die URL erscheint nur als `***@`. Schließt Offene Entscheidung 5 des Prüfpunkts 1.
+- **Nicht gemessen:** System-Container-Fetch auf Debian mit Incus 6.0.4, lokaler Image-Bau, Ausgang nur zu `github.com:22`, hybrider Schlüsselaustausch mit GitHub (Messliste in ADR-0031). `build.run` (Dockerfile) bleibt im Incus-Backend unumgesetzt.
+
 ### Update-Robustheit und SSH-Kex-Opt-in (2026-12-13)
 
 - **`install.sh` schaltet erst nach bestandenem Preflight um.** Neu: `host-setup.sh --check-only` führt nur Optionsprüfung und „Voraussetzungen prüfen“ aus (braucht root, ändert nichts); `install.sh` ruft es mit dem neuen Release auf, **bevor** `/opt/opennexus-os/current` umgeschaltet wird. Scheitert danach `host-setup.sh` oder der Panel-Schritt, setzt ein EXIT-Trap `current` auf das vorherige Ziel zurück und sagt das deutlich; ein zweiter Lauf macht weiter (idempotent). Auslöser: ein Produktionsupdate v0.1.22 → v0.1.25, bei dem `current` nach dem Abbruch auf einem halb eingerichteten Release stehen blieb.
