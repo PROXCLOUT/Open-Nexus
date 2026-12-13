@@ -21,6 +21,11 @@ reject_out() { # name, muster, befehl...
 }
 expect_fail() { local name="$1"; shift; if "$@" >/dev/null 2>&1; then fail "$name (sollte scheitern)"; else ok "$name"; fi; }
 
+# keine Tunnel-Altlast des Testhosts: eigene cloudflared-Pfade und eine systemctl-Attrappe (is-enabled -> nein)
+TSTUB="$(mktemp -d)"; trap 'rm -rf "$TSTUB"' EXIT
+printf '#!/bin/sh\nexit 1\n' >"$TSTUB/systemctl"; chmod +x "$TSTUB/systemctl"
+mkdir -p "$TSTUB/cf"
+export PATH="$TSTUB:$PATH" OPENNEXUS_CF_DIR="$TSTUB/cf"
 bash -n "$INST" && ok "bash -n install.sh" || fail "bash -n install.sh"
 bash -n "$IP" && ok "bash -n install-panel.sh" || fail "bash -n install-panel.sh"
 D=(bash "$INST" --domain example.com --email admin@example.com --ingress direct --yes --dry-run --lang de)
@@ -94,6 +99,37 @@ if command -v jq >/dev/null; then
         {role: "edge", proto: "tcp", hostPort: $pp, cellPort: 4200}])}')"
   if [ "$(jq '.forwards | length' <<<"$out")" = 4 ] && [ "$(jq '[.forwards[] | select(.role == "mail")] | length' <<<"$out")" = 1 ]; then ok "Mail-Weiterleitung bleibt, Edge-Eintraege ersetzt (4, kein udp 443)"; else fail "Zusammenfuehren: $out"; fi
 else ok "(jq fehlt: uebersprungen)"; fi
+
+echo "== Tunnel-Altlast (read-only, auch im Trockenlauf)"
+touch "$TSTUB/cf/token"
+expect_out "Altlast: Token + --ingress direct bricht den Trockenlauf ab" 'cloudflared is set up on this host' "${D[@]}" --lang en
+expect_fail "Altlast: Exit-Code != 0"                                    "${D[@]}"
+expect_out "Altlast: --ingress tunnel laeuft weiter"                      'Plan' bash "$INST" --domain example.com --email admin@example.com --ingress tunnel --yes --dry-run --lang en
+rm -f "$TSTUB/cf/token"
+printf '#!/bin/sh\n[ "$1" = is-enabled ] && [ "$2" = cloudflared.service ] && exit 0\nexit 1\n' >"$TSTUB/systemctl"
+expect_out "Altlast: aktivierte cloudflared.service bricht ab"            'cloudflared is set up on this host \(cloudflared\.service\)' "${D[@]}" --lang en
+printf '#!/bin/sh\nexit 1\n' >"$TSTUB/systemctl"
+expect_out "ohne Altlast: Hinweis 'keine'"                                'Tunnel-Altlast: keine' "${D[@]}"
+chmod 000 "$TSTUB/cf"
+if [ "$(id -u)" != 0 ]; then expect_out "nicht lesbar: sagt, dass nicht geprueft wurde"   'nicht lesbar \(kein root\)' "${D[@]}"; fi
+chmod 755 "$TSTUB/cf"
+
+echo "== Preflight vor dem Umschalten, Rueckfall von current"
+pre="$(grep -n 'host-setup.sh" --check-only' "$INST" | head -1 | cut -d: -f1)"
+sw="$(grep -n 'run mv -T "\$INSTALL_ROOT/current.new" "\$INSTALL_ROOT/current"' "$INST" | head -1 | cut -d: -f1)"
+hs="$(grep -n '^run "\${HS\[@\]}"' "$INST" | head -1 | cut -d: -f1)"
+if [ -n "$pre" ] && [ -n "$sw" ] && [ -n "$hs" ] && [ "$pre" -lt "$sw" ] && [ "$sw" -lt "$hs" ]; then ok "Reihenfolge: Preflight -> Umschalten -> host-setup.sh"; else fail "Reihenfolge Preflight/Umschalten/host-setup ($pre/$sw/$hs)"; fi
+grep -q 'PREV_TARGET="\$(readlink "\$INSTALL_ROOT/current"' "$INST" && grep -q '^  SWITCHED=1' "$INST" && grep -q 'trap on_exit EXIT' "$INST" && ok "Rueckfall: vorheriges Ziel gemerkt, EXIT-Trap stellt es wieder her" || fail "Rueckfall von current fehlt"
+# Funktionsprobe der Wiederherstellung: on_exit nach einem Fehlschlag legt current auf das vorherige Ziel zurueck
+RT="$(mktemp -d)"; mkdir -p "$RT/releases/v1" "$RT/releases/v2"; ln -s "$RT/releases/v2" "$RT/current"
+(
+  INSTALL_ROOT="$RT"; PREV_TARGET="$RT/releases/v1"; SWITCHED=1; WORK=""
+  t() { printf '%s' "$2"; }
+  eval "$(sed -n '/^on_exit() {/,/^}/p' "$INST")"
+  false; on_exit
+) >"$RT/out" 2>&1
+if [ "$(readlink "$RT/current")" = "$RT/releases/v1" ] && grep -q 'RESTORED' "$RT/out"; then ok "on_exit: current zurueck auf das vorherige Release + Meldung"; else fail "on_exit: $(readlink "$RT/current") / $(cat "$RT/out")"; fi
+rm -rf "$RT"
 
 echo
 if [ "$FAIL" = 0 ]; then echo "ALLE $N PRUEFUNGEN GRUEN"; else echo "$FAIL von $N FEHLGESCHLAGEN"; exit 1; fi

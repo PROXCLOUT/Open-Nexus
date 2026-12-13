@@ -240,6 +240,61 @@ if [ "$UNINSTALL" = 1 ]; then
 fi
 
 # --------------------------------------------------------------------------
+# 1b. Tunnel-Altlast (read-only, auch im Trockenlauf): ein Host mit eingerichtetem cloudflared darf nicht mit --ingress direct aktualisiert werden.
+# host-setup.sh bricht in diesem Zustand erst nach dem Umschalten von `current` ab; deshalb schon hier, bevor irgendetwas geladen wird.
+# --------------------------------------------------------------------------
+CF_DIR="${OPENNEXUS_CF_DIR:-/etc/cloudflared}"
+tunnel_leftover_check() {
+  [ "$JOIN" = 1 ] || [ "$INGRESS" = direct ] || return 0
+  local found=""
+  if [ -e "$CF_DIR/token" ]; then found="$CF_DIR/token"
+  elif have systemctl && systemctl is-enabled cloudflared.service >/dev/null 2>&1; then found="cloudflared.service"; fi
+  if [ -n "$found" ]; then
+    die "Auf diesem Host ist cloudflared eingerichtet ($found), du verlangst aber --ingress direct. Es wurde nichts veraendert. Entweder mit --ingress tunnel erneut ausfuehren (Tunnel laeuft unveraendert weiter) oder den Tunnel zuerst bewusst abbauen (systemctl disable --now cloudflared; rm $CF_DIR/token), siehe docs/betrieb/installation.md (Umstieg Tunnel -> direkt)." \
+        "cloudflared is set up on this host ($found), but you asked for --ingress direct. Nothing was changed. Either run again with --ingress tunnel (the tunnel keeps running unchanged) or take the tunnel down on purpose first (systemctl disable --now cloudflared; rm $CF_DIR/token), see docs/betrieb/installation.md (switching tunnel -> direct)."
+  fi
+  if [ -d "$CF_DIR" ] && [ ! -x "$CF_DIR" ]; then
+    note "Tunnel-Altlast: $CF_DIR ist nicht lesbar (kein root): Token-Datei nicht geprueft, nur die systemd-Einheit." "Leftover tunnel: $CF_DIR is not readable (not root): token file not checked, only the systemd unit."
+  elif ! have systemctl; then
+    note "Tunnel-Altlast: systemctl fehlt, nur die Token-Datei geprueft." "Leftover tunnel: systemctl missing, only the token file was checked."
+  else
+    note "Tunnel-Altlast: keine (keine Token-Datei, Tunnel-Dienst nicht aktiviert)" "Leftover tunnel: none (no token file, tunnel service not enabled)"
+  fi
+}
+step "Tunnel-Altlast pruefen" "Checking for a leftover tunnel"
+tunnel_leftover_check
+
+# Argumente fuer host-setup.sh (gemeinsam fuer den Preflight --check-only vor dem Umschalten und den echten Lauf)
+build_hs_args() { # <edge-caddy> <edge-caddy-pubkey>
+  if [ "$JOIN" = 1 ]; then
+    # Worker (ADR-0029): kein Schluessel der Control Plane von hier (er steht in der Beitrittsdatei), kein Relay, kein p-panel, kein Tunnel
+    HS_ARGS=(--worker --worker-from "$JOIN_PANELS" --ingress direct)
+  else
+    HS_ARGS=(--trust-key "$CP_DIR/nexusd-client.pub" --login-origin "$PANEL_ORIGIN" --ingress "$INGRESS")
+  fi
+  # Signierter Edge-Caddy (HP-01): Pflicht, nexusd prueft Signatur und Hash; ohne ihn gibt es kein p-edge (kein Rueckfall auf Debians Caddy)
+  HS_ARGS+=(--edge-caddy "$1" --edge-caddy-pubkey "$2")
+  [ -z "$APPROVAL_LISTEN" ] || HS_ARGS+=(--approval-listen "$APPROVAL_LISTEN" --approval-origin "$APPROVAL_ORIGIN")
+}
+
+# Umschalten von `current` rueckgaengig machen, wenn danach etwas scheitert (host-setup.sh, Panel-Schritt): sonst zeigt `current` auf ein
+# Release, dessen Einrichtung nicht fertig wurde. Ein zweiter Lauf des Installers macht dort weiter (idempotent).
+PREV_TARGET=""; SWITCHED=0; WORK=""
+on_exit() {
+  local rc=$?
+  if [ "$rc" != 0 ] && [ "$SWITCHED" = 1 ]; then
+    if [ -n "$PREV_TARGET" ] && { [ -e "$PREV_TARGET" ] || [ -e "$INSTALL_ROOT/$PREV_TARGET" ]; }; then
+      ln -sfn "$PREV_TARGET" "$INSTALL_ROOT/current.new" && mv -T "$INSTALL_ROOT/current.new" "$INSTALL_ROOT/current" \
+        && printf '\n%s\n' "$(t "WIEDERHERGESTELLT: $INSTALL_ROOT/current zeigt wieder auf das vorherige Release ($PREV_TARGET), weil ein Schritt nach dem Umschalten fehlgeschlagen ist. host-setup.sh kann teilweise gelaufen sein; nach Behebung der Ursache den Installer erneut ausfuehren (er macht weiter)." "RESTORED: $INSTALL_ROOT/current points to the previous release ($PREV_TARGET) again because a step after the switch failed. host-setup.sh may have run partially; fix the cause and run the installer again (it continues).")" >&2 \
+        || printf '\n%s\n' "$(t "FEHLER: $INSTALL_ROOT/current konnte nicht auf $PREV_TARGET zurueckgesetzt werden: von Hand: ln -sfn $PREV_TARGET $INSTALL_ROOT/current" "ERROR: could not restore $INSTALL_ROOT/current to $PREV_TARGET: by hand: ln -sfn $PREV_TARGET $INSTALL_ROOT/current")" >&2
+    else
+      printf '\n%s\n' "$(t "HINWEIS: $INSTALL_ROOT/current zeigt auf das neue Release; es gab kein vorheriges (Erstinstallation), nichts zurueckzusetzen. Nach Behebung der Ursache den Installer erneut ausfuehren." "NOTE: $INSTALL_ROOT/current points to the new release; there was no previous one (first install), nothing to restore. Fix the cause and run the installer again.")" >&2
+    fi
+  fi
+  [ -z "$WORK" ] || rm -rf "$WORK"
+}
+
+# --------------------------------------------------------------------------
 # 2. Plan, Rueckfrage
 # --------------------------------------------------------------------------
 step "Plan" "Plan"
@@ -302,7 +357,7 @@ if [ "$DRY" = 1 ]; then
 else
   [ -n "$RELEASE_PUBKEY" ] || die "Dieser Installer hat keinen eingebetteten Release-Schluessel (RELEASE_PUBKEY leer): er kann nichts pruefen und installiert deshalb nichts. docs/betrieb/release-signieren.md" "This installer has no embedded release key (RELEASE_PUBKEY empty): it cannot verify anything and therefore installs nothing. docs/betrieb/release-signieren.md"
   WORK="$(mktemp -d /var/tmp/opennexus-install.XXXXXX)"; chmod 700 "$WORK"
-  trap 'rm -rf "$WORK"' EXIT
+  trap on_exit EXIT
   fetch() { # datei
     curl -fsSL --proto '=https,file' --tlsv1.3 --retry 3 --connect-timeout 20 --max-time 1800 -o "$WORK/$1" "$BASE_URL/$1" || die "Download fehlgeschlagen: $BASE_URL/$1" "Download failed: $BASE_URL/$1"
   }
@@ -359,7 +414,8 @@ fi
 step "Release ablegen ($INSTALL_ROOT)" "Placing the release ($INSTALL_ROOT)"
 if [ "$DRY" = 1 ]; then
   plan "tar -xzf opennexus-host-<version>-linux-$ARCH.tar.gz  ->  $INSTALL_ROOT/releases/<version>"
-  plan "ln -sfn $INSTALL_ROOT/releases/<version> $INSTALL_ROOT/current"
+  plan "bash $INSTALL_ROOT/releases/<version>/scripts/host-setup.sh --check-only ...   # $(t 'Preflight: Voraussetzungen des NEUEN Releases pruefen, BEVOR current umgeschaltet wird' 'preflight: check the NEW release preconditions BEFORE current is switched')"
+  plan "ln -sfn $INSTALL_ROOT/releases/<version> $INSTALL_ROOT/current   # $(t 'schlaegt danach host-setup.sh oder der Panel-Schritt fehl, wird current auf das vorherige Release zurueckgesetzt' 'if host-setup.sh or the panel step fails afterwards, current is restored to the previous release')"
   plan "install opennexus-edge-caddy-<version>-linux-amd64 (+Eintrag, Signatur, store-pubkey.pem) -> $INSTALL_ROOT/edge/"
   REL_VERSION="<version>"; HAVE_PANEL=1; HAVE_FEEDKEY=1
 else
@@ -371,8 +427,17 @@ else
     run tar -xzf "$WORK/$HOST_TGZ" -C "$REL_DIR.new" --strip-components=1 --no-same-owner
     run mv -T "$REL_DIR.new" "$REL_DIR"
   fi
+  # Preflight: die Voraussetzungen des NEUEN host-setup.sh pruefen, BEVOR `current` umgeschaltet wird (v0.1.22 -> v0.1.25: der Lauf brach nach dem
+  # Umschalten ab und liess den Host auf einem halb eingerichteten Release zurueck). Aendert nichts.
+  [ "$JOIN" = 1 ] || run bash "$REL_DIR/scripts/install-panel.sh" keygen   # Schluessel der Control Plane (ueberschreibt nie vorhandene): host-setup prueft --trust-key
+  build_hs_args "$WORK/$EDGE_BIN" "$WORK/store-pubkey.pem"
+  note "Preflight: host-setup.sh --check-only (current bleibt unveraendert)" "Preflight: host-setup.sh --check-only (current stays unchanged)"
+  bash "$REL_DIR/scripts/host-setup.sh" --check-only "${HS_ARGS[@]}" \
+    || die "Preflight fehlgeschlagen (siehe oben): $INSTALL_ROOT/current wurde NICHT umgeschaltet, der Host laeuft unveraendert weiter. Ursache beheben und erneut ausfuehren." "Preflight failed (see above): $INSTALL_ROOT/current was NOT switched, the host keeps running unchanged. Fix the cause and run again."
+  PREV_TARGET="$(readlink "$INSTALL_ROOT/current" 2>/dev/null || true)"
   run ln -sfn "$REL_DIR" "$INSTALL_ROOT/current.new"
   run mv -T "$INSTALL_ROOT/current.new" "$INSTALL_ROOT/current"
+  SWITCHED=1
   run install -d -m 0755 "$INSTALL_ROOT/edge"
   run install -m 0755 "$WORK/$EDGE_BIN" "$INSTALL_ROOT/edge/caddy"
   run install -m 0644 "$WORK/$EDGE_BIN.entry.json" "$INSTALL_ROOT/edge/caddy.entry.json"
@@ -398,17 +463,10 @@ PANEL_DIR="$INSTALL_ROOT/panel"
 # 6. Host einrichten (Incus, Firewall, nexusd, cloudflared, Autostart)
 # --------------------------------------------------------------------------
 step "Host einrichten (scripts/host-setup.sh)" "Setting up the host (scripts/host-setup.sh)"
-if [ "$JOIN" = 1 ]; then
-  # Worker (ADR-0029): kein Schluessel der Control Plane von hier (er steht in der Beitrittsdatei), kein Relay, kein p-panel, kein Tunnel
-  HS=(bash "$SC/host-setup.sh" --worker --worker-from "$JOIN_PANELS" --ingress direct)
-else
-  HS=(bash "$SC/host-setup.sh" --trust-key "$CP_DIR/nexusd-client.pub" --login-origin "$PANEL_ORIGIN" --ingress "$INGRESS")
-fi
-# Signierter Edge-Caddy (HP-01): Pflicht, nexusd prueft Signatur und Hash; ohne ihn gibt es kein p-edge (kein Rueckfall auf Debians Caddy)
-HS+=(--edge-caddy "$INSTALL_ROOT/edge/caddy" --edge-caddy-pubkey "$INSTALL_ROOT/edge/store-pubkey.pem")
+build_hs_args "$INSTALL_ROOT/edge/caddy" "$INSTALL_ROOT/edge/store-pubkey.pem"
+HS=(bash "$SC/host-setup.sh" "${HS_ARGS[@]}")
 # direct: 80/443/Panel-Port brauchen KEINE Regel im Host-Eingang: nexusd leitet sie per DNAT (prerouting, Tabelle inet opennexus_ports) an p-edge,
 # die Pakete erreichen den Eingangshaken des Hosts nie (contracts/nexusd-ops.md, node.ports.set); auf dem Host lauscht dort nichts.
-[ -z "$APPROVAL_LISTEN" ] || HS+=(--approval-listen "$APPROVAL_LISTEN" --approval-origin "$APPROVAL_ORIGIN")
 if [ "$JOIN" = 1 ]; then :
 elif [ "$DRY" = 1 ]; then
   plan "bash $SC/install-panel.sh keygen   # $(t 'Schluessel der Control Plane (ueberschreibt nie vorhandene)' 'control plane keys (never overwrites existing ones)')"

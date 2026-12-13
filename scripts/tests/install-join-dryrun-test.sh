@@ -33,6 +33,11 @@ PY
 for f in "$T"/*; do chmod 600 "$f"; done
 ln -s "$T/ok" "$T/link"
 
+# keine Tunnel-Altlast des Testhosts: eigene cloudflared-Pfade und eine systemctl-Attrappe (is-enabled -> nein)
+TSTUB="$(mktemp -d)"; trap 'rm -rf "$T" "$TSTUB"' EXIT
+printf '#!/bin/sh\nexit 1\n' >"$TSTUB/systemctl"; chmod +x "$TSTUB/systemctl"
+mkdir -p "$TSTUB/cf"
+export PATH="$TSTUB:$PATH" OPENNEXUS_CF_DIR="$TSTUB/cf"
 bash -n "$INST" && ok "bash -n install.sh" || fail "bash -n install.sh"
 bash -n "$HS" && ok "bash -n host-setup.sh" || fail "bash -n host-setup.sh"
 J=(bash "$INST" --yes --dry-run --lang de --join)
