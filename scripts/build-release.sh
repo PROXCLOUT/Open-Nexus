@@ -173,9 +173,12 @@ for arch in "${arch_list[@]}"; do
   # host-setup.sh reads the kernel module blocklist from the same path as in the repo (one source for nexusd and the host)
   mkdir -p "$stage/$top/components/nexusd/internal/modblock"
   cp "$ROOT/components/nexusd/internal/modblock/blocklist.txt" "$stage/$top/components/nexusd/internal/modblock/"
+  # host-setup.sh verifies the signed edge Caddy with components/edge-caddy/build.sh verify (sources scripts/lib/pqsig.sh)
+  mkdir -p "$stage/$top/components/edge-caddy"
+  cp "$ROOT/components/edge-caddy/build.sh" "$ROOT/components/edge-caddy/pins.json" "$stage/$top/components/edge-caddy/"
   rm -rf "$stage/$top/scripts/dev-autostart"   # nur fuer die Test-VM, gehoert nicht in ein Release
   # every repo file the host scripts read at run time must be in the bundle (v0.1.23 shipped without the module blocklist)
-  for f in components/nexusd/internal/modblock/blocklist.txt components/nexusd/bin/nexusd components/nexusd/bin/nexus-relay \
+  for f in components/nexusd/internal/modblock/blocklist.txt components/edge-caddy/build.sh components/edge-caddy/pins.json scripts/lib/pqsig.sh components/nexusd/bin/nexusd components/nexusd/bin/nexus-relay \
     scripts/lib/install-record.sh scripts/lib/nexusd-call.sh scripts/lib/sshpw.sh scripts/opennexus.sh scripts/opennexus-status.sh \
     scripts/opennexus.bash-completion scripts/host-setup.sh; do
     [ -f "$stage/$top/$f" ] || die "Host-Bundle unvollstaendig: $f fehlt"
