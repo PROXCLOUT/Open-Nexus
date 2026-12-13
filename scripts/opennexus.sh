@@ -479,7 +479,11 @@ cmd_ssh() {
       rm -f "$SSH_PW_DROPIN"
       /usr/sbin/sshd -t || die "sshd -t meldet einen Fehler: Konfiguration pruefen"
       ssh_reload
-      note "Passwort-Anmeldung: Drop-in entfernt, es gilt wieder die Vorgabe des Hosts (Standard AN). Pruefen: sudo opennexus ssh password status" ;;
+      note "Passwort-Anmeldung: Drop-in entfernt, es gilt wieder die Vorgabe des Hosts (Standard AN). Pruefen: sudo opennexus ssh password status"
+      # Another file (e.g. 01-opennexus-access.conf from the Hetzner cloud-init, cloud-init's 50-, sshd_config) may still switch it off
+      if /usr/sbin/sshd -T 2>/dev/null | grep -qx 'passwordauthentication no'; then
+        note "WARNUNG: sshd meldet weiterhin 'passwordauthentication no'. Gesetzt in: $(grep -lisE '^[[:space:]]*PasswordAuthentication[[:space:]]+no' /etc/ssh/sshd_config "$SSH_DIR"/*.conf 2>/dev/null | tr '\n' ' ')- dort aendern oder entfernen, dann: sudo systemctl reload ssh"
+      fi ;;
     *) die "ssh password: status|on|off" ;;
   esac
 }
