@@ -22,8 +22,19 @@
 #        (erwartet: "Permission denied (publickey)" = Host-Key ok, Schluessel fehlt), Adressen von github.com (parseAllow?)
 #   F  restic-Pfad: Custom-Volume an einer OCI-Instanz, Datei schreiben, Volume-Snapshot, Pfad auf dem Host suchen (keine Sicherung)
 #
+# Lauf 2 (2026-12-13): Lauf 1 auf dem gehaerteten Host mass fast nichts. Ursachen und Korrekturen:
+#   - Host-Firewall (inet opennexus_host, input policy drop) liess nur die Zellenbruecke an DHCP/DNS des Hosts: die Spike-Bruecken
+#     csn<pid>/csb<pid> bekommen jetzt je Bruecke temporaere input-Regeln (udp 53,67; tcp 53), deren nft-Handles gemerkt und beim
+#     Aufraeumen (auch Ctrl-C/Fehler) einzeln geloescht werden; die Tabelle wird nie geleert oder ersetzt. Forward-Ketten mit
+#     policy drop in fremden Tabellen (nicht inet incus) bekommen ebenso temporaer iifname/oifname-accept fuer die Spike-Bruecke.
+#   - Selbstsignierte Loopback-Registry: Zertifikat nur unter /etc/containers/certs.d/127.0.0.1:<port>/ und /etc/docker/certs.d/...
+#     (nur wenn das Verzeichnis fehlt; beim Aufraeumen entfernt; kein System-Truststore, kein Incus-Neustart), wie oci-hostile-images.sh.
+#   - Remotes werden im Eltern-Shell angelegt (nicht in $(...)), Fehlertext von `incus remote add` wird berichtet; Reste cs-<zahl>-*
+#     frueherer Laeufe werden gemeldet und entfernt. Pool-Treiber per Spalte D (d = Beschreibung). Fehlerzeilen nennen die erste Fehlermeldung.
+#
 # WEGWERF-VM oder Test-Host mit VM-Snapshot. Angelegt und am Ende (auch bei Fehlern, trap) geloescht werden nur cs-<pid>-*
-# Instanzen, ein Custom-Volume, zwei Netze (csn<pid>, csb<pid>), eine Remote, importierte Images und /var/tmp/compose-spike.*.
+# Instanzen, ein Custom-Volume, zwei Netze (csn<pid>, csb<pid>), Remotes cs-<pid>-*, importierte Images, /var/tmp/compose-spike.*,
+# temporaere nft-Regeln (nur per Handle) und certs.d-Verzeichnisse der Test-Registry.
 # Hosts mit Echtdaten-Marke werden immer verweigert. Es werden KEINE Zugangsdaten benutzt.
 #
 #   bash scripts/spike/compose-spike.sh --selftest                     # ohne root und ohne Incus
@@ -45,7 +56,7 @@ while [ $# -gt 0 ]; do
     --base-image) BASE_IMAGE="${2:?--base-image braucht einen Namen}"; shift ;;
     --public-repo) PUBLIC_REPO="${2:?--public-repo braucht owner/repo}"; shift ;;
     --selftest) SELFTEST=1 ;;
-    -h|--help) sed -n '2,36p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,46p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "Unbekannte Option: $1" >&2; exit 2 ;;
   esac
   shift
@@ -73,6 +84,18 @@ note() { printf '    %s\n' "$*"; }
 want() { [[ " $ONLY " == *" $1 "* ]]; }
 # last <datei>: letzte aussagekraeftige Zeile, gekuerzt (fuer die Zusammenfassung)
 last() { grep -v '^\s*$' "$1" 2>/dev/null | tail -n 1 | tr -d '\r' | cut -c1-220; }
+# ferr <datei>: erste aussagekraeftige Fehlerzeile (sonst erste nichtleere), gekuerzt
+ferr() {
+  local l; l="$(grep -v '^\s*$' "$1" 2>/dev/null | tr -d '\r' | grep -iE -m1 'error|fail|denied|refused|unreach|timed? ?out|cannot|can.t|invalid|no such')"
+  [ -n "$l" ] || l="$(grep -v '^\s*$' "$1" 2>/dev/null | head -n1 | tr -d '\r')"
+  printf '%s' "${l:-(keine Ausgabe)}" | cut -c1-260
+}
+# fw_parse_fwd: stdin = `nft list chains`; Ausgabe je Forward-Kette mit policy drop: "<family> <table> <chain>"
+fw_parse_fwd() {
+  awk '/^table /{fam=$2; tab=$3} /^[ \t]*chain /{ch=$2} /hook forward/ && /policy drop/{print fam, tab, ch}'
+}
+# nft_handle: stdin = Ausgabe von `nft --echo --handle ...`; Ausgabe: die Handle-Nummer
+nft_handle() { grep -o '# handle [0-9]*' | tail -n1 | awk '{print $3}'; }
 declare -A R
 
 # Dockerfile und Kontext des Probe-Builds
@@ -110,6 +133,15 @@ if [ "$SELFTEST" = 1 ]; then
   t "kein ssh-keyscan im Ablauf" "! grep -v '^#' '$0' | grep -v 'kein ssh-keyscan' | grep -q 'ssh-keyscan '"
   t "BuildKit-Pruefsumme 64 Hex" "[[ '$BK_SHA256' =~ ^[0-9a-f]{64}$ ]]"
   t "Golden-Seccomp vorhanden" "test -s '$GOLDEN'"
+  printf 'add rule inet x input iifname "b" udp dport { 53, 67 } accept # handle 42\n' >"$T/nfte"
+  t "nft-Handle aus --echo --handle" "[ \"\$(nft_handle <'$T/nfte')\" = 42 ]"
+  printf 'table inet incus {\n\tchain fwd.x {\n\t\ttype filter hook forward priority 0; policy accept;\n\t}\n}\ntable inet opennexus {\n\tchain forward {\n\t\ttype filter hook forward priority -5; policy drop;\n\t}\n}\n' >"$T/nftc"
+  t "Forward-Ketten mit policy drop erkannt" "[ \"\$(fw_parse_fwd <'$T/nftc')\" = 'inet opennexus forward' ]"
+  printf 'Info\nError: kaputt\n' >"$T/errf"
+  t "ferr nimmt die Fehlerzeile" "[ \"\$(ferr '$T/errf')\" = 'Error: kaputt' ]"
+  t "Pool-Treiber per Spalte D" "grep -q 'storage list -f csv -c nD' '$0'"
+  t "ensure_remote nie in Befehlsersetzung" "! grep -E '[$][(]ensure_remote' '$0'"
+  t "nft-Regeln nur per Handle entfernt (kein flush)" "grep -q 'nft delete rule' '$0' && ! grep -v '^ *#' '$0' | grep -q 'nft fl[u]sh\|nft delete tabl[e]'"
   write_context "$T/ctx"
   t "Dockerfile: FROM, RUN, COPY" "grep -q '^FROM ' '$T/ctx/Dockerfile' && grep -q '^RUN ' '$T/ctx/Dockerfile' && grep -q '^COPY ' '$T/ctx/Dockerfile'"
   t "Zusammenfassungsblock" "grep -q 'ZUSAMMENFASSUNG (bitte zurueckmelden)' '$0'"
@@ -118,6 +150,7 @@ if [ "$SELFTEST" = 1 ]; then
 fi
 
 INSTANCES=(); NETWORKS=(); VOLUMES=(); IMAGES=(); REMOTES=(); SERVER_PID=""
+FW_RULES=(); FW_LOG=(); REG_CERT_DIRS=()   # FW_RULES: "<family> <table> <chain> <handle>"
 WORK=""
 cleanup() {
   local rc=$?
@@ -133,10 +166,18 @@ cleanup() {
   for f in "${IMAGES[@]}"; do [ -n "$f" ] && incus image delete "$f" >/dev/null 2>&1 && note "Image ${f:0:12} geloescht"; done
   for r in "${REMOTES[@]}"; do incus remote remove "$r" >/dev/null 2>&1 && note "Remote $r entfernt"; done
   [ -z "$SERVER_PID" ] || kill "$SERVER_PID" 2>/dev/null
+  for d in "${REG_CERT_DIRS[@]}"; do rm -rf "$d" && note "Registry-Zertifikat $d entfernt"; done
+  # temporary nft rules: delete exactly the recorded handles, never flush/replace a table
+  for r in "${FW_RULES[@]}"; do
+    set -- $r
+    nft delete rule "$1" "$2" "$3" handle "$4" >/dev/null 2>&1 && note "nft-Regel $1 $2 $3 handle $4 entfernt" || note "WARNUNG: nft-Regel $1 $2 $3 handle $4 NICHT entfernt (nft -a list table $1 $2 pruefen)"
+  done
   [ -z "$WORK" ] || rm -rf "$WORK"
   printf '\n================ ZUSAMMENFASSUNG (bitte zurueckmelden) ================\n'
   printf 'Incus: %s | Pool: %s (%s) | Kernel: %s | Basis: %s\n' "${R[version]:-?}" "${POOL:-?}" "${R[driver]:-?}" "$(uname -r)" "$BASE_IMAGE"
   printf '\n[N] Spike-Netz mit NAT: %s\n' "${R[N]:-nicht gelaufen}"
+  printf '    Temporaere nft-Regeln (nach dem Lauf entfernt): %s\n' "${FW_LOG[*]:-keine}"
+  printf '    Forward-Ketten mit policy drop: %s | Reste frueherer Laeufe: %s\n' "${R[fwfwd]:-?}" "${R[left]:-keine}"
   printf '\n[A] Builder (R0 = Incus-Standard ohne Nesting, V7 = Reduktion ADR-0028):\n'
   for k in R0 V7; do
     printf '  %s Container: %s\n' "$k" "${R[A.$k.env]:-nicht gelaufen}"
@@ -177,23 +218,61 @@ WORK="$(mktemp -d /var/tmp/compose-spike.XXXXXX)"; chmod 0700 "$WORK"
 IMG_BEFORE="$(incus image list -f csv -c f 2>/dev/null)"
 R[version]="$(incus --version)"
 POOL="$(incus storage list -f csv -c n | head -n1)"; [ -n "$POOL" ] || die "kein Speicherpool"
-R[driver]="$(incus storage list -f csv -c nd | sed -n "s/^$POOL,//p")"
+R[driver]="$(incus storage list -f csv -c nD 2>/dev/null | sed -n "s/^$POOL,//p" | head -n1)"
+[ -n "${R[driver]}" ] || R[driver]="$(incus storage show "$POOL" 2>/dev/null | sed -n 's/^driver: //p' | head -n1)"
 incus query /1.0 2>/dev/null | grep -q '"instance_oci"' || note "WARNUNG: API-Erweiterung instance_oci fehlt (OCI-Teile scheitern)"
 P="cs-$$"
 OCI_ID=( -c security.idmap.isolated=true -c security.nesting=false -c security.privileged=false )
 V7_ARGS=( -c raw.lxc="$RAW_KEEP" -c raw.seccomp="$(cat "$GOLDEN")" -c linux.sysctl.user.max_user_namespaces=0 )
 
-# Remotes je Registry (fuer busybox und kaniko)
-declare -A RMT
+# Reste frueherer Laeufe: Remotes cs-<zahl>-* (nur dieses Namensmuster) melden und entfernen
+LEFT=""
+for r in $(incus remote list -f csv 2>/dev/null | cut -d, -f1 | sed 's/ (current)//' | grep -E '^cs-[0-9]+-'); do
+  case "$r" in "$P"-*) continue ;; esac
+  if incus remote remove "$r" >"$WORK/left.err" 2>&1; then LEFT+="$r (entfernt) "; else LEFT+="$r (NICHT entfernbar: $(ferr "$WORK/left.err")) "; fi
+done
+[ -z "$LEFT" ] || { R[left]="$LEFT"; note "Reste frueherer Laeufe: $LEFT"; }
+
+# Remotes je Registry (fuer busybox und kaniko). Immer im Eltern-Shell aufrufen, NIE in $(...): sonst gehen RMT/REMOTES verloren.
+declare -A RMT RMT_ERR
 ensure_remote() {
   local host="$1" n
   [ -z "${RMT[$host]:-}" ] || return 0
+  [ -z "${RMT_ERR[$host]:-}" ] || return 1
   n="$P-${host%%.*}"
-  incus remote add "$n" "https://$host" --protocol=oci >/dev/null 2>&1 || return 1
-  RMT[$host]="$n"; REMOTES+=("$n")
+  if incus remote add "$n" "https://$host" --protocol=oci >"$WORK/remote-$host.err" 2>&1; then RMT[$host]="$n"; REMOTES+=("$n"); return 0; fi
+  RMT_ERR[$host]="$(ferr "$WORK/remote-$host.err")"; return 1
 }
-# oci_ref <registry/repo:tag>: Incus-Referenz remote:repo:tag
-oci_ref() { local h="${1%%/*}"; ensure_remote "$h" || return 1; printf '%s:%s' "${RMT[$h]}" "${1#*/}"; }
+# oci_ref <registry/repo:tag>: Incus-Referenz remote:repo:tag (Remote vorher per ensure_remote anlegen)
+oci_ref() { local h="${1%%/*}"; [ -n "${RMT[$h]:-}" ] || return 1; printf '%s:%s' "${RMT[$h]}" "${1#*/}"; }
+
+# Host-Firewall: Spike-Bruecken brauchen DHCP/DNS des Hosts (inet opennexus_host, input policy drop) und ggf. Forward.
+# fw_add <family> <table> <chain> <regel...>: Regel am Kettenanfang einfuegen, Handle merken (Entfernung im cleanup)
+fw_add() {
+  local fam="$1" tab="$2" ch="$3"; shift 3
+  local out h
+  out="$(nft --echo --handle insert rule "$fam" "$tab" "$ch" "$@" 2>&1)" || { FW_LOG+=("FEHLER $fam/$tab/$ch: $(head -n1 <<<"$out" | cut -c1-120)"); return 1; }
+  h="$(nft_handle <<<"$out")"
+  [ -n "$h" ] || { FW_LOG+=("Handle unbekannt $fam/$tab/$ch (Regel evtl. uebrig: nft -a list chain $fam $tab $ch)"); return 1; }
+  FW_RULES+=("$fam $tab $ch $h"); FW_LOG+=("$fam/$tab/$ch#$h[$*];")
+}
+# fw_open <bruecke>: DHCP/DNS-Zugriff auf den Host und, falls noetig, Forward fuer die Bruecke
+fw_open() {
+  local br="$1" fam tab ch chains
+  command -v nft >/dev/null || { FW_LOG+=("nft fehlt: keine Regeln gesetzt;"); return 0; }
+  if nft list table inet opennexus_host >/dev/null 2>&1; then
+    fw_add inet opennexus_host input iifname "$br" udp dport '{ 53, 67 }' accept
+    fw_add inet opennexus_host input iifname "$br" tcp dport 53 accept
+  else FW_LOG+=("Tabelle inet opennexus_host nicht vorhanden: kein input-Eintrag noetig;"); fi
+  chains="$(nft list chains 2>/dev/null | fw_parse_fwd)"
+  R[fwfwd]="$(tr '\n' ';' <<<"$chains")"; [ -n "${R[fwfwd]}" ] || R[fwfwd]="keine"
+  while read -r fam tab ch; do
+    [ -n "$fam" ] || continue
+    [ "$tab" = incus ] && continue    # Incus pflegt Regeln fuer seine Bruecken selbst
+    fw_add "$fam" "$tab" "$ch" iifname "$br" accept
+    fw_add "$fam" "$tab" "$ch" oifname "$br" accept
+  done <<<"$chains"
+}
 
 # Profil-Ersatz: Wurzel-Disk und NIC je Instanz (das default-Profil eines OpenNexus-Hosts hat keine)
 # launch_sys <name> <netz> <stufe R0|V7>
@@ -227,12 +306,12 @@ if want N || want A || want E; then
   step "N: Spike-Netz mit NAT"
   O="$(pick_subnet 231)"
   if incus network create "csn$$" ipv4.address="10.$O.$(( $$ % 200 + 20 )).1/24" ipv4.nat=true ipv6.address=none >"$WORK/natnet" 2>&1; then
-    NATNET="csn$$"; NETWORKS+=("$NATNET")
+    NATNET="csn$$"; NETWORKS+=("$NATNET"); fw_open "$NATNET"
     if launch_sys "$P-n" "$NATNET" R0; then
       if in_sys "$P-n" sh -c 'getent hosts deb.debian.org >/dev/null && apt-get -qq update' >"$WORK/n.apt" 2>&1; then NATOK=1; R[N]="Internet aus Wegwerf-Instanz: JA (apt-get update ging)"
       else R[N]="Internet aus Wegwerf-Instanz: NEIN ($(last "$WORK/n.apt")); Host-Firewall/nft pruefen: nft list ruleset | grep -n $NATNET"; fi
       incus delete -f "$P-n" >/dev/null 2>&1
-    else R[N]="Instanz $BASE_IMAGE startet nicht: $(last "$WORK/$P-n.init")"; fi
+    else R[N]="Instanz $BASE_IMAGE startet nicht: $(ferr "$WORK/$P-n.init")"; fi
   else R[N]="Netz nicht angelegt: $(last "$WORK/natnet")"; fi
   note "${R[N]}"
 fi
@@ -250,7 +329,7 @@ if want A; then
   else
     for lvl in R0 V7; do
       b="$P-b${lvl,,}"
-      if ! launch_sys "$b" "$NATNET" "$lvl"; then R[A.$lvl.env]="startet nicht: $(last "$WORK/$b.init")"; continue; fi
+      if ! launch_sys "$b" "$NATNET" "$lvl"; then R[A.$lvl.env]="startet nicht: $(ferr "$WORK/$b.init")"; continue; fi
       env_line="$(incus exec "$b" -- sh -c 'printf "CapEff=%s " "$(grep CapEff /proc/1/status | cut -f2)"; printf "init=%s " "$(cat /proc/1/comm)"; unshare -m true 2>/dev/null && printf "unshare-m=ja " || printf "unshare-m=nein "; mkdir -p /tmp/m; mount -t tmpfs x /tmp/m 2>/dev/null && { printf "mount=ja "; umount /tmp/m; } || printf "mount=nein "; unshare -U true 2>/dev/null && printf "userns=ja" || printf "userns=nein"' 2>&1)"
       R[A.$lvl.env]="$env_line"
       incus file push -r "$WORK/ctx" "$b/root/" >/dev/null 2>&1
@@ -277,6 +356,7 @@ if want A; then
       [ "$lvl" = V7 ] && { incus delete -f "$b" >/dev/null 2>&1; }
     done
     # Kaniko-Fork als OCI-Instanz: Kontext per Datei-API vor dem Start, Einstieg als Argumentliste
+    ensure_remote "${KANIKO_REF%%/*}"
     if kref="$(oci_ref "$KANIKO_REF")"; then
       R[A.kanikoref]="$KANIKO_REF"
       for lvl in R0 V7; do
@@ -289,10 +369,10 @@ if want A; then
           if incus file pull "$k/workspace/out.tar" "$WORK/kaniko-$lvl.tar" >/dev/null 2>&1; then R[A.$lvl.kaniko]="GEHT (Archiv $(du -k "$WORK/kaniko-$lvl.tar" | cut -f1) KiB, docker-Format)"
           else R[A.$lvl.kaniko]="scheitert: $(last "$WORK/$k.log") $(last "$WORK/$k.start")"; fi
           incus delete -f "$k" >/dev/null 2>&1
-        else R[A.$lvl.kaniko]="Image nicht ladbar: $(last "$WORK/$k.init")"; fi
+        else R[A.$lvl.kaniko]="Image nicht ladbar: $(ferr "$WORK/$k.init")"; fi
       done
       R[A.kanikoref]+=" ($(incus image list -f csv -c fd 2>/dev/null | grep -i kaniko | head -n1 | cut -c1-24))"
-    else R[A.kanikoref]="Remote ghcr.io nicht anlegbar"; fi
+    else R[A.kanikoref]="Remote ghcr.io nicht anlegbar: ${RMT_ERR[ghcr.io]:-?}"; fi
   fi
 fi
 
@@ -319,12 +399,22 @@ if want B; then
     for _ in $(seq 1 50); do [ -s "$WORK/port" ] && break; sleep 0.1; done
     PORT="$(cat "$WORK/port" 2>/dev/null)"; [ -n "$PORT" ]
   }
+  # Lauf 2: skopeo des Daemons lehnte das selbstsignierte Zertifikat ab. Nur diese Registry vertrauen (certs.d), kein Neustart.
+  trust_registry() {
+    local base d
+    for base in /etc/containers/certs.d /etc/docker/certs.d; do
+      d="$base/127.0.0.1:$PORT"
+      [ -e "$d" ] && continue
+      mkdir -p "$d" && install -m 0644 "$WORK/cert.pem" "$d/ca.crt" && REG_CERT_DIRS+=("$d")
+    done
+    return 0
+  }
   TRANSPORT=""
   if start_server && incus remote add "$P-local" "http://127.0.0.1:$PORT" --protocol=oci >"$WORK/remote" 2>&1; then TRANSPORT="http"
   else
     kill "$SERVER_PID" 2>/dev/null; wait "$SERVER_PID" 2>/dev/null; SERVER_PID=""
     if command -v openssl >/dev/null && openssl req -x509 -newkey rsa:2048 -nodes -keyout "$WORK/key.pem" -out "$WORK/cert.pem" -days 1 -subj /CN=127.0.0.1 -addext subjectAltName=IP:127.0.0.1 >/dev/null 2>&1 \
-      && start_server --cert "$WORK/cert.pem" --key "$WORK/key.pem" && incus remote add "$P-local" "https://127.0.0.1:$PORT" --protocol=oci --accept-certificate >>"$WORK/remote" 2>&1; then TRANSPORT="https selbstsigniert"; fi
+      && start_server --cert "$WORK/cert.pem" --key "$WORK/key.pem" && trust_registry && incus remote add "$P-local" "https://127.0.0.1:$PORT" --protocol=oci --accept-certificate >>"$WORK/remote" 2>&1; then TRANSPORT="https selbstsigniert, Zertifikat nur fuer diese Registry in certs.d"; fi
   fi
   if [ -n "$TRANSPORT" ]; then
     REMOTES+=("$P-local")
@@ -332,7 +422,7 @@ if want B; then
       incus start "$P-loc" >"$WORK/loc.start" 2>&1; sleep 3
       R[B.registry]="GEHT ($TRANSPORT, Remote-Add ok, incus init per Digest ok, Zustand nach Start: $(incus list "$P-loc" -c s -f csv); Abrufe: $(grep -c 'GET /v2/' "$WORK/registry.log" 2>/dev/null))"
       LOCAL_REF="$P-local:spike/app@$DIG"
-    else R[B.registry]="Remote ($TRANSPORT) angelegt, aber incus init scheitert: $(last "$WORK/$P-loc.init")"; fi
+    else R[B.registry]="Remote ($TRANSPORT) angelegt, aber incus init scheitert: $(ferr "$WORK/$P-loc.init")"; fi
   else R[B.registry]="weder http noch https-Remote: $(tr '\n' ' ' <"$WORK/remote" | cut -c1-240)"; fi
   note "${R[B.import]}"; note "${R[B.registry]}"
 fi
@@ -343,15 +433,16 @@ if want C; then
   O="$(pick_subnet 233)"; BASE="10.$O.$(( $$ % 200 + 20 ))"
   RAW="$(python3 "$PY" dnsmasq "db=$BASE.10" "redis=$BASE.11")"
   if incus network create "csb$$" ipv4.address="$BASE.1/27" ipv4.nat=false ipv6.address=none ipv4.dhcp=true raw.dnsmasq="$RAW" >"$WORK/snet" 2>&1; then
-    SNET="csb$$"; NETWORKS+=("$SNET")
+    SNET="csb$$"; NETWORKS+=("$SNET"); fw_open "$SNET"
     R[C.net]="angelegt ($BASE.1/27, ipv4.nat=false, ipv6 aus, raw.dnsmasq angenommen)"
     f="${INCUS_DIR:-/var/lib/incus}/networks/$SNET/dnsmasq.raw"
     R[C.raw]="$( [ -f "$f" ] && echo "$f: $(grep -c host-record "$f") host-record" || echo "nicht gefunden ($f); dnsmasq-Aufruf: $(pgrep -af "dnsmasq.*$SNET" | grep -o -- '--conf-file=[^ ]*' | head -n1)")"
+    ensure_remote "${BUSYBOX_REF%%/*}"
     if bref="$(oci_ref "$BUSYBOX_REF")"; then
       ok=1
       for s in db app; do
         ip="$BASE.10"; [ "$s" = app ] && ip="$BASE.12"
-        launch_oci "$P-$s" "$bref" "$SNET" V7 -c oci.entrypoint="/bin/sleep 3600" || { ok=0; R[C.dns]="busybox nicht anlegbar: $(last "$WORK/$P-$s.init")"; break; }
+        launch_oci "$P-$s" "$bref" "$SNET" V7 -c oci.entrypoint="/bin/sleep 3600" || { ok=0; R[C.dns]="busybox nicht anlegbar: $(ferr "$WORK/$P-$s.init")"; break; }
         incus config device override "$P-$s" eth0 ipv4.address="$ip" >/dev/null 2>&1 || incus config device set "$P-$s" eth0 ipv4.address="$ip" >/dev/null 2>&1
       done
       if [ "$ok" = 1 ]; then
@@ -367,7 +458,7 @@ if want C; then
         after="$(incus exec "$P-app" -- cat /etc/hosts 2>&1 | tr '\n' ' ' | cut -c1-160)"
         R[C.hosts]="vorher im Image: [$hl] push: $([ $hp = 0 ] && echo ok || echo "scheitert: $(last "$WORK/hosts.push")") | nach Start: [$after] | db-hosts loest auf: $(incus exec "$P-app" -- ping -c1 -W1 db-hosts 2>&1 | head -n1 | cut -c1-60) | Symlink: $(incus exec "$P-app" -- sh -c 'test -L /etc/hosts && echo ja || echo nein' 2>&1)"
       fi
-    else R[C.dns]="Remote docker.io nicht anlegbar"; fi
+    else R[C.dns]="Remote docker.io nicht anlegbar: ${RMT_ERR[docker.io]:-?}"; fi
   else R[C.net]="Netz nicht angelegt: $(last "$WORK/snet")"; fi
   note "${R[C.net]}"; note "${R[C.dns]:-}"
 fi
@@ -375,6 +466,7 @@ fi
 # ---- D: oci.entrypoint-Semantik ------------------------------------------------------------------------------------------------
 if want D; then
   step "D: oci.entrypoint"
+  ensure_remote "${BUSYBOX_REF%%/*}"
   if bref="$(oci_ref "$BUSYBOX_REF")"; then
     D_LINES=""
     n=0
@@ -387,7 +479,7 @@ if want D; then
         lx="$(grep -hE '^lxc\.(execute|init)\.cmd' "/var/log/incus/$e/lxc.conf" 2>/dev/null | head -n1 | cut -c1-120)"
         D_LINES+="  $val  =>  $got${lx:+  | $lx}"$'\n'
         incus delete -f "$e" >/dev/null 2>&1
-      else D_LINES+="  $val  =>  abgelehnt: $(last "$WORK/$e.init")"$'\n'; fi
+      else D_LINES+="  $val  =>  abgelehnt: $(ferr "$WORK/$e.init")"$'\n'; fi
     done <<'EOF'
 /bin/printf [%s] a b
 /bin/printf [%s] "a b" c
@@ -397,7 +489,7 @@ if want D; then
 /bin/printf [%s] $HOME ;x
 EOF
     R[D]="${D_LINES%$'\n'}"
-  else R[D]="  Remote docker.io nicht anlegbar"; fi
+  else R[D]="  Remote docker.io nicht anlegbar: ${RMT_ERR[docker.io]:-?}"; fi
 fi
 
 # ---- E: github.com:22 mit gepinntem Host-Key ------------------------------------------------------------------------------------
@@ -445,6 +537,7 @@ if want F; then
   VOL="$P-vol"
   if incus storage volume create "$POOL" "$VOL" size=64MiB >"$WORK/vol" 2>&1; then
     VOLUMES+=("$VOL")
+    ensure_remote "${BUSYBOX_REF%%/*}"
     bref="$(oci_ref "$BUSYBOX_REF")"
     if [ -n "$bref" ] && launch_oci "$P-f" "$bref" "" R0 -c oci.entrypoint="/bin/sleep 3600"; then
       incus storage volume attach "$POOL" "$VOL" "$P-f" /data >/dev/null 2>&1
@@ -462,7 +555,7 @@ if want F; then
       R[F]="$F"
       incus storage volume snapshot delete "$POOL" "$VOL" snap0 >/dev/null 2>&1
       incus delete -f "$P-f" >/dev/null 2>&1
-    else R[F]="  OCI-Instanz fuer das Volume nicht anlegbar"; fi
+    else R[F]="  OCI-Instanz fuer das Volume nicht anlegbar: ${bref:+$(ferr "$WORK/$P-f.init" 2>/dev/null)}${bref:-Remote docker.io: ${RMT_ERR[docker.io]:-?}}"; fi
   else R[F]="  Volume nicht anlegbar: $(last "$WORK/vol")"; fi
 fi
 
