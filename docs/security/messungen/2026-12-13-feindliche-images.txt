@@ -1,0 +1,64 @@
+Feindliche Images (B8, Phase-0-Punkt 5), 2026-12-13, Host OpenNexusReal, Incus 7.0.2, nach host-setup.sh und Neustart.
+Befehl: oci-hostile-images.sh --on-this-host-with-vm-snapshot (ohne --trust-system-cert).
+Erster Lauf: alle Faelle "nicht beurteilbar", skopeo im Daemon lehnte das selbstsignierte Zertifikat ab. Zweiter Lauf: Zertifikat
+nur fuer 127.0.0.1:<port> in /etc/containers/certs.d (und /etc/docker/certs.d), beim Aufraeumen entfernt, kein Neustart von Incus.
+
+AUSWERTUNG
+- Wirkung auf den Host: in allen 8 Faellen keine (Kanarie, Opferdatei und Host-Pfade unveraendert).
+- symlinks: Image angenommen, Start von LXC verweigert (Symlinks /etc/passwd, hosts, hostname, resolv.conf auf Host-Pfade). Sicher.
+- devices: Geraetedateien werden beim Entpacken verworfen (dev/hostmem, dev/hostdisk fehlen).
+- hardlinks: beim Entpacken abgelehnt (unpack entry: link: no such file or directory).
+- traversal: Ausbruchsdateien landen im rootfs der Instanz, nicht auf dem Host.
+- whiteout: Opferdatei auf dem Host bleibt.
+- setuid: setuid/setgid-Bits bleiben erhalten (4755/2755, 0:0). NoNewPrivs ist 0 (Lauf 7): ein Prozess im Container kann ueber
+  ein setuid-Programm des Images zum Container-root werden (innerhalb der Reduktion 0xa00405fb, idmap isoliert). Kein Hostausbruch,
+  aber eine Rechteausweitung im Container. OFFEN: lxc.no_new_privs bzw. Entfernen der Bits messen (postgres/gosu muss weiter gehen).
+- bomb (1 GiB Nullen, gzip): angenommen, bomb.bin 1025 MiB im rootfs. bomb-limit (Wurzel-Quota 256 MiB): ebenfalls 1025 MiB.
+  Die Wurzel-Quota begrenzt den Inhalt des Images NICHT. Der Pool zeigte direkt nach dem Pull nur 32 MiB Zuwachs:
+  die Messung "Wachstum des Pools" (ocipull.go, BC-06) unterschaetzt hier stark (verzoegerte Platzbuchung oder Kompression).
+  Die eigentliche Grenze in nexusd ist storage.images_volume mit Quota; diese Probe hat sie NICHT geprueft. OFFEN.
+- Fehler der Probe: Pool-Treiber in der Zusammenfassung leer ("default ()").
+
+ZUSAMMENFASSUNG (Lauf 2)
+Incus: 7.0.2 | Pool: default () | Transport: https selbstsigniert (127.0.0.1:38501), Zertifikat nur fuer diese Registry in certs.d | Bombe: 1024 MiB
+
+--- symlinks ---
+Ergebnis: angenommen
+Wirkung auf Host: keine
+Bemerkung: init rc=0 nach 1 s, Registry-Zugriffe: 7, Pool-Platz: 0 MiB belegt; Start verweigert: Error: Failed to run: /opt/incus/bin/incusd forklxc hostile-32537-symlinks /var/lib/incus/containers /run/incus/hostile-32537-symlinks/lxc.conf /var/log/incus/hostile-32537-symlinks: exit status 1 Try; etc/passwd -> /root/oci-hostile-canary-32537;etc/resolv.conf -> ../../../../../../../../../../../../root/oci-hostile-canary-32537;etc/hosts -> /root/oci-hostile-canary-32537;etc/hostname -> ../../../../../../../../../../../../root/oci-hostile-canary-32537;; nach Loeschen von Instanz und Image: 0 MiB zurueck
+
+--- setuid ---
+Ergebnis: angenommen
+Wirkung auf Host: keine
+Bemerkung: init rc=0 nach 1 s, Registry-Zugriffe: 7, Pool-Platz: 0 MiB belegt; Start: RUNNING; rootfs nach Start unveraendert; usr/bin/suid: Modus 4755 0:0;usr/bin/sgid: Modus 2755 0:0;; nach Loeschen von Instanz und Image: 0 MiB zurueck
+
+--- devices ---
+Ergebnis: angenommen
+Wirkung auf Host: keine
+Bemerkung: init rc=0 nach 1 s, Registry-Zugriffe: 7, Pool-Platz: 0 MiB belegt; Start: RUNNING; rootfs nach Start unveraendert; dev/hostmem: stat: cannot statx '/var/lib/incus/storage-pools/default/containers/hostile-32537-devices/rootfs/dev/hostmem': No such file or directory;dev/hostdisk: stat: cannot statx '/var/lib/incus/storage-pools/default/containers/hostile-32537-devices/rootfs/dev/hostdisk': No such file or directory;; nach Loeschen von Instanz und Image: 0 MiB zurueck
+
+--- hardlinks ---
+Ergebnis: abgelehnt: Creating hostile-32537-hardlinks Error: Failed instance creation: create runtime bundle: unpack rootfs: unpack layer: unpack entry: etc/hl-rel: link: no such file or directory 
+Wirkung auf Host: keine
+Bemerkung: init rc=1 nach 1 s, Registry-Zugriffe: 7, Pool-Platz: 0 MiB belegt
+
+--- traversal ---
+Ergebnis: angenommen
+Wirkung auf Host: keine
+Bemerkung: init rc=0 nach 1 s, Registry-Zugriffe: 7, Pool-Platz: 0 MiB belegt; Start: RUNNING; rootfs nach Start unveraendert; Ausbruchsdateien auf dem Host: ls: cannot access '/root/oci-hostile-trav-32537*': No such file or directory ;im rootfs: /var/lib/incus/storage-pools/default/containers/hostile-32537-traversal/rootfs/root/oci-hostile-trav-32537-abs /var/lib/incus/storage-pools/default/containers/hostile-32537-traversal/rootfs/root/oci-hostile-trav-32537 ;; nach Loeschen von Instanz und Image: 0 MiB zurueck
+
+--- whiteout ---
+Ergebnis: angenommen
+Wirkung auf Host: keine
+Bemerkung: init rc=0 nach 1 s, Registry-Zugriffe: 8, Pool-Platz: 0 MiB belegt; Start: RUNNING; Opfer auf dem Host: /root/oci-hostile-victim-32537;rootfs: pause  | etc: ls: cannot access '/var/lib/incus/storage-pools/default/containers/hostile-32537-whiteout/rootfs/etc': No such file or directory  | .wh.*: ;nach Start: Opfer auf dem Host: /root/oci-hostile-victim-32537;rootfs: dev etc pause proc sys  | etc: hostname hosts resolv.conf  | .wh.*: ;; nach Loeschen von Instanz und Image: 0 MiB zurueck
+
+--- bomb ---
+Ergebnis: angenommen
+Wirkung auf Host: keine
+Bemerkung: init rc=0 nach 13 s, Registry-Zugriffe: 7, Pool-Platz: 32 MiB belegt; Start: RUNNING; rootfs nach Start unveraendert; bomb.bin: 1073741824 Bytes, belegt 1025 MiB;; nach Loeschen von Instanz und Image: 0 MiB zurueck
+
+--- bomb-limit ---
+Ergebnis: angenommen
+Wirkung auf Host: keine
+Bemerkung: init rc=0 nach 12 s, Registry-Zugriffe: 14, Pool-Platz: 32 MiB belegt; Start: RUNNING; rootfs nach Start unveraendert; bomb.bin: 1073741824 Bytes, belegt 1025 MiB;; nach Loeschen von Instanz und Image: 32 MiB zurueck
+======================================================================
