@@ -54,7 +54,7 @@ func (b *Backend) ReconcileServices(ctx context.Context) (ServiceReport, error) 
 			reason = "orphan"
 		} else if parent, ok := byName[in.Config[keyParent]]; !ok {
 			reason = "orphan"
-		} else if m, ok := b.meta(parent, in.Config[keyService]); !ok || m.Image == nil || m.Image.Instance != in.Name {
+		} else if m, ok := b.meta(parent, in.Config[keyService]); !ok || !recordNames(m, in) {
 			reason = "orphan"
 		} else if err := b.checkDrift(in); err != nil {
 			reason = "drift"
@@ -144,6 +144,12 @@ func (b *Backend) reconcileServiceRoutes(ctx context.Context) error {
 	for _, cell := range all {
 		for _, svc := range serviceNames(cell) {
 			m, ok := b.meta(cell, svc)
+			if ok && m.Stack != nil {
+				if err := b.reconcileStackRoutes(ctx, cell, svc, m); err != nil {
+					return err
+				}
+				continue
+			}
 			if !ok || m.Image == nil {
 				continue
 			}

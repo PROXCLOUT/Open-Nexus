@@ -62,8 +62,9 @@ type service struct {
 	Php      *phpState         `json:"php,omitempty"`      // settings of php.config.set
 	Catalog  string            `json:"catalog,omitempty"`  // catalog template the service was deployed from
 
-	Unhealthy bool `json:"unhealthy,omitempty"` // first deploy failed verification
-	Deploying bool `json:"-"`                   // set while a deploy runs; guards workload.busy
+	Stack     *fakeStack `json:"stack,omitempty"`     // runtime compose with stack (stack.go)
+	Unhealthy bool       `json:"unhealthy,omitempty"` // first deploy failed verification
+	Deploying bool       `json:"-"`                   // set while a deploy runs; guards workload.busy
 }
 
 type export struct {
@@ -196,6 +197,22 @@ func (b *Backend) WorkloadDeploy(_ context.Context, a ops.DeployArgs) (ops.Deplo
 			return ops.DeployResult{}, ops.Errorf(ops.CodeArgsInvalid, "service '%s' is a database", a.Service)
 		}
 	}
+	if old != nil && (old.Stack != nil) != (a.Stack != nil) {
+		return ops.DeployResult{}, ops.Errorf(ops.CodeArgsInvalid, "service '%s' exists as something else (stack or not): delete it first", a.Service)
+	}
+	if a.Stack != nil {
+		if err := b.stackDeployChecks(a); err != nil {
+			return ops.DeployResult{}, err
+		}
+		if b.failSvc == a.Cell+"/"+a.Service || b.FailHealth[a.Cell+"/"+a.Service] {
+			rev := ""
+			if old != nil {
+				rev = old.Revision
+			}
+			return ops.DeployResult{Revision: rev, Outcome: "rolled_back", Verified: false, ObservedFor: 10, Restarts: 3}, nil
+		}
+		return b.deployStackFake(a, old)
+	}
 	src := a.Runtime
 	switch {
 	case a.Source != nil:
@@ -270,6 +287,16 @@ func (b *Backend) WorkloadLogs(_ context.Context, a ops.LogsArgs) (ops.LogsResul
 	if err != nil {
 		return ops.LogsResult{}, err
 	}
+	if s.Stack != nil {
+		if a.ComposeService == "" {
+			return ops.LogsResult{}, ops.Errorf(ops.CodeArgsInvalid, "composeService is required for the logs of a stack")
+		}
+		if _, err := s.stackTargets(a.ComposeService); err != nil {
+			return ops.LogsResult{}, err
+		}
+	} else if a.ComposeService != "" {
+		return ops.LogsResult{}, ops.Errorf(ops.CodeArgsInvalid, "service '%s' is not a stack: composeService does not apply", a.Service)
+	}
 	l := s.Logs
 	if len(l) > a.Lines {
 		l = l[len(l)-a.Lines:]
@@ -295,6 +322,12 @@ func (b *Backend) lifecycle(a ops.ServiceRef, action string, env *ops.Env) (ops.
 	}
 	if s.Deploying {
 		return ops.WorkloadStatus{}, ops.Errorf(ops.CodeWorkloadBusy, "a deploy of '%s' is running", a.Service)
+	}
+	if s.Stack != nil {
+		return b.stackLifecycle(a, s, action, env)
+	}
+	if a.ComposeService != "" {
+		return ops.WorkloadStatus{}, ops.Errorf(ops.CodeArgsInvalid, "service '%s' is not a stack: composeService does not apply", a.Service)
 	}
 	if env != nil {
 		if s.Kind == "database" {
@@ -361,7 +394,7 @@ func (b *Backend) WorkloadRestart(_ context.Context, a ops.RestartArgs) (ops.Wor
 			return ops.WorkloadStatus{}, err
 		}
 	}
-	return b.lifecycle(ops.ServiceRef{Cell: a.Cell, Service: a.Service}, "restart", a.Env)
+	return b.lifecycle(ops.ServiceRef{Cell: a.Cell, Service: a.Service, ComposeService: a.ComposeService}, "restart", a.Env)
 }
 
 // WorkloadStatus reports state and health.
@@ -371,6 +404,12 @@ func (b *Backend) WorkloadStatus(_ context.Context, a ops.ServiceRef) (ops.Workl
 	s, err := b.svc(a.Cell, a.Service)
 	if err != nil {
 		return ops.WorkloadStatus{}, err
+	}
+	if s.Stack != nil {
+		return b.stackStatus(a.Cell, a.Service, s, a.ComposeService)
+	}
+	if a.ComposeService != "" {
+		return ops.WorkloadStatus{}, ops.Errorf(ops.CodeArgsInvalid, "service '%s' is not a stack: composeService does not apply", a.Service)
 	}
 	return b.status(a.Cell, a.Service, s), nil
 }
@@ -392,6 +431,23 @@ func (b *Backend) WorkloadDelete(_ context.Context, a ops.WorkloadDeleteArgs) (o
 	}
 	if s.Kind == "database" {
 		return ops.Empty{}, ops.Errorf(ops.CodeArgsInvalid, "'%s' is a database: use database.delete", a.Service)
+	}
+	if s.Stack != nil && a.ComposeService != "" && len(s.Stack.Services) > 1 {
+		if _, err := s.stackTargets(a.ComposeService); err != nil {
+			return ops.Empty{}, err
+		}
+		var rest []string
+		for _, n := range s.Stack.Services {
+			if n != a.ComposeService {
+				rest = append(rest, n)
+			}
+		}
+		s.Stack.Services = rest
+		delete(s.Stack.Desired, a.ComposeService)
+		return ops.Empty{}, b.save()
+	}
+	if s.Stack == nil && a.ComposeService != "" {
+		return ops.Empty{}, ops.Errorf(ops.CodeArgsInvalid, "service '%s' is not a stack: composeService does not apply", a.Service)
 	}
 	b.removeService(a.Cell, a.Service)
 	b.dropSvcPortsOf(a.Cell, a.Service)

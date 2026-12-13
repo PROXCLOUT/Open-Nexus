@@ -143,7 +143,8 @@ func TestEveryOpHasASpec(t *testing.T) {
 	want = append(want, "runtime.install")                                                                                             // PHP or Node.js runtime into the cell
 	want = append(want, "backup.restic.init", "backup.restic.backup", "backup.restic.check", "backup.restic.restore", "backup.restic.forget",
 		"backup.restic.status", "backup.restic.snapshots", "backup.restic.ls", "backup.restic.verify", "backup.target.test") // restic
-	want = append(want, "image.resolve", "image.approvals.list") // registry metadata and the read-only list of approved images (BC-04)
+	want = append(want, "image.resolve", "image.approvals.list")                                            // registry metadata and the read-only list of approved images (BC-04)
+	want = append(want, "stack.key.create", "stack.key.rotate", "stack.key.delete", "stack.approvals.list") // deploy keys and the read-only list of approved stacks (ADR-0030)
 	// for container services (ADR-0028)
 	want = append(want, "ssh.user.set", "ssh.user.delete", "ssh.gateway.set")
 	want = append(want, "node.admit", "node.revoke", "node.admitted.list", "node.join.expect")                      // ADR-0029 admission of workers

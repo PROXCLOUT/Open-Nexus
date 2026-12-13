@@ -262,6 +262,9 @@ func (b *Backend) Validate() error {
 	if !b.Subnet.IsValid() || !b.Subnet.Addr().Is4() {
 		return fmt.Errorf("invalid subnet")
 	}
+	if err := validateStackPool(b.stackPool(), b.Subnet); err != nil {
+		return err
+	}
 	return nil
 }
 

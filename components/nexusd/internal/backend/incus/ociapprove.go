@@ -29,6 +29,11 @@ func (b *Backend) ImageApprovals(_ context.Context, _ ops.NoArgs) (ops.ImageAppr
 // checkApproved is the check at every start: the instance carries registry/repo and digest it was created from.
 // An instance without them (created before this check existed) is not approved.
 func (b *Backend) checkApproved(in instance) error {
+	if id := in.Config[keyStack]; id != "" { // a stack instance also needs its stack to be on the node's list (revocation halts it)
+		if b.stackList().Lookup(id) == nil {
+			return ops.Errorf(ops.CodeStackNotApproved, "stack %q is not on the approved-stacks list of this node", id)
+		}
+	}
 	return b.approvals().Check(in.Config[keyImage], in.Config[keyDigest])
 }
 

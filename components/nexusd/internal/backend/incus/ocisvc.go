@@ -225,6 +225,15 @@ func (b *Backend) startInstance(ctx context.Context, in instance) error {
 	if err := b.preStartChecks(in); err != nil {
 		return err
 	}
+	if id := in.Config[keyStack]; id != "" { // the network the NIC names must be the one nexusd made for THIS stack
+		n, err := b.stackNetOf(ctx, id)
+		if err != nil {
+			return err
+		}
+		if n == nil || n.Name != in.Config[keyStackNet] {
+			return serviceViolation(map[string]bool{ops.RuleConfigForbidden: true}, "the network of stack instance "+in.Name+" is not the network of its stack")
+		}
+	}
 	now := time.Now()
 	starts := recentStarts(in.Config[keyStarts], now)
 	if len(starts) >= maxStarts {

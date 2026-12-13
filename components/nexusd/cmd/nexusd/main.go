@@ -42,6 +42,7 @@ import (
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/ops"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/pqsig"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/pubkey"
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/stackapprove"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/tlspolicy"
 )
 
@@ -106,6 +107,10 @@ func serve(args []string) error {
 	pool := fs.String("pool", env("NEXUSD_POOL", "default"), "Incus storage pool for cells")
 	network := fs.String("network", env("NEXUSD_NETWORK", "nexusbr0"), "Incus bridge for cells")
 	subnet := fs.String("subnet", env("NEXUSD_SUBNET", "10.77.0.0/24"), "subnet of the cell bridge (.1 is the gateway)")
+	approvedStacks := fs.String("approved-stacks", env("NEXUSD_APPROVED_STACKS", stackapprove.DefaultPath), "node-local list of approved operator stacks (root-owned, 0644; ADR-0030). nexusd only reads it; without it no stack deploys")
+	stackKeysDir := fs.String("stack-keys-dir", env("NEXUSD_STACK_KEYS_DIR", stackapprove.DefaultKeysDir), "directory of the deploy keys of stacks (one 0700 directory per stack)")
+	stackPool := fs.String("stack-pool", env("NEXUSD_STACK_POOL", ""), "IPv4 pool the stack networks (/27 each) are taken from; default 10.80.0.0/16; must not overlap --subnet")
+	stackDNS := fs.String("stack-dns", env("NEXUSD_STACK_DNS", ""), "upstream resolver(s) for the allowed egress domains of stacks, comma separated; empty: stack instances resolve only the names of their own stack")
 	cfDir := fs.String("cloudflared-dir", env("NEXUSD_CLOUDFLARED_DIR", "/etc/cloudflared"), "cloudflared configuration directory")
 	imgFP := fs.String("image-fingerprint", env("NEXUSD_IMAGE_FINGERPRINT", ""), "expected fingerprint of images:debian/13 (empty: pin on first use)")
 	approvers := fs.String("approvers", env("NEXUSD_APPROVERS", "/etc/nexusd/approvers.json"), "registered approvers (second signature, N5)")
@@ -186,6 +191,10 @@ func serve(args []string) error {
 		}
 		fb.Mode = *mode
 		fb.Approved = imageapproval.FromFile(*approvedImages, imageapproval.Policy{UID: os.Geteuid()}) // development: the list belongs to the user who runs the simulation
+		fb.StackApproved = stackapprove.FromFile(*approvedStacks, stackapprove.Policy{UID: os.Geteuid()})
+		if *stackKeysDir != stackapprove.DefaultKeysDir { // default: <state-dir>/stacks (the simulation runs as a normal user)
+			fb.StackKeys = stackapprove.KeyStore{Dir: *stackKeysDir, UID: os.Geteuid()}
+		}
 		if err := fb.SetPurgeGrace(*purgeGrace); err != nil {
 			return err
 		}
@@ -193,6 +202,22 @@ func serve(args []string) error {
 	case "incus":
 		ib := incus.New(*incusSock, *caddyAdmin)
 		ib.Approved = imageapproval.FromFile(*approvedImages, imageapproval.RootPolicy)
+		ib.StackApproved = stackapprove.FromFile(*approvedStacks, stackapprove.RootPolicy)
+		ib.StackKeys = stackapprove.KeyStore{Dir: *stackKeysDir, UID: os.Geteuid()}
+		if *stackPool != "" {
+			spool, perr := netip.ParsePrefix(*stackPool)
+			if perr != nil {
+				return fmt.Errorf("--stack-pool %q: %w", *stackPool, perr)
+			}
+			ib.StackPool = spool
+		}
+		for _, d := range splitList(*stackDNS) {
+			a, perr := netip.ParseAddr(d)
+			if perr != nil {
+				return fmt.Errorf("--stack-dns %q: %w", d, perr)
+			}
+			ib.StackDNS = append(ib.StackDNS, a)
+		}
 		ib.NodeDir, ib.Mode = *stateDir, *mode
 		sp, perr := netip.ParsePrefix(*subnet)
 		if perr != nil || !sp.Addr().Is4() || sp.Bits() > 28 {

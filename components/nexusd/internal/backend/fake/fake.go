@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/fsutil"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/imageapproval"
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/stackapprove"
 	"os"
 	"path/filepath"
 	"sort"
@@ -78,6 +79,9 @@ type Backend struct {
 	PurgeGrace time.Duration
 	// Approved is the node's list of approved container images (BC-04). nil: the simulation does not check (tests of other topics).
 	Approved imageapproval.Source
+	// StackApproved is the node's list of approved stacks and StackKeys the key store (ADR-0030). nil list: the simulation does not check.
+	StackApproved stackapprove.Source
+	StackKeys     stackapprove.KeyStore
 	// failSvc ("<cell>/<service>") is unhealthy; set from NEXUSD_FAKE_FAIL_SERVICE (dev only).
 	failSvc string
 	exports map[string]*export

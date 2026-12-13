@@ -423,6 +423,14 @@ func (b *Backend) RouteSet(ctx context.Context, a ops.RouteSetArgs) (ops.Route, 
 			return ops.Route{}, err
 		}
 	}
+	if m, ok := b.meta(in, a.Service); ok && m.Stack != nil && a.Page == "" && !a.IsPanel() {
+		if err := notLocked(in); err != nil {
+			return ops.Route{}, err
+		}
+		if upstream, tr, err = b.stackUpstream(ctx, in, m, a); err != nil {
+			return ops.Route{}, err
+		}
+	}
 	route, err := b.caddy.SetTransport(ctx, a, upstream, b.tlsState(), tr)
 	if err != nil {
 		return route, err

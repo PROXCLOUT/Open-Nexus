@@ -452,6 +452,39 @@ func (b *Backend) stackDeleteOne(ctx context.Context, h *stackHandle, name strin
 	return b.applyNft(ctx)
 }
 
+// recordNames: does the service record of the parent name this instance (container service or compose service of a stack)?
+func recordNames(m svcMeta, in instance) bool {
+	if m.Image != nil {
+		return m.Image.Instance == in.Name
+	}
+	if m.Stack != nil {
+		s := m.Stack.Services[in.Config[keyCompose]]
+		return s != nil && s.Instance == in.Name && in.Config[keyStack] == m.Stack.ID
+	}
+	return false
+}
+
+// reconcileStackRoutes points the routes of a stack at the address of the instance of its routed service (or drops them when
+// that instance cannot be verified).
+func (b *Backend) reconcileStackRoutes(ctx context.Context, cell instance, svc string, m svcMeta) error {
+	h := b.stackHandleOf(cell, svc, m)
+	for _, n := range m.Stack.Order {
+		s := m.Stack.Services[n]
+		if s == nil || s.RoutePort == 0 {
+			continue
+		}
+		in, _, err := b.stackInstance(ctx, h, n)
+		if err != nil {
+			if oe, ok := err.(*ops.Error); ok && oe.Code == ops.CodeServiceNotFound {
+				return b.dropServiceRoutes(ctx, cell.Name, svc)
+			}
+			return err
+		}
+		return b.repointServiceRoutes(ctx, cell.Name, svc, in.Config[keyIP], s.RoutePort, &imageMeta{Scheme: "http"})
+	}
+	return nil
+}
+
 // stackUpstream resolves <instance address>:<route port> for a route to a stack: the port must be the routePort of one of its
 // compose services, the address is the one of ITS instance (ownership checked), the transport is plain HTTP.
 func (b *Backend) stackUpstream(ctx context.Context, parent instance, m svcMeta, a ops.RouteSetArgs) (string, caddy.Transport, error) {

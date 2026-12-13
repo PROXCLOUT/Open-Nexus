@@ -17,7 +17,7 @@ func TestNoOperationWritesTheApprovedImages(t *testing.T) {
 		}
 	}
 	sort.Strings(found)
-	want := []string{"image.approvals.list", "image.resolve"}
+	want := []string{"image.approvals.list", "image.resolve", "stack.approvals.list"}
 	if strings.Join(found, ",") != strings.Join(want, ",") {
 		t.Fatalf("operations that touch images or approvals: %v, expected exactly %v", found, want)
 	}

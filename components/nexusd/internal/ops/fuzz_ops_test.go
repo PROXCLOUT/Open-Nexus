@@ -280,6 +280,14 @@ func FuzzArgs_ssh_user_delete(f *testing.F) { fuzzOp(f, "ssh.user.delete") }
 
 func FuzzArgs_ssh_user_set(f *testing.F) { fuzzOp(f, "ssh.user.set") }
 
+func FuzzArgs_stack_approvals_list(f *testing.F) { fuzzOp(f, "stack.approvals.list") }
+
+func FuzzArgs_stack_key_create(f *testing.F) { fuzzOp(f, "stack.key.create") }
+
+func FuzzArgs_stack_key_delete(f *testing.F) { fuzzOp(f, "stack.key.delete") }
+
+func FuzzArgs_stack_key_rotate(f *testing.F) { fuzzOp(f, "stack.key.rotate") }
+
 func FuzzArgs_store_script_cancel(f *testing.F) { fuzzOp(f, "store.script.cancel") }
 
 func FuzzArgs_store_script_run(f *testing.F) { fuzzOp(f, "store.script.run") }
