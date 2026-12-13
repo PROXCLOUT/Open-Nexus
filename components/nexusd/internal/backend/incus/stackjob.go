@@ -64,8 +64,11 @@ type jobSpec struct {
 	Limits     ops.Limits
 	Entrypoint string
 	Env        map[string]string
-	Egress     []string
-	Files      []jobFile
+	// System: a regular system container from a local image (git jobs, gitjob.go) instead of an OCI instance; Entrypoint and Env
+	// do not apply, the caller execs its command after ready().
+	System bool
+	Egress []string
+	Files  []jobFile
 	// Populate, if set, runs after Files are pushed and before the start (the build context is streamed here, not held in memory).
 	Populate func(ctx context.Context, j *job) error
 }
@@ -251,7 +254,12 @@ func (b *Backend) startJob(ctx context.Context, s jobSpec, fingerprint string) (
 		return nil, err
 	}
 	j.Name = opaqueID("b")
-	body, err := b.jobBody(j.Name, s, net, ip.String(), fingerprint)
+	var body map[string]any
+	if s.System {
+		body, err = b.systemJobBody(j.Name, s, net, ip.String(), fingerprint)
+	} else {
+		body, err = b.jobBody(j.Name, s, net, ip.String(), fingerprint)
+	}
 	if err != nil {
 		j.close()
 		return nil, err

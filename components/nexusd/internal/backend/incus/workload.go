@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"path"
 	"sort"
@@ -169,7 +170,10 @@ func newRevision() string {
 }
 
 // fetchSource puts the commit of ref into dir (no .git left behind).
-func (b *Backend) fetchSource(ctx context.Context, cell, dir string, src ops.Source) error {
+func (b *Backend) fetchSource(ctx context.Context, cell, service, dir string, src ops.Source) error {
+	if src.Private { // outside the cell, with the deploy key of the service (gitjob.go, ADR-0031)
+		return b.fetchPrivate(ctx, cell, service, dir, src)
+	}
 	g := execOpts{User: projectUID, Group: projectUID, Cwd: projectRoot,
 		Env: map[string]string{"GIT_TERMINAL_PROMPT": "0", "GIT_CONFIG_NOSYSTEM": "1"}}
 	secure := []string{"-c", "protocol.allow=never", "-c", "protocol.https.allow=always", "-c", "protocol.ssh.allow=always"}
@@ -344,7 +348,7 @@ func (b *Backend) deployWebsite(ctx context.Context, in instance, a ops.DeployAr
 	var relDir string
 	if a.Source != nil {
 		relDir = projectRoot + "/.releases/" + a.Service + "/" + rev
-		if err := b.fetchSource(ctx, cell, relDir, *a.Source); err != nil {
+		if err := b.fetchSource(ctx, cell, a.Service, relDir, *a.Source); err != nil {
 			return ops.DeployResult{}, err
 		}
 	} else if !hadLink && !hadDir {
@@ -610,7 +614,7 @@ func (b *Backend) deployNode(ctx context.Context, in instance, a ops.DeployArgs,
 	base := projectRoot + "/.releases/" + svc
 	relDir := base + "/" + rev
 	current := base + "/current"
-	if err := b.fetchSource(ctx, cell, relDir, *a.Source); err != nil {
+	if err := b.fetchSource(ctx, cell, a.Service, relDir, *a.Source); err != nil {
 		return ops.DeployResult{}, err
 	}
 	if !b.test(ctx, cell, "-f", relDir+"/package.json") {
@@ -996,6 +1000,11 @@ func (b *Backend) WorkloadDelete(ctx context.Context, a ops.WorkloadDeleteArgs) 
 				return ops.Empty{}, err
 			}
 		}
+	}
+	// the deploy key of a private repository goes with the service (ADR-0031); the control plane asks git.key.delete as well, so a
+	// failure here must not keep the service alive
+	if err := b.gitKeyStore(a.Cell).Delete(a.Service); err != nil {
+		slog.Error("the deploy key of a deleted service could not be removed", "cell", a.Cell, "service", a.Service, "err", err)
 	}
 	return ops.Empty{}, b.patchConfig(ctx, a.Cell, map[string]string{svcKey(a.Service): ""})
 }

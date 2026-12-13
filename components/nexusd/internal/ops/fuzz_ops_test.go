@@ -138,6 +138,14 @@ func FuzzArgs_files_upload_prepare(f *testing.F) { fuzzOp(f, "files.upload.prepa
 
 func FuzzArgs_files_write(f *testing.F) { fuzzOp(f, "files.write") }
 
+func FuzzArgs_git_check(f *testing.F) { fuzzOp(f, "git.check") }
+
+func FuzzArgs_git_key_create(f *testing.F) { fuzzOp(f, "git.key.create") }
+
+func FuzzArgs_git_key_delete(f *testing.F) { fuzzOp(f, "git.key.delete") }
+
+func FuzzArgs_git_key_rotate(f *testing.F) { fuzzOp(f, "git.key.rotate") }
+
 func FuzzArgs_host_health(f *testing.F) { fuzzOp(f, "host.health") }
 
 func FuzzArgs_host_info(f *testing.F) { fuzzOp(f, "host.info") }

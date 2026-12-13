@@ -71,6 +71,14 @@ func (b *Backend) baseImage(ctx context.Context, vm bool) (string, error) {
 	return meta, nil
 }
 
+// pinImage records a local image nexusd built itself (the fetch image of private git repositories) under its own pin key.
+func (b *Backend) pinImage(key, fingerprint string) error {
+	pins := b.readPins()
+	pins[key] = imagePin{Alias: key, Server: "local", Fingerprint: fingerprint, PinnedAt: time.Now().UTC().Format(time.RFC3339)}
+	data, _ := json.MarshalIndent(pins, "", "  ")
+	return fsutil.WriteAtomic(b.pinPath(), data, 0o600)
+}
+
 // reimport fetches the alias again after the cached image was pruned and
 // accepts the result only if it is the pinned fingerprint (B-15).
 func (b *Backend) reimport(ctx context.Context, typ string, p imagePin) (string, error) {

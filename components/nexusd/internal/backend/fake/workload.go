@@ -188,6 +188,11 @@ func (b *Backend) WorkloadDeploy(_ context.Context, a ops.DeployArgs) (ops.Deplo
 			return ops.DeployResult{}, err
 		}
 	}
+	if a.Source != nil && a.Source.Private {
+		if _, err := b.gitRead(a.Cell, a.Service, a.Source.Git, a.Source.Ref); err != nil {
+			return ops.DeployResult{}, err
+		}
+	}
 	old := b.st.Services[a.Cell][a.Service]
 	if old != nil {
 		if old.Deploying {
@@ -449,6 +454,7 @@ func (b *Backend) WorkloadDelete(_ context.Context, a ops.WorkloadDeleteArgs) (o
 	if s.Stack == nil && a.ComposeService != "" {
 		return ops.Empty{}, ops.Errorf(ops.CodeArgsInvalid, "service '%s' is not a stack: composeService does not apply", a.Service)
 	}
+	_ = b.gitKeys(a.Cell).Delete(a.Service) // the deploy key of a private repository goes with the service (ADR-0031)
 	b.removeService(a.Cell, a.Service)
 	b.dropSvcPortsOf(a.Cell, a.Service)
 	return ops.Empty{}, b.save()

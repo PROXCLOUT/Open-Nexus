@@ -378,6 +378,9 @@ func validGit(g string) error {
 		return invalid("source.git must be an https:// or ssh:// URL with a host")
 	}
 	u, err := url.Parse(g)
+	if err == nil && !gitUserinfoOK(u) {
+		return invalid("source.git must not contain credentials (user:token@): use a deploy key for private repositories")
+	}
 	if err != nil || len(g) > 512 || g[0] == '-' || (u.Scheme != "https" && u.Scheme != "ssh") ||
 		u.Host == "" || strings.IndexFunc(g, func(c rune) bool { return c <= ' ' || c >= 0x7f }) >= 0 ||
 		strings.ContainsAny(g, "\\;&|$`<>\"'(){}!*") {

@@ -26,6 +26,24 @@ type KeyStore struct {
 	// Probe, if set, checks that the NEXT key can read the repository (the probe fetch of a rotation, run where git runs). The
 	// second stack.key.rotate call promotes the next key only when it passes; without a Probe the key stays pending.
 	Probe func(ctx context.Context, stackID, nextKeyPath string) error
+	// ValidID and Missing let the same store keep the keys of customer services (ADR-0031: one directory per service, the id is
+	// the service name). nil: stack ids and stack.key_missing.
+	ValidID func(id string) error
+	Missing func(id string) error
+}
+
+func (k KeyStore) validID(id string) error {
+	if k.ValidID != nil {
+		return k.ValidID(id)
+	}
+	return ops.ValidStackID(id)
+}
+
+func (k KeyStore) missing(id string) error {
+	if k.Missing != nil {
+		return k.Missing(id)
+	}
+	return missingKey(id)
 }
 
 func (k KeyStore) stackDir(id string) string { return filepath.Join(k.Dir, id) }
@@ -89,7 +107,7 @@ func missingKey(id string) error {
 
 // Create makes the key of a stack; if there is one, the same key comes back (idempotent).
 func (k KeyStore) Create(id string) (ops.StackKeyResult, error) {
-	if err := ops.ValidStackID(id); err != nil {
+	if err := k.validID(id); err != nil {
 		return ops.StackKeyResult{}, err
 	}
 	if err := k.ensureDir(id); err != nil {
@@ -110,11 +128,11 @@ func (k KeyStore) Create(id string) (ops.StackKeyResult, error) {
 // Rotate prepares a new key next to the current one (pending). A second call promotes it when the probe passes. The current
 // key stays valid until then, so nothing that runs breaks. Without a current key: stack.key_missing.
 func (k KeyStore) Rotate(ctx context.Context, id string) (ops.StackKeyResult, error) {
-	if err := ops.ValidStackID(id); err != nil {
+	if err := k.validID(id); err != nil {
 		return ops.StackKeyResult{}, err
 	}
 	if _, err := os.Lstat(k.stackDir(id)); err != nil {
-		return ops.StackKeyResult{}, missingKey(id)
+		return ops.StackKeyResult{}, k.missing(id)
 	}
 	if err := k.ensureDir(id); err != nil {
 		return ops.StackKeyResult{}, err
@@ -124,7 +142,7 @@ func (k KeyStore) Rotate(ctx context.Context, id string) (ops.StackKeyResult, er
 		return ops.StackKeyResult{}, err
 	}
 	if cur == nil {
-		return ops.StackKeyResult{}, missingKey(id)
+		return ops.StackKeyResult{}, k.missing(id)
 	}
 	next, err := k.read(id, NextKeyFileName)
 	if err != nil {
@@ -149,7 +167,7 @@ func (k KeyStore) Rotate(ctx context.Context, id string) (ops.StackKeyResult, er
 // Delete removes the key and the directory of the stack. The approval line stays until `revoke`, but matches no key any more.
 // Deleting what is not there is not an error.
 func (k KeyStore) Delete(id string) error {
-	if err := ops.ValidStackID(id); err != nil {
+	if err := k.validID(id); err != nil {
 		return err
 	}
 	d := k.stackDir(id)

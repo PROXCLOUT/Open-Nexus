@@ -185,6 +185,20 @@ func init() {
 	def[StackKeyArgs]("stack.key.rotate", Spec{Resource: stackRes})
 	def[StackKeyArgs]("stack.key.delete", Spec{Resource: stackRes, Destructive: func(any) bool { return true }})
 	def[NoArgs]("stack.approvals.list", Spec{Resource: resNode})
+	// deploy keys of private git repositories of customer services (ADR-0031): one key per service, fetch outside the cell
+	gitRes := func(a any) (string, string) {
+		switch v := a.(type) {
+		case GitKeyArgs:
+			return "service", v.Service
+		case GitCheckArgs:
+			return "service", v.Service
+		}
+		return "service", ""
+	}
+	def[GitKeyArgs]("git.key.create", Spec{Resource: gitRes})
+	def[GitKeyArgs]("git.key.rotate", Spec{Resource: gitRes})
+	def[GitKeyArgs]("git.key.delete", Spec{Resource: gitRes, Destructive: func(any) bool { return true }})
+	def[GitCheckArgs]("git.check", Spec{Resource: gitRes})
 	// stack.inspect creates and destroys a throw-away build instance: it changes nothing that stays, but it is not read-only for the
 	// event log (fail closed like every other operation that touches the node)
 	def[StackInspectArgs]("stack.inspect", Spec{Resource: func(a any) (string, string) { return "stack", a.(StackInspectArgs).StackID }})

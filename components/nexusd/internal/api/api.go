@@ -248,6 +248,10 @@ func New(b backend.Backend, keys []ed25519.PublicKey, log *slog.Logger, opt Opti
 		"stack.key.create":         bind(b.StackKeyCreate),
 		"stack.key.rotate":         bind(b.StackKeyRotate),
 		"stack.key.delete":         bind(b.StackKeyDelete),
+		"git.key.create":           bind(b.GitKeyCreate),
+		"git.key.rotate":           bind(b.GitKeyRotate),
+		"git.key.delete":           bind(b.GitKeyDelete),
+		"git.check":                bind(b.GitCheck),
 		"stack.approvals.list":     bind(b.StackApprovals),
 		"stack.inspect":            bind(b.StackInspect),
 		"workload.start":           bind(b.WorkloadStart),
@@ -709,11 +713,11 @@ func category(op string) string {
 		return "network"
 	case strings.HasPrefix(op, "snapshot."):
 		return "backup"
-	case op == "build.run" || op == "workload.deploy" || op == "stack.inspect":
+	case op == "build.run" || op == "workload.deploy" || op == "stack.inspect" || op == "git.check":
 		return "deployment"
 	case op == "database.rotate_password":
 		return "secret"
-	case strings.HasPrefix(op, "stack.key."):
+	case strings.HasPrefix(op, "stack.key.") || strings.HasPrefix(op, "git.key."):
 		return "security"
 	case op == "cell.quarantine" || op == "cell.release" || op == "compose.check" || op == "host.keys.rotate" ||
 		strings.HasPrefix(op, "node."):

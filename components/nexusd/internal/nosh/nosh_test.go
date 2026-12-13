@@ -38,6 +38,12 @@ var installerShellException = filepath.Join("internal", "hostexec", "installer.g
 // Incus does, as the oci.entrypoint of the instance. TestScriptHasTheFixedVector (stackfetch) pins that the text has no input in it.
 var fetchScriptException = filepath.Join("internal", "stackfetch", "script.go")
 
+// gitScriptException is the SIXTH reviewed exception (ADR-0031): internal/gitfetch/gitfetch.go holds the constant script of the
+// throw-away fetch instance for private customer repositories. Like the stack script it runs INSIDE the instance (never on the host),
+// is exec'd through the Incus API with one fixed vector and has no input but nexusd's validated NX_* values; only its shebang
+// names the interpreter. TestScriptKeepsTheFixedVector (gitfetch) pins that the text has no input in it.
+var gitScriptException = filepath.Join("internal", "gitfetch", "gitfetch.go")
+
 func isException(path string) bool { return strings.HasSuffix(path, execException) }
 
 // TestNoShellAnywhere parses every Go source of the module (tests included)
@@ -80,7 +86,7 @@ func TestNoShellAnywhere(t *testing.T) {
 				}
 				if x.Kind == token.STRING {
 					s, _ := strconv.Unquote(x.Value)
-					if strings.HasSuffix(path, fetchScriptException) {
+					if strings.HasSuffix(path, fetchScriptException) || strings.HasSuffix(path, gitScriptException) {
 						return true
 					}
 					for _, bad := range []string{"sh -c", "bash -c", "/bin/sh", "/bin/bash", "cmd /c"} {

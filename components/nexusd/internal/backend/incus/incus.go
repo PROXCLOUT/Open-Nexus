@@ -151,6 +151,12 @@ type Backend struct {
 	cool                             map[string]int64
 	dialProbe                        func(ctx context.Context, addr string) error
 
+	// Private git repositories of customer services (gitjob.go, ADR-0031): the deploy keys (default <state>/gitkeys/<cell>/<service>)
+	// and the timeout of a fetch. The fetch instance is a regular system container made from the pinned base image (no OCI), so it
+	// needs no operator setting.
+	GitKeysDir      string
+	GitFetchTimeout time.Duration // default 5 minutes
+
 	Exec hostexec.Runner
 	// Restic runs the host's restic (restic.go); ResticTmp is the tmpfs for passphrase/key files of one call (default /run/nexusd),
 	// PoolDir the mount of the storage pool (default /var/lib/incus/storage-pools/<Pool>). Tests inject fakes and temp dirs.

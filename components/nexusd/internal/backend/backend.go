@@ -61,6 +61,12 @@ type Backend interface {
 	StackKeyCreate(context.Context, ops.StackKeyArgs) (ops.StackKeyResult, error)
 	StackKeyRotate(context.Context, ops.StackKeyArgs) (ops.StackKeyResult, error)
 	StackKeyDelete(context.Context, ops.StackKeyArgs) (ops.Empty, error)
+	// GitKeyCreate, GitKeyRotate and GitKeyDelete manage the deploy key of ONE customer service for private repositories (ADR-0031);
+	// GitCheck reads the ref with that key in a throw-away instance (nothing stays). Only the public half of a key leaves the node.
+	GitKeyCreate(context.Context, ops.GitKeyArgs) (ops.GitKeyResult, error)
+	GitKeyRotate(context.Context, ops.GitKeyArgs) (ops.GitKeyResult, error)
+	GitKeyDelete(context.Context, ops.GitKeyArgs) (ops.Empty, error)
+	GitCheck(context.Context, ops.GitCheckArgs) (ops.GitCheckResult, error)
 	// StackApprovals reads the node's own list of approved stacks. READ-ONLY: only the console command writes it.
 	StackApprovals(context.Context, ops.NoArgs) (ops.StackApprovalsResult, error)
 	// StackInspect fetches a ref in a throw-away build instance and checks the compose file there (ADR-0030); it changes nothing that stays.
@@ -217,6 +223,26 @@ func (Unsupported) StackKeyCreate(context.Context, ops.StackKeyArgs) (ops.StackK
 // StackKeyRotate is not implemented.
 func (Unsupported) StackKeyRotate(context.Context, ops.StackKeyArgs) (ops.StackKeyResult, error) {
 	return ops.StackKeyResult{}, unsupported("stack.key.rotate")
+}
+
+// GitKeyCreate is not implemented.
+func (Unsupported) GitKeyCreate(context.Context, ops.GitKeyArgs) (ops.GitKeyResult, error) {
+	return ops.GitKeyResult{}, unsupported("git.key.create")
+}
+
+// GitKeyRotate is not implemented.
+func (Unsupported) GitKeyRotate(context.Context, ops.GitKeyArgs) (ops.GitKeyResult, error) {
+	return ops.GitKeyResult{}, unsupported("git.key.rotate")
+}
+
+// GitKeyDelete is not implemented.
+func (Unsupported) GitKeyDelete(context.Context, ops.GitKeyArgs) (ops.Empty, error) {
+	return ops.Empty{}, unsupported("git.key.delete")
+}
+
+// GitCheck is not implemented.
+func (Unsupported) GitCheck(context.Context, ops.GitCheckArgs) (ops.GitCheckResult, error) {
+	return ops.GitCheckResult{}, unsupported("git.check")
 }
 
 // StackKeyDelete is not implemented.

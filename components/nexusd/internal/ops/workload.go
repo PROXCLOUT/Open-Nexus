@@ -30,6 +30,9 @@ var (
 type Source struct {
 	Git string `json:"git"`
 	Ref string `json:"ref"`
+	// Private: the repository is read with the deploy key of the service (git.key.create), in a throw-away instance outside the
+	// cell (ADR-0031). Only ssh://git@github.com/<owner>/<repo>.git.
+	Private bool `json:"private,omitempty"`
 }
 
 // Image is a container image reference.
@@ -304,6 +307,11 @@ func (a DeployArgs) Validate() error {
 		}
 		if err := validRef(s.Ref); err != nil {
 			return err
+		}
+		if s.Private {
+			if err := ValidPrivateGit(s.Git); err != nil {
+				return err
+			}
 		}
 	}
 	if i := a.Image; i != nil && a.Runtime != "image" && (!imageName.MatchString(i.Name) || !imageTag.MatchString(i.Tag) ||
