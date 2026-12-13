@@ -7,6 +7,11 @@ Versionierung geplant nach [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+### OCI: NoNewPrivs in der Reduktion, Root-Quota als Plattengrenze (2026-12-13)
+
+- **nexusd setzt `lxc.no_new_privs = 1`** in `raw.lxc` jeder Container-Dienst-Instanz (neben `lxc.cap.keep`): ohne NNP machte ein setuid-root-Binary im Image uid 1000 zu Container-root (euid 0), mit NNP bleibt euid 1000; postgres:16, redis:7, s6-overlay und busybox laufen weiter (Messungen Lauf 3 und Lauf 8 vom 2026-12-13). Allowlist, Abweichungsprüfung, Tests und Contracts nachgezogen; bestehende Instanzen mit altem `raw.lxc` gelten als Abweichung und müssen neu bereitgestellt werden. Die Probe `oci-reduction-probe.sh` behält V7/V8, nexusd entspricht jetzt V8.
+- **Korrektur BC-06:** Incus 7.0.2 entpackt OCI-Images ins Root-Volume der Instanz, nicht in `storage.images_volume`; dessen Quota begrenzt eine OCI-Bombe nicht. Die Root-Disk-Quota ist jetzt strikt geprüft (Form `<n>GiB`, mindestens 1; fehlend oder 0 wird abgelehnt), Kommentare und Fehlertexte in `ocipull.go` korrigiert (die Pflicht zu `storage.images_volume` bleibt für Nicht-OCI-Tarballs). `oci-hostile-images.sh` hat den neuen Fall `fill` (512 MiB unkomprimierbar gegen 256 MiB Root-Quota; Betreiberlauf steht aus), `bomb-imgvol` ist nicht mehr in der Standardliste.
+
 ### Image-Volume wird eingerichtet: Container-Images lassen sich wieder laden (2026-12-13)
 
 - **`host-setup.sh` legt das Volume `opennexus-images` an** (Quota, Option `--images-volume-size <GB|auto>`, auto = 15 % des Pools, 10 bis 100 GB) und setzt `storage.images_volume`. Vorher verweigerte nexusd jeden OCI-Pull (BC-06: ohne Quota keine Grenze für eine Dekompressionsbombe), weil nichts das Volume anlegte; Containerdienste und Compose-Stacks (ADR-0030) konnten so kein Image laden. Bestehende Volumes wachsen nur, ein anders gesetzter Schlüssel bleibt mit Warnung. `opennexus-status` prüft Schlüssel und Quota; `host-uninstall.sh --purge-data` räumt Schlüssel und Volume ab.

@@ -211,8 +211,11 @@ func (b *Backend) ensureImage(ctx context.Context, img registry.Image) (string, 
 	}
 }
 
-// imagesVolumeQuota checks that the volume behind storage.images_volume ("<pool>/<volume>") exists and has a size limit: the
-// unpacked layers of a pull are written as root, the quota is the only hard bound on a decompression bomb (BC-06).
+// imagesVolumeQuota checks that the volume behind storage.images_volume ("<pool>/<volume>") exists and has a size limit. On Incus
+// 7.0.2 this volume does NOT hold the unpacked layers of an OCI image (measured 2026-12-13: volume usage unchanged, image size field
+// 0; the content lands in the instance root volume), so it is no bound on an OCI decompression bomb. The bounds for OCI are the
+// root disk quota of the instance (serviceBody/diskAllowed refuse a missing one) and the free-space pre-check of the pull. The
+// requirement stays because it still protects non-OCI image tarballs and costs nothing.
 func (b *Backend) imagesVolumeQuota(ctx context.Context, setting string) error {
 	pool, vol, ok := strings.Cut(setting, "/")
 	if !ok || pool == "" || vol == "" || strings.Contains(vol, "/") {
@@ -226,7 +229,7 @@ func (b *Backend) imagesVolumeQuota(ctx context.Context, setting string) error {
 		return ops.Errorf(ops.CodeImagePullFailed, "the images volume cannot be read")
 	}
 	if q := strings.TrimSpace(v.Config["size"]); q == "" || q == "0" || strings.HasPrefix(q, "0B") {
-		return ops.Errorf(ops.CodeImagePullFailed, "the images volume has no quota: a decompression bomb could fill the pool")
+		return ops.Errorf(ops.CodeImagePullFailed, "the images volume has no quota: an image tarball could fill the pool")
 	}
 	return nil
 }
@@ -250,7 +253,7 @@ func (b *Backend) pullImage(base context.Context, img registry.Image) (string, p
 		return "", pullDone{}, err
 	}
 	if srv.Config["storage.images_volume"] == "" { // images (unpacked as root) must not fill the host's root file system
-		return "", pullDone{}, ops.Errorf(ops.CodeImagePullFailed, "storage.images_volume is not configured: images would land on the host file system")
+		return "", pullDone{}, ops.Errorf(ops.CodeImagePullFailed, "storage.images_volume is not configured: image tarballs would land on the host file system")
 	}
 	if err := b.imagesVolumeQuota(pctx, srv.Config["storage.images_volume"]); err != nil {
 		return "", pullDone{}, err
@@ -291,8 +294,9 @@ func (b *Backend) pullImage(base context.Context, img registry.Image) (string, p
 	}
 	// Unpacked size, as far as it can be known (BC-06): the Incus "size" field (PROVISIONAL: Phase 0 finds out whether it is the
 	// archive or the unpacked tree) and the growth of the pool's used space during the pull. Both are checked AFTER the pull;
-	// the hard bound while it runs is the quota of the images volume (checked above). Remaining gap: a bomb fills the quota
-	// before it is noticed.
+	// the images volume (checked above) does NOT bound an OCI unpack on Incus 7.0.2 (measured 2026-12-13); the hard bound is the
+	// root disk quota of the instance the image is started in. Remaining gap: a bomb is unpacked before it is noticed (the pull
+	// only checks free space beforehand), and btrfs compression hides a compressible bomb from the pool numbers.
 	unpacked := stored.Size
 	if after, err := b.freeSpace(cctx); err == nil && free-after > unpacked {
 		unpacked = free - after

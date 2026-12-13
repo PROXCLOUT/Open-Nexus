@@ -14,7 +14,7 @@ import (
 // Container services (runtime: image, ADR-0028, contracts/nexusd-ops.md "Container-Dienste").
 //
 // The reduction values below were measured one by one on a real host (Incus 7.0.2 LTS from Zabbly, first reference image, ADR-0028 "Reduktionsprobe", variants V2, V4, V5);
-// the capability bound, the seccomp profile and the user-namespace limit take effect and the reference image runs. The combination as nexusd sets it (target V7) is NOT yet measured. Everything else
+// the capability bound, the seccomp profile and the user-namespace limit take effect and the reference image runs. The combination as nexusd sets it (V8 = V7 plus lxc.no_new_privs) was measured on 2026-12-13. Everything else
 // here follows the Incus documentation and is checked against the mock.
 //
 // The instance of a service is built ONLY from the allowlists of this file (serviceConfig, serviceDevice). Nothing a caller
@@ -131,7 +131,13 @@ func ociRawSeccomp() string {
 
 const ociMaxUserNamespaces = "0"
 
-func ociRawLXC() string { return "lxc.cap.keep = " + strings.Join(ociKeptCaps, " ") }
+// ociRawLXC is the value of raw.lxc: the capability allowlist and NoNewPrivs. Without lxc.no_new_privs a setuid-root binary in an
+// image lets uid 1000 become container root (euid 0); with it euid stays 1000 (measured on Incus 7.0.2, 2026-12-13,
+// docs/security/messungen/2026-12-13-feindliche-images-lauf3.txt and ...-reduktionsprobe-lauf8-nnp.txt: postgres:16 with gosu, redis:7,
+// an s6-overlay image and busybox still run). The key is set at container start and is inherited by every process, exec included.
+func ociRawLXC() string {
+	return "lxc.cap.keep = " + strings.Join(ociKeptCaps, " ") + "\nlxc.no_new_privs = 1"
+}
 
 // Restart-loop cap (ADR-0028 1.1): nexusd refuses a start when the service was started maxStarts times within startWindow
 // seconds. Incus itself never restarts a stopped service (no autorestart key is set), so a crash loop can only be driven by
@@ -183,6 +189,9 @@ var (
 	opaqueVolume = regexp.MustCompile(`^v-` + ulidChars + `$`)
 	opaqueInst   = regexp.MustCompile(`^s-` + ulidChars + `$`)
 	devName      = regexp.MustCompile(`^(root|eth0|vol[0-9]{1,2})$`)
+	// root disk quota: the instance root volume is where Incus 7.0.2 unpacks an OCI image (measured 2026-12-13), so this quota is the
+	// hard bound on the unpacked size. A missing, zero or oddly shaped size is refused (fail closed).
+	rootSizeShape = regexp.MustCompile(`^[1-9][0-9]{0,5}GiB$`)
 )
 
 // opaqueID returns prefix + "-" + 26 random Crockford-base32 characters (130 bits): no relation to any cell or service name.
@@ -309,7 +318,7 @@ func (b *Backend) diskAllowed(name string, d map[string]string) bool {
 		}
 	}
 	if name == "root" {
-		return d["path"] == "/" && d["source"] == "" && d["size"] != ""
+		return d["path"] == "/" && d["source"] == "" && rootSizeShape.MatchString(d["size"])
 	}
 	return strings.HasPrefix(name, "vol") && opaqueVolume.MatchString(d["source"]) && ops.ValidateVolumes([]ops.ImageVolume{{Name: "x", Path: d["path"], SizeGB: 1}}) == nil && d["size"] == ""
 }

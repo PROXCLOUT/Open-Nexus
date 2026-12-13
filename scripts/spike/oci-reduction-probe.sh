@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 # OpenNexus OS - Probe: greift die feste Reduktion von nexusd (ADR-0028 1.2) in einer Incus-OCI-Instanz?
 #
+# HINWEIS (2026-12-13): nexusd setzt seit der Messung Lauf 8 (docs/security/messungen/2026-12-13-reduktionsprobe-lauf8-nnp.txt) in raw.lxc
+# zusaetzlich `lxc.no_new_privs = 1`. Das Ziel von nexusd entspricht damit der Variante V8, nicht mehr V7. V7 bleibt unveraendert als
+# Vergleich (ohne NNP) erhalten, damit die Messhistorie nachvollziehbar bleibt.
+#
 # Anlass: Der OCI-Spike (2026-12-06, Incus 7.0.2 LTS) zeigte nach "raw.lxc = lxc.cap.drop ..." unveraendert alle
 # Capabilities (CapEff 000001ffffffffff). Diese Probe startet ein Referenzimage (postgres:16) nacheinander in Varianten und misst jeweils
 # /proc/1/status, die erzeugte LXC-Konfiguration, Seccomp-Wirkung (unshare, mount), user.max_user_namespaces und Bereitschaft (postgres: pg_isready auf 127.0.0.1:5432 und uid 999 nach dem gosu-Wechsel):

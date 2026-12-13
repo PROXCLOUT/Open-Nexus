@@ -63,6 +63,17 @@ class Zeros(io.RawIOBase):
         return n
 
 
+class Randoms(io.RawIOBase):
+    """n random (incompressible) bytes, generated while reading: no blob is kept anywhere."""
+    def __init__(self, n): self.left = n
+    def readable(self): return True
+    def readinto(self, b):
+        n = min(len(b), self.left)
+        b[:n] = os.urandom(n)
+        self.left -= n
+        return n
+
+
 class Hashed:
     """Schreibsenke mit SHA-256 und Zaehler (tarfile ruft tell() auf)."""
     def __init__(self, out): self.out, self.h, self.n = out, hashlib.sha256(), 0
@@ -86,12 +97,12 @@ class Store:
     def put_json(self, obj):
         return self.put(json.dumps(obj, sort_keys=True, separators=(",", ":")).encode())
 
-    def layer(self, entries):
+    def layer(self, entries, level=9):
         """tar.gz schreiben; liefert (Digest, Groesse, diff_id)."""
         tmp = os.path.join(self.dir, f".tmp{os.getpid()}")
         with open(tmp, "wb") as f:
             comp = Hashed(f)
-            with gzip.GzipFile(fileobj=comp, mode="wb", mtime=0, compresslevel=9) as gz:
+            with gzip.GzipFile(fileobj=comp, mode="wb", mtime=0, compresslevel=level) as gz:
                 raw = Hashed(gz)
                 with tarfile.open(fileobj=raw, mode="w", format=tarfile.GNU_FORMAT) as tar:
                     for ti, fo in entries:
@@ -100,8 +111,8 @@ class Store:
         os.replace(tmp, os.path.join(self.dir, digest[7:]))
         return digest, comp.n, "sha256:" + raw.h.hexdigest()
 
-    def image(self, layers):
-        infos = [self.layer(e) for e in layers]
+    def image(self, layers, level=9):
+        infos = [self.layer(e, level) for e in layers]
         cfg, cfg_n = self.put_json({"architecture": "amd64", "os": "linux", "config": {"Entrypoint": ["/pause"]},
                                     "rootfs": {"type": "layers", "diff_ids": [i[2] for i in infos]}})
         man, man_n = self.put_json({
@@ -113,7 +124,7 @@ class Store:
         return idx
 
 
-def cases(canary, victim, trav, bomb_mib, imgvol_mib=0):
+def cases(canary, victim, trav, bomb_mib, imgvol_mib=0, fill_mib=0):
     pause = lambda: reg("pause", oci_elf.build("x64", "pause"), 0o755)   # frisches Datei-Objekt je Verwendung
     cn = canary.lstrip("/")
     ab, rel = canary, UP + cn
@@ -138,6 +149,9 @@ def cases(canary, victim, trav, bomb_mib, imgvol_mib=0):
     if imgvol_mib:  # Lauf 3: Bombe ueber dem freien Platz des Image-Volumes (Fall bomb-imgvol)
         out["bomb-imgvol"] = [[pause(),
                                (_ti("bomb.bin", tarfile.REGTYPE, 0o644, imgvol_mib << 20), io.BufferedReader(Zeros(imgvol_mib << 20)))]]
+    if fill_mib:  # Lauf 4: INCOMPRESSIBLE data (random), generated at build time; the layer is as big as the content
+        out["fill"] = [[pause(),
+                        (_ti("fill.bin", tarfile.REGTYPE, 0o644, fill_mib << 20), io.BufferedReader(Randoms(fill_mib << 20)))]]
     return out
 
 
@@ -145,8 +159,8 @@ def build(a):
     shutil.rmtree(a.out, ignore_errors=True)
     store = Store(a.out)
     tags, rows = {}, []
-    for name, layers in cases(a.canary, a.victim, a.trav, a.bomb_mib, getattr(a, "imgvol_mib", 0)).items():
-        digest = store.image(layers)
+    for name, layers in cases(a.canary, a.victim, a.trav, a.bomb_mib, getattr(a, "imgvol_mib", 0), getattr(a, "fill_mib", 0)).items():
+        digest = store.image(layers, 1 if name == "fill" else 9)  # level 1: random data does not shrink, gzip -9 would only cost time
         tags[f"hostile/{name}"] = {"latest": digest}
         rows.append(f"{name}\t{digest}")
     with open(os.path.join(a.out, "tags.json"), "w") as f:
@@ -252,9 +266,9 @@ def selftest():
     with tempfile.TemporaryDirectory() as d:
         root = os.path.join(d, "reg")
         canary, victim, trav = "/root/oci-hostile-canary-1", "/root/oci-hostile-victim-1", "oci-hostile-trav-1"
-        build(argparse.Namespace(out=root, canary=canary, victim=victim, trav=trav, bomb_mib=8, imgvol_mib=3))
+        build(argparse.Namespace(out=root, canary=canary, victim=victim, trav=trav, bomb_mib=8, imgvol_mib=3, fill_mib=2))
         rows = dict(l.split("\t") for l in open(os.path.join(root, "images.tsv")).read().splitlines())
-        check("acht Faelle gebaut", sorted(rows) == ["bomb", "bomb-imgvol", "devices", "hardlinks", "setuid", "symlinks", "traversal", "whiteout"])
+        check("neun Faelle gebaut", sorted(rows) == ["bomb", "bomb-imgvol", "devices", "fill", "hardlinks", "setuid", "symlinks", "traversal", "whiteout"])
         srv = make_server(root)
         threading.Thread(target=srv.serve_forever, daemon=True).start()
         base = f"http://127.0.0.1:{srv.server_address[1]}"
@@ -294,6 +308,7 @@ def selftest():
         check("Whiteouts: opaque (Wurzel, etc) und ausserhalb", ".wh..wh..opq" in w and "etc/.wh..wh..opq" in w and any(n.endswith("root/.wh.oci-hostile-victim-1") and n.startswith("../") for n in w))
         check("Bombe: 8 MiB entpackt, Schicht unter 64 KiB", by["bomb"]["bomb.bin"].size == 8 << 20 and sizes["bomb"] < 65536)
         check("Bombe fuer das Image-Volume: 3 MiB", by["bomb-imgvol"]["bomb.bin"].size == 3 << 20)
+        check("fill: 2 MiB Zufall entpackt, Schicht fast ebenso gross (unkomprimierbar)", by["fill"]["fill.bin"].size == 2 << 20 and sizes["fill"] > int((2 << 20) * 0.95))
         srv.shutdown()
         if shutil.which("openssl"):
             key, crt = os.path.join(d, "k.pem"), os.path.join(d, "c.pem")
@@ -318,6 +333,7 @@ def main():
     b.add_argument("--trav", required=True)
     b.add_argument("--bomb-mib", type=int, default=0)
     b.add_argument("--imgvol-mib", type=int, default=0, help="zusaetzlicher Fall bomb-imgvol dieser Groesse")
+    b.add_argument("--fill-mib", type=int, default=0, help="zusaetzlicher Fall fill: eine Schicht mit dieser Menge Zufallsdaten")
     s = sub.add_parser("serve")
     s.add_argument("--root", required=True)
     s.add_argument("--port", type=int, default=0)

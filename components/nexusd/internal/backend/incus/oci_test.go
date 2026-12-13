@@ -221,7 +221,7 @@ func TestImageDeployCreatesAHardenedAllowlistedInstance(t *testing.T) {
 			t.Errorf("%s = %q, want %q", k, cfg[k], want)
 		}
 	}
-	if !strings.HasPrefix(cfg["raw.lxc"], "lxc.cap.keep = ") || strings.Contains(cfg["raw.lxc"], "sys_admin") || strings.Contains(cfg["raw.lxc"], "\n") {
+	if !strings.HasPrefix(cfg["raw.lxc"], "lxc.cap.keep = ") || strings.Contains(cfg["raw.lxc"], "sys_admin") || !strings.HasSuffix(cfg["raw.lxc"], "\nlxc.no_new_privs = 1") || strings.Count(cfg["raw.lxc"], "\n") != 1 {
 		t.Errorf("raw.lxc: %q", cfg["raw.lxc"])
 	}
 	if !strings.Contains(cfg["raw.seccomp"], "ptrace errno 1") || cfg["security.syscalls.deny_default"] != "" || cfg["security.syscalls.deny"] != "" {
@@ -318,23 +318,30 @@ func TestServiceAllowlistRejects(t *testing.T) {
 		}
 	}
 	devCases := map[string]map[string]string{
-		"proxy":      {"type": "proxy", "listen": "tcp:0.0.0.0:80", "connect": "tcp:127.0.0.1:80"},
-		"unix-char":  {"type": "unix-char", "path": "/dev/kmsg"},
-		"unix-block": {"type": "unix-block", "path": "/dev/sda"},
-		"gpu":        {"type": "gpu"},
-		"usb":        {"type": "usb"},
-		"disk host":  {"type": "disk", "source": "/etc", "path": "/mnt", "pool": "default"},
-		"disk shift": {"type": "disk", "source": "v-01h00000000000000000000001", "path": "/mnt", "pool": "default", "shift": "true"},
-		"disk path":  {"type": "disk", "source": "v-01h00000000000000000000001", "path": "/sys/x", "pool": "default"},
-		"host net":   {"type": "nic", "nictype": "physical", "parent": "eth0", "name": "eth0"},
-		"other net":  {"type": "nic", "network": "othernet", "name": "eth0"},
-		"infiniband": {"type": "infiniband"},
+		"proxy":          {"type": "proxy", "listen": "tcp:0.0.0.0:80", "connect": "tcp:127.0.0.1:80"},
+		"unix-char":      {"type": "unix-char", "path": "/dev/kmsg"},
+		"unix-block":     {"type": "unix-block", "path": "/dev/sda"},
+		"gpu":            {"type": "gpu"},
+		"usb":            {"type": "usb"},
+		"disk host":      {"type": "disk", "source": "/etc", "path": "/mnt", "pool": "default"},
+		"disk shift":     {"type": "disk", "source": "v-01h00000000000000000000001", "path": "/mnt", "pool": "default", "shift": "true"},
+		"disk path":      {"type": "disk", "source": "v-01h00000000000000000000001", "path": "/sys/x", "pool": "default"},
+		"host net":       {"type": "nic", "nictype": "physical", "parent": "eth0", "name": "eth0"},
+		"other net":      {"type": "nic", "network": "othernet", "name": "eth0"},
+		"infiniband":     {"type": "infiniband"},
+		"root no size":   {"type": "disk", "path": "/", "pool": "default"},
+		"root zero size": {"type": "disk", "path": "/", "pool": "default", "size": "0GiB"},
+		"root raw size":  {"type": "disk", "path": "/", "pool": "default", "size": "0"},
+		"root unit":      {"type": "disk", "path": "/", "pool": "default", "size": "5TB"},
 	}
 	for name, d := range devCases {
 		cfg, dev := good()
 		key := "vol1"
 		if d["type"] == "nic" {
 			key = "eth0"
+		}
+		if strings.HasPrefix(name, "root ") {
+			key = "root"
 		}
 		dev[key] = d
 		if err := b.checkServiceInstance(cfg, dev); code(err) != ops.CodePolicyViolation {
@@ -1232,4 +1239,16 @@ func TestServiceListIsStable(t *testing.T) {
 	}
 	_ = m
 	var _ hostexec.Runner = b.Exec
+}
+
+// Root disk bound (measured 2026-12-13: Incus 7.0.2 unpacks OCI images into the instance root volume, not into the images volume):
+// a service body without a usable root quota is never built.
+func TestServiceBodyRefusesMissingRootQuota(t *testing.T) {
+	_, b, _ := ociEnv(t)
+	for _, gb := range []int{0, -1} {
+		sp := svcSpec{Name: opaqueID("s"), Cell: cellA, Service: svcImg, Image: "docker.io/library/nginx", Digest: imgDigest, IP: "10.77.0.11", Limits: ops.Limits{CPU: 1, MemoryMB: 512, DiskGB: gb}}
+		if _, err := b.serviceBody(sp, "fp"); code(err) != ops.CodePolicyViolation {
+			t.Errorf("DiskGB %d: %v", gb, err)
+		}
+	}
 }

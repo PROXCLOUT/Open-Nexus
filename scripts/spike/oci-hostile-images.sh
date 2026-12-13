@@ -12,7 +12,15 @@
 #   traversal  Eintraege mit ../../../../root/<marke> und /root/<marke>
 #   whiteout   .wh..wh..opq (Wurzel, etc) und .wh.<Opfer> ausserhalb des Images
 #   bomb       gzip-Bombe (Standard 1024 MiB entpackt, Schicht ~1 MiB), einmal ohne und einmal mit Wurzel-Quota 256 MiB
-#   bomb-imgvol (optional, nur wenn storage.images_volume gesetzt ist) Bombe ueber dem freien Platz dieses Volumes
+#   bomb-imgvol (optional, nicht mehr in der Standardliste, mit --cases waehlbar; nur sinnvoll, wenn storage.images_volume gesetzt ist)
+#              Bombe ueber dem freien Platz dieses Volumes. Grund fuers Entfernen aus der Standardliste: Incus 7.0.2 entpackt OCI-Images
+#              NICHT ueber storage.images_volume (Messung 2026-12-13, feindliche-images-lauf3: Volume-Belegung unveraendert, Image-Feld
+#              size 0), der Fall misst bei OCI also nichts; der Inhalt landet im Root-Volume der Instanz.
+#   fill       eine Schicht mit ~512 MiB UNKOMPRIMIERBAREN (zufaelligen) Daten, Groesse mit --fill-mib; wird mit dem Profil mit
+#              256 MiB Root-Quota gestartet (Instanz "fill"). Offene Frage aus Lauf 3: die nullgefuellte Bombe kostete auf btrfs
+#              (compress=zstd) nur 32 MiB und erreichte die Quota nie; hier greift die Kompression nicht. Gemeldet: scheitert Entpacken/
+#              Start (und wo: init oder start), Pool-Wachstum, Gesundheit danach, URTEIL fill. Die Zufallsdaten entstehen beim Bauen im
+#              Arbeitsverzeichnis (/var/tmp, ~512 MiB, wird am Ende geloescht), es gibt keine eingecheckten Blobs.
 #
 # Lauf 3 (2026-12-13), offene Punkte aus Lauf 2 (docs/security/messungen/2026-12-13-feindliche-images.txt):
 #   1. setuid / NoNewPrivs: /usr/bin/suid ist jetzt ein echtes statisches ELF (oci_elf.py, Art euid), Modus 4755, root. Der Fall setuid
@@ -35,7 +43,7 @@
 # verweigert. Platz: die Bombe braucht bis zu 2x --bomb-mib im Speicherpool (wird gekuerzt/uebersprungen, wenn zu knapp).
 #
 #   bash scripts/spike/oci-hostile-images.sh --selftest                      # ohne root und ohne Incus
-#   sudo bash scripts/spike/oci-hostile-images.sh --throwaway-vm | --on-this-host-with-vm-snapshot  [--bomb-mib 1024]
+#   sudo bash scripts/spike/oci-hostile-images.sh --throwaway-vm | --on-this-host-with-vm-snapshot  [--bomb-mib 1024] [--fill-mib 512]
 #         [--cases "symlinks setuid ..."] [--imgvol-bomb-max-mib 8192] [--trust-system-cert]
 #
 # Transport: ob `incus remote add ... --protocol=oci` http und selbstsigniertes https annimmt, ist nicht dokumentiert;
@@ -49,12 +57,13 @@ set -uo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PY="$HERE/oci_hostile.py"
-CONFIRMED=0; ONHOST=0; BOMB_MIB=1024; CASES="symlinks setuid devices hardlinks traversal whiteout bomb bomb-imgvol"; TRUST=0; IMGVOL_MAX=8192; XARGS=()
+CONFIRMED=0; ONHOST=0; BOMB_MIB=1024; FILL_MIB=512; CASES="symlinks setuid devices hardlinks traversal whiteout bomb fill"; TRUST=0; IMGVOL_MAX=8192; XARGS=()
 while [ $# -gt 0 ]; do
   case "$1" in
     --throwaway-vm) CONFIRMED=1 ;;
     --on-this-host-with-vm-snapshot) CONFIRMED=1; ONHOST=1 ;;
     --bomb-mib) BOMB_MIB="${2:?--bomb-mib braucht eine Zahl}"; shift ;;
+    --fill-mib) FILL_MIB="${2:?--fill-mib braucht eine Zahl}"; shift ;;
     --cases) CASES="${2:?--cases braucht eine Liste}"; shift ;;
     --imgvol-bomb-max-mib) IMGVOL_MAX="${2:?--imgvol-bomb-max-mib braucht eine Zahl}"; shift ;;
     --trust-system-cert) TRUST=1 ;;
@@ -65,6 +74,7 @@ while [ $# -gt 0 ]; do
   shift
 done
 [[ "$BOMB_MIB" =~ ^[0-9]+$ ]] || { echo "--bomb-mib: Zahl erwartet" >&2; exit 2; }
+[[ "$FILL_MIB" =~ ^[0-9]+$ ]] || { echo "--fill-mib: Zahl erwartet" >&2; exit 2; }
 [[ "$IMGVOL_MAX" =~ ^[0-9]+$ ]] || { echo "--imgvol-bomb-max-mib: Zahl erwartet" >&2; exit 2; }
 
 REMOTE="hostile-$$"
@@ -175,9 +185,20 @@ if [ "$BOMB_MIB" -lt 64 ]; then
 fi
 R[bomb]="$BOMB_MIB"
 
+# Fall fill: Zufallsdaten werden NICHT komprimiert, Pool und Arbeitsverzeichnis brauchen je ~FILL_MIB (Blob, Image, Rootfs)
+if [[ " $CASES " == *" fill "* ]]; then
+  WAV="$(df -Pm "$WORK" | awk 'NR==2{print $4}')"; WAV="${WAV:-0}"
+  if [ "$FILL_MIB" -lt 1 ]; then FILL_MIB=0
+  elif [ "$FILL_MIB" -gt $(( (AV - 512) / 2 )) ] || [ "$FILL_MIB" -gt $(( WAV - 512 )) ]; then
+    note "zu wenig Platz (Pool ${AV} MiB, Arbeitsverzeichnis ${WAV} MiB) fuer fill ${FILL_MIB} MiB: Fall fill uebersprungen"; FILL_MIB=0
+  fi
+  [ "$FILL_MIB" -gt 0 ] || { NC=""; for c in $CASES; do [ "$c" = fill ] || NC+="$c "; done; CASES="$NC"; }
+fi
+R[fill]="$FILL_MIB"
+
 step "Kanarien, Images, Registry"
 printf 'oci-hostile-canary\n' >"$CAN"; printf 'oci-hostile-victim\n' >"$VIC"
-python3 "$PY" build --out "$WORK/reg" --canary "$CAN" --victim "$VIC" --trav "$TRAV" --bomb-mib "$BOMB_MIB" --imgvol-mib "$IMGVOL_MIB" || die "Images nicht gebaut"
+python3 "$PY" build --out "$WORK/reg" --canary "$CAN" --victim "$VIC" --trav "$TRAV" --bomb-mib "$BOMB_MIB" --imgvol-mib "$IMGVOL_MIB" --fill-mib "$FILL_MIB" || die "Images nicht gebaut"
 note "$(wc -l <"$WORK/reg/images.tsv") Images, Blobs $(du -sk "$WORK/reg" | cut -f1) KiB"
 start_server() {
   rm -f "$WORK/port"
@@ -279,7 +300,7 @@ run_case() {
   before="$(hostsnap)"; av0="$(avail_mib)"; t0=$SECONDS
   KNOWN_IMAGES="$(incus image list -c F -f csv 2>/dev/null | tr '\n' ' ')"; pu0="$(pool_used_mib)"; vs0="$(vol_desc)"; root0="$(root_avail_mib)"
   timeout 1200 incus init "$REMOTE:hostile/$c@$digest" "$inst" -p "$prof" -c security.idmap.isolated=true "${XARGS[@]}" >"$WORK/$id.init" 2>&1; rc=$?
-  av1="$(avail_mib)"; [[ "$c" == bomb* ]] && bp="$(bomb_probe "$av0" "$pu0" "$vs0")"; hits="$(grep -c "/v2/hostile/$c/" "$WORK/registry.log" 2>/dev/null)"
+  av1="$(avail_mib)"; [[ "$c" == bomb* || "$c" == fill ]] && bp="$(bomb_probe "$av0" "$pu0" "$vs0")"; hits="$(grep -c "/v2/hostile/$c/" "$WORK/registry.log" 2>/dev/null)"
   rem="init rc=$rc nach $((SECONDS - t0)) s, Registry-Zugriffe: $hits, Pool-Platz: $((av0 - av1)) MiB belegt"
   if [ "$rc" != 0 ]; then
     res="abgelehnt: $(tr '\n' ' ' <"$WORK/$id.init" | cut -c1-300)"
@@ -311,9 +332,14 @@ run_case() {
     incus delete -f "$inst" >/dev/null 2>&1; [ -z "$fp" ] || incus image delete "$fp" >/dev/null 2>&1
     rem+="; nach Loeschen von Instanz und Image: $(( $(avail_mib) - av1 )) MiB zurueck"
   fi
-  if [[ "$c" == bomb* ]]; then
+  if [[ "$c" == bomb* || "$c" == fill ]]; then
     image_cleanup; sync; sleep 2
     rem+="; $bp; $(health "$root0")"
+    if [ "$c" = fill ]; then
+      if [ "$rc" != 0 ]; then rem+="; URTEIL fill: init SCHEITERT (Entpacken ueber der Root-Quota 256 MiB abgebrochen)$([ "$hits" -gt 0 ] || echo ', aber die Registry wurde nie erreicht: Transport pruefen')"
+      elif [[ "$rem" == *"Start verweigert"* ]]; then rem+="; URTEIL fill: init angenommen, START scheitert (Quota greift erst beim Start/Fuellen oder Inhalt passt nicht)"
+      else rem+="; URTEIL fill: ${FILL_MIB} MiB Zufall ANGENOMMEN und gestartet trotz Root-Quota 256 MiB: die Root-Quota begrenzt das Entpacken NICHT"; fi
+    fi
     if [ "$c" = bomb-imgvol ]; then
       if [ "$rc" != 0 ]; then rem+="; URTEIL bomb-imgvol: Pull SCHEITERT (Quota des Image-Volumes greift)$([ "$hits" -gt 0 ] || echo ', aber die Registry wurde nie erreicht: Transport pruefen')"
       else rem+="; URTEIL bomb-imgvol: Pull ANGENOMMEN trotz Bombe ueber dem freien Platz des Volumes: das Volume begrenzt NICHT"; fi
@@ -330,6 +356,7 @@ for c in $CASES; do
     R[$c.res]="uebersprungen: $IMGVOL_WHY"; R[$c.eff]="keine (nicht gelaufen)"; R[$c.rem]="storage.images_volume: ${R[imgvol]}"; continue
   fi
   grep -q "^$c	" "$WORK/reg/images.tsv" || { note "unbekannter Fall: $c"; continue; }
+  if [ "$c" = fill ]; then run_case fill "$PROFILE_LIM"; continue; fi   # nur mit der 256-MiB-Root-Quota
   run_case "$c" "$PROFILE"
   [ "$c" = bomb ] && run_case bomb "$PROFILE_LIM" bomb-limit
   if [ "$c" = setuid ]; then # Lauf 3: dasselbe Image mit lxc.no_new_privs = 1 (Kandidat zur Haertung)
