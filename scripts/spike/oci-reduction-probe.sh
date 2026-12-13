@@ -216,6 +216,7 @@ cleanup() {
     incus image show "$f" 2>/dev/null | grep -q '^ *type: oci' || continue
     incus image delete "$f" >/dev/null 2>&1 && note "Image ${f:0:12} (aus diesem Lauf) geloescht"
   done
+  local f2lines=""; [ -s "$F2_FILE" ] && f2lines="$(cat "$F2_FILE")"   # read before $WORK is removed
   rm -rf "$WORK"
   printf '\n================ ZUSAMMENFASSUNG (bitte zurueckmelden) ================\n'
   printf 'Incus: %s | Image: %s\n' "${R[version]:-?}" "${R[image]:-?}"
