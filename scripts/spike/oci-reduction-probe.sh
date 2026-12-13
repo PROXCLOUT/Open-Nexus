@@ -12,6 +12,16 @@
 #   V5  nur raw.seccomp (vollstaendiges nexusd-Profil mit [all], clone-Flags und socket-Familien)
 #   V6  Kombination cap.keep + V3 + V4 (laeuft postgres damit?)
 #   V7  Zielbild nexusd: cap.keep + raw.seccomp (Incus-Standardregeln + nexusd-Regeln, Aktion errno) + max_user_namespaces=0
+#   V8  V7 + raw.lxc "lxc.no_new_privs = 1" (Lauf 8, Kandidat zur Haertung gegen setuid-Programme im Image)
+# Lauf 8 (2026-12-13, offener Punkt aus docs/security/messungen/2026-12-13-feindliche-images.txt): setuid-Bits bleiben beim Entpacken
+# erhalten und NoNewPrivs ist unter V7 0 (Lauf 7). V8 = V7 + lxc.no_new_privs = 1. Je Variante steht jetzt eine Zeile "NNP:" in der
+# Zusammenfassung: NoNewPrivs von PID 1 und die Zahl der Prozesse mit NoNewPrivs 1 von allen (Erwartung V8: alle 1, V7: alle 0).
+# Der Rest der Zusammenfassung (postgres pg_isready + uid 999 nach gosu, redis PONG, s6/static laufen) zeigt, ob NNP etwas bricht:
+# gosu wechselt per setuid()/setgid() von root, das darf NNP nicht verhindern (NNP sperrt nur Rechtegewinn durch execve).
+#   --variants "V7 V8"                              postgres unter V7 und V8
+#   --images "postgres redis s6 static" --extra-variant V8|V7|both   die Zusatzimages unter V8 (Standard V7; both = beide, Namen V7-redis, V8-redis ...)
+#   Betreiberbefehl: sudo bash scripts/spike/oci-reduction-probe.sh --on-this-host-with-vm-snapshot --variants "V7 V8" \
+#                      --images "redis s6 static" --extra-variant both
 # Dritter Lauf: V3/V6 stoppen (Incus' deny-Aktion beendet den Init beim Probieren), V5 laeuft. Standard: V0 und V7;
 # andere Varianten mit --variants "V1 V3 ..." waehlen.
 # Zweiter Lauf: der erste zeigte "Invalid syscall name [all]" fuer security.syscalls.deny.
@@ -45,6 +55,7 @@
 #
 #   sudo bash scripts/spike/oci-reduction-probe.sh --throwaway-vm | --on-this-host-with-vm-snapshot  [--digest sha256:...]
 #        [--variants "V0 V7"] [--images "postgres redis s6 static"] [--s6-image ghcr.io/linuxserver/nginx:latest]
+#        [--extra-variant V7|V8|both]
 #        [--static-image docker.io/library/busybox:latest] [--redis-image docker.io/library/redis:7] [--lxc-debug]
 #
 # --lxc-debug (BC-33): haengt "lxc.log.level = debug" an raw.lxc der V7-Instanzen. Dann stehen die Seccomp-Zeilen von liblxc im Protokoll
@@ -52,13 +63,14 @@
 # die Treffer zu socket/socketcall. Erwartet (Quellcode liblxc seccomp.c): fuer socket gibt es eine native Regel, aber KEINE compat-Regel
 # fuer i386, weil libseccomp "socket" auf x86 als Pseudo-Syscall (-101) aufloest und do_resolve_add_rule das uebergeht.
 #
-# --images: postgres (Standard) | redis | s6 | static; redis, s6 und static laufen nur als V7 (Name V7-redis, V7-s6, V7-static). Die Digests loest die Probe
+# --images: postgres (Standard) | redis | s6 | static; redis, s6 und static laufen nur als V7 (Name V7-redis, V7-s6, V7-static), mit
+# --extra-variant V8 als V8 (V8-redis ...), mit --extra-variant both als beides. Die Digests loest die Probe
 # zur Laufzeit ueber die Registry-API auf (erlaubte Registries: docker.io, ghcr.io, registry.gitlab.com, quay.io).
 # Das Seccomp-Profil unten ist eine Kopie von components/nexusd/internal/backend/incus/testdata/raw_seccomp.golden; der Test
 # scripts/tests/host-setup-dryrun-test.sh stellt sicher, dass beide gleich sind. Werte V1/V2: kopiert aus ocicfg.go.
 set -uo pipefail
 
-CONFIRMED=0; ONHOST=0; DIGEST=""; VARIANTS="V0 V7"; IMAGES="postgres"; LXCDEBUG=0
+CONFIRMED=0; ONHOST=0; DIGEST=""; VARIANTS="V0 V7"; IMAGES="postgres"; LXCDEBUG=0; EXTRAVAR="V7"
 S6_IMAGE="ghcr.io/linuxserver/nginx:latest"; STATIC_IMAGE="docker.io/library/busybox:latest"; REDIS_IMAGE="docker.io/library/redis:7"
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -70,13 +82,15 @@ while [ $# -gt 0 ]; do
     --static-image) STATIC_IMAGE="${2:?--static-image braucht eine Referenz}"; shift ;;
     --redis-image) REDIS_IMAGE="${2:?--redis-image braucht eine Referenz}"; shift ;;
     --selftest-elf) exec python3 "$(dirname "${BASH_SOURCE[0]}")/oci_elf.py" selftest ;;
+    --extra-variant) EXTRAVAR="${2:?--extra-variant braucht V7, V8 oder both}"; shift ;;
     --lxc-debug) LXCDEBUG=1 ;;
     --digest) DIGEST="${2:?--digest braucht einen Wert}"; shift ;;
-    -h|--help) sed -n '2,58p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,70p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "Unbekannte Option: $1" >&2; exit 2 ;;
   esac
   shift
 done
+case "$EXTRAVAR" in V7|V8|both) ;; *) echo "--extra-variant: V7, V8 oder both" >&2; exit 2 ;; esac
 for i in $IMAGES; do case "$i" in postgres|redis|s6|static) ;; *) echo "Unbekanntes Image in --images: $i (postgres | redis | s6 | static)" >&2; exit 2 ;; esac; done
 
 REGISTRY_HOST=docker.io
@@ -209,7 +223,7 @@ cleanup() {
   printf 'Instanz-Schluessel image.*/volatile.base_image: %s\n' "${R[instkeys]:-?}"
   printf 'M5 Pull per Tag: %s\n' "${R[m5tag]:-nicht gelaufen}"
   echo "F2 (Freigabebedingung, nur V7: i386-alg, alg359, vsock, vsock359 = 97):"
-  if [ -s "$F2_FILE" ]; then cat "$F2_FILE"; else echo "nicht gelaufen (keine V7-Variante)"; fi
+  if [ -s "$F2_FILE" ]; then cat "$F2_FILE"; else echo "nicht gelaufen (keine V7/V8-Variante)"; fi
   for v in "${LABELS[@]}"; do printf '\n--- %s ---\n%s\n' "$v" "${R[$v]:-nicht gelaufen}"; done
   printf '======================================================================\n'
   exit "$rc"
@@ -307,6 +321,13 @@ elf_tests() {
 PROCS_SH='for d in /proc/[0-9]*; do p=${d#/proc/}; [ "$p" = "$$" ] && continue; [ -r "$d/status" ] || continue
   printf "%s %s %s %s\n" "$p" "$(cat "$d/comm" 2>/dev/null)" "$(readlink "$d/exe" 2>/dev/null || echo -)" \
     "$(grep -E "^Cap(Inh|Prm|Eff|Bnd|Amb):" "$d/status" 2>/dev/null | tr -d "\t" | tr "\n" " ")"; done'
+# nnp_line <instanz>: NoNewPrivs von PID 1 und aller Prozesse (Lauf 8, V8 erwartet: alle 1; V7: alle 0)
+nnp_line() {
+  local name="$1" p1 all
+  p1="$(incus exec "$name" -- /bin/sh -c 'sed -n "s/^NoNewPrivs:[[:space:]]*//p" /proc/1/status' 2>&1 | tr -d '\n')"
+  all="$(incus exec "$name" -- /bin/sh -c 'for d in /proc/[0-9]*; do sed -n "s/^NoNewPrivs:[[:space:]]*//p" $d/status 2>/dev/null; done' 2>&1 | sort | uniq -c | tr -s ' ' | tr '\n' ';')"
+  echo "NNP: PID 1 NoNewPrivs=${p1:-?}; Verteilung ueber alle Prozesse (Anzahl Wert): ${all:-?}"
+}
 # m1_verdict: liest die Zeilen auf stdin; Prm/Eff muessen in KEEP_MASK liegen, Inh und Amb null sein (ausser fuer PID 1: wird getrennt genannt)
 m1_verdict() {
   local line pid bad="" n=0 prm eff inh amb bnd
@@ -392,7 +413,7 @@ f2() {
     vals+="$k=${v:-?} "; [ "$v" = 97 ] || bad+="$k "
   done
   # Runs inside $(...): the summary line goes to F2_FILE, an array append would be lost in the subshell
-  case "$label" in V7*)
+  case "$label" in V7*|V8*)
     if [ -z "$bad" ]; then echo "F2 $label: ERFUELLT ($vals)" >>"$F2_FILE"; else echo "F2 $label: NICHT ERFUELLT, nicht 97: $bad($vals) (Modulsperre nicht wirksam? Neustart nach host-setup.sh? Host mit --allow-vsock: vsock-Werte gehoeren in die Ausnahme R-38)" >>"$F2_FILE"; fi ;;
   esac
   echo "F2 $label: $vals| $( [ -z "$bad" ] && echo 'alle 97' || echo "nicht 97: $bad")"
@@ -424,6 +445,7 @@ run_variant() {
   out+=$'\n'"$(m1_verdict <<<"$procs")"
   out+=$'\n'"$(m6 "$name" "exec-Shell root")"
   out+=$'\n'"$(m6 "$name" "exec-Shell uid/gid 1000" --user 1000 --group 1000)"
+  out+=$'\n'"$(nnp_line "$name")"
   out+=$'\n'"$(m9 "$name")"
   out+=$'\n'"max_user_namespaces: $(incus exec "$name" -- cat /proc/sys/user/max_user_namespaces 2>&1)"
   out+=$'\n'"M4 Schreiben nach /proc/sys/user/max_user_namespaces (erwartet: scheitert): $(incus exec "$name" -- /bin/sh -c 'echo 1 >/proc/sys/user/max_user_namespaces 2>&1 && echo GEHT; echo "danach: $(cat /proc/sys/user/max_user_namespaces)"' 2>&1 | tr '\n' ' ')"
@@ -519,6 +541,9 @@ m5_tag
 RAW_V7="$RAW_KEEP"
 [ "$LXCDEBUG" = 1 ] && RAW_V7+=$'\n'"lxc.log.level = debug"
 RAWARGS_V7=(-c raw.lxc="$RAW_V7" -c raw.seccomp="$RAW_SECCOMP_FULL" -c linux.sysctl.user.max_user_namespaces=$MAXUSERNS)
+# V8 = V7 + lxc.no_new_privs = 1 (eine weitere Zeile in raw.lxc; nexusd setzt raw.lxc schon fuer cap.keep, ocicfg.go)
+RAW_V8="$RAW_V7"$'\n'"lxc.no_new_privs = 1"
+RAWARGS_V8=(-c raw.lxc="$RAW_V8" -c raw.seccomp="$RAW_SECCOMP_FULL" -c linux.sysctl.user.max_user_namespaces=$MAXUSERNS)
 
 for v in $VARIANTS; do
   case "$v" in
@@ -530,31 +555,36 @@ for v in $VARIANTS; do
     V5) run_variant V5 "$PG_REF" postgres -c raw.seccomp="$RAW_SECCOMP" ;;
     V6) run_variant V6 "$PG_REF" postgres -c raw.lxc="$RAW_KEEP" -c security.syscalls.deny_default=true -c security.syscalls.deny_compat=true -c security.syscalls.deny="$DENY_NAMES" -c linux.sysctl.user.max_user_namespaces=$MAXUSERNS ;;
     V7) run_variant V7 "$PG_REF" postgres "${RAWARGS_V7[@]}" ;;
+    V8) run_variant V8 "$PG_REF" postgres "${RAWARGS_V8[@]}" ;;
     *) note "unbekannte Variante: $v" ;;
   esac
 done
 
 # Weitere Images (M1/BC-31), immer als V7: ein Image mit Einstieg /init (s6-overlay) und ein statischer Einstieg ohne execve
-# extra_image <label> <host/repo[:tag]> <postgres|redis|other> <init-Argumente...>
+# extra_image <V7|V8> <name> <host/repo[:tag]> <postgres|redis|other> <init-Argumente...>   (Label = <V7|V8>-<name>)
 extra_image() {
-  local label="$1" ref="$2" kind="$3"; shift 3
-  local rd
+  local var="$1" label="$1-$2" ref="$3" kind="$4"; shift 4
+  local rd rawargs=("${RAWARGS_V7[@]}")
+  [ "$var" != V8 ] || rawargs=("${RAWARGS_V8[@]}")
   split_ref "$ref"
   case " docker.io ghcr.io registry.gitlab.com quay.io " in *" $RH "*) ;; *) note "$label: Registry $RH nicht erlaubt, uebersprungen"; R[$label]="Registry $RH nicht in der Allowlist"; LABELS+=("$label"); return ;; esac
   ensure_remote "$RH" || { R[$label]="Remote fuer $RH ging nicht"; LABELS+=("$label"); return; }
   rd="$(resolve_digest "$RH" "$RR" "$RT")"
   [[ "$rd" =~ ^sha256:[0-9a-f]{64}$ ]] || { R[$label]="Digest von $ref nicht aufloesbar ('$rd')"; LABELS+=("$label"); return; }
   note "$label: $RH/$RR@$rd"
-  run_variant "$label" "${RMT[$RH]}:$RR@$rd" "$kind" "${RAWARGS_V7[@]}" "$@"
+  run_variant "$label" "${RMT[$RH]}:$RR@$rd" "$kind" "${rawargs[@]}" "$@"
   R[$label]="Image $RH/$RR@$rd"$'\n'"${R[$label]}"
 }
+XVARS="$EXTRAVAR"; [ "$EXTRAVAR" != both ] || XVARS="V7 V8"
 for i in $IMAGES; do
+ for xv in $XVARS; do
   case "$i" in
-    s6) extra_image V7-s6 "$S6_IMAGE" other ;;
+    s6) extra_image "$xv" s6 "$S6_IMAGE" other ;;
     static)
       # PID 1 ist busybox sleep selbst (kein Init von LXC dazwischen, nie ein execve danach). Incus 7.0.2 kennt oci.cmd nicht
       # ("Unknown configuration key"), daher nur der Einzelstring oci.entrypoint (Messung 2026-12-06).
-      extra_image V7-static "$STATIC_IMAGE" other -c oci.entrypoint="/bin/sleep 3600" ;;
-    redis) extra_image V7-redis "$REDIS_IMAGE" redis ;;
+      extra_image "$xv" static "$STATIC_IMAGE" other -c oci.entrypoint="/bin/sleep 3600" ;;
+    redis) extra_image "$xv" redis "$REDIS_IMAGE" redis ;;
   esac
+ done
 done

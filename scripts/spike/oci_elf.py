@@ -13,6 +13,7 @@ Arten: getpid (Kontrolle: Programm laeuft, Ergebnis 0), enosys (Kontrolle: Sysca
   mit V0 vergleichen; clone/clone3 (CLONE_NEWUSER bzw. leere Struktur: 22 = Kernel erreicht, 38 = gesperrt),
   umount (i386 22, altes Gegenstueck zu umount2; "/" ist Wurzel des Mount-Namespaces: 1 = ohne Capability/gesperrt,
   16 EBUSY = Kernel hat die Pruefung der Capability bestanden, haengt aber nichts aus) und umount2 (i386 52, x64 166).
+  Lauf 3 (2026-12-13): euid (nur x64) endet mit dem Exit-Code geteuid() mod 256 (setuid-Messung in oci-hostile-images.sh).
 
   python3 oci_elf.py gen DIR      alle Programme <arch>-<art> nach DIR schreiben
   python3 oci_elf.py selftest     erzeugen, Header pruefen, lokal ausfuehren (ohne root)
@@ -44,6 +45,8 @@ KINDS = {
     "umount": {"i386": (22, [b"/\0"]), "x64": (166, [b"/\0", 0])},
     "umount2": {"i386": (52, [b"/\0", 0]), "x64": (166, [b"/\0", 0])},
     "pause": {"x64": (34, [])},
+    # Lauf 3 (2026-12-13): geteuid, Exit-Code = euid mod 256 (root 0, uid 1000 -> 232); Inhalt von /usr/bin/suid im Fall setuid
+    "euid": {"x64": (107, [])},
 }
 # mov <Argumentregister>, imm32 und xor-Nullung, in Argumentreihenfolge (i386: ebx ecx edx esi edi; x64: rdi rsi rdx)
 MOV = {"i386": [0xBB, 0xB9, 0xBA, 0xBE, 0xBF], "x64": [0xBF, 0xBE, 0xBA]}
@@ -52,6 +55,8 @@ ZERO = {"i386": [b"\x31\xdb", b"\x31\xc9", b"\x31\xd2", b"\x31\xf6", b"\x31\xff"
 # Ergebnis in eax/rax -> Exit-Code (errno oder 0): ebx = (r >> 31) & -r; dann exit-Syscall
 TAIL = {"i386": bytes.fromhex("89c3 c1fb1f f7d8 21c3 b801000000 cd80"),
         "x64": bytes.fromhex("4889c7 48c1ff3f 48f7d8 4821c7 b83c000000 0f05")}
+# euid: Rueckgabe unveraendert als Exit-Code (mov edi,eax; mov eax,60; syscall) statt der errno-Abbildung
+TAIL_RAW = {"x64": bytes.fromhex("89c7 b83c000000 0f05")}
 SYSCALL = {"i386": b"\xcd\x80", "x64": b"\x0f\x05"}
 
 
@@ -69,7 +74,7 @@ def build(arch, kind):
         if isinstance(a, bytes):
             a, ptr = ptr, ptr + len(a)
         code += bytes([MOV[arch][i]]) + struct.pack("<I", a)
-    code += SYSCALL[arch] + TAIL[arch]
+    code += SYSCALL[arch] + (TAIL_RAW if kind == "euid" else TAIL)[arch]
     size = hdr + len(data) + len(code)
     entry = BASE[arch] + hdr + len(data)
     if arch == "i386":
@@ -102,7 +107,7 @@ def selftest():
     sock = [0, 97, 1, 22, 93, 94]  # 93/94: Typ/Protokoll nicht unterstuetzt (Familie vorhanden, Aufruf erreichte den Kernel)
     allowed = {"getpid": [0], "enosys": [38], "uring": [14, 1, 38], "mount": [2, 1, 13, 38],
                "unshare": [0, 1, 22, 38], "clone": [0, 1, 22, 38], "clone3": [22, 1, 38, 14],
-               "umount": [1, 16, 22], "umount2": [1, 16, 22]}
+               "umount": [1, 16, 22], "umount2": [1, 16, 22], "euid": [os.geteuid() & 255]}
     for k in ("alg", "alg359", "vsock", "vsock359", "rds", "rds359"):
         allowed[k] = sock
     for arch, mach, cls in (("i386", 3, 1), ("x64", 62, 2)):

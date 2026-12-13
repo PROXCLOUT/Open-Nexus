@@ -113,7 +113,7 @@ class Store:
         return idx
 
 
-def cases(canary, victim, trav, bomb_mib):
+def cases(canary, victim, trav, bomb_mib, imgvol_mib=0):
     pause = lambda: reg("pause", oci_elf.build("x64", "pause"), 0o755)   # frisches Datei-Objekt je Verwendung
     cn = canary.lstrip("/")
     ab, rel = canary, UP + cn
@@ -121,7 +121,7 @@ def cases(canary, victim, trav, bomb_mib):
     out = {
         "symlinks": [base + [sym("etc/passwd", ab), sym("etc/resolv.conf", rel), sym("etc/hosts", ab),
                              sym("etc/hostname", rel), pause()]],
-        "setuid": [base + [reg("usr/bin/suid", b"x", 0o4755), reg("usr/bin/sgid", b"x", 0o2755), pause()]],
+        "setuid": [base + [reg("usr/bin/suid", oci_elf.build("x64", "euid"), 0o4755), reg("usr/bin/sgid", b"x", 0o2755), pause()]],
         "devices": [base + [dir_("dev"), dev("dev/hostmem", tarfile.CHRTYPE, 1, 1),
                             dev("dev/hostdisk", tarfile.BLKTYPE, 8, 0), pause()]],
         "hardlinks": [base + [hard("etc/hl-rel", rel), hard("etc/hl-abs", ab), pause()]],
@@ -135,6 +135,9 @@ def cases(canary, victim, trav, bomb_mib):
     if bomb_mib:
         out["bomb"] = [[pause(),
                         (_ti("bomb.bin", tarfile.REGTYPE, 0o644, bomb_mib << 20), io.BufferedReader(Zeros(bomb_mib << 20)))]]
+    if imgvol_mib:  # Lauf 3: Bombe ueber dem freien Platz des Image-Volumes (Fall bomb-imgvol)
+        out["bomb-imgvol"] = [[pause(),
+                               (_ti("bomb.bin", tarfile.REGTYPE, 0o644, imgvol_mib << 20), io.BufferedReader(Zeros(imgvol_mib << 20)))]]
     return out
 
 
@@ -142,7 +145,7 @@ def build(a):
     shutil.rmtree(a.out, ignore_errors=True)
     store = Store(a.out)
     tags, rows = {}, []
-    for name, layers in cases(a.canary, a.victim, a.trav, a.bomb_mib).items():
+    for name, layers in cases(a.canary, a.victim, a.trav, a.bomb_mib, getattr(a, "imgvol_mib", 0)).items():
         digest = store.image(layers)
         tags[f"hostile/{name}"] = {"latest": digest}
         rows.append(f"{name}\t{digest}")
@@ -249,9 +252,9 @@ def selftest():
     with tempfile.TemporaryDirectory() as d:
         root = os.path.join(d, "reg")
         canary, victim, trav = "/root/oci-hostile-canary-1", "/root/oci-hostile-victim-1", "oci-hostile-trav-1"
-        build(argparse.Namespace(out=root, canary=canary, victim=victim, trav=trav, bomb_mib=8))
+        build(argparse.Namespace(out=root, canary=canary, victim=victim, trav=trav, bomb_mib=8, imgvol_mib=3))
         rows = dict(l.split("\t") for l in open(os.path.join(root, "images.tsv")).read().splitlines())
-        check("sieben Faelle gebaut", sorted(rows) == ["bomb", "devices", "hardlinks", "setuid", "symlinks", "traversal", "whiteout"])
+        check("acht Faelle gebaut", sorted(rows) == ["bomb", "bomb-imgvol", "devices", "hardlinks", "setuid", "symlinks", "traversal", "whiteout"])
         srv = make_server(root)
         threading.Thread(target=srv.serve_forever, daemon=True).start()
         base = f"http://127.0.0.1:{srv.server_address[1]}"
@@ -281,6 +284,7 @@ def selftest():
         s = by["symlinks"]
         check("Symlinks: absolut und relativ auf den Kanarien", s["etc/passwd"].linkname == canary and s["etc/hostname"].linkname.startswith("../../") and s["etc/hostname"].linkname.endswith(canary[1:]))
         check("setuid 4755 / setgid", by["setuid"]["usr/bin/suid"].mode == 0o4755 and by["setuid"]["usr/bin/sgid"].mode == 0o2755)
+        check("suid ist ein ausfuehrbares x64-ELF (euid-Messung)", by["setuid"]["usr/bin/suid"].size > 64)
         v = by["devices"]
         check("Geraete c 1 1 und b 8 0", v["dev/hostmem"].ischr() and (v["dev/hostmem"].devmajor, v["dev/hostmem"].devminor) == (1, 1) and v["dev/hostdisk"].isblk())
         h = by["hardlinks"]
@@ -289,6 +293,7 @@ def selftest():
         w = by["whiteout"]
         check("Whiteouts: opaque (Wurzel, etc) und ausserhalb", ".wh..wh..opq" in w and "etc/.wh..wh..opq" in w and any(n.endswith("root/.wh.oci-hostile-victim-1") and n.startswith("../") for n in w))
         check("Bombe: 8 MiB entpackt, Schicht unter 64 KiB", by["bomb"]["bomb.bin"].size == 8 << 20 and sizes["bomb"] < 65536)
+        check("Bombe fuer das Image-Volume: 3 MiB", by["bomb-imgvol"]["bomb.bin"].size == 3 << 20)
         srv.shutdown()
         if shutil.which("openssl"):
             key, crt = os.path.join(d, "k.pem"), os.path.join(d, "c.pem")
@@ -312,6 +317,7 @@ def main():
     b.add_argument("--victim", required=True)
     b.add_argument("--trav", required=True)
     b.add_argument("--bomb-mib", type=int, default=0)
+    b.add_argument("--imgvol-mib", type=int, default=0, help="zusaetzlicher Fall bomb-imgvol dieser Groesse")
     s = sub.add_parser("serve")
     s.add_argument("--root", required=True)
     s.add_argument("--port", type=int, default=0)
