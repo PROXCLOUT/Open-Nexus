@@ -921,6 +921,12 @@ table inet opennexus_host {
 		ct state invalid drop
 		iif "lo" accept
 		meta l4proto { icmp, ipv6-icmp } accept
+		# Stack-Netze (ADR-0030): nexusd legt je Stack eine Bruecke "n-<12 Zeichen>" an. Der Host gibt
+		# ihr nur DHCP und DNS (dnsmasq der Bruecke); alles andere faellt hier, BEVOR die Regeln fuer
+		# SSH und Ports greifen. Ein accept in der Tabelle von nexusd hebt ein drop hier NICHT auf.
+		iifname "n-*" udp dport { 53, 67 } accept
+		iifname "n-*" tcp dport 53 accept
+		iifname "n-*" drop
 		iifname != "$BRIDGE" udp sport 67 udp dport 68 accept   # DHCP-Client des Hosts
 		# SSH und konfigurierte Ports: NIE aus der Zellenbruecke (B-10). Eine Zelle erreicht
 		# den Host nur fuer DHCP und DNS, nicht sshd, nicht die Dev-Oberflaeche.

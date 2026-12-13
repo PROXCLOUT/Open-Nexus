@@ -70,6 +70,13 @@ has   "Daemon-Bereitschaft nach Umstieg"       'incus admin waitready'
 has   "idempotent: gepinnte Version da = nichts tun" 'nichts zu tun'
 has   "Marker wie --dev-redeploy (prod_marker)" 'if _marker="\$\(prod_marker\)"; then die "--dev-redeploy abgelehnt'
 hasnt "Umstieg: kein incus admin init" 'incus admin init'
+# Stack-Netze (ADR-0030): der Host gibt den Bruecken "n-*" nur DHCP und DNS, alles andere faellt VOR den SSH-/Port-Regeln
+has   "Stack-Bruecken n-*: nur DHCP und DNS (udp)" 'iifname "n-\*" udp dport \{ 53, 67 \} accept'
+has   "Stack-Bruecken n-*: DNS ueber TCP"          'iifname "n-\*" tcp dport 53 accept'
+has   "Stack-Bruecken n-*: sonst drop"             'iifname "n-\*" drop'
+_drop_line="$(grep -n 'iifname "n-\*" drop' "$HS" | head -1 | cut -d: -f1)"
+_ssh_line="$(grep -n 'iifname != "\$BRIDGE" tcp dport' "$HS" | head -1 | cut -d: -f1)"
+if [ -n "$_drop_line" ] && [ -n "$_ssh_line" ] && [ "$_drop_line" -lt "$_ssh_line" ]; then ok "Stack-Bruecken: drop steht vor den SSH-/Port-Regeln"; else fail "Stack-Bruecken: drop nicht vor den SSH-/Port-Regeln ($_drop_line/$_ssh_line)"; fi
 
 # --- Verhalten: die Funktionen aus host-setup.sh einzeln laden (Unterschale, Pfade auf Wegwerf-Verzeichnisse)
 T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
