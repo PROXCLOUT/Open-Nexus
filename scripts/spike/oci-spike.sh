@@ -84,6 +84,13 @@ cleanup() {
     [ "$ADDED_REG" = 1 ] && incus remote remove "$REG_REMOTE" >/dev/null 2>&1 && note "Remote $REG_REMOTE entfernt"
     [ "$ADDED_DOCKER" = 1 ] && incus remote remove "$DOCKER_REMOTE" >/dev/null 2>&1 && note "Remote $DOCKER_REMOTE entfernt"
     rm -rf "$WORK" "$CANARY" "$CANARY-abs" 2>/dev/null
+  # OCI images this run pulled into the Incus image cache (not there at the start): remove them, otherwise a cached image
+  # pulled by tag stays behind and later fails nexusd's digest check (M5, run 7) - and old reference images pile up.
+  [ "${PRE_OK:-0}" = 1 ] && for f in $(incus image list -c F -f csv 2>/dev/null); do
+    grep -qx "$f" <<<"$PRE_IMAGES" && continue
+    incus image show "$f" 2>/dev/null | grep -q '^ *type: oci' || continue
+    incus image delete "$f" >/dev/null 2>&1 && note "Image ${f:0:12} (aus diesem Lauf) geloescht"
+  done
   fi
   summary
   exit "$rc"
@@ -123,6 +130,8 @@ summary() {
   printf '======================================================================\n'
 }
 trap cleanup EXIT INT TERM
+# Image cache at the start (full fingerprints); cleanup removes only OCI images added during this run
+PRE_IMAGES="$(incus image list -c F -f csv 2>/dev/null)" && PRE_OK=1
 
 # ---------------------------------------------------------------- Voraussetzungen
 step "Voraussetzungen"

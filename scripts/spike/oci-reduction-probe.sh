@@ -195,6 +195,13 @@ cleanup() {
   step "Aufraeumen"
   for i in "${INSTANCES[@]}"; do incus delete -f "$i" >/dev/null 2>&1 && note "Instanz $i geloescht"; done
   for r in "${ADDED_REMOTES[@]}"; do incus remote remove "$r" >/dev/null 2>&1 && note "Remote $r entfernt"; done
+  # OCI images this run pulled into the Incus image cache (not there at the start): remove them, otherwise a cached image
+  # pulled by tag stays behind and later fails nexusd's digest check (M5, run 7) - and old reference images pile up.
+  [ "${PRE_OK:-0}" = 1 ] && for f in $(incus image list -c F -f csv 2>/dev/null); do
+    grep -qx "$f" <<<"$PRE_IMAGES" && continue
+    incus image show "$f" 2>/dev/null | grep -q '^ *type: oci' || continue
+    incus image delete "$f" >/dev/null 2>&1 && note "Image ${f:0:12} (aus diesem Lauf) geloescht"
+  done
   rm -rf "$WORK"
   printf '\n================ ZUSAMMENFASSUNG (bitte zurueckmelden) ================\n'
   printf 'Incus: %s | Image: %s\n' "${R[version]:-?}" "${R[image]:-?}"
@@ -208,6 +215,8 @@ cleanup() {
   exit "$rc"
 }
 trap cleanup EXIT INT TERM
+# Image cache at the start (full fingerprints); cleanup removes only OCI images added during this run
+PRE_IMAGES="$(incus image list -c F -f csv 2>/dev/null)" && PRE_OK=1
 
 step "Voraussetzungen"
 [ "$CONFIRMED" = 1 ] || die "Bitte --throwaway-vm oder --on-this-host-with-vm-snapshot angeben."
