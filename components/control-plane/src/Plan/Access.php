@@ -10,13 +10,14 @@ use App\Api\ProblemException;
 final class Access
 {
     /** The switches; every one defaults to on so that existing plans keep working, except the ones in OFF_BY_DEFAULT. */
-    public const KEYS = ['ssh', 'files', 'terminal', 'cron', 'externalDatabase', 'externalDatabaseAny'];
+    public const KEYS = ['ssh', 'files', 'terminal', 'cron', 'externalDatabase', 'externalDatabaseAny', 'privateGit'];
 
     /**
      * Default OFF (ADR-0024): databases are reachable from their own cell only; an operator opens `externalDatabase` for a plan or a
-     * subscription, and `externalDatabaseAny` additionally permits "every address" (0.0.0.0/0) as source.
+     * subscription, and `externalDatabaseAny` additionally permits "every address" (0.0.0.0/0) as source. `privateGit` (ADR-0031) lets a customer
+     * deploy from a private GitHub repository with a deploy key; it works only while the admin setting `security.privateGit.enabled` is on as well.
      */
-    public const OFF_BY_DEFAULT = ['externalDatabase', 'externalDatabaseAny'];
+    public const OFF_BY_DEFAULT = ['externalDatabase', 'externalDatabaseAny', 'privateGit'];
 
     /**
      * @param array<string, mixed>|null $raw

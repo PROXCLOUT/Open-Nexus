@@ -47,6 +47,7 @@ final readonly class DeployRunner
         private \App\Store\StoreScriptRuns $scriptRuns,
         private \App\Hosting\Ports\ServicePorts $ports,
         private \App\Nexusd\Actor $actor,
+        private PrivateGit $privateGit,
     ) {
     }
 
@@ -60,6 +61,8 @@ final readonly class DeployRunner
         $this->assertRunnable($service);
         $missing = $this->env->missing($service);
         $missing === [] || throw new JobFailure('service.secret_missing', ['keys' => implode(',', $missing)]);
+        $this->privateGit->assertDeployable($service); // credentials in the URL / private repositories switched off: refused before anything changes (ADR-0031)
+        PrivateGit::isPrivate($service) && $this->log->step($job, 'git-key', 'git.key.create', $service->getWorkload(), fn () => $this->privateGit->ensureKey($service, $job->getActor()));
 
         $deployment->start($job->getId());
         $service->setStatus('deploying');
@@ -179,7 +182,7 @@ final readonly class DeployRunner
         $payload = [
             'label' => $this->label($service), 'kind' => $service->getKind(), 'runtime' => null, 'source' => null, 'image' => null, 'catalog' => null, 'port' => null,
         ];
-        $git = static fn (array $s): array => ['git' => $s['url'], 'ref' => $ref ?? $s['branch']];
+        $git = static fn (array $s): array => ['git' => $s['url'], 'ref' => $ref ?? $s['branch']] + (($s['private'] ?? false) === true ? ['private' => true] : []);
 
         if ($service->isImageService()) { // a store template of source image (ADR-0028): its own OCI instance, pinned by digest, started as the image says
             return ImageService::payload($spec['image'], $this->imageEnv($service), $this->label($service)) + ['source' => null, 'catalog' => null];
@@ -295,7 +298,7 @@ final readonly class DeployRunner
         $ref = $deployment->getRef() ?? $spec['source']['branch'];
         $args = [
             'buildId' => 'b-'.strtolower($deployment->getId()),
-            'source' => ['git' => $spec['source']['url'], 'ref' => $ref],
+            'source' => ['git' => $spec['source']['url'], 'ref' => $ref] + (($spec['source']['private'] ?? false) === true ? ['private' => true] : []),
             'limits' => ['cpu' => (float) $limits['buildCpu'], 'memoryMB' => (int) $limits['buildMemoryMB'], 'diskGB' => (int) $limits['buildDiskGB'], 'timeoutSeconds' => (int) $limits['buildTimeoutMinutes'] * 60],
         ];
         $spec['build'] === 'dockerfile' && $args['dockerfile'] = $spec['dockerfilePath'];

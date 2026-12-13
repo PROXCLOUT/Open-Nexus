@@ -474,6 +474,12 @@ final class SectionDefinitions
                     'reauth' => true,
                 ],
                 [
+                    'path' => 'privateGit.enabled',
+                    'type' => 'boolean',
+                    'default' => false,
+                    'reauth' => true,
+                ],
+                [
                     'path' => 'notifyCustomerOnOperatorAccess',
                     'type' => 'boolean',
                     'default' => true,

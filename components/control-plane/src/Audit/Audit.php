@@ -29,7 +29,7 @@ final class Audit
         'audit' => 'audit', 'billing' => 'configuration', 'settings' => 'configuration', 'webhook' => 'configuration', 'domain' => 'configuration', 'egress' => 'network',
         'backup' => 'backup', 'snapshot' => 'backup', 'stack' => 'deployment', 'extension' => 'extension', 'ai' => 'ai', 'service' => 'deployment', 'deployment' => 'deployment',
         'update' => 'system', 'system' => 'system', 'maintenance' => 'system', 'node' => 'system', 'nexusd' => 'system',
-        'member' => 'access_control', 'security' => 'security', 'integration' => 'configuration', 'external_ref' => 'configuration', 'service_account' => 'access_control', 'ssh' => 'access_control', 'database' => 'access_control',
+        'member' => 'access_control', 'security' => 'security', 'integration' => 'configuration', 'external_ref' => 'configuration', 'service_account' => 'access_control', 'ssh' => 'access_control', 'database' => 'access_control', 'git_key' => 'secret',
     ];
 
     private ?string $fallbackRequestId = null;

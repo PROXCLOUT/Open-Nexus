@@ -295,6 +295,9 @@ class Service implements InProject
     public function toArray(array $permissions, ?string $url, string $urlKind = 'platform', ?string $internalUrl = null, ?array $stack = null): array
     {
         $spec = $this->spec;
+        if (is_string($spec['source']['url'] ?? null)) { // a stored URL with credentials (before ADR-0031) never leaves in clear text
+            $spec['source']['url'] = \App\Service\GitUrl::scrub($spec['source']['url']);
+        }
         if ($this->kind === 'catalog') {
             unset($spec['port']); // internal: where the edge reaches the catalog service
         }

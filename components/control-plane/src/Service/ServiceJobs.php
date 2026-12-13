@@ -39,6 +39,7 @@ final readonly class ServiceJobs implements JobAction
         private TemplateRuns $templateRuns,
         private LocalStore $local,
         private ServicePorts $ports,
+        private \App\Audit\Audit $audit,
     ) {
     }
 
@@ -250,6 +251,10 @@ final readonly class ServiceJobs implements JobAction
             $this->router->sync($domain, $job);
         }
         $this->ports->forget($service); // public ports first: the cell may be purged right after, and its address reused
+        if (PrivateGit::isPrivate($service)) { // the deploy key goes with the service, also when nothing was deployed yet (ADR-0031)
+            $this->cells->idempotent($service, 'git.key.delete', [], $job->step($step.':git-key'));
+            $this->audit->record($job->getActor(), 'git_key.deleted', $service->getName(), ['reason' => 'service_deleted'], $service->getSubscription());
+        }
         $service->isDatabase()
             ? $this->cells->idempotent($service, 'database.delete', [], $job->step($step))
             : $this->cells->idempotent($service, 'workload.delete', ['purgeData' => true], $job->step($step));

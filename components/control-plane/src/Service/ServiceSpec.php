@@ -244,15 +244,21 @@ final class ServiceSpec
     private static function git(Body $b, string $field): array
     {
         $b->string('type') === 'git' || throw ProblemException::invalid($field.'.type', 'git');
-        $url = $b->string('url', 1, 500);
-        $parts = parse_url($url);
-        if ($parts === false || !in_array($parts['scheme'] ?? '', ['https', 'ssh'], true) || ($parts['host'] ?? '') === '' || str_starts_with($url, '-') || preg_match('/[\s\x00-\x1f]/', $url)) {
-            throw ProblemException::invalid($field.'.url', 'https:// or ssh:// URL');
+        $private = $b->optionalBool('private') ?? false;
+        try {
+            $url = GitUrl::normalize($b->string('url', 1, 500), $private);
+        } catch (\InvalidArgumentException $e) {
+            // credentials in the URL are forbidden everywhere (ADR-0031); the value is never echoed
+            throw match ($e->getMessage()) {
+                GitUrl::CREDENTIALS => new ProblemException(422, 'git.url_credentials', ['field' => $field.'.url']),
+                GitUrl::PRIVATE_HOST => new ProblemException(422, 'git.private_host_unsupported', ['field' => $field.'.url']),
+                default => ProblemException::invalid($field.'.url', 'https:// or ssh:// URL'),
+            };
         }
         $branch = $b->optionalString('branch', 1, 255) ?? 'main';
         self::ref($branch) || throw ProblemException::invalid($field.'.branch', 'valid branch, tag or commit');
 
-        return ['type' => 'git', 'url' => $url, 'branch' => $branch];
+        return ['type' => 'git', 'url' => $url, 'branch' => $branch] + ($private ? ['private' => true] : []);
     }
 
     /** @return array<string, mixed> */

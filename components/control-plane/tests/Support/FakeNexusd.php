@@ -176,6 +176,7 @@ final class FakeNexusd implements NexusdClientInterface
             'build.run' => $this->build + ['buildId' => $args['buildId'], 'outcome' => 'succeeded', 'imageDigest' => 'sha256:'.str_repeat('b', 64), 'sbomRef' => 'sbom-'.$args['buildId'], 'durationSeconds' => 3],
             'compose.check' => ['ok' => $this->violations === [], 'violations' => array_map(static fn (array $v) => ['rule' => $v[0], 'service' => $v[1], 'path' => $v[2]], $this->violations)],
             'workload.deploy' => $this->deploy($args),
+            'git.key.create', 'git.key.rotate', 'git.key.delete', 'git.check' => $this->git($op, $args),
             'image.resolve' => $this->resolveImage($args),
             'image.approvals.list' => ['path' => '/etc/opennexus/approved-images', 'state' => $this->approvalsState, 'entries' => $this->approvalsState === 'ok' ? array_map(static fn (string $k) => ['image' => $k], $this->approved ?? []) : []],
             'workload.logs' => $this->workload($args) + ['lines' => $this->logLines ?? [['time' => '2026-01-01T00:00:00Z', 'stream' => 'stdout', 'text' => 'hello']]],
@@ -540,9 +541,61 @@ final class FakeNexusd implements NexusdClientInterface
         return $this->cells[$args['name']] = $this->newCell($args['name'], $args['label'] ?? '', $args['isolation'], $args['limits']);
     }
 
+    /** @var array<string, array{publicKey: string, fingerprint: string}> "<cell>/<service>" => deploy key of a private repository (ADR-0031) */
+    public array $gitKeys = [];
+
+    /** @var list<string> repositories (substrings of the URL) whose key is not added in GitHub: git.auth_failed */
+    public array $gitDenied = [];
+
+    /**
+     * `git.key.*` and `git.check` as nexusd answers them: one key per service, only the public half in the answer; a repository on
+     * `$gitDenied` refuses the key.
+     *
+     * @param array<string, mixed> $args
+     *
+     * @return array<string, mixed>
+     */
+    private function git(string $op, array $args): array
+    {
+        $this->live($args['cell']);
+        $id = $args['cell'].'/'.$args['service'];
+        $make = function () use ($id): array {
+            $n = ++$this->counter;
+
+            return $this->gitKeys[$id] = ['publicKey' => 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI'.str_pad((string) $n, 20, 'x').' opennexus-'.$id, 'fingerprint' => 'SHA256:'.substr(hash('sha256', 'key'.$n.$id), 0, 43)];
+        };
+        switch ($op) {
+            case 'git.key.create':
+                $created = !isset($this->gitKeys[$id]);
+
+                return ($this->gitKeys[$id] ?? $make()) + ['created' => $created];
+            case 'git.key.rotate':
+                isset($this->gitKeys[$id]) || throw new NexusdException('git.key_missing', 409);
+
+                return $make() + ['created' => true];
+            case 'git.key.delete':
+                unset($this->gitKeys[$id]);
+
+                return [];
+            default:
+                isset($this->gitKeys[$id]) || throw new NexusdException('git.key_missing', 409);
+                foreach ($this->gitDenied as $needle) {
+                    str_contains($args['git'], $needle) && throw new NexusdException('git.auth_failed', 422);
+                }
+
+                return ['commit' => str_repeat('a', 40)];
+        }
+    }
+
     private function deploy(array $args): array
     {
         $this->live($args['cell']);
+        if (($args['source']['private'] ?? false) === true) { // the key must be there, and GitHub must accept it
+            isset($this->gitKeys[$args['cell'].'/'.$args['service']]) || throw new NexusdException('git.key_missing', 409);
+            foreach ($this->gitDenied as $needle) {
+                str_contains($args['source']['git'], $needle) && throw new NexusdException('git.auth_failed', 422);
+            }
+        }
         ($this->services[$args['cell']][$args['service']]['kind'] ?? null) === 'database' && throw new NexusdException('args.invalid', 400);
         $this->violationsCheck($args);
         $result = (array_shift($this->deploy) ?? []) + ['outcome' => 'switched', 'verified' => true, 'observedFor' => $args['healthCheck']['observeSeconds'] ?? 60, 'restarts' => 0];
@@ -605,7 +658,7 @@ final class FakeNexusd implements NexusdClientInterface
     {
         $this->workload($args);
         ($this->services[$args['cell']][$args['service']]['kind'] ?? null) === 'database' && throw new NexusdException('args.invalid', 400);
-        unset($this->services[$args['cell']][$args['service']]);
+        unset($this->services[$args['cell']][$args['service']], $this->gitKeys[$args['cell'].'/'.$args['service']]);
 
         return [];
     }

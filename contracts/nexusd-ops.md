@@ -78,7 +78,7 @@ Kein Bestandteil verlässt sich auf einen Namen: Zellen, Services und Netze werd
 
 Menschliche Namen reisen nur als **Markierungen** (`label`, optional, höchstens 64 Zeichen, nur Anzeige und Logs) mit: `cell.create`, `workload.deploy`, `database.create` nehmen `label` an und geben es in Listen zurück; nexusd verwendet es nie zur Adressierung. Muster `^[A-Za-z0-9 ._-]{0,64}$`.
 
-Pro Projekt gibt es **eine Zelle je Umgebung** (Produktion, Staging, Vorschau); alle auf dem Node des Projekts. Zellen verschiedener Umgebungen und Projekte haben kein gemeinsames Netz (auch nicht dasselbe Projekt: Staging erreicht die Produktion nicht). Der Umzug bewegt alle Zellen eines Projekts gemeinsam. Die Zuordnung `Umgebung → Zellkennung` steht in der Control Plane (`Environment.cellId`); Hostnamen: gültiger DNS-Name in Kleinbuchstaben. `source.git`: nur `https://…` oder `ssh://…` mit Host (kein `file:`, `ext::`, lokale Pfade, kein führendes `-`); `source.ref`: nicht leer, kein führendes `-`, keine Leerzeichen/Steuerzeichen, kein `..`.
+Pro Projekt gibt es **eine Zelle je Umgebung** (Produktion, Staging, Vorschau); alle auf dem Node des Projekts. Zellen verschiedener Umgebungen und Projekte haben kein gemeinsames Netz (auch nicht dasselbe Projekt: Staging erreicht die Produktion nicht). Der Umzug bewegt alle Zellen eines Projekts gemeinsam. Die Zuordnung `Umgebung → Zellkennung` steht in der Control Plane (`Environment.cellId`); Hostnamen: gültiger DNS-Name in Kleinbuchstaben. `source.git`: nur `https://…` oder `ssh://…` mit Host (kein `file:`, `ext::`, lokale Pfade, kein führendes `-`) und **ohne Zugangsdaten** (`user:token@`, Passwort, ein anderer Benutzer als `git@` bei ssh: `args.invalid`; ADR-0031); `source.private: true` nur mit `ssh://git@github.com/<owner>/<repo>.git`; `source.ref`: nicht leer, kein führendes `-`, keine Leerzeichen/Steuerzeichen, kein `..`.
 
 ## Operationen
 
@@ -898,6 +898,27 @@ nexusd holt die Compose-Datei **selbst** aus dem Commit, nie aus dem Aufruf. Dan
 
 **Fehlercodes:** `stack.operator_only` (403), `stack.not_approved` (403), `stack.ref_not_allowed` (403), `stack.commit_unsigned` (403), `stack.host_key_mismatch` (502), `stack.fetch_failed` (502), `stack.fetch_too_large` (413), `stack.key_missing` (409), `stack.not_found` (404), `build.timeout` (504), `build.oom` (422), `build.failed` (422), `build.queue_full` (409, wie bisher), `image.too_large` (413, wie bisher).
 
+### Private Git-Repos von Kunden-Services (`source.private`, ADR-0031)
+
+Stand (2026-12-13, mit Mock-Tests, **auf echtem Host ungetestet**): Ein Service darf aus einem **privaten GitHub-Repository** bereitgestellt werden, gelesen mit einem **nur lesenden Deploy-Key**, den nexusd je Service erzeugt. Nur GitHub (fest hinterlegter Host-Schlüssel `SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU`, kein Trust-on-first-use), nur `ssh://git@github.com/<owner>/<repo>.git`. Zugangsdaten in der URL sind **überall verboten**. Öffentliche Repositories laufen unverändert in der Zelle (`git fetch` als Projektbenutzer).
+
+**Schlüssel:** je Service ein Ed25519-Schlüssel, in Go auf dem Node erzeugt (Ed25519, weil GitHub keine Post-Quanten-Signaturschlüssel kennt; der Schlüsselaustausch der Verbindung ist hybrid, `mlkem768x25519-sha256` zuerst). Privater Teil: `<state-dir>/gitkeys/<cell>/<service>/deploy_key` (root, `0600`, Verzeichnis `0700`), verlässt den Node nie und gelangt **nie in die Zelle**. Er wird mit dem Service gelöscht (`workload.delete`) und mit `git.key.delete`.
+
+**Abruf:** außerhalb der Zelle in einer Wegwerf-Instanz `b-<opak>`. Das ist ein **normaler System-Container** (kein OCI: Debians Incus 6.0.4 hat keinen OCI-Support) aus einem lokalen Image (das gepinnte Debian-Basis-Image plus `git`, `openssh-client`, `ca-certificates`), das nexusd beim ersten privaten Abruf einmal baut (Instanz mit Egress nur auf `deb.debian.org` und `security.debian.org`, danach `incus publish`, Fingerabdruck in `incus-images.json` unter `gitfetch`). Die Fetch-Instanz: isolierter idmap, unprivilegiert, kein Nesting, kein `guestapi`, 1 CPU, 1 GB RAM ohne Swap, Plattenquota nach Abruflimit, **eigenes Netz** `n-<opak>` (`kindBuildNet`, `ipv4.nat=false`) mit strikter Ausgangsliste `github.com:22` und DNS nur für `github.com` (dieselbe Firewall- und DNS-Maschinerie wie die Stack-Instanzen, `stackjob.go`). Der Schlüssel kommt per Incus-Datei-API mit `0400` hinein, das feste Skript (`internal/gitfetch`, einzige Eingaben: die `NX_*`-Werte, die nexusd geprüft hat) läuft per exec; es holt `--depth=1` und schreibt `git archive` (kein `.git`). nexusd liest das Ergebnis, kopiert das Archiv in die Zelle (Datei-API, danach `tar -x` als Projektbenutzer in dasselbe Verzeichnis, in das `fetchSource` sonst klont) und löscht Instanz, Netz und Regeln auf **jedem** Ausgang. Grenzen: Archiv und `.git` höchstens 200 MiB (`git.too_large`), Zeitlimit 5 Minuten (`git.timeout`); höchstens zwei Abrufe gleichzeitig je Node, eine Warteschlange von vier.
+
+| op | args | result |
+|---|---|---|
+| `git.key.create` | `{cell, service}` | `{publicKey:"ssh-ed25519 AAAA… opennexus-<service>", fingerprint:"SHA256:…", created?:true}` (idempotent; `created` nur, wenn dieser Aufruf den Schlüssel angelegt hat) |
+| `git.key.rotate` | `{cell, service}` | `{publicKey, fingerprint, created:true}` (ersetzt den Schlüssel **sofort**: der alte gilt auf dem Node nicht mehr, Abrufe scheitern mit `git.auth_failed`, bis der neue bei GitHub steht; ohne Schlüssel `git.key_missing`) |
+| `git.key.delete` | `{cell, service}` | `{}` (zerstörend; was nicht da ist, ist kein Fehler) |
+| `git.check` | `{cell, service, git, ref}` | `{commit?}` (Instanz wie beim Abruf, nur `ls-remote`: kann der Schlüssel den Branch oder Tag lesen? Nichts bleibt zurück) |
+
+`workload.deploy` mit `source: {git, ref, private: true}` (`kind` `website` oder `app`, `runtime` `auto`/`node`/`static`/`php`) holt den Baum so statt in der Zelle; ohne Schlüssel `git.key_missing` (409), bevor etwas verändert wird. `build.run` nimmt `source.private` an, das Incus-Backend führt `build.run` aber noch nicht aus.
+
+**Fehlercodes:** `git.auth_failed` (422; GitHub nimmt den Schlüssel nicht an oder das Repository ist für ihn unsichtbar, `params.hint: "add_deploy_key"`: „Deploy-Key bei GitHub hinterlegen“), `git.ref_not_found` (422), `git.host_key_mismatch` (502; github.com legt nicht den hinterlegten Host-Schlüssel vor, Abbruch, Ereignis mit erwartetem Fingerabdruck), `git.fetch_failed` (502, `params.reason`: `git`, `no_result`, `bad_result`, `exec`, `not_ready`, `archive`, `key_untrusted`, `image_build`), `git.too_large` (413), `git.timeout` (504), `git.key_missing` (409). Meldungen enthalten nie den Schlüssel; die Ausgabe von git wird vor dem Log bereinigt.
+
+**Ereignisse:** `git.key.create|rotate|delete` (Kategorie `security`) und `git.check` (`deployment`) wie alle Operationen; der private Schlüssel steht nie in einem Ereignis.
+
 ### Relay als Node-Verbinder (ADR-0029, Phase 2, MN-21)
 
 Das Relay ist der **einzige** Weg vom Hauptserver zu Workern (kein Ausgang von `p-panel`, TLS-Schlüssel nur beim Benutzer `nexus-relay`). Es verbindet sich per mTLS 1.3, nur `X25519MLKEM768`, mit dem Transportschlüssel `relay-tls.key` und prüft den Schlüssel des Workers gegen `admitted-nodes.json` (root; vom Relay nur gelesen; geschrieben von `node.admit`/`node.revoke`).
@@ -1037,7 +1058,7 @@ Neue Fehlercodes: `waf.apply_failed` (409), `waf.directive_forbidden` (400), `wa
 
 - Jede Container-Zelle: `limits.processes` (2048), `limits.disk.priority` (3), `security.guestapi=false` (B-14, B-26); ältere Zellen werden beim Start nachgerüstet, ein vom Betreiber gesetzter Wert bleibt. Virtuelle Maschinen: ohne `limits.processes` (gibt es dort nicht).
 - Das Basis-Image wird nach dem ersten Abruf an den Fingerabdruck gebunden; ein erneuter Abruf mit anderem Fingerabdruck wird abgelehnt (B-15).
-- Zugangsdaten in Fehlermeldungen von Werkzeugen der Zelle (URL mit `user:token@`, `Authorization`, `token=`, bekannte Token-Muster) werden entfernt, bevor nexusd sie loggt (B-24). `source.git` darf weiterhin Zugangsdaten in der URL tragen (siehe „Offene Entscheidungen“ im Prüfbericht).
+- Zugangsdaten in Fehlermeldungen von Werkzeugen der Zelle (URL mit `user:token@`, `Authorization`, `token=`, bekannte Token-Muster) werden entfernt, bevor nexusd sie loggt (B-24). `source.git` darf **keine** Zugangsdaten mehr in der URL tragen (ADR-0031, schließt Offene Entscheidung 5 des Prüfberichts): nexusd lehnt sie mit `args.invalid` ab; private Repositories nutzen den Deploy-Key (Abschnitt „Private Git-Repos“).
 
 ### Incus-Backend: Export, Import, Klon und `p-scan` (Q19)
 

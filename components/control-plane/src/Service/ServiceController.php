@@ -55,6 +55,7 @@ final class ServiceController extends ApiController
         private readonly LocalStore $local,
         private readonly TemplateRuns $templateRuns,
         private readonly ImageService $images,
+        private readonly PrivateGit $privateGit,
     ) {
     }
 
@@ -139,6 +140,7 @@ final class ServiceController extends ApiController
     {
         $parsed = $this->phpPolicy->onCreate($environment, ServiceSpec::parse($body, $name, $this->store->template(...)), $body->optionalObject('website') ?? []);
         $replaces === null || $parsed['spec']['replaces'] = $replaces;
+        $this->privateGit->assertConfigurable($environment, $parsed['spec']); // a private repository needs the admin setting and the switch (ADR-0031)
 
         $entity = $parsed['kind'] === 'catalog' ? $this->store->entity((string) ($parsed['spec']['catalogId'] ?? '')) : null;
         $due = $entity === null ? null : $this->entitlements->due($entity, $environment->getSubscription(), $user);
@@ -199,6 +201,7 @@ final class ServiceController extends ApiController
         $body->has('kind') && $body->string('kind') !== $service->getKind() && throw ProblemException::invalid('kind', 'immutable');
         $spec = ServiceSpec::update($service, $body, $this->store->template(...));
         if ($spec !== $service->getSpec()) {
+            $this->privateGit->assertConfigurable($service->getEnvironment(), $spec, $service->getSpec());
             if ($service->getKind() === 'website' && isset($spec['php'])) {
                 // the same rules as `PUT /services/{id}/php`: enabled versions, locks of the plan, limits of the cell
                 $this->phpPolicy->assertChange($service, RuntimeSpecs::phpFilled($service->getSpec()['php'] ?? []), $spec['php'], $user->operatorCan('php.system.manage'));
