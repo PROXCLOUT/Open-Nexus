@@ -53,7 +53,8 @@ unit_check nexusd.service 1 "nexusd"
 if [ "$(systemctl show -p Restart --value nexusd.service 2>/dev/null)" = always ]; then ok "nexusd Restart=always"; else bad "nexusd: Restart=$(systemctl show -p Restart --value nexusd.service 2>/dev/null) ($(tr_ 'erwartet always: host-setup.sh erneut ausfuehren' 'expected always: re-run host-setup.sh'))"; fi
 systemctl cat nexus-relay.service >/dev/null 2>&1 && unit_check nexus-relay.service 1 "nexus-relay"
 if [ -s /etc/cloudflared/token ]; then unit_check cloudflared.service 1 "cloudflared (Tunnel)"
-else unit_check cloudflared.service 0 "cloudflared ($(tr_ 'noch kein Token: ingress.tunnel.set' 'no token yet: ingress.tunnel.set'))"; fi
+elif systemctl is-enabled cloudflared.service >/dev/null 2>&1; then unit_check cloudflared.service 0 "cloudflared ($(tr_ 'noch kein Token: ingress.tunnel.set' 'no token yet: ingress.tunnel.set'))"
+else ok "cloudflared: $(tr_ 'nicht eingerichtet (Direktbetrieb)' 'not set up (direct ingress)')"; fi
 # Dev-Stack bedient den oeffentlichen Panel-Hostnamen (Pruefpunkt 2, R-22): Vite-Dev-Server + Symfony dev hinter dem Tunnel/der Edge.
 # Kriterium: opennexus-dev.service laeuft UND ein Zugang von aussen ist eingerichtet (cloudflared mit Token).
 if [ "$(systemctl is-active opennexus-dev.service 2>/dev/null || true)" = active ]; then
