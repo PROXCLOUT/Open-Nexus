@@ -21,6 +21,8 @@ import DatabaseExternalAccess from '@/components/domain/DatabaseExternalAccess.v
 import ServicePortsPanel from '@/components/domain/ServicePortsPanel.vue'
 import type { Service } from '@/api/types'
 import ServiceImageCard from './ServiceImageCard.vue'
+import ServiceGitKeyCard from './ServiceGitKeyCard.vue'
+import { gitSourceOf } from './gitSource'
 import { isImageService } from './workload'
 
 const props = defineProps<{ service: Service }>()
@@ -119,6 +121,7 @@ function rotate() {
     </div>
 
     <ServiceImageCard v-if="isImageService(service)" :service="service" />
+    <ServiceGitKeyCard v-if="can('service.read') && gitSourceOf(service)?.private" :service="service" @changed="emit('changed')" />
 
     <Card v-if="service.database" :title="t('services.db.connection')">
       <dl class="kv conn">

@@ -5317,6 +5317,98 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/environments/{environmentId}/private-git": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Sind private Git-Repos hier erlaubt?
+         * @description ADR-0031. `enabled`: die Einstellung des Betreibers „Private Git-Repos erlauben“ (`security.privateGit.enabled`, Standard aus; aus gilt für alle, auch für Betreiber). `allowed`: zusätzlich der Zugangsschalter `privateGit` des Abonnements (Betreiber bestehen ihn immer). Das Formular zeigt den Schalter „Privates Repository“ nur bei `allowed: true`.
+         */
+        get: operations["getEnvironmentPrivateGit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/services/{serviceId}/git-key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serviceId: components["parameters"]["serviceId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Deploy-Key eines Services mit privatem Git-Repo
+         * @description ADR-0031. Nur für Services mit `source.private: true` (sonst `409 git_key.not_private`). Der Schlüssel (Ed25519, nur lesend, ein Schlüssel je Service) entsteht auf dem Server beim ersten Aufruf oder bei der ersten Bereitstellung; der private Teil verlässt den Server nie, die Antwort enthält nur den öffentlichen Teil und den Fingerabdruck. Der öffentliche Schlüssel wird bei GitHub unter Repository → Settings → Deploy keys → Add deploy key eingetragen, **ohne** „Allow write access“. `403 private_git.disabled` (Einstellung des Betreibers aus), `403 feature.disabled_for_subscription` (`privateGit`).
+         */
+        get: operations["getServiceGitKey"];
+        put?: never;
+        post?: never;
+        /**
+         * Deploy-Key löschen und den privaten Modus beenden
+         * @description Löscht den Schlüssel auf dem Server und setzt `source.private` zurück (Ereignis `git_key.deleted`); der Service bekommt `pendingRedeploy`. Das nächste Deployment braucht ein öffentliches Repository oder einen neuen Schlüssel. Der Eintrag bei GitHub bleibt dort stehen und sollte dort entfernt werden.
+         */
+        delete: operations["deleteServiceGitKey"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/services/{serviceId}/git-key/rotate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serviceId: components["parameters"]["serviceId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Deploy-Key erneuern
+         * @description Erzeugt einen neuen Schlüssel; der alte gilt auf dem Server sofort nicht mehr (Ereignis `git_key.rotated`). Bis der neue öffentliche Schlüssel bei GitHub eingetragen ist, scheitert das Deployment mit `git.auth_failed`.
+         */
+        post: operations["rotateServiceGitKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/services/{serviceId}/git-key/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serviceId: components["parameters"]["serviceId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Verbindung prüfen
+         * @description Liest den Branch oder Tag des Services mit dem Deploy-Key (nur `ls-remote`, nichts wird geladen oder verändert) in einer Wegwerf-Instanz außerhalb der Zelle. Ein Fehlschlag beim Lesen ist ein Ergebnis (`200`, `ok: false`, `code`: `git.auth_failed` = Schlüssel bei GitHub nicht eingetragen oder kein Zugriff, `git.ref_not_found`, `git.host_key_mismatch`, `git.too_large`, `git.timeout`, `git.fetch_failed`), kein HTTP-Fehler.
+         */
+        post: operations["checkServiceGitKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/services/{serviceId}/document-root": {
         parameters: {
             query?: never;
@@ -12428,6 +12520,11 @@ export interface components {
              * @default false
              */
             externalDatabaseAny: boolean;
+            /**
+             * @description ADR-0031: Deployments aus privaten GitHub-Repositories mit Deploy-Key (Standard AUS). Wirkt nur, solange die Einstellung des Betreibers `security.privateGit.enabled` an ist; Betreiber bestehen den Schalter, nicht die Einstellung
+             * @default false
+             */
+            privateGit: boolean;
         };
         /** @description Wie `AccessSwitches`, je Schalter `null` oder fehlend = Wert des Serviceplans */
         AccessOverrides: {
@@ -12437,6 +12534,34 @@ export interface components {
             cron?: boolean | null;
             externalDatabase?: boolean | null;
             externalDatabaseAny?: boolean | null;
+            privateGit?: boolean | null;
+        };
+        /** @description Deploy-Key eines Services (ADR-0031): nur der öffentliche Teil; der private verlässt den Server nie */
+        GitKey: {
+            /** @description Eine Zeile `ssh-ed25519 AAAA… opennexus-<Service>`, zum Einfügen bei GitHub (Deploy keys → Add deploy key; **nur lesend**, „Allow write access“ NICHT ankreuzen) */
+            publicKey: string;
+            /** @description OpenSSH-Fingerabdruck `SHA256:…`; derselbe steht bei GitHub neben dem Schlüssel */
+            fingerprint: string;
+            /** @description Die URL des Repositorys (`ssh://git@github.com/<owner>/<repo>.git`) */
+            repository: string;
+            branch: string;
+            /** @description Der fest hinterlegte Host-Schlüssel von github.com (kein Trust-on-first-use); weicht GitHub ab, scheitert der Abruf mit `git.host_key_mismatch` */
+            hostKeyFingerprint: string;
+        };
+        GitKeyCheck: {
+            ok: boolean;
+            /** @enum {string|null} */
+            code: "git.auth_failed" | "git.ref_not_found" | "git.host_key_mismatch" | "git.too_large" | "git.timeout" | "git.fetch_failed" | null;
+            /** @description Der Commit, auf den der Branch oder Tag zeigt (nur bei `ok`) */
+            commit: string | null;
+            /** Format: date-time */
+            checkedAt: string;
+        };
+        PrivateGitAvailability: {
+            /** @description Einstellung des Betreibers `security.privateGit.enabled` */
+            enabled: boolean;
+            /** @description `enabled` und (Betreiber oder Schalter `privateGit` des Abonnements) */
+            allowed: boolean;
         };
         /** @description Öffentlicher TCP/UDP-Port eines Dienstes: `publicPort` des Nodes führt zu `targetPort` in der Zelle */
         ServicePort: {
@@ -12625,10 +12750,15 @@ export interface components {
              * @enum {string}
              */
             type: "git";
-            /** @description nur https:// oder ssh://, kein führendes - */
+            /** @description nur https:// oder ssh://, kein führendes -. **Keine Zugangsdaten in der URL** (`https://user:token@…`, Passwort, anderer Benutzer als `git@` bei ssh): `422 git.url_credentials`. Bei `private: true` nur GitHub; `git@github.com:owner/repo.git` und `https://github.com/owner/repo` werden zu `ssh://git@github.com/owner/repo.git` normalisiert (`422 git.private_host_unsupported` für andere Hosts) */
             url: string;
             /** @default main */
             branch: string;
+            /**
+             * @description ADR-0031: privates GitHub-Repository, gelesen mit dem Deploy-Key des Services (`/services/{serviceId}/git-key`). Braucht die Einstellung des Betreibers `security.privateGit.enabled` und den Zugangsschalter `privateGit` (`403 private_git.disabled`, `403 feature.disabled_for_subscription`)
+             * @default false
+             */
+            private: boolean;
         };
         /** @description Nur lesend relevant: beim Anlegen (`POST /environments/{id}/services`) wird ein freies Image mit 422 `image.template_required` abgelehnt (Kunden nutzen Vorlagen des Betreibers); ein Dienst, der schon eines nutzt, bleibt änderbar. */
         ImageSource: {
@@ -16518,6 +16648,14 @@ export interface components {
             };
             /** @default 168 */
             sessionMaxAgeHours: number;
+            /** @description ADR-0031: Deployments aus privaten GitHub-Repositories mit serverseitig erzeugtem, nur lesendem Deploy-Key */
+            privateGit?: {
+                /**
+                 * @description Private Git-Repos erlauben. Aus = für alle gesperrt (auch für Betreiber); an = nur Abonnements mit dem Zugangsschalter `privateGit` (und Betreiber)
+                 * @default false
+                 */
+                enabled: boolean;
+            };
             /**
              * @description Kunden benachrichtigen, wenn ein Betreiber ohne Support-Freigabe auf Kundeninhalte zugreift (content.access)
              * @default true
@@ -33191,6 +33329,129 @@ export interface operations {
             };
             202: components["responses"]["JobAccepted"];
             403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getEnvironmentPrivateGit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivateGitAvailability"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getServiceGitKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serviceId: components["parameters"]["serviceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitKey"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    deleteServiceGitKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serviceId: components["parameters"]["serviceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Gelöscht */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    rotateServiceGitKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serviceId: components["parameters"]["serviceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Der neue Schlüssel */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitKey"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    checkServiceGitKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serviceId: components["parameters"]["serviceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ergebnis */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitKeyCheck"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
         };

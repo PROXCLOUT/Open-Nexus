@@ -2,15 +2,17 @@
 import { useI18n } from 'vue-i18n'
 import TextField from '@/components/ui/TextField.vue'
 import SelectField from '@/components/ui/SelectField.vue'
+import PrivateRepoField from './PrivateRepoField.vue'
 
 /** Fields of the new-service wizard for one service kind; edits the given form object in place. */
-defineProps<{ form: { url: string; branch: string; build: 'auto' | 'dockerfile' | 'compose'; port: string; health: string; runtime: 'container' | 'node'; nodeVersion: string; installCommand: string; buildCommand: string; startCommand: string } }>()
+defineProps<{ environmentId: string; form: { url: string; private: boolean; branch: string; build: 'auto' | 'dockerfile' | 'compose'; port: string; health: string; runtime: 'container' | 'node'; nodeVersion: string; installCommand: string; buildCommand: string; startCommand: string } }>()
 const { t } = useI18n()
 </script>
 
 <template>
   <div class="fields">
         <TextField v-model="form.url" :label="t('services.wizard.git_url')" :placeholder="'https://github.com/org/app.git'" mono required />
+        <PrivateRepoField v-model="form.private" :environment-id="environmentId" :url="form.url" />
         <div class="form-row">
           <TextField v-model="form.branch" :label="t('services.wizard.branch')" mono />
           <SelectField v-model="form.runtime" :label="t('services.wizard.app_runtime')" :hint="t('services.wizard.app_runtime_hint')" :help="t('services.wizard.app_runtime_help')" :options="['container', 'node'].map((r) => ({ value: r, label: t(`services.wizard.app_runtime_${r}`) }))" />

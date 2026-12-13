@@ -3,11 +3,11 @@ import type { components } from '@/api/schema'
 /** Access switches of a subscription (plan default, overridable per subscription): contract `AccessSwitches`. */
 export type AccessSwitches = Partial<components['schemas']['AccessSwitches']>
 export type AccessOverrides = components['schemas']['AccessOverrides']
-export const ACCESS_KEYS = ['ssh', 'files', 'terminal', 'cron', 'externalDatabase', 'externalDatabaseAny'] as const
+export const ACCESS_KEYS = ['ssh', 'files', 'terminal', 'cron', 'externalDatabase', 'externalDatabaseAny', 'privateGit'] as const
 export type AccessKey = (typeof ACCESS_KEYS)[number]
 
 /** Switches that are OFF unless an operator turns them on (ADR-0024: databases are reachable locally only). */
-export const OFF_BY_DEFAULT: readonly AccessKey[] = ['externalDatabase', 'externalDatabaseAny']
+export const OFF_BY_DEFAULT: readonly AccessKey[] = ['externalDatabase', 'externalDatabaseAny', 'privateGit']
 export const accessDefault = (key: AccessKey): boolean => !OFF_BY_DEFAULT.includes(key)
 
 /** Missing switches count as on (older servers, plans without the field), except the ones that are off by default; operators are never restricted by the server. */

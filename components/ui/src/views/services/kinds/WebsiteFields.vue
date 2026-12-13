@@ -3,10 +3,11 @@ import { useI18n } from 'vue-i18n'
 import TextField from '@/components/ui/TextField.vue'
 import SelectField from '@/components/ui/SelectField.vue'
 import DocumentRootField from './DocumentRootField.vue'
+import PrivateRepoField from './PrivateRepoField.vue'
 import type { S } from '@/api/types'
 
 /** Fields of the new-service wizard for one service kind; edits the given form object in place. */
-defineProps<{ form: { runtime: S['WebsiteRuntime']; phpVersion: string; documentRoot: string; gitUrl: string; gitBranch: string } }>()
+defineProps<{ environmentId: string; form: { runtime: S['WebsiteRuntime']; phpVersion: string; documentRoot: string; gitUrl: string; gitPrivate: boolean; gitBranch: string } }>()
 const { t } = useI18n()
 </script>
 
@@ -19,6 +20,7 @@ const { t } = useI18n()
         <DocumentRootField v-model="form.documentRoot" />
         <TextField v-model="form.gitUrl" :label="t('services.wizard.git_optional')" :hint="t('services.wizard.git_optional_hint')" :placeholder="'https://git.example.com/site.git'" mono />
         <TextField v-if="form.gitUrl" v-model="form.gitBranch" :label="t('services.wizard.branch')" mono />
+        <PrivateRepoField v-if="form.gitUrl" v-model="form.gitPrivate" :environment-id="environmentId" :url="form.gitUrl" />
   </div>
 </template>
 

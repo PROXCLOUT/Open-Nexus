@@ -41,7 +41,7 @@ const form = reactive({
   name: '', description: '', isolation: 'standard' as S['Isolation'], selfService: false,
   limits: Object.fromEntries(limitKeys.map((k) => [k, ''])) as Record<LimitKey, string>,
   aiModels: [] as string[], aiQuota: '',
-  access: { ssh: true, files: true, terminal: true, cron: true, externalDatabase: false, externalDatabaseAny: false } as Record<(typeof ACCESS_KEYS)[number], boolean>,
+  access: { ssh: true, files: true, terminal: true, cron: true, externalDatabase: false, externalDatabaseAny: false, privateGit: false } as Record<(typeof ACCESS_KEYS)[number], boolean>,
 })
 const busy = ref(false)
 const error = ref('')
