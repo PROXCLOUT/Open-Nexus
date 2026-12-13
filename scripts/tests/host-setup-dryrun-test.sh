@@ -224,7 +224,10 @@ has   "Chiffren AEAD"                           'ssh_supported cipher chacha20-p
 has   "MACs Etm"                                'ssh_supported mac hmac-sha2-512-etm@openssh\.com'
 has   "sshd -t vor dem Neuladen"                '/usr/sbin/sshd -t'
 has   "Drop-in wird bei sshd -t-Fehler entfernt" 'rm -f "\$SSH_DROPIN"'
-has   "Passwort nur mit Schluessel abschalten"  'elif \[ -n "\$SSH_KEY_USERS" \]'
+has   "Passwort nur mit Schluessel abschalten"  'if SSH_KEY_USERS="\$\(sshpw_key_users'
+has   "Option --ssh-disable-password"           '--ssh-disable-password\) SSH_DISABLE_PASSWORD=1'
+has   "Passwort-Drop-in 01-opennexus-password.conf" 'sshd_config\.d/01-opennexus-password\.conf'
+hasnt "00-Drop-in ohne Passwort-Schluesselwoerter" '^\$SSH_PW$'
 has   "Option --no-ssh-hardening"               '--no-ssh-hardening\) SSH_HARDEN=0'
 has   "Option --ssh-keep-password"              '--ssh-keep-password\) SSH_KEEP_PASSWORD=1'
 hasnt "kein Debian-Caddy-Rueckfall im Hinweis"  'p-edge laeuft mit Debians Caddy'
@@ -232,21 +235,40 @@ hasnt "kein Debian-Caddy-Rueckfall im Hinweis"  'p-edge laeuft mit Debians Caddy
 if command -v ssh >/dev/null 2>&1 && command -v ssh-keygen >/dev/null 2>&1; then
   SH="$T/ssh-home"; mkdir -p "$SH/.ssh"
   ssh-keygen -q -t ed25519 -N '' -f "$SH/id" && cp "$SH/id.pub" "$SH/.ssh/authorized_keys"
-  sshsec() { # <HOME> -> Drop-in-Text; getent/Benutzer werden durch eine Funktion ersetzt
+  # sshsec <HOME> [Vorbelegung...]: Ausgabe von write_file (Pfad + Inhalt) des sshd-Abschnitts; getent/Benutzer werden ersetzt
+  sshsec() {
+    local h="$1"; shift
     (
-      DRY_RUN=1; SSH_HARDEN=1; SSH_KEEP_PASSWORD=0; SSH_DROPIN="$T/dropin.conf"; SUDO_USER_NAME=""
+      DRY_RUN=1; SSH_HARDEN=1; SSH_KEEP_PASSWORD=0; SSH_DISABLE_PASSWORD=0; SSH_DROPIN="$T/dropin.conf"; SSH_PW_DROPIN="$T/pw.conf"; SUDO_USER_NAME=""
+      REPO_DIR="$HERE/../.."; FAKE_HOME="$h"
+      for kv in "$@"; do eval "$kv"; done
       step() { :; }; note() { :; }; have() { command -v "$1" >/dev/null 2>&1; }
-      getent() { echo "root:x:0:0::$1:/bin/sh"; }
-      write_file() { cat; }
-      eval "$(sed -n '/^SSH_STATE="nicht angefasst/,/^fi$/p' "$HS" | sed 's#"\$_h/.ssh/authorized_keys"#"'"$1"'/.ssh/authorized_keys"#; s#_h="\$(getent passwd "\$_u" | cut -d: -f6 || true)"#_h="'"$1"'"#')"
+      getent() { echo "root:x:0:0::$FAKE_HOME:/bin/sh"; }
+      write_file() { echo "### $1"; cat; }
+      eval "$(sed -n '/^SSH_STATE="nicht angefasst/,/^fi$/p' "$HS")"
+      echo "STATE: $SSH_STATE"
     )
   }
-  OUTK="$(sshsec "$SH" 2>&1)"
-  if grep -q '^KexAlgorithms mlkem768x25519-sha256' <<<"$OUTK" && ! grep -qE 'KexAlgorithms.*curve25519|ecdh|diffie' <<<"$OUTK"; then ok "Drop-in: nur PQ-Hybrid-Kex"; else fail "Drop-in Kex: $OUTK"; fi
-  grep -q '^PasswordAuthentication no' <<<"$OUTK" && ok "mit authorized_keys: PasswordAuthentication no" || fail "mit authorized_keys fehlt PasswordAuthentication no: $OUTK"
+  rm -f "$T/dropin.conf" "$T/pw.conf"
+  OUTD="$(sshsec "$SH" 2>&1)"
+  if grep -q '^KexAlgorithms mlkem768x25519-sha256' <<<"$OUTD" && ! grep -qE 'KexAlgorithms.*curve25519|ecdh|diffie' <<<"$OUTD"; then ok "Drop-in: nur PQ-Hybrid-Kex"; else fail "Drop-in Kex: $OUTD"; fi
+  grep -qE 'PasswordAuthentication|KbdInteractiveAuthentication|pw\.conf' <<<"$OUTD" && fail "Standard: nirgends PasswordAuthentication/01-Drop-in: $OUTD" || ok "Standard (auch mit authorized_keys): Passwort-Anmeldung unveraendert"
+  grep -q 'Passwort-Anmeldung: AN' <<<"$OUTD" && ok "Zusammenfassung: Passwort-Anmeldung AN" || fail "Zusammenfassung ohne AN: $OUTD"
+  OUTK="$(sshsec "$SH" SSH_DISABLE_PASSWORD=1 2>&1)"
+  grep -q '^### '"$T"'/pw.conf' <<<"$OUTK" && grep -q '^PasswordAuthentication no' <<<"$OUTK" && ok "--ssh-disable-password mit authorized_keys: 01-Drop-in mit PasswordAuthentication no" || fail "disable mit Schluessel: $OUTK"
+  grep -q '^KbdInteractiveAuthentication no' <<<"$OUTK" && grep -q 'Passwort-Anmeldung: AUS' <<<"$OUTK" && ok "Zusammenfassung: Passwort-Anmeldung AUS" || fail "Zusammenfassung ohne AUS: $OUTK"
+  # PasswordAuthentication darf nur im 01-Block stehen, nie im 00-Block
+  if awk '/^### .*dropin.conf/{f=1;next} /^### /{f=0} f&&/PasswordAuthentication/{bad=1} END{exit !bad}' <<<"$OUTK"; then fail "00-Drop-in enthaelt PasswordAuthentication"; else ok "00-Drop-in ohne PasswordAuthentication"; fi
   mkdir -p "$T/nohome"
-  OUTN="$(sshsec "$T/nohome" 2>&1)"
-  grep -q 'PasswordAuthentication' <<<"$OUTN" && fail "ohne authorized_keys darf PasswordAuthentication nicht stehen: $OUTN" || ok "ohne authorized_keys: Passwort-Anmeldung bleibt (kein Aussperren)"
+  OUTN="$(sshsec "$T/nohome" SSH_DISABLE_PASSWORD=1 2>&1)"
+  grep -q 'PasswordAuthentication' <<<"$OUTN" && fail "--ssh-disable-password ohne authorized_keys darf nichts schreiben: $OUTN" || ok "--ssh-disable-password ohne authorized_keys: nicht geschrieben (kein Aussperren)"
+  grep -q 'Passwort-Anmeldung: AN' <<<"$OUTN" && ok "ohne Schluessel: Zusammenfassung AN" || fail "ohne Schluessel Zusammenfassung: $OUTN"
+  # Migration: altes 00-Drop-in mit PasswordAuthentication no -> 01-Drop-in, auch ohne Flag und ohne Schluessel
+  printf 'KexAlgorithms x\nPasswordAuthentication no\nKbdInteractiveAuthentication no\n' >"$T/dropin.conf"
+  OUTM="$(sshsec "$T/nohome" 2>&1)"
+  grep -q '^### '"$T"'/pw.conf' <<<"$OUTM" && grep -q '^PasswordAuthentication no' <<<"$OUTM" && grep -q 'Passwort-Anmeldung: AUS' <<<"$OUTM" && ok "Migration: altes PasswordAuthentication no bleibt (01-Drop-in geschrieben)" || fail "Migration: $OUTM"
+  if awk '/^### .*dropin.conf/{f=1;next} /^### /{f=0} f&&/PasswordAuthentication/{bad=1} END{exit !bad}' <<<"$OUTM"; then fail "Migration: neues 00-Drop-in enthaelt noch PasswordAuthentication"; else ok "Migration: neues 00-Drop-in ohne PasswordAuthentication"; fi
+  rm -f "$T/dropin.conf"
 else ok "(ssh/ssh-keygen fehlt: Funktionsprobe des Drop-ins uebersprungen)"; fi
 if [ -n "${D:-}" ] && grep -q 'Incus aus Debian' <<<"$D"; then
   grep -q 'cloudflared: entfaellt' <<<"$D" && ok "Standard-Trockenlauf: kein cloudflared" || fail "Standard-Trockenlauf: cloudflared nicht uebersprungen"

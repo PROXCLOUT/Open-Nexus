@@ -90,9 +90,10 @@ fi
 
 # sshd-Drop-in (HP-06): entfernen = die alten Vorgaben gelten wieder (auch Passwort-Anmeldung, falls sie vorher an war)
 SSH_DROPIN=/etc/ssh/sshd_config.d/00-opennexus-hardening.conf
-step "sshd-Drop-in entfernen ($SSH_DROPIN)"
-if [ -e "$SSH_DROPIN" ]; then
-  run rm -f "$SSH_DROPIN"
+SSH_PW_DROPIN=/etc/ssh/sshd_config.d/01-opennexus-password.conf
+step "sshd-Drop-ins entfernen ($SSH_DROPIN, $SSH_PW_DROPIN)"
+if [ -e "$SSH_DROPIN" ] || [ -e "$SSH_PW_DROPIN" ]; then
+  run rm -f "$SSH_DROPIN" "$SSH_PW_DROPIN"
   if [ "$DRY_RUN" = 1 ]; then
     note "(Trockenlauf: wuerde danach 'sshd -t' pruefen und ssh neu laden)"
   elif /usr/sbin/sshd -t; then

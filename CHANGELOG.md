@@ -7,6 +7,10 @@ Versionierung geplant nach [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+### SSH-Passwort-Anmeldung bleibt nach dem Update an (Entscheidung des Betreibers, 2026-12-13)
+
+- **HP-06 angepasst:** das sshd-Drop-in `00-opennexus-hardening.conf` setzt nur noch PQ-Hybrid-Kex, Chiffren und MACs (weiter Standard), **kein** `PasswordAuthentication` mehr. Abschalten der Passwort-Anmeldung ist Opt-in: `host-setup.sh --ssh-disable-password` oder `sudo opennexus ssh password on|off|status` (eigenes Drop-in `01-opennexus-password.conf`, nur mit gültigem `authorized_keys`, `sshd -t` vor dem Neuladen; gemeinsame Logik in `scripts/lib/sshpw.sh`). `--ssh-keep-password` bleibt als wirkungsloser Alias. Hosts mit dem alten Standard behalten ihre Wahl (Migration); die Zusammenfassung nennt `Passwort-Anmeldung: AN|AUS`. `host-uninstall.sh` entfernt auch das neue Drop-in.
+
 ### Crafty Controller aus dem Produkt entfernt (Entscheidung des Betreibers, 2026-12-10)
 
 - **Ziel geändert:** Crafty Controller ist kein Ziel mehr; Ziel sind eigene Docker-Compose-Stacks (ADR-0030). Die Proben `scripts/spike/oci-reduction-probe.sh` und `scripts/spike/oci-spike.sh` nutzen `docker.io/library/postgres:16` als Referenzimage, `redis:7` als zusätzliches V7-Image (`--images "postgres redis s6 static"`).

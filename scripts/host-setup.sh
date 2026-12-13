@@ -37,8 +37,10 @@ NEXUSD_PORT=7710          # TCP-Port (nur 127.0.0.1) des echten nexusd; 7701/770
 NEXUSD_TCP=0              # Standard 0 (HP-05): nur der Unix-Socket. 1 (--nexusd-tcp): zusaetzlich 127.0.0.1:NEXUSD_PORT, nur fuer den Dev-Stack
 INGRESS=direct            # direct (Standard, HP-02): kein cloudflared. tunnel (--ingress tunnel): cloudflared, apt-Quelle, Benutzer, nft-Regeln
 SSH_HARDEN=1              # 1: sshd-Drop-in mit PQ-Hybrid-Kex (HP-06); --no-ssh-hardening laesst sshd unberuehrt
-SSH_KEEP_PASSWORD=0       # 1: PasswordAuthentication im Drop-in NICHT abschalten (--ssh-keep-password)
+SSH_KEEP_PASSWORD=0       # --ssh-keep-password: ohne Wirkung (Passwort-Anmeldung bleibt ohnehin Standard)
+SSH_DISABLE_PASSWORD=0    # 1: Passwort-Anmeldung abschalten (--ssh-disable-password, nur mit gueltigem authorized_keys)
 SSH_DROPIN=/etc/ssh/sshd_config.d/00-opennexus-hardening.conf
+SSH_PW_DROPIN=/etc/ssh/sshd_config.d/01-opennexus-password.conf
 DNS_PUBLIC=0              # 1: Port 53 (tcp/udp) von aussen oeffnen (Nameserver-Adresse, p-dns; docs/platform/dns.md)
 WORKER=0                  # 1 (--worker, ADR-0029): Worker-Profil. Kein Relay, kein cloudflared, keine Control Plane; nexusd --mode worker startet erst nach `nexusd join`
 WORKER_FROM=""            # Worker (ADR-0029): Adresse(n) des Hauptservers, die Port 7701 erreichen duerfen (leer: Port bleibt zu)
@@ -115,9 +117,11 @@ Optionen:
   --no-nexusd-tcp         (Standard, bleibt als Alias) nur der Unix-Socket, kein TCP-Port (B-12).
   --no-ssh-hardening      den sshd des Hosts NICHT haerten (Standard: Drop-in /etc/ssh/sshd_config.d/00-opennexus-hardening.conf, HP-06: nur
                           PQ-Hybrid-Kex mlkem768x25519-sha256 / sntrup761x25519-sha512, AEAD-Chiffren, Etm-MACs;
-                          PasswordAuthentication no NUR wenn fuer root oder den aufrufenden Benutzer ein Schluessel in
-                          authorized_keys steht). Vorher pruefen: `ssh -Q kex` am CLIENT; Rueckweg: Konsole des Anbieters
-  --ssh-keep-password     Passwort-Anmeldung im sshd NICHT abschalten (Drop-in setzt dann nur Kex/Chiffren/MACs)
+                          Passwort-Anmeldung bleibt dabei unveraendert). Vorher pruefen: `ssh -Q kex` am CLIENT; Rueckweg: Konsole des Anbieters
+  --ssh-disable-password  Passwort-Anmeldung per SSH abschalten (Opt-in; wie `opennexus ssh password off`: Drop-in
+                          01-opennexus-password.conf, nur wenn fuer root oder den aufrufenden Benutzer ein Schluessel in
+                          authorized_keys steht). Ohne dieses Flag bleibt die Anmeldung wie sie ist.
+  --ssh-keep-password     Alias ohne Wirkung (Passwort-Anmeldung behalten ist jetzt Standard)
   --approval-listen <h:p> Freigabeseite von nexusd (B-04): Adresse, z. B. 127.0.0.1:18730 (hinter Cloudflare-Tunnel: Loopback-Port 18000-18999). Mit --approval-origin.
   --approval-origin <url> https-Herkunft der Freigabeseite, EIGENER Hostname (nicht die Herkunft der Anmeldung)
   --approval-tls-cert <f> TLS-Zertifikat der Freigabeseite (PEM) und --approval-tls-key <f> (Schluessel)
@@ -179,6 +183,7 @@ while [ $# -gt 0 ]; do
     --ingress) INGRESS="${2:?--ingress braucht direct oder tunnel}"; shift ;;
     --no-ssh-hardening) SSH_HARDEN=0 ;;
     --ssh-keep-password) SSH_KEEP_PASSWORD=1 ;;
+    --ssh-disable-password) SSH_DISABLE_PASSWORD=1 ;;
     --public-dns) DNS_PUBLIC=1 ;;
     --allow-host-shell) note "--allow-host-shell wird ignoriert: das System-Terminal (Root-Shell auf dem Host, ADR-0027) wurde entfernt." ;;
     --approval-listen) APPROVAL_LISTEN="${2:?--approval-listen braucht host:port}"; shift ;;
@@ -900,29 +905,33 @@ if [ "$SSH_HARDEN" = 1 ]; then
   SSH_KEX="$(ssh_supported kex mlkem768x25519-sha256 sntrup761x25519-sha512 sntrup761x25519-sha512@openssh.com)"
   SSH_CIPHERS="$(ssh_supported cipher chacha20-poly1305@openssh.com aes256-gcm@openssh.com)"
   SSH_MACS="$(ssh_supported mac hmac-sha2-512-etm@openssh.com hmac-sha2-256-etm@openssh.com)"
-  # Schluessel-Anmeldung vorhanden? root und der aufrufende Benutzer: eine gueltige Zeile in authorized_keys (ssh-keygen -l liest sie).
-  SSH_KEY_USERS=""
-  for _u in root "${SUDO_USER_NAME:-}"; do
-    [ -n "$_u" ] || continue
-    _h="$(getent passwd "$_u" | cut -d: -f6 || true)"; [ -n "$_h" ] || continue
-    _ak="$_h/.ssh/authorized_keys"
-    [ -s "$_ak" ] || continue
-    if have ssh-keygen && ssh-keygen -l -f "$_ak" >/dev/null 2>&1; then SSH_KEY_USERS="${SSH_KEY_USERS:+$SSH_KEY_USERS }$_u"; fi
-  done
+  # Passwort-Anmeldung (Standard: unveraendert). Eigenes Drop-in 01-; das 00- enthaelt keine Passwort-Schluesselwoerter (scripts/lib/sshpw.sh).
+  # shellcheck source=lib/sshpw.sh
+  . "$REPO_DIR/scripts/lib/sshpw.sh"
+  SSH_PW_OFF=0; SSH_PW_NEW=0
+  [ "$SSH_KEEP_PASSWORD" != 1 ] || note "--ssh-keep-password: ohne Wirkung, Passwort-Anmeldung bleibt jetzt ohnehin Standard."
+  if [ -f "$SSH_DROPIN" ] && grep -qiE '^[[:space:]]*PasswordAuthentication[[:space:]]+no' "$SSH_DROPIN"; then
+    # Migration: Host, der mit dem alten Standard eingerichtet wurde - die damalige Entscheidung bleibt, nie still wieder einschalten
+    note "Migration: das alte Drop-in schaltete die Passwort-Anmeldung ab; diese Wahl bleibt ($SSH_PW_DROPIN). Wieder einschalten: sudo opennexus ssh password on"
+    sshpw_content | write_file "$SSH_PW_DROPIN" 0644 root:root
+    SSH_PW_OFF=1
+  elif [ "$SSH_DISABLE_PASSWORD" = 1 ]; then
+    if SSH_KEY_USERS="$(sshpw_key_users "${SUDO_USER_NAME:-}")"; then
+      note "authorized_keys vorhanden fuer: $SSH_KEY_USERS - Passwort-Anmeldung wird abgeschaltet ($SSH_PW_DROPIN). Wieder einschalten: sudo opennexus ssh password on"
+      [ -f "$SSH_PW_DROPIN" ] || SSH_PW_NEW=1
+      sshpw_content | write_file "$SSH_PW_DROPIN" 0644 root:root
+      SSH_PW_OFF=1
+    else
+      note "WARNUNG: weder root noch ${SUDO_USER_NAME:-der aufrufende Benutzer} hat einen gueltigen Schluessel in ~/.ssh/authorized_keys: Passwort-Anmeldung wird NICHT abgeschaltet (kein Aussperren). Schluessel eintragen (ssh-copy-id) und erneut ausfuehren."
+    fi
+  elif [ -f "$SSH_PW_DROPIN" ]; then
+    SSH_PW_OFF=1   # frueher bewusst abgeschaltet (opennexus ssh password off): bleibt
+  fi
+  SSH_PW_TXT="$([ "$SSH_PW_OFF" = 1 ] && echo AUS || echo AN)"
   if [ -z "$SSH_KEX" ]; then
     note "WARNUNG: der installierte OpenSSH kennt keinen PQ-Hybrid-Kex (ssh -Q kex): sshd bleibt unveraendert."
     SSH_STATE="NICHT gehaertet (OpenSSH ohne PQ-Kex)"
   else
-    SSH_PW=""
-    if [ "$SSH_KEEP_PASSWORD" = 1 ]; then
-      note "--ssh-keep-password: Passwort-Anmeldung bleibt, wie sie ist."
-    elif [ -n "$SSH_KEY_USERS" ]; then
-      SSH_PW="PasswordAuthentication no
-KbdInteractiveAuthentication no"
-      note "authorized_keys vorhanden fuer: $SSH_KEY_USERS - PasswordAuthentication wird abgeschaltet."
-    else
-      note "WARNUNG: weder root noch ${SUDO_USER_NAME:-der aufrufende Benutzer} hat einen gueltigen Schluessel in ~/.ssh/authorized_keys: PasswordAuthentication wird NICHT abgeschaltet (kein Aussperren). Schluessel eintragen (ssh-copy-id) und dieses Skript erneut ausfuehren."
-    fi
     # Dateiname 00-: sshd nimmt je Schluesselwort den ERSTEN Treffer, also gewinnt dieses Drop-in vor 50-cloud-init.conf & Co.
     write_file "$SSH_DROPIN" 0644 root:root <<EOF
 # Von scripts/host-setup.sh erzeugt (HP-06). Entfernen = alte Vorgaben (Rueckweg: Konsole des Anbieters).
@@ -931,19 +940,19 @@ KbdInteractiveAuthentication no"
 KexAlgorithms $SSH_KEX
 Ciphers ${SSH_CIPHERS:-chacha20-poly1305@openssh.com}
 MACs ${SSH_MACS:-hmac-sha2-512-etm@openssh.com}
-$SSH_PW
 EOF
     if [ "$DRY_RUN" = 1 ]; then
       note "(Trockenlauf: wuerde danach 'sshd -t' pruefen und ssh neu laden; bei Fehler wird das Drop-in wieder entfernt.)"
-      SSH_STATE="gehaertet (Trockenlauf): Kex $SSH_KEX; Passwort-Anmeldung: $([ -n "$SSH_PW" ] && echo AUS || echo "unveraendert")"
+      SSH_STATE="gehaertet (Trockenlauf): Kex $SSH_KEX; Passwort-Anmeldung: $SSH_PW_TXT"
     else
       SSHT_ERR="$(mktemp)"
       if /usr/sbin/sshd -t 2>"$SSHT_ERR"; then
         systemctl reload ssh.service 2>/dev/null || systemctl reload sshd.service 2>/dev/null || note "WARNUNG: sshd konnte nicht neu geladen werden (systemctl reload ssh): das Drop-in gilt erst nach dem naechsten Laden."
-        SSH_STATE="gehaertet: Kex $SSH_KEX; Passwort-Anmeldung: $([ -n "$SSH_PW" ] && echo AUS || echo "unveraendert")"
+        SSH_STATE="gehaertet: Kex $SSH_KEX; Passwort-Anmeldung: $SSH_PW_TXT"
         note "sshd -t ok, ssh neu geladen. Bestehende Sitzungen bleiben. NICHT abmelden, bevor eine ZWEITE Sitzung mit Schluessel funktioniert."
       else
         rm -f "$SSH_DROPIN"
+        [ "$SSH_PW_NEW" = 1 ] && rm -f "$SSH_PW_DROPIN"
         note "sshd -t meldet einen Fehler ($(tr '\n' ' ' <"$SSHT_ERR")): Drop-in wieder entfernt, sshd unveraendert."
         SSH_STATE="NICHT gehaertet (sshd -t schlug fehl)"
       fi
@@ -1587,6 +1596,9 @@ if [ -f "$CLI_SRC" ]; then
   run install -m 0755 -o root -g root "$CLI_SRC" /usr/local/sbin/opennexus
   run install -d -m 0755 /etc/bash_completion.d
   run install -m 0644 -o root -g root "$REPO_DIR/scripts/opennexus.bash-completion" /etc/bash_completion.d/opennexus
+  # gemeinsame Hilfsfunktionen fuer `opennexus ssh password` (der Befehl laeuft ausserhalb des Repos)
+  run install -d -m 0755 /usr/local/lib/opennexus
+  run install -m 0644 -o root -g root "$REPO_DIR/scripts/lib/sshpw.sh" /usr/local/lib/opennexus/sshpw.sh
   # Pfade, die der Befehl braucht (er laeuft ausserhalb des Repos): Repo, Zustand, Freigabeseite, Anmelde-Herkunft
   write_file "$CONF_DIR/opennexus.env" 0644 root:root <<EOF
 # von scripts/host-setup.sh geschrieben; gelesen von /usr/local/sbin/opennexus (keine Geheimnisse)

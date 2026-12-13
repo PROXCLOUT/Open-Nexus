@@ -56,6 +56,8 @@ stage() {
   # Betriebsbefehl `opennexus` (+ Selbstpruefung, Vervollstaendigung); Voreinstellungen fuer das Image liegen in rootfs/usr/lib/opennexus/opennexus.env
   install -d "$STAGE/usr/sbin" "$STAGE/usr/share/bash-completion/completions"
   install -m 0755 "$REPO/scripts/opennexus.sh" "$STAGE/usr/sbin/opennexus"
+  install -d "$STAGE/usr/lib/opennexus"
+  install -m 0644 "$REPO/scripts/lib/sshpw.sh" "$STAGE/usr/lib/opennexus/sshpw.sh"
   install -m 0755 "$REPO/scripts/opennexus-status.sh" "$STAGE/usr/sbin/opennexus-status"
   install -m 0644 "$REPO/scripts/opennexus.bash-completion" "$STAGE/usr/share/bash-completion/completions/opennexus"
   install -m 0644 "$REPO/docs/architecture/os-image.md" "$STAGE/usr/share/doc/opennexus/os-image.md"

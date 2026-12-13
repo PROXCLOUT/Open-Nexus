@@ -23,6 +23,9 @@ Alle Unterbefehle außer `version`, `help` und `completion` verlangen root. Die 
 | `opennexus node rekey` | nur am Worker (ADR-0029, MN-31): erzeugt einen neuen Schlüssel für den Worker, startet nexusd neu und zeigt den neuen Fingerabdruck. Danach im Panel beim Server „Neuen Schlüssel übernehmen“ wählen und den Fingerabdruck vor der Aufnahme vergleichen |
 | `opennexus node panel-address [--set <IP>[,<IP>]]` | nur am Worker: ohne `--set` zeigt die Adressen, von denen Port 7701 (Panel des Hauptservers) erreichbar sein darf; mit `--set` setzt sie neu. nexusd prüft die IP-Literale, `/etc/opennexus/worker-panel.nft` wird geschrieben und sofort geladen |
 | `opennexus cell exec <name> [-- befehl …]` | Shell (`bash -l`) oder Befehl in einer Zelle; wird mit `logger` im Journal vermerkt |
+| `opennexus ssh password status` | zeigt die wirksamen sshd-Werte (`passwordauthentication`, `kbdinteractiveauthentication`, `kexalgorithms`, nur als root) und welche opennexus-Drop-ins existieren |
+| `opennexus ssh password off` | schaltet die SSH-Passwort-Anmeldung ab (Opt-in; Standard ist AN): schreibt `01-opennexus-password.conf`, prüft `sshd -t` (bei Fehler wird die Datei wieder entfernt), lädt sshd neu. Verweigert, solange weder `root` noch `$SUDO_USER` einen gültigen Schlüssel in `authorized_keys` hat (`ssh-copy-id`). **Danach erst in einer zweiten Sitzung den Schlüssel testen, dann abmelden.** Gleichwertig: `host-setup.sh --ssh-disable-password` |
+| `opennexus ssh password on` | entfernt nur `01-opennexus-password.conf`, prüft `sshd -t`, lädt sshd neu |
 | `opennexus backup now` | startet `opennexus-backup.service` in `p-panel` (Richtlinien, Ziele, Aufbewahrung kommen aus der Control Plane) und zeigt das Ergebnis |
 | `opennexus version` | Version des Pakets, nexusd (Versionsstempel und Prüfsumme), Relay, Panel-Release, Incus |
 | `opennexus completion` | gibt die Bash-Vervollständigung aus |

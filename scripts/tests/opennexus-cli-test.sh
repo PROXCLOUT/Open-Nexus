@@ -49,6 +49,24 @@ expect_out "version"            'opennexus' bash "$CLI" version
 expect_fail "unbekannter Befehl" bash "$CLI" frobnicate
 if [ "$(id -u)" != 0 ]; then expect_fail "ohne root (kein --dry-run)" bash "$CLI" restart nexusd; fi
 
+echo "== ssh password (Trockenlauf, ohne root; getent per PATH-Attrappe)"
+SSHD="$TMP/sshd.d"; mkdir -p "$SSHD" "$TMP/bin" "$TMP/pwhome/.ssh" "$TMP/nohome"
+printf '#!/bin/sh\necho "$2:x:0:0::${FAKE_HOME:-/nonexistent}:/bin/sh"\n' >"$TMP/bin/getent"; chmod +x "$TMP/bin/getent"
+sshcli() { OPENNEXUS_SSHD_DIR="$SSHD" PATH="$TMP/bin:$PATH" bash "$CLI" --dry-run ssh "$@"; }
+expect_out "ssh password off ohne Schluessel: Abbruch + ssh-copy-id" 'ssh-copy-id' env FAKE_HOME="$TMP/nohome" OPENNEXUS_SSHD_DIR="$SSHD" PATH="$TMP/bin:$PATH" bash "$CLI" --dry-run ssh password off
+expect_fail "ssh password off ohne Schluessel scheitert" env FAKE_HOME="$TMP/nohome" OPENNEXUS_SSHD_DIR="$SSHD" PATH="$TMP/bin:$PATH" bash "$CLI" --dry-run ssh password off
+if command -v ssh-keygen >/dev/null 2>&1; then
+  ssh-keygen -q -t ed25519 -N '' -f "$TMP/pwkey" && cp "$TMP/pwkey.pub" "$TMP/pwhome/.ssh/authorized_keys"
+  expect_out "ssh password off mit Schluessel: Drop-in 01" '01-opennexus-password\.conf' env FAKE_HOME="$TMP/pwhome" OPENNEXUS_SSHD_DIR="$SSHD" PATH="$TMP/bin:$PATH" bash "$CLI" --dry-run ssh password off
+  expect_out "ssh password off: PasswordAuthentication no" '^PasswordAuthentication no' env FAKE_HOME="$TMP/pwhome" OPENNEXUS_SSHD_DIR="$SSHD" PATH="$TMP/bin:$PATH" bash "$CLI" --dry-run ssh password off
+  expect_out "ssh password off: sshd -t und Reload" 'sshd -t' env FAKE_HOME="$TMP/pwhome" OPENNEXUS_SSHD_DIR="$SSHD" PATH="$TMP/bin:$PATH" bash "$CLI" --dry-run ssh password off
+else ok "(ssh-keygen fehlt: ssh password off mit Schluessel uebersprungen)"; fi
+expect_out "ssh password on: entfernt nur 01-" "rm -f $SSHD/01-opennexus-password\\.conf" sshcli password on
+expect_out "ssh password status" 'Drop-in (vorhanden|fehlt).*01-opennexus-password' sshcli password status
+expect_fail "ssh password unbekannt" sshcli password maybe
+expect_fail "ssh ohne password" sshcli foo
+if [ "$(id -u)" != 0 ]; then expect_fail "ssh password off ohne root (kein --dry-run)" env OPENNEXUS_SSHD_DIR="$SSHD" bash "$CLI" ssh password off; fi
+
 echo "== update nexusd (Pruefsumme, ELF, Archiv)"
 printf '\177ELF-fake-binary' >"$TMP/nexusd"
 SHA="$(sha256sum "$TMP/nexusd" | awk '{print $1}')"
@@ -97,6 +115,9 @@ if [[ "$(comp opennexus logs "")" == *nexusd*cloudflared* ]]; then ok "logs-Ziel
 if [[ "$(comp opennexus update "")" == "nexusd panel" ]]; then ok "update-Ziele"; else fail "update-Ziele"; fi
 if [[ "$(comp opennexus update nexusd --)" == *--sha256* ]]; then ok "update nexusd Optionen"; else fail "update nexusd Optionen"; fi
 if [[ "$(comp opennexus restart p)" == "panel" ]]; then ok "restart p -> panel"; else fail "restart p: $(comp opennexus restart p)"; fi
+
+if [[ "$(comp opennexus ssh "")" == "password" ]]; then ok "ssh -> password"; else fail "ssh-Vervollstaendigung"; fi
+if [[ "$(comp opennexus ssh password "")" == "status on off" ]]; then ok "ssh password -> status on off"; else fail "ssh password-Vervollstaendigung"; fi
 
 echo
 if [ "$FAIL" = 0 ]; then echo "ALLE $N PRUEFUNGEN GRUEN"; else echo "$FAIL von $N FEHLGESCHLAGEN"; exit 1; fi

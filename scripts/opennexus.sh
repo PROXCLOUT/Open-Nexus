@@ -13,6 +13,7 @@
 #   opennexus stacks approve|revoke|list ...        freigegebene Compose-Stacks dieses Servers (ADR-0030)
 #   opennexus node rekey | panel-address [--set IP,..] Worker: neuer Schluessel / neue Adresse des Hauptservers (ADR-0029)
 #   opennexus cell exec <name> [-- befehl...]       Shell in einer Zelle
+#   opennexus ssh password status|on|off            SSH-Passwort-Anmeldung (Standard AN; off nur mit authorized_keys)
 #   opennexus backup now                            Sicherung sofort starten (Control Plane in p-panel)
 #   opennexus version
 #   opennexus completion                            gibt die Bash-Vervollstaendigung aus
@@ -63,7 +64,7 @@ repo_dir() {
   return 1
 }
 
-usage() { sed -n '2,21p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,22p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
 # ---------------------------------------------------------------- version
 cmd_version() {
@@ -412,6 +413,77 @@ cmd_cell() {
   else incus exec "$name" -- bash -l || incus exec "$name" -- sh -l; fi
 }
 
+# ---------------------------------------------------------------- ssh password
+SSH_DIR="${OPENNEXUS_SSHD_DIR:-/etc/ssh/sshd_config.d}"
+SSH_PW_DROPIN="$SSH_DIR/01-opennexus-password.conf"
+SSH_HARDEN_DROPIN="$SSH_DIR/00-opennexus-hardening.conf"
+
+load_sshpw() {
+  local f d
+  for f in "$SELF_DIR/lib/sshpw.sh" /usr/local/lib/opennexus/sshpw.sh /usr/lib/opennexus/sshpw.sh; do
+    # shellcheck disable=SC1090
+    [ -r "$f" ] && { . "$f"; SSHPW_DROPIN="$SSH_PW_DROPIN"; return 0; }
+  done
+  if d="$(repo_dir)" && [ -r "$d/scripts/lib/sshpw.sh" ]; then . "$d/scripts/lib/sshpw.sh"; SSHPW_DROPIN="$SSH_PW_DROPIN"; return 0; fi
+  die "scripts/lib/sshpw.sh nicht gefunden (host-setup.sh erneut ausfuehren)"
+}
+
+ssh_reload() {
+  if [ "$DRY" = 1 ]; then printf '+ systemctl reload ssh.service (oder sshd.service)\n'; return 0; fi
+  systemctl reload ssh.service 2>/dev/null || systemctl reload sshd.service 2>/dev/null || note "WARNUNG: sshd konnte nicht neu geladen werden (systemctl reload ssh): die Aenderung gilt erst nach dem naechsten Laden."
+}
+
+cmd_ssh() {
+  [ "${1:-}" = password ] || die "ssh: password status|on|off"
+  shift
+  local act="${1:-}"
+  load_sshpw
+  case "$act" in
+    status)
+      if have sshd || [ -x /usr/sbin/sshd ]; then
+        # sshd -T braucht root (Host-Schluessel); ohne root kommt nur ein Hinweis
+        if [ "$(id -u)" = 0 ] || [ "$DRY" = 1 ]; then run /usr/sbin/sshd -T 2>/dev/null | grep -E '^(passwordauthentication|kbdinteractiveauthentication|kexalgorithms)' || true
+        else note "(wirksame Werte: sudo opennexus ssh password status)"; fi
+      else note "sshd nicht installiert"; fi
+      local f
+      for f in "$SSH_HARDEN_DROPIN" "$SSH_PW_DROPIN"; do
+        if [ -f "$f" ]; then note "Drop-in vorhanden: $f"; else note "Drop-in fehlt:     $f"; fi
+      done
+      if [ -f "$SSH_PW_DROPIN" ]; then note "Passwort-Anmeldung: AUS (opennexus ssh password on)"; else note "Passwort-Anmeldung: laut opennexus-Drop-ins unveraendert (Standard AN, ausser der Host selbst schaltet sie ab)"; fi ;;
+    off)
+      need_root
+      local users
+      if ! users="$(sshpw_key_users "${SUDO_USER:-}")"; then
+        die "weder root noch ${SUDO_USER:-der aufrufende Benutzer} hat einen gueltigen Schluessel in ~/.ssh/authorized_keys: Passwort-Anmeldung wird NICHT abgeschaltet (sonst sperrst du dich aus). Erst vom eigenen Rechner: ssh-copy-id <benutzer>@<host>, dann erneut."
+      fi
+      if [ "$DRY" = 1 ]; then
+        printf '+ schreibe %s (Schluessel vorhanden fuer: %s):\n' "$SSH_PW_DROPIN" "$users"; sshpw_content
+        printf '+ /usr/sbin/sshd -t\n'; ssh_reload; return 0
+      fi
+      install -d -m 0755 "$SSH_DIR"
+      local tmp; tmp="$(mktemp)"; sshpw_content >"$tmp"
+      install -m 0644 -o root -g root "$tmp" "$SSH_PW_DROPIN"; rm -f "$tmp"
+      local err; err="$(mktemp)"
+      if ! /usr/sbin/sshd -t 2>"$err"; then
+        rm -f "$SSH_PW_DROPIN"
+        local msg; msg="$(tr '\n' ' ' <"$err")"; rm -f "$err"
+        die "sshd -t meldet einen Fehler ($msg): Drop-in wieder entfernt, nichts geaendert"
+      fi
+      rm -f "$err"
+      ssh_reload
+      note "Passwort-Anmeldung ist AUS (Schluessel vorhanden fuer: $users)."
+      note "WARNUNG: NICHT abmelden, bevor eine ZWEITE Sitzung mit Schluessel funktioniert. Rueckweg: sudo opennexus ssh password on (oder Konsole des Anbieters)." ;;
+    on)
+      need_root
+      if [ "$DRY" = 1 ]; then printf '+ rm -f %s\n+ /usr/sbin/sshd -t\n' "$SSH_PW_DROPIN"; ssh_reload; return 0; fi
+      rm -f "$SSH_PW_DROPIN"
+      /usr/sbin/sshd -t || die "sshd -t meldet einen Fehler: Konfiguration pruefen"
+      ssh_reload
+      note "Passwort-Anmeldung: Drop-in entfernt, es gilt wieder die Vorgabe des Hosts (Standard AN). Pruefen: sudo opennexus ssh password status" ;;
+    *) die "ssh password: status|on|off" ;;
+  esac
+}
+
 # ---------------------------------------------------------------- backup
 cmd_backup() {
   [ "${1:-}" = now ] || die "backup: now"
@@ -450,5 +522,6 @@ case "$SUB" in
   node) cmd_node "$@" ;;
   cell) cmd_cell "$@" ;;
   backup) cmd_backup "$@" ;;
+  ssh) cmd_ssh "$@" ;;
   *) usage >&2; exit 2 ;;
 esac
