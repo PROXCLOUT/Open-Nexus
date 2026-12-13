@@ -1,0 +1,78 @@
+Compose-Spike Lauf 3 (2026-12-13), Host OpenNexusReal, Incus 7.0.2, btrfs-Loop-Pool. Temporaere nft-Regeln entfernt.
+
+AUSWERTUNG
+- [N] Internet aus Wegwerf-Instanz: JA (Lauf 2 testete vor dem DHCP-Lease).
+- [A] Builder:
+  * kaniko (ghcr.io/osscontainertools/kaniko:v1.29.3) GEHT unter V7 (Reduktion von nexusd) und R0. -> Kandidat fuer den Stack-Build.
+  * buildah GEHT nur unter R0 (volle Capabilities); der V7-Container fuer buildah startet nicht.
+  * buildkit: nicht gemessen (Pfad /opt/buildkit/bin/buildkitd falsch im Skript; Download und Pruefsumme ok).
+- [B] Gebautes Image (buildah R0) ueber Loopback-Registry per Digest gestartet: GEHT (Zustand STOPPED = Testimage ohne Dauerprozess).
+- [C] Stack-DNS (raw.dnsmasq host-record) und TCP app->db: GEHT. Externe Namen REFUSED (gewollt). /etc/hosts-Push wird ueberschrieben.
+- [D] oci.entrypoint: Einzelstring mit Shell-aehnlicher Wortzerlegung (Anfuehrungszeichen und Backslash wirken), KEINE
+  Expansion ($HOME, ; bleiben woertlich). JSON-Liste wird nicht verstanden. Folge fuer Compose: command/entrypoint als Liste
+  muss nexusd selbst sicher quoten.
+- [E] github.com:22: Host-Key ssh-ed25519 SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU = Pin in nexusd. Falscher Pin wird
+  abgelehnt. GitHub bietet mlkem768x25519-sha256 und sntrup761 an; beide gehen einzeln. Ohne Schluessel: Permission denied (erwartet).
+- [F] Volumes liegen unter <Pool-Quelle>/custom/<projekt>_<volume> (hier /var/lib/opennexus/pool/incus/custom/default_<vol>),
+  Snapshots unter custom-snapshots/<projekt>_<volume>/. Die Marker-Datei wurde dort nicht gefunden (Suche zu flach oder Datei
+  nicht geschrieben) -> fuer restic noch zu klaeren.
+
+ZUSAMMENFASSUNG
+Incus: 7.0.2 | Pool: default (btrfs) | Kernel: 6.12.118+deb13-amd64 | Basis: images:debian/13
+
+[N] Spike-Netz mit NAT: Internet aus Wegwerf-Instanz: JA (apt-get update ging; Lease nach Wartezeit da)
+    Temporaere nft-Regeln (nach dem Lauf entfernt): inet/opennexus_host/input#30[iifname csn97252 udp dport { 53, 67 } accept]; inet/opennexus_host/input#31[iifname csn97252 tcp dport 53 accept]; inet/opennexus_host/input#33[iifname csb97252 udp dport { 53, 67 } accept]; inet/opennexus_host/input#34[iifname csb97252 tcp dport 53 accept];
+    Forward-Ketten mit policy drop: ; | Reste frueherer Laeufe: keine
+
+[A] Builder (R0 = Incus-Standard ohne Nesting, V7 = Reduktion ADR-0028):
+  R0 Container: CapEff=000001ffffffffff init=systemd unshare-m=ja mount=ja userns=ja
+  R0 buildah  GEHT (buildah version 1.39.3 (image-spec 1.1.0)
+  R0 buildkit scheitert: Error: Command not found | buildkitd: nohup: failed to run command '/opt/buildkit/bin/buildkitd': No such file or directory
+  R0 kaniko   GEHT (Archiv 2164 KiB, docker-Format)
+  V7 Container: startet nicht: Creating cs-97252-bv7
+  V7 buildah  nicht gelaufen
+  V7 buildkit nicht gelaufen
+  V7 kaniko   GEHT (Archiv 2164 KiB, docker-Format)
+  BuildKit v0.35.1 sha256 b248c2b91698: geladen, Pruefsumme stimmt | Kaniko ghcr.io/osscontainertools/kaniko:v1.29.3 (8ab8f88c74d4,ghcr.io/oss)
+
+[B] Lokale Image-Ablage:
+  incus image import (OCI-Archiv): geht nicht: Error: Metadata tarball is missing metadata.yaml
+  Loopback-Registry: GEHT (https selbstsigniert, Zertifikat nur fuer diese Registry in certs.d, Remote-Add ok, incus init per Digest ok, Zustand nach Start: STOPPED; Abrufe: 8)
+  Quelle des Images: buildah R0
+
+[C] Stack-Netz und DNS:
+  Netz: angelegt (10.233.72.1/27, ipv4.nat=false, ipv6 aus, raw.dnsmasq angenommen)
+  dnsmasq-Datei: /var/lib/incus/networks/csb97252/dnsmasq.raw: 2 host-record
+  Aufloesung in app: db -> [Address: 10.233.72.10 ** server can't find db: REFUSED ] redis -> [Address: 10.233.72.11 ** server can't find redis: REFUSED ] example.com -> [** server can't find example.com: REFUSED ** server can't find example.com: REFUSED ] cs-97252-db.incus -> [Address: 10.233.72.10 ] resolv.conf: nameserver 10.233.72.1 
+  TCP app->db: pong
+  /etc/hosts-Rueckfall: vorher im Image: [] push: ok | nach Start: [127.0.0.1   localhost 127.0.1.1   cs-97252-app  ::1     localhost ip6-localhost ip6-loopback fe00::0 ip6-localnet ff00::0 ip6-mcastprefix ff02::1 ip6-allnodes f] | db-hosts loest auf: ping: bad address 'db-hosts' | Symlink: nein
+
+[D] oci.entrypoint (Wert -> Ausgabe von printf [%s]):
+  Methode: incus init ... -c oci.entrypoint=<Wert> (Einzelstring, stdin=/dev/null; Lauf 2 scheiterte an stdin=Here-Doc, nicht am Wert)
+  /bin/printf [%s] a b  =>  [a][b]
+  /bin/printf [%s] "a b" c  =>  [a b][c]
+  /bin/printf [%s] 'a b' c  =>  [a b][c]
+  /bin/printf [%s] a\ b c  =>  [a b][c]
+  ["/bin/printf","[%s]","a b","c"]  =>  (keine Ausgabe; Start: )
+  /bin/printf [%s] $HOME ;x  =>  [$HOME][;x]
+
+[E] github.com:22 mit gepinntem Host-Key (SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU):
+  ssh -V: OpenSSH_10.0p2 Debian-7+deb13u4, OpenSSL 3.5.10 1 Dec 2026
+  Pin + Kex-Liste: git@github.com: Permission denied (publickey). | ausgehandelt: sntrup761x25519-sha512@openssh.com | Host-Key: ssh-ed25519 SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU
+  Kex-Angebot von github.com: KEX algorithms: mlkem768x25519-sha256,sntrup761x25519-sha512,sntrup761x25519-sha512@openssh.com,ecdh-sha2-nistp521,ecdh-sha2-nistp384,curve25519-sha256,curve25519-sha256@libssh.org,ecdh-sha2-nistp256,diffie-hellman-group-exchange-sha256,kex-strict-s-v00@openssh.com
+  nur sntrup761x25519-sha512@openssh.com: git@github.com: Permission denied (publickey).
+  nur mlkem768x25519-sha256: git@github.com: Permission denied (publickey).
+  nur curve25519-sha256: git@github.com: Permission denied (publickey).
+  FALSCHER Pin (erwartet Host key verification failed): @    WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!     @
+  git ls-remote git@github.com:octocat/Hello-World (ohne Zugangsdaten; erwartet Permission denied (publickey)): git@github.com: Permission denied (publickey).
+  Adressen von github.com (5 Abfragen):  5 20.250.119.67;
+  api.github.com/meta git: 135 Bereiche, IPv4: 192.30.252.0/22,185.199.108.0/22,140.82.112.0/20,143.55.64.0/20,20.205.243.166/32,20.205.243.161/32,20.247.166.64/28,20.6.7.16/28,57.155.223.240/28,20.87.245.0/32,20.87.245.2/32,4.237.22.38/32,4.237.2
+
+[F] restic-Pfad eines Instanz-Volumes:
+  Treiber: btrfs | Volume-Ansicht: name: cs-97252-vol type: custom location: none content_type: filesystem 
+  Pool-Quelle (config.source): /var/lib/opennexus/pool/incus | Einhaengepunkt: /var/lib/opennexus/pool btrfs /dev/loop0 | Verzeichnisse im Pool: buckets containers containers-snapshots custom custom-snapshots images virtual-m
+  Datei im laufenden Volume auf dem Host: nicht gefunden unter /var/lib/opennexus/pool/incus/custom und /var/lib/incus/storage-pools/default/custom
+  Datei im Snapshot auf dem Host: nicht gefunden unter /var/lib/opennexus/pool/incus/custom-snapshots und /var/lib/incus/storage-pools/default/custom-snapshots (Snapshot: )
+  Eintraege im Pool mit dem Volume-Namen: /var/lib/opennexus/pool/incus/custom/default_cs-97252-vol /var/lib/opennexus/pool/incus/custom-snapshots/default_cs-97252-vol 
+  Mounts mit dem Volume-Namen: 
+======================================================================
