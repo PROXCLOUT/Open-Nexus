@@ -224,7 +224,7 @@ cleanup() {
   printf 'Instanz-Schluessel image.*/volatile.base_image: %s\n' "${R[instkeys]:-?}"
   printf 'M5 Pull per Tag: %s\n' "${R[m5tag]:-nicht gelaufen}"
   echo "F2 (Freigabebedingung, nur V7: i386-alg, alg359, vsock, vsock359 = 97):"
-  if [ -s "$F2_FILE" ]; then cat "$F2_FILE"; else echo "nicht gelaufen (keine V7/V8-Variante)"; fi
+  if [ -n "$f2lines" ]; then printf '%s\n' "$f2lines"; else echo "nicht gelaufen (keine V7/V8-Variante)"; fi
   for v in "${LABELS[@]}"; do printf '\n--- %s ---\n%s\n' "$v" "${R[$v]:-nicht gelaufen}"; done
   printf '======================================================================\n'
   exit "$rc"
