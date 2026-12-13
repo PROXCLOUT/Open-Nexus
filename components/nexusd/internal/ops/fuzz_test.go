@@ -132,6 +132,7 @@ var seedArgs = map[string][]string{
 	"image.approvals.list":     {`{}`},
 	"stack.approvals.list":     {`{}`},
 	"stack.key.create":         {`{"stackId":"st-01jabcdefghjkmnpqrstvwxyz0"}`},
+	"stack.inspect":            {`{"cell":"c-01h00000000000000000000001","stackId":"st-01jabcdefghjkmnpqrstvwxyz0","repo":"ssh://git@github.com/acme/shop.git","ref":"refs/heads/main"}`},
 	"stack.key.rotate":         {`{"stackId":"st-01jabcdefghjkmnpqrstvwxyz0"}`},
 	"stack.key.delete":         {`{"stackId":"st-01jabcdefghjkmnpqrstvwxyz0"}`},
 	"platform.cell.status":     {`{}`, `{"role":"mail"}`},

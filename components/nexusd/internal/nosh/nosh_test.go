@@ -33,6 +33,11 @@ var terminalLiteralException = filepath.Join("internal", "backend", "incus", "te
 // `/bin/bash <RunRoot>/install.sh <checked args>`; run.go does that only for IsInstallerScript. TestInstallerShellIsNarrow pins it.
 var installerShellException = filepath.Join("internal", "hostexec", "installer.go")
 
+// fetchScriptException is the FIFTH reviewed exception (ADR-0030 2.2): internal/stackfetch/script.go holds the constant script
+// that runs INSIDE a throw-away fetch instance (never on the host) and names its interpreter. nexusd never starts it itself:
+// Incus does, as the oci.entrypoint of the instance. TestScriptHasTheFixedVector (stackfetch) pins that the text has no input in it.
+var fetchScriptException = filepath.Join("internal", "stackfetch", "script.go")
+
 func isException(path string) bool { return strings.HasSuffix(path, execException) }
 
 // TestNoShellAnywhere parses every Go source of the module (tests included)
@@ -75,6 +80,9 @@ func TestNoShellAnywhere(t *testing.T) {
 				}
 				if x.Kind == token.STRING {
 					s, _ := strconv.Unquote(x.Value)
+					if strings.HasSuffix(path, fetchScriptException) {
+						return true
+					}
 					for _, bad := range []string{"sh -c", "bash -c", "/bin/sh", "/bin/bash", "cmd /c"} {
 						if bad == "/bin/sh" && strings.HasSuffix(path, shellLiteralException) && s == "/bin/sh" {
 							continue

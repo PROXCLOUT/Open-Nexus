@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/ops"
@@ -189,4 +190,30 @@ func (b *Backend) stackStatus(cell, name string, s *service, compose string) (op
 		st.Services = list
 	}
 	return st, nil
+}
+
+// StackInspect simulates stack.inspect: the same authorization as a deploy, then a fixed plausible result (the fake reads no
+// repository). A ref that is a commit answers with that commit.
+func (b *Backend) StackInspect(_ context.Context, a ops.StackInspectArgs) (ops.StackInspectResult, error) {
+	if err := a.Validate(); err != nil {
+		return ops.StackInspectResult{}, err
+	}
+	if b.StackApproved != nil {
+		ks := b.stackKeys()
+		fp := ""
+		if _, f, err := stackapprove.ReadKeyFingerprint(ks.Dir, a.StackID, ks.UID); err == nil {
+			fp = f
+		} else if b.stackList().Lookup(a.StackID) != nil {
+			return ops.StackInspectResult{}, err
+		}
+		if _, err := b.stackList().Authorize(a.StackID, a.Repo, fp, a.Ref); err != nil {
+			return ops.StackInspectResult{}, err
+		}
+	}
+	commit := strings.Repeat("0", 40)
+	if len(a.Ref) == 40 {
+		commit = a.Ref
+	}
+	return ops.StackInspectResult{Commit: commit, ComposeSHA256: strings.Repeat("0", 64), Violations: []ops.Violation{},
+		Images: []ops.StackInspectImage{}, Builds: []ops.StackInspectBuild{}, Warnings: []string{}}, nil
 }

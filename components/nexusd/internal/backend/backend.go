@@ -63,6 +63,8 @@ type Backend interface {
 	StackKeyDelete(context.Context, ops.StackKeyArgs) (ops.Empty, error)
 	// StackApprovals reads the node's own list of approved stacks. READ-ONLY: only the console command writes it.
 	StackApprovals(context.Context, ops.NoArgs) (ops.StackApprovalsResult, error)
+	// StackInspect fetches a ref in a throw-away build instance and checks the compose file there (ADR-0030); it changes nothing that stays.
+	StackInspect(context.Context, ops.StackInspectArgs) (ops.StackInspectResult, error)
 	WorkloadLogs(context.Context, ops.LogsArgs) (ops.LogsResult, error)
 	WorkloadStart(context.Context, ops.ServiceRef) (ops.WorkloadStatus, error)
 	WorkloadStop(context.Context, ops.ServiceRef) (ops.WorkloadStatus, error)
@@ -220,6 +222,11 @@ func (Unsupported) StackKeyRotate(context.Context, ops.StackKeyArgs) (ops.StackK
 // StackKeyDelete is not implemented.
 func (Unsupported) StackKeyDelete(context.Context, ops.StackKeyArgs) (ops.Empty, error) {
 	return ops.Empty{}, unsupported("stack.key.delete")
+}
+
+// StackInspect is not implemented.
+func (Unsupported) StackInspect(context.Context, ops.StackInspectArgs) (ops.StackInspectResult, error) {
+	return ops.StackInspectResult{}, unsupported("stack.inspect")
 }
 
 // StackApprovals is not implemented.

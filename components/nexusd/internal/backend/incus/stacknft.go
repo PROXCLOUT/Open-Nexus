@@ -82,7 +82,13 @@ func (b *Backend) nftStacks(ctx context.Context, all []instance, parents map[str
 	if err != nil {
 		return nil, err
 	}
-	byStack := map[string]*nftStack{}
+	bnets, err := b.buildNets(ctx) // the throw-away networks of fetches and builds (stackjob.go): the same rules
+	if err != nil {
+		return nil, err
+	}
+	nets = append(nets, bnets...)
+	byNet := map[string]*nftStack{}
+	owner := map[string]string{}
 	var out []*nftStack
 	for _, n := range nets {
 		sub := n.subnet()
@@ -90,13 +96,14 @@ func (b *Backend) nftStacks(ctx context.Context, all []instance, parents map[str
 			continue
 		}
 		s := &nftStack{Bridge: n.Name, Subnet: sub}
-		byStack[n.Config[keyStack]] = s
+		byNet[n.Name] = s
+		owner[n.Name] = n.Config[keyStack]
 		out = append(out, s)
 	}
 	for _, in := range all {
 		id := in.Config[keyStack]
-		s := byStack[id]
-		if id == "" || s == nil || in.Config[keyStackNet] != s.Bridge || !isService(in) {
+		s := byNet[in.Config[keyStackNet]]
+		if id == "" || s == nil || owner[s.Bridge] != id || (!isService(in) && !isBuild(in)) {
 			continue
 		}
 		ip, perr := netip.ParseAddr(in.Config[keyIP])

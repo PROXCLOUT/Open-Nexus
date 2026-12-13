@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"cell\":\"c-01h00000000000000000000001\",\"stackId\":\"st-01jabcdefghjkmnpqrstvwxyz0\",\"repo\":\"ssh://git@github.com/acme/shop.git\",\"ref\":\"refs/heads/main\"}")

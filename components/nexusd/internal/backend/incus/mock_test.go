@@ -74,14 +74,17 @@ type mockIncus struct {
 	imagesVol   map[string]any    // the custom volume behind storage.images_volume ("images"): {name, config}
 	poolAfter   map[string]any    // pool resources after an OCI pull (the growth of the used space)
 	onDelete    func(name string) // called (under the mock lock) when an instance is deleted
-	pullGate    chan struct{}     // an OCI pull blocks until it is closed (runs outside the mock lock)
-	imageMeta   map[string]map[string]any
-	volumes     map[string]map[string]any // custom volume name -> {name, config}
-	volSnaps    map[string][]string
-	console     map[string]string         // instance -> console log
-	networks    map[string]map[string]any // managed networks (stack bridges): name -> {name, config}
-	netPosts    []map[string]any          // bodies of POST /1.0/networks
-	headType    map[string]string         // cell + "\x00" + path -> X-Incus-Type of a HEAD (default "file")
+	// onStart is called (under the mock lock) after an instance started: a test plays the job of a throw-away instance by writing
+	// m.files and setting in["status"] = "Stopped"
+	onStart   func(name string, in map[string]any)
+	pullGate  chan struct{} // an OCI pull blocks until it is closed (runs outside the mock lock)
+	imageMeta map[string]map[string]any
+	volumes   map[string]map[string]any // custom volume name -> {name, config}
+	volSnaps  map[string][]string
+	console   map[string]string         // instance -> console log
+	networks  map[string]map[string]any // managed networks (stack bridges): name -> {name, config}
+	netPosts  []map[string]any          // bodies of POST /1.0/networks
+	headType  map[string]string         // cell + "\x00" + path -> X-Incus-Type of a HEAD (default "file")
 	// sock and caddySock let a test start a second Backend against the same mock (a restart of nexusd)
 	sock, caddySock string
 }
@@ -402,6 +405,9 @@ func (m *mockIncus) instancePath(w http.ResponseWriter, r *http.Request, rest st
 				}
 			}
 			in["status"] = "Running"
+			if m.onStart != nil {
+				m.onStart(name, in)
+			}
 		case "freeze":
 			in["status"] = "Frozen"
 		default:

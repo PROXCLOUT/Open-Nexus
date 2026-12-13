@@ -18,8 +18,9 @@ import (
 )
 
 // Deploy of an operator compose stack (ADR-0030 sections 4 and 6, contracts/nexusd-ops.md "workload.deploy mit Stack").
-// P1a: every service uses a PULLED image. A service with build: is refused before anything changes (the build is P1b); fetching the
-// compose file from git is the seam StackSource (stacksource.go), also P1b.
+// The compose file comes from git through StackSource (the fetch instance, stackbuild.go); a service with build: is built by
+// StackBuilder in a throw-away instance and started from the node's local registry (ADR-0030 4.2); every other service uses a PULLED,
+// approved image. Everything that can fail without touching the host (fetch, parse, resolve, approve, build) comes first.
 //
 // The stack is ONE service of the parent cell (the service record user.opennexus.svc.<service> carries a stackMeta); every compose
 // service is one OCI instance with the full reduction of ADR-0028 and the keys user.opennexus.stack/.stacknet/.compose_service.
@@ -73,25 +74,26 @@ func notYet(reason, what string) *ops.Error {
 
 // stackPlanSvc is one service ready to be created: nothing here has touched the host yet except the registry lookup.
 type stackPlanSvc struct {
-	Name string
-	Sv   *compose.Service
-	Spec ops.StackServiceSpec
-	Ref  ops.ImageRef
-	Img  registry.Image
-	Env  map[string]string
-	Cmd  string
-	Vols []volAttach
-	UID  *int
-	GID  *int
-	Ext  *ops.StackHealth
-	HC   *stackHC
+	Built bool // the image was built from the repository (local registry, bound to the stack)
+	Name  string
+	Sv    *compose.Service
+	Spec  ops.StackServiceSpec
+	Ref   ops.ImageRef
+	Img   registry.Image
+	Env   map[string]string
+	Cmd   string
+	Vols  []volAttach
+	UID   *int
+	GID   *int
+	Ext   *ops.StackHealth
+	HC    *stackHC
 }
 
 func imageKey(r ops.ImageRef) string { return r.Registry + "/" + r.Repo + "@" + r.Digest }
 
 // planStack validates and resolves everything that needs no change on the host: the file against stack.services/volumes, the
 // registry (tags to digests), the node's approved-images set (all missing keys at once), the commands and environments.
-func (b *Backend) planStack(ctx context.Context, a ops.DeployArgs, stack *compose.Stack) ([]stackPlanSvc, error) {
+func (b *Backend) planStack(ctx context.Context, a ops.DeployArgs, stack *compose.Stack, rev StackRevision) ([]stackPlanSvc, error) {
 	st := a.Stack
 	// names of the file and of the call must be the same sets (args.invalid)
 	for _, sv := range stack.Services {
@@ -127,11 +129,14 @@ func (b *Backend) planStack(ctx context.Context, a ops.DeployArgs, stack *compos
 			routed++
 		}
 	}
+	var builder StackBuilder
 	if len(builds) > 0 { // before anything is resolved or changed
-		sort.Strings(builds)
-		e := notYet("build", "building an image from the repository (build:)")
-		e.Params["services"] = builds
-		return nil, e
+		if builder = b.stackBuilder(); builder == nil {
+			sort.Strings(builds)
+			e := notYet("build", "building an image from the repository (build:)")
+			e.Params["services"] = builds
+			return nil, e
+		}
 	}
 	if routed > 1 {
 		return nil, ops.Errorf(ops.CodeArgsInvalid, "at most one service of a stack may have a routePort")
@@ -141,6 +146,11 @@ func (b *Backend) planStack(ctx context.Context, a ops.DeployArgs, stack *compos
 	for _, name := range stackOrder(stack) {
 		sv := stack.Service(name)
 		spec := st.Services[name]
+		ps := stackPlanSvc{Name: name, Sv: sv, Spec: spec, Built: sv.Build != nil}
+		if sv.Build != nil { // built below, after every cheap check has passed
+			plan = append(plan, ps)
+			continue
+		}
 		ref := ops.ImageRef{Registry: sv.ImageRef.Registry, Repo: sv.ImageRef.Repo, Tag: sv.ImageRef.Tag, Digest: sv.ImageRef.Digest}
 		if !ops.RegistryAllowed(ref.Registry, b.registries()) {
 			return nil, ops.Errorf(ops.CodeImageRegistryForbidden, "registry %q is not on the allowlist", ref.Registry)
@@ -155,18 +165,7 @@ func (b *Backend) planStack(ctx context.Context, a ops.DeployArgs, stack *compos
 		if img.Ref.Digest == "" {
 			return nil, ops.Errorf(ops.CodeImageUnpinned, "the image of service %q could not be resolved to a digest", name)
 		}
-		ps := stackPlanSvc{Name: name, Sv: sv, Spec: spec, Ref: img.Ref, Img: img}
-		if ps.Env, err = stackEnv(sv, a.Env.Nested[name]); err != nil {
-			return nil, err
-		}
-		if ps.Cmd, err = stackCommand(sv, img); err != nil {
-			return nil, err
-		}
-		if ps.Vols, _, err = stackMounts(sv, sizes); err != nil {
-			return nil, err
-		}
-		ps.UID, ps.GID = stackUser(sv.User, img.User)
-		ps.Ext, ps.HC = stackHealthOf(sv, spec)
+		ps.Ref, ps.Img = img.Ref, img
 		plan = append(plan, ps)
 	}
 
@@ -175,6 +174,9 @@ func (b *Backend) planStack(ctx context.Context, a ops.DeployArgs, stack *compos
 	seen := map[string]bool{}
 	list := b.approvals()
 	for _, p := range plan {
+		if p.Built { // built images are bound to the stack, not listed (ADR-0030 4.2)
+			continue
+		}
 		k := imageKey(p.Img.Ref)
 		if !seen[k] && !list.Approved(p.Img.Ref.Registry+"/"+p.Img.Ref.Repo, p.Img.Ref.Digest) {
 			missing = append(missing, k)
@@ -190,23 +192,61 @@ func (b *Backend) planStack(ctx context.Context, a ops.DeployArgs, stack *compos
 		}
 		return nil, e
 	}
+
+	// builds: one at a time (the gate of the node), detached from the call; nothing on the host has changed yet
+	for i := range plan {
+		p := &plan[i]
+		if !p.Built {
+			continue
+		}
+		img, err := builder.Build(ctx, StackBuild{StackID: st.ID, Cell: a.Cell, Service: p.Name, Commit: st.Commit, Build: *p.Sv.Build, Tree: rev.Tree, Hosts: st.BuildHosts})
+		if err != nil {
+			return nil, err
+		}
+		if img.Ref.Digest == "" || img.Ref.Registry == "" {
+			return nil, ops.Errorf(ops.CodeBackend, "the builder returned no image for %q", p.Name)
+		}
+		p.Ref, p.Img = img.Ref, img
+	}
+
+	// the rest of every service needs its image (command, user)
+	sizesFor := sizes
+	for i := range plan {
+		p := &plan[i]
+		var err error
+		if p.Env, err = stackEnv(p.Sv, a.Env.Nested[p.Name]); err != nil {
+			return nil, err
+		}
+		if p.Cmd, err = stackCommand(p.Sv, p.Img); err != nil {
+			return nil, err
+		}
+		if p.Vols, _, err = stackMounts(p.Sv, sizesFor); err != nil {
+			return nil, err
+		}
+		p.UID, p.GID = stackUser(p.Sv.User, p.Img.User)
+		p.Ext, p.HC = stackHealthOf(p.Sv, p.Spec)
+	}
 	return plan, nil
 }
 
 // stackAuthorize is steps 1 of the contract: the node's own approval of the stack (listed, repository, key, ref rule).
 func (b *Backend) stackAuthorize(a ops.DeployArgs) error {
-	st := a.Stack
+	return b.stackAuthorizeRef(a.Stack.ID, a.Source.Git, a.Stack.Ref)
+}
+
+// stackAuthorizeRef is the same check for a stack id, a repository and a concrete ref (also used by stack.inspect).
+func (b *Backend) stackAuthorizeRef(stackID, repo, ref string) error {
 	list := b.stackList()
 	ks := b.keyStore()
-	if list.Lookup(st.ID) == nil {
-		_, err := list.Authorize(st.ID, a.Source.Git, "", st.Ref) // not_listed / list_missing / list_insecure
+	if list.Lookup(stackID) == nil {
+		_, err := list.Authorize(stackID, repo, "", ref) // not_listed / list_missing / list_insecure
 		return err
 	}
-	_, fp, err := stackapprove.ReadKeyFingerprint(ks.Dir, st.ID, ks.UID)
+	_, fp, err := stackapprove.ReadKeyFingerprint(ks.Dir, stackID, ks.UID)
 	if err != nil {
 		return err
 	}
-	_, err = list.Authorize(st.ID, a.Source.Git, fp, st.Ref)
+	_, err = list.Authorize(stackID, repo, fp, ref)
 	return err
 }
 
@@ -242,14 +282,20 @@ func (b *Backend) deployStack(ctx context.Context, parent instance, a ops.Deploy
 		}
 	}
 	// 3. the compose file of exactly this commit (P1b: git in the build instance)
-	if b.StackSource == nil {
+	src := b.stackSource()
+	if src == nil {
 		return ops.DeployResult{}, notYet("fetch", "fetching a stack from git")
 	}
 	ks := b.keyStore()
-	rev, err := b.StackSource.Fetch(ctx, StackFetch{StackID: st.ID, Repo: a.Source.Git, Ref: st.Ref, Commit: st.Commit, KeyPath: stackapprove.KeyPath(ks.Dir, st.ID), BuildHosts: st.BuildHosts})
+	signers := ""
+	if e := b.stackList().Lookup(st.ID); e != nil {
+		signers = e.Signers
+	}
+	rev, err := src.Fetch(ctx, StackFetch{StackID: st.ID, Cell: a.Cell, Repo: a.Source.Git, Ref: st.Ref, Commit: st.Commit, KeyPath: stackapprove.KeyPath(ks.Dir, st.ID), SignersPath: signers, BuildHosts: st.BuildHosts})
 	if err != nil {
 		return ops.DeployResult{}, err
 	}
+	defer rev.Close() // the archive of the commit goes when the deploy and a build that still runs are done with it
 	if rev.Commit != st.Commit {
 		return ops.DeployResult{}, ops.Errorf(ops.CodeStackFetchFailed, "the fetch returned another commit than the one asked for")
 	}
@@ -266,7 +312,7 @@ func (b *Backend) deployStack(ctx context.Context, parent instance, a ops.Deploy
 	if err := res.Err(); err != nil {
 		return ops.DeployResult{}, err
 	}
-	plan, err := b.planStack(ctx, a, res.Stack)
+	plan, err := b.planStack(ctx, a, res.Stack, rev)
 	if err != nil {
 		return ops.DeployResult{}, err
 	}
@@ -411,9 +457,13 @@ func (b *Backend) switchStack(ctx context.Context, parent instance, a ops.Deploy
 		}
 		name := opaqueID("s")
 		names[p.Name] = name
-		sp := svcSpec{Name: name, Cell: cell, Service: a.Service, Image: p.Img.Ref.Registry + "/" + p.Img.Ref.Repo, Digest: p.Img.Ref.Digest, IP: ips[p.Name],
+		built := ""
+		if p.Built {
+			built = st.Commit
+		}
+		sp := svcSpec{Name: name, Cell: cell, Service: a.Service, Image: b.imageLabel(p.Img.Ref), Digest: p.Img.Ref.Digest, IP: ips[p.Name],
 			Limits: p.Spec.Limits, Env: p.Env, Egress: st.Egress, Vols: att,
-			Stack: &stackSpec{ID: st.ID, Net: net.Name, Service: p.Name, Revision: revision, RoutePort: p.Spec.RoutePort, Entrypoint: p.Cmd, UID: p.UID, GID: p.GID, Cwd: p.Sv.WorkingDir}}
+			Stack: &stackSpec{ID: st.ID, Net: net.Name, Service: p.Name, Revision: revision, Built: built, RoutePort: p.Spec.RoutePort, Entrypoint: p.Cmd, UID: p.UID, GID: p.GID, Cwd: p.Sv.WorkingDir}}
 		body, err := b.serviceBody(sp, fps[p.Img.Ref.Digest])
 		if err != nil {
 			cleanVols()
@@ -528,7 +578,7 @@ func (b *Backend) switchStack(ctx context.Context, parent instance, a ops.Deploy
 	}
 	for _, p := range plan {
 		meta.Order = append(meta.Order, p.Name)
-		meta.Services[p.Name] = &stackSvc{Instance: names[p.Name], Image: p.Img.Ref.Registry + "/" + p.Img.Ref.Repo, Digest: p.Img.Ref.Digest, IP: ips[p.Name],
+		meta.Services[p.Name] = &stackSvc{Instance: names[p.Name], Image: b.imageLabel(p.Img.Ref), Digest: p.Img.Ref.Digest, IP: ips[p.Name],
 			Aliases: p.Sv.Aliases, RoutePort: p.Spec.RoutePort, Limits: p.Spec.Limits, Health: p.Ext, HC: p.HC, Restart: p.Sv.Restart,
 			DependsOn: p.Sv.DependsOn, EnvTemplate: p.Sv.Environment, User: p.Sv.User, Command: p.Cmd}
 	}
@@ -621,6 +671,17 @@ func (b *Backend) switchStack(ctx context.Context, parent instance, a ops.Deploy
 		return ops.DeployResult{}, err
 	}
 	saved = true
+	if b.StackRegistry != nil { // the built images of the last three revisions stay local, older ones go (ADR-0030 6)
+		keep := map[string]bool{}
+		for _, h := range meta.History {
+			for _, d := range h.Digests {
+				keep[d] = true
+			}
+		}
+		if _, _, err := b.StackRegistry.Prune(st.ID, keep); err != nil {
+			slog.Warn("old built images could not be pruned", "stack", st.ID, "err", err)
+		}
+	}
 	if hadOld { // the record names the new instances now: the old ones and their addresses go
 		for _, o := range olds {
 			if err := b.removeStackInstance(sctx, o.name); err != nil {

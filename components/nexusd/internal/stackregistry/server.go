@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/fsutil"
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/tlspolicy"
 )
 
 // DefaultAddr is the loopback address of the registry. The port is part of the certs.d directory name that host-setup.sh creates
@@ -207,7 +208,8 @@ func Listen(s *Store, addr string) (*Server, error) {
 		return nil, err
 	}
 	// a client that connects while the certificate is renewed gets the new one on its next connection
-	cfg := &tls.Config{MinVersion: tls.VersionTLS13, Certificates: []tls.Certificate{cert}}
+	cfg := tlspolicy.Server(false) // Incus (a third party to this package) is the client: X25519 stays as fallback
+	cfg.Certificates = []tls.Certificate{cert}
 	srv := &http.Server{Handler: Handler(s), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute, MaxHeaderBytes: 16 << 10}
 	out := &Server{Addr: ln.Addr().String(), srv: srv, ln: ln}
 	go func() {

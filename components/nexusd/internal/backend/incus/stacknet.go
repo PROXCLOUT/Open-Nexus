@@ -32,6 +32,7 @@ const (
 	keyCompose   = "user.opennexus.compose_service" // display only; no permission is ever derived from it
 	keyRevision  = "user.opennexus.revision"        // display only
 	keyRoutePort = "user.opennexus.routeport"       // the one port the edge may reach on this instance (nft)
+	keyBuilt     = "user.opennexus.built"           // commit a built image was built from (the image comes from the local registry of this node)
 
 	kindStackNet = "stacknet"
 
@@ -272,6 +273,12 @@ func (b *Backend) stackNetOf(ctx context.Context, stackID string) (*stackNet, er
 
 // createStackNet makes the network of a stack: a free /27, nat off, no IPv6, DHCP, the rendered dnsmasq lines.
 func (b *Backend) createStackNet(ctx context.Context, stackID, cell, rawDNS string) (stackNet, error) {
+	return b.createNetKind(ctx, kindStackNet, stackID, cell, rawDNS)
+}
+
+// createNetKind makes a nexusd network of the given kind (kindStackNet for a stack, kindBuildNet for the throw-away instance of a
+// fetch or build, stackjob.go): the same subnet pool, the same settings.
+func (b *Backend) createNetKind(ctx context.Context, kind, stackID, cell, rawDNS string) (stackNet, error) {
 	pool := b.stackPool()
 	if err := validateStackPool(pool, b.Subnet); err != nil {
 		return stackNet{}, ops.Errorf(ops.CodeBackend, "%v", err)
@@ -296,7 +303,7 @@ func (b *Backend) createStackNet(ctx context.Context, stackID, cell, rawDNS stri
 		"ipv4.dhcp":    "true",
 		"ipv6.address": "none",
 		"raw.dnsmasq":  rawDNS,
-		keyKind:        kindStackNet, keyStack: stackID, keyParent: cell,
+		keyKind:        kind, keyStack: stackID, keyParent: cell,
 	}}
 	err = b.do(ctx, http.MethodPost, netPath(""), map[string]any{"name": n.Name, "type": "bridge", "config": n.Config}, nil)
 	return n, err

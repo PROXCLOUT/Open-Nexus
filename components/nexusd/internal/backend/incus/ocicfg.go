@@ -171,7 +171,7 @@ var serviceConfigShape = map[string]*regexp.Regexp{
 	"limits.memory": regexp.MustCompile(`^[0-9]{2,6}MiB$`),
 	keyParent:       regexp.MustCompile(`^c-` + ulidChars + `$`),
 	keyService:      regexp.MustCompile(`^s-` + ulidChars + `$`),
-	keyKind:         regexp.MustCompile(`^service$`),
+	keyKind:         regexp.MustCompile(`^(service|build)$`), // build: the throw-away instance of a fetch or build (stackjob.go)
 	keyIP:           regexp.MustCompile(`^[0-9]{1,3}(\.[0-9]{1,3}){3}$`),
 	keyDigest:       regexp.MustCompile(`^sha256:[0-9a-f]{64}$`),
 	keyImage:        regexp.MustCompile(`^[a-z0-9][a-z0-9._/-]{0,250}$`),
@@ -185,6 +185,7 @@ var serviceConfigShape = map[string]*regexp.Regexp{
 	keyCompose:   regexp.MustCompile(`^[a-z][a-z0-9-]{0,30}$`),
 	keyRevision:  regexp.MustCompile(`^[0-9A-Za-z._-]{1,64}$`),
 	keyRoutePort: regexp.MustCompile(`^[0-9]{1,5}$`),
+	keyBuilt:     regexp.MustCompile(`^[0-9a-f]{40}$`), // the commit a built image of a stack instance was built from
 	// user and working directory of a stack service (compose user, working_dir), numbers and a normalised path only
 	"oci.uid": regexp.MustCompile(`^[0-9]{1,5}$`),
 	"oci.gid": regexp.MustCompile(`^[0-9]{1,5}$`),
@@ -376,6 +377,7 @@ type svcSpec struct {
 // settings that map onto oci.* keys.
 type stackSpec struct {
 	ID, Net, Service, Revision string
+	Built                      string // commit of the repository the image was built from; "" for a pulled image
 	RoutePort                  int
 	Entrypoint                 string // the quoted value of oci.entrypoint; "" = the image decides
 	UID, GID                   *int
@@ -411,6 +413,9 @@ func (b *Backend) serviceBody(sp svcSpec, fingerprint string) (map[string]any, e
 		cfg[keyStack], cfg[keyStackNet], cfg[keyCompose], cfg[keyRevision] = st.ID, st.Net, st.Service, st.Revision
 		if st.RoutePort > 0 {
 			cfg[keyRoutePort] = strconv.Itoa(st.RoutePort)
+		}
+		if st.Built != "" {
+			cfg[keyBuilt] = st.Built
 		}
 		if st.Entrypoint != "" {
 			cfg["oci.entrypoint"] = st.Entrypoint

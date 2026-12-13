@@ -215,6 +215,10 @@ func TestStoreBindingFindPrune(t *testing.T) {
 	if err != nil || !s2.Has(tStack, b.Digest) {
 		t.Fatalf("reopen: %v", err)
 	}
+	if imgs, _, _ := s.Prune(tStack, map[string]bool{b.Digest: true}); imgs != 0 {
+		t.Fatal("an image built a moment ago must survive a prune (a deploy may still need it)")
+	}
+	s.now = func() time.Time { return time.Now().Add(time.Hour) }
 	imgs, blobs, err := s.Prune(tStack, map[string]bool{b.Digest: true})
 	if err != nil || imgs != 1 || blobs == 0 {
 		t.Fatalf("prune: %d %d %v", imgs, blobs, err)

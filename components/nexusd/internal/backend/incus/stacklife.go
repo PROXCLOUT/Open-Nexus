@@ -3,6 +3,7 @@ package incus
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"net/url"
 	"sort"
 	"strings"
@@ -415,6 +416,11 @@ func (b *Backend) stackDelete(ctx context.Context, h *stackHandle, composeServic
 	}
 	if err := b.applyNft(ctx); err != nil { // the instances leave the table before the network does
 		return err
+	}
+	if b.StackRegistry != nil { // the built images of the stack go with it
+		if err := b.StackRegistry.DeleteStack(m.ID); err != nil {
+			slog.Warn("the built images of a deleted stack could not be removed", "stack", m.ID, "err", err)
+		}
 	}
 	return b.deleteStackNet(ctx, m.Net, m.ID)
 }

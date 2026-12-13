@@ -185,6 +185,9 @@ func init() {
 	def[StackKeyArgs]("stack.key.rotate", Spec{Resource: stackRes})
 	def[StackKeyArgs]("stack.key.delete", Spec{Resource: stackRes, Destructive: func(any) bool { return true }})
 	def[NoArgs]("stack.approvals.list", Spec{Resource: resNode})
+	// stack.inspect creates and destroys a throw-away build instance: it changes nothing that stays, but it is not read-only for the
+	// event log (fail closed like every other operation that touches the node)
+	def[StackInspectArgs]("stack.inspect", Spec{Resource: func(a any) (string, string) { return "stack", a.(StackInspectArgs).StackID }})
 	def[DeployArgs]("workload.deploy", Spec{Resource: func(a any) (string, string) { return "service", a.(DeployArgs).Service }})
 	def[LogsArgs]("workload.logs", Spec{Resource: func(a any) (string, string) { return "service", a.(LogsArgs).Service }})
 	def[ServiceRef]("workload.start", Spec{Resource: svcRes})

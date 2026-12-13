@@ -208,6 +208,9 @@ func (s *Store) Images() []Image {
 	return append([]Image(nil), s.images...)
 }
 
+// PruneGrace: Prune leaves images that were built less than this long ago (a deploy that built them may still be running).
+const PruneGrace = 30 * time.Minute
+
 // Prune drops the images of a stack whose digest is not in keep (the last three revisions of the stack stay, ADR-0030 6), then
 // every blob no image refers to. It returns the number of images and blobs removed.
 func (s *Store) Prune(stackID string, keep map[string]bool) (images, blobs int, err error) {
@@ -215,7 +218,11 @@ func (s *Store) Prune(stackID string, keep map[string]bool) (images, blobs int, 
 	defer s.mu.Unlock()
 	kept := s.images[:0:0]
 	for _, i := range s.images {
-		if i.Stack == stackID && !keep[i.Digest] {
+		young := false // a build that finished a moment ago may belong to a deploy that is still running
+		if t, err := time.Parse(time.RFC3339, i.BuiltAt); err == nil && s.now().Sub(t) < PruneGrace {
+			young = true
+		}
+		if i.Stack == stackID && !keep[i.Digest] && !young {
 			images++
 			continue
 		}
@@ -252,6 +259,9 @@ func (s *Store) Prune(stackID string, keep map[string]bool) (images, blobs int, 
 
 // DeleteStack drops every image of a stack (stack deleted) and the blobs that no other image uses.
 func (s *Store) DeleteStack(stackID string) error {
+	old := s.now
+	s.now = func() time.Time { return time.Now().Add(100 * PruneGrace) } // deleting a stack takes everything, young or not
+	defer func() { s.now = old }()
 	_, _, err := s.Prune(stackID, nil)
 	return err
 }

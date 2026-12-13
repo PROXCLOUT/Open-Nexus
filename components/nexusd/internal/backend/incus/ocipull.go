@@ -170,7 +170,7 @@ func (b *Backend) knownImage(ctx context.Context, digest string) (string, bool) 
 // workload.deploy finds the finished image (or joins the running pull). A pull is never cut off by a call that ends.
 func (b *Backend) ensureImage(ctx context.Context, img registry.Image) (string, error) {
 	digest := img.Ref.Digest
-	if err := b.approvals().Check(img.Ref.Registry+"/"+img.Ref.Repo, digest); err != nil { // BC-04: no pull, no reuse of a pulled image, for an unapproved one
+	if err := b.checkPullable(img.Ref); err != nil { // BC-04: no pull, no reuse of a pulled image, for an unapproved one
 		return "", err
 	}
 	if fp, ok := b.knownImage(ctx, digest); ok {
@@ -243,7 +243,7 @@ func (b *Backend) pullImage(base context.Context, img registry.Image) (string, p
 	defer cancelPull()
 	digest := img.Ref.Digest
 	// the wait may have been long: the list may have changed since ensureImage looked at it (BC-28)
-	if err := b.approvals().Check(img.Ref.Registry+"/"+img.Ref.Repo, digest); err != nil {
+	if err := b.checkPullable(img.Ref); err != nil {
 		return "", pullDone{}, err
 	}
 	if fp, ok := b.knownImage(pctx, digest); ok { // another call finished it while this one waited for the lock

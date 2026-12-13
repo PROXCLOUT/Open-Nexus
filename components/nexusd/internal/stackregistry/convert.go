@@ -12,6 +12,7 @@ import (
 	"hash"
 	"io"
 	"os"
+	"sort"
 	"strings"
 
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/ops"
@@ -363,6 +364,47 @@ func (s *Store) commitBlob(tmpName, digest string) error {
 		return err
 	}
 	return os.Rename(tmpName, dst)
+}
+
+// Description is what the deploy needs to know about a stored image.
+type Description struct {
+	Config     ImageConfig
+	Layers     int
+	Compressed int64
+}
+
+// Describe reads the manifest and config blobs of a stored image (the single source for the metadata of a built image, also for
+// one that a repeated deploy finds finished).
+func (s *Store) Describe(digest string) (Description, error) {
+	mb, err := os.ReadFile(s.BlobPath(digest))
+	if err != nil {
+		return Description{}, err
+	}
+	var m ociManifest
+	if err := json.Unmarshal(mb, &m); err != nil {
+		return Description{}, err
+	}
+	cb, err := os.ReadFile(s.BlobPath(m.Config.Digest))
+	if err != nil {
+		return Description{}, err
+	}
+	var cfg rawConfig
+	if err := json.Unmarshal(cb, &cfg); err != nil {
+		return Description{}, err
+	}
+	d := Description{Layers: len(m.Layers), Config: ImageConfig{OS: cfg.OS, Arch: cfg.Architecture, User: cfg.Config.User, Entrypoint: cfg.Config.Entrypoint, Cmd: cfg.Config.Cmd}}
+	for _, l := range m.Layers {
+		d.Compressed += l.Size
+	}
+	for p := range cfg.Config.ExposedPorts {
+		d.Config.ExposedPorts = append(d.Config.ExposedPorts, p)
+	}
+	for v := range cfg.Config.Volumes {
+		d.Config.Volumes = append(d.Config.Volumes, v)
+	}
+	sort.Strings(d.Config.ExposedPorts)
+	sort.Strings(d.Config.Volumes)
+	return d, nil
 }
 
 // putBlob stores small content and returns its digest.

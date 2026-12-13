@@ -282,6 +282,8 @@ func FuzzArgs_ssh_user_set(f *testing.F) { fuzzOp(f, "ssh.user.set") }
 
 func FuzzArgs_stack_approvals_list(f *testing.F) { fuzzOp(f, "stack.approvals.list") }
 
+func FuzzArgs_stack_inspect(f *testing.F) { fuzzOp(f, "stack.inspect") }
+
 func FuzzArgs_stack_key_create(f *testing.F) { fuzzOp(f, "stack.key.create") }
 
 func FuzzArgs_stack_key_delete(f *testing.F) { fuzzOp(f, "stack.key.delete") }

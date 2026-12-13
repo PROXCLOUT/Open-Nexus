@@ -249,6 +249,7 @@ func New(b backend.Backend, keys []ed25519.PublicKey, log *slog.Logger, opt Opti
 		"stack.key.rotate":         bind(b.StackKeyRotate),
 		"stack.key.delete":         bind(b.StackKeyDelete),
 		"stack.approvals.list":     bind(b.StackApprovals),
+		"stack.inspect":            bind(b.StackInspect),
 		"workload.start":           bind(b.WorkloadStart),
 		"workload.stop":            bind(b.WorkloadStop),
 		"workload.restart":         bind(b.WorkloadRestart),
@@ -708,10 +709,12 @@ func category(op string) string {
 		return "network"
 	case strings.HasPrefix(op, "snapshot."):
 		return "backup"
-	case op == "build.run" || op == "workload.deploy":
+	case op == "build.run" || op == "workload.deploy" || op == "stack.inspect":
 		return "deployment"
 	case op == "database.rotate_password":
 		return "secret"
+	case strings.HasPrefix(op, "stack.key."):
+		return "security"
 	case op == "cell.quarantine" || op == "cell.release" || op == "compose.check" || op == "host.keys.rotate" ||
 		strings.HasPrefix(op, "node."):
 		return "security"

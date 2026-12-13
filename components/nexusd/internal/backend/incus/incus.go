@@ -36,6 +36,7 @@ import (
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/node"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/ops"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/stackapprove"
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/stackregistry"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/ticket"
 )
 
@@ -120,23 +121,35 @@ type Backend struct {
 	// Operator compose stacks (ADR-0030, stack*.go): the node's own list of approved stacks (read on every check, never cached;
 	// nil: nothing is approved), the deploy keys, the pool the stack networks' subnets come from, the resolvers upstream of the
 	// stack DNS and the source of the compose file (P1b: fetch from git; nil answers backend.unsupported).
-	StackApproved   stackapprove.Source
-	StackKeys       stackapprove.KeyStore
-	StackPool       netip.Prefix // default 10.80.0.0/16, one /27 per stack
-	StackDNS        []netip.Addr // upstream resolvers for the domains of a stack's egress list (none: no forwarding at all)
-	StackSource     StackSource  // fetches the compose file (and later builds); nil: fetching is not available
-	ImageRegistries []string
-	OCIMinFree      int64
-	OCIPullTimeout  time.Duration
-	imagesOnce      sync.Once
-	pullMu          sync.Mutex // one image pull per node at a time
-	pullFlight      map[string]*pullCall
-	pullFlightMu    sync.Mutex
-	KernelCapPath   string        // cap_last_cap of the kernel (default /proc/sys/kernel/cap_last_cap; tests inject a file)
-	IPCooldown      time.Duration // how long the address of a removed service instance is not reused (default 30 minutes)
-	coolMu          sync.Mutex
-	cool            map[string]int64
-	dialProbe       func(ctx context.Context, addr string) error
+	StackApproved stackapprove.Source
+	StackKeys     stackapprove.KeyStore
+	StackPool     netip.Prefix // default 10.80.0.0/16, one /27 per stack
+	StackDNS      []netip.Addr // upstream resolvers for the domains of a stack's egress list (none: no forwarding at all)
+	StackSource   StackSource  // fetches the compose file; nil and no StackFetchImage: fetching is not available
+	// Fetch and build of stacks in throw-away instances (stackjob.go, stackbuild.go; ADR-0030 2.2, 4.2). The two platform images are
+	// pinned by digest ("registry/repo@sha256:...") and must be on the approved-images list. StackRegistry is the local store of built
+	// images and StackRegistryAddr the loopback address (host:port) Incus pulls them from (certs.d, see host-setup.sh). Tests inject
+	// StackSource and StackBuilder instead.
+	StackFetchImage, StackBuildImage string
+	StackBuilder                     StackBuilder
+	StackRegistry                    *stackregistry.Store
+	StackRegistryAddr                string
+	StackFetchTimeout                time.Duration // default 10 minutes
+	StackBuildTimeout                time.Duration // default 20 minutes, at most 60
+	StackBuildLimits                 ops.Limits    // default 2 CPUs, 2 GB, 20 GB (ADR-0030 4.3)
+	jobs                             jobState
+	ImageRegistries                  []string
+	OCIMinFree                       int64
+	OCIPullTimeout                   time.Duration
+	imagesOnce                       sync.Once
+	pullMu                           sync.Mutex // one image pull per node at a time
+	pullFlight                       map[string]*pullCall
+	pullFlightMu                     sync.Mutex
+	KernelCapPath                    string        // cap_last_cap of the kernel (default /proc/sys/kernel/cap_last_cap; tests inject a file)
+	IPCooldown                       time.Duration // how long the address of a removed service instance is not reused (default 30 minutes)
+	coolMu                           sync.Mutex
+	cool                             map[string]int64
+	dialProbe                        func(ctx context.Context, addr string) error
 
 	Exec hostexec.Runner
 	// Restic runs the host's restic (restic.go); ResticTmp is the tmpfs for passphrase/key files of one call (default /run/nexusd),
