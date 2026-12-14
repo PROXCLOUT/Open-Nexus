@@ -1,7 +1,10 @@
 package caddy
 
 import (
+	"context"
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -74,5 +77,31 @@ func TestPublicListenerPassesUpgradesToThePlainEdgeServer(t *testing.T) {
 	}
 	if !strings.Contains(j, `"protocols":["h1","h2"]`) {
 		t.Errorf("h1 must stay on for Socket.IO's WebSocket upgrade: %s", j)
+	}
+}
+
+// TestSetTLSTrustsTheLoopbackHop: the TLS listeners forward to the plain server over 127.0.0.1. Without trusted_proxies on that
+// server Caddy rewrites X-Forwarded-Proto to "http" and X-Forwarded-For to 127.0.0.1, so an app with TRUST_PROXY=1 would see
+// neither HTTPS nor the player's address. Only loopback is trusted.
+func TestSetTLSTrustsTheLoopbackHop(t *testing.T) {
+	var got map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == trustedHopPath && r.Method == http.MethodPost {
+			_ = json.NewDecoder(r.Body).Decode(&got)
+		}
+		if r.Method == http.MethodGet {
+			_, _ = w.Write([]byte("[]"))
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer srv.Close()
+	_ = New(srv.URL).SetTLS(context.Background(), TLSConfig{})
+	if got == nil {
+		t.Fatal("SetTLS did not set trusted_proxies on the plain server")
+	}
+	raw, _ := json.Marshal(got)
+	if string(raw) != `{"ranges":["127.0.0.1/32"],"source":"static"}` {
+		t.Fatalf("trusted_proxies must be exactly loopback: %s", raw)
 	}
 }

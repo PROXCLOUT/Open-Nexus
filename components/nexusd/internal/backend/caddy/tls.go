@@ -260,8 +260,21 @@ func (c *Client) ensurePanelGuard(ctx context.Context, cfg TLSConfig) error {
 	return err
 }
 
+// trustedHopPath is the trusted_proxies setting of the plain server `nexus`. The TLS listeners hand every request to it over
+// loopback; without trusting that hop Caddy replaces X-Forwarded-Proto/-For with "http" and 127.0.0.1, and an app behind the
+// edge (TRUST_PROXY=1) sees neither HTTPS nor the client address. Only 127.0.0.1 is trusted: public traffic on :80 arrives by
+// DNAT with its real source and cannot forge the headers. remote_ip matchers (cell block, panel guard) still see the peer.
+const trustedHopPath = "/config/apps/http/servers/nexus/trusted_proxies"
+
+func trustedHop() map[string]any {
+	return map[string]any{"source": "static", "ranges": []string{"127.0.0.1/32"}}
+}
+
 // SetTLS writes the tls app and the HTTPS listener. An empty wish (no names) removes both.
 func (c *Client) SetTLS(ctx context.Context, cfg TLSConfig) error {
+	if _, err := c.do(ctx, http.MethodPost, trustedHopPath, trustedHop(), nil); err != nil {
+		return err
+	}
 	app := cfg.tlsApp()
 	if len(cfg.Names) == 0 {
 		if status, err := c.do(ctx, http.MethodDelete, tlsAppPath, nil, nil); err != nil && status != http.StatusNotFound && status != http.StatusBadRequest {
