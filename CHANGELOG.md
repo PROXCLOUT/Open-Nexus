@@ -7,6 +7,16 @@ Versionierung geplant nach [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+### Node-App als ZIP hochladen (2026-12-14)
+
+- **Neu:** Quelle `upload` für Apps mit `runtime: node`: ein fertig gebautes Node.js-Programm als ZIP oder `.tar.gz`, hochgeladen im Panel („ZIP hochladen“ im Assistenten, „Neue Version hochladen“ auf der Service-Seite). Node 20 (Debian-Paket), 22 und 24 (fest gepinnter Tarball von nodejs.org); ein Prozess, `Restart=on-failure`, Release-Umschaltung mit Gesundheitsprüfung und Rückfall, die drei neuesten Releases bleiben.
+- **Sicheres Entpacken:** Dateiliste wird in Go beurteilt (kein absoluter Pfad, kein `..`, keine Verknüpfungen, keine Geräte-/setuid-Dateien, Grenzen für Größe, Anzahl und Verhältnis), entpackt wird in der Zelle als unprivilegierter Benutzer, danach Nachprüfung des Baums. Strenger als gefordert: auch Verknüpfungen innerhalb des Archivs werden abgelehnt.
+- **Startbefehl-Erkennung** (leer lassen): `scripts.start`, `main`/`exports`, bekannte Dateien, genau eine `dist/server.*`, sonst Fehler mit Kandidaten. Das Ergebnis erscheint **vor** dem Start (`GET /services/{id}/uploads/{uploadId}`) und ist überschreibbar; `engines.node` liefert einen Versionshinweis; ohne `dependencies` wird nichts installiert.
+- **Adresse und Umgebung automatisch:** temporäre Adresse beim Anlegen (ADR-0019); `PORT`, `PUBLIC_URL`, `TRUST_PROXY=1` setzt das System, nur lesbar, nicht überschreibbar (`422 env.platform_managed`); wird eine eigene Domain Hauptadresse, folgt `PUBLIC_URL` und die App startet neu.
+- **API:** `POST /services/{id}/upload-link`, `GET /services/{id}/uploads/{uploadId}`, `POST /services/{id}/deployments` mit `uploadId`/`sha256`; Fehler `runtime.start_undetected`, `upload.not_found`, `env.platform_managed`; Audit `service.package_upload_authorized`; Einstellung `files.deployUploadLimitMB`. nexusd: `workload.upload.prepare`, `workload.upload.inspect`, `workload.deploy` mit `source.upload` und `runtime: node` (Incus und Fake).
+- **WebSocket geprüft** (Test gegen die Edge-Konfiguration): Die App-Route reicht Upgrades unverändert weiter. Offen: zweite Stufe ohne `trusted_proxies` (siehe Handbuch), echter Host.
+- **Nicht gemessen:** alles auf einem echten Host (Entpacken, Node-Download, RAM, WebSocket über beide Caddy-Stufen und HTTP/2, Upload von 200 MiB).
+
 ### ADR-0031: Private Git-Repositories für Kunden-Services (2026-12-13)
 
 - **Neu:** „App aus Git“ und die Git-Quelle einer Website können aus einem **privaten GitHub-Repository** bereitgestellt werden, gelesen mit einem serverseitig erzeugten, nur lesenden Ed25519-Deploy-Key je Service (`source.private`). Nur GitHub, gepinnter Host-Key, kein Trust-on-first-use. Der Schlüssel verlässt den Node nie und gelangt nie in die Kundenzelle; der Abruf läuft in einer Wegwerf-Instanz (normaler System-Container, kein OCI, Ausgang nur `github.com:22`), in die Zelle kommt nur der Dateibaum.

@@ -46,6 +46,11 @@ Ausführliches Beispiel: [KIWI-Anleitung](kiwi-entwickler-anleitung.md), Abschni
 - Konfiguration nur über Umgebungsvariablen. Der Betreiber trägt sie im Panel ein.
 - Ein Gesundheits-Endpunkt (z. B. `GET /health` → 200) wird empfohlen.
 
+**Fertig gebaute App als ZIP** („ZIP hochladen“, `source.type: upload`): ein Node-Prozess, ein Anschluss, Start z. B. `node apps/server/dist/server.mjs` (leer = Erkennung im ZIP, siehe [Node-App als ZIP hochladen](../handbuch/entwickler/node-app-als-zip.md)). Node 20, 22 oder 24. Das System setzt **drei Variablen selbst**, sie sind im Panel nur lesbar und lassen sich nicht überschreiben (`422 env.platform_managed`):
+- **`PORT`**: der eingestellte Anschluss, nie fest eintragen.
+- **`PUBLIC_URL`**: `https://<Hauptadresse>`; wird Ihre eigene Domain später die Hauptadresse, folgt der Wert und die App startet neu.
+- **`TRUST_PROXY=1`**: TLS endet am Rand des Systems, die App sieht HTTP; sie muss dem Proxy vertrauen (Express: `app.set('trust proxy', 1)`).
+
 ### Privates GitHub-Repository
 
 - **Keine Tokens in URLs.** OpenNexus lehnt `https://user:token@…` ab.
