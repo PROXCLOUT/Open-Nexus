@@ -128,6 +128,7 @@ Die Produktbeschreibung stützt sich auf verbindliche Verträge. Wenn Sie ein De
 - [Welt-Übersicht](admin/welt-uebersicht.md)
 - [Updates und Wartung](admin/updates-und-wartung.md)
 - [Sicherheit](admin/sicherheit.md)
+- [Private Git-Repositories für Kunden freigeben](admin/private-git-repos.md)
 - [KI verwalten](admin/ki-verwalten.md)
 - [Integrationen und Dienstkonten](admin/integrationen.md)
 - [Automatisierungen](admin/automatisierungen.md)
@@ -141,6 +142,8 @@ Die Produktbeschreibung stützt sich auf verbindliche Verträge. Wenn Sie ein De
 
 - [Projekte und Umgebungen](entwickler/projekte-und-umgebungen.md)
 - [Services deployen](entwickler/services-deployen.md)
+- [Node-App als ZIP hochladen](entwickler/node-app-als-zip.md)
+- [Anforderungen für Entwicklerteams (Store)](../store/entwickler-anforderungen.md)
 - [Umgebungsvariablen und Secrets](entwickler/umgebungsvariablen-und-secrets.md)
 - [Logs und Diagnose](entwickler/logs-und-diagnose.md)
 - [Datenbanken](entwickler/datenbanken.md)

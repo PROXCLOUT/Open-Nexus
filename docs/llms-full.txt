@@ -386,6 +386,7 @@ Die Produktbeschreibung stützt sich auf verbindliche Verträge. Wenn Sie ein De
 - E-Mail (siehe kunden/e-mail)
 - Temporäre Adresse ausstellen (siehe kunden/temporaere-adresse)
 - Öffentliche Ports freigeben (siehe kunden/oeffentliche-ports)
+- App aus einem privaten GitHub-Repository bereitstellen (siehe kunden/private-git-repos)
 - Sicherungen und Zeitreise (siehe kunden/sicherungen-und-zeitreise)
 - Hilfe anfordern (siehe kunden/hilfe-anfordern)
 - KI nutzen (siehe kunden/ki-nutzen)
@@ -471,6 +472,7 @@ Alle Seiten des Handbuchs nach Zielgruppe, jeweils mit einer Zeile Zusammenfassu
 - KI nutzen (siehe kunden/ki-nutzen) [Stand: verfügbar (Entwicklungsstand)]: So nutzen Sie die KI-Modelle, die Ihnen zugewiesen sind, und verstehen, wo Ihre Daten bleiben.
 - Öffentliche Ports freigeben (siehe kunden/oeffentliche-ports) [Stand: verfügbar (Entwicklungsstand, auf einem echten Host noch nicht geprüft)]: So machen Sie einen TCP- oder UDP-Port Ihres Dienstes aus dem Internet erreichbar, zum Beispiel für einen Minecraft-Server.
 - Passwort zurücksetzen und Passwort-Links (siehe kunden/passwort-zuruecksetzen) [Stand: verfügbar (Entwicklungsstand)]: So setzen Sie ein neues Passwort, wenn Sie das alte vergessen haben, oder wie Sie es über einen Einmal-Link einrichten, den ein Inhaber oder der Betreiber schickt.
+- App aus einem privaten GitHub-Repository bereitstellen (siehe kunden/private-git-repos) [Stand: verfügbar (Entwicklungsstand, auf einem echten Host noch nicht geprüft)]: So stellen Sie einen Dienst aus einem privaten GitHub-Repository bereit, ohne ein Passwort oder Token weiterzugeben.
 - Rechnungen und Zahlung (siehe kunden/rechnungen-und-zahlung) [Stand: umgesetzt, bisher nur gegen simulierte Antworten des Zahlungsdienstes getestet (Entwicklungsstand 2026-11)]: Wie Ihr Abonnement bezahlt wird, wo Sie Rechnungen finden und was bei einer ausbleibenden Zahlung passiert.
 - Dienst-Einstellungen (siehe kunden/service-einstellungen) [Stand: verfügbar (Entwicklungsstand)]: Hier stellen Sie Startverzeichnis, PHP, Webserver, Adressen und Ressourcen eines Dienstes ein: Dienst › Einstellungen.
 - Sicherheit (siehe kunden/sicherheit) [Stand: in Umsetzung]: So schützen Sie Ihr Konto, sehen Ihre Anmeldungen und beenden Zugriffe, die Sie nicht mehr wollen.
@@ -508,6 +510,7 @@ Alle Seiten des Handbuchs nach Zielgruppe, jeweils mit einer Zeile Zusammenfassu
 - Mail-Betrieb (siehe admin/mail-betrieb) [Stand: in Umsetzung (Entwicklungsstand, gegen ein simuliertes Backend)]: So richten Sie den Mailserver ein, betreiben ihn mit Warteschlange, Replikation und Quarantäne und stellen die globalen Mail-Einstellungen ein, einschließlich Webmail, Kalender und Virenprüfung.
 - Monitoring: Auslastung des ganzen Servers (siehe admin/monitoring) [Stand: umgesetzt gegen das Fake-Backend (Entwicklungsstand 2026-11-28)]: Das Monitoring zeigt Ihnen als Betreiber, wie stark der Server ausgelastet ist und wer wie viel verbraucht: nach Kunden, Abonnements, Projekten, Umgebungen und Services.
 - PHP-Versionen, Einstellungen und Sicherheitsupdates (siehe admin/php-versionen-und-sicherheit) [Stand: umgesetzt gegen das Fake-Backend und den Incus-Mock (Entwicklungsstand 2026-11); `php]: Wie Sie sehen, welche PHP-Version mit welchem Patchstand auf Ihrem Server läuft, bekannte Sicherheitslücken erkennen und Websites schnell aktualisieren.
+- Private Git-Repositories für Kunden freigeben (siehe admin/private-git-repos) [Stand: verfügbar (Entwicklungsstand, auf einem echten Host noch nicht geprüft; siehe ADR-0031)]: So erlauben Sie Kunden, Dienste aus privaten GitHub-Repositories bereitzustellen.
 - Protokoll und Audit (siehe admin/protokoll-und-audit) [Stand: verfügbar (Entwicklungsstand) für das Anzeigen des Protokolls]: Was im Protokoll steht, was niemals hineinkommt, wie die Prüfsummen-Kette funktioniert und wie Sie eine Kopie außerhalb des Servers einrichten.
 - Sammelaktionen (siehe admin/sammelaktionen) [Stand: umgesetzt gegen das Fake-Backend (Entwicklungsstand 2026-11)]: Wie Sie viele Abonnements, Services, Domains oder Kunden auf einmal ändern: mit Vorschau je Element, gestaffelter Ausführung, Ergebnis je Element und Abbruch.
 - Schwachstellen (CVE) erkennen und beheben (siehe admin/schwachstellen-und-cve) [Stand: umgesetzt gegen das Fake-Backend (Entwicklungsstand 2026-11)]: Wie Sie sehen, welche bekannten Sicherheitslücken auf Ihrem Server und bei Ihren Kunden vorkommen, wie Sie sie beheben, abschwächen oder befristet akzeptieren und wie Sie regelmäßig davon erfahren.
@@ -530,6 +533,7 @@ Alle Seiten des Handbuchs nach Zielgruppe, jeweils mit einer Zeile Zusammenfassu
 - Datenbanken (siehe entwickler/datenbanken) [Stand: verfügbar (Entwicklungsstand) für MariaDB und PostgreSQL als Service, Passwort-Erneuerung und Sicherungen mit Konsistenz]: Wie Sie eine Datenbank als eigenen Service anlegen, sie mit Ihrer Anwendung verbinden und Passwörter erneuern.
 - KI-Gateway (siehe entwickler/ki-gateway) [Stand: verfügbar (Entwicklungsstand)]: Wie Sie die Ihrem Abonnement zugewiesenen KI-Modelle aus eigenen Programmen nutzen, über eine Schnittstelle im OpenAI-Format.
 - Logs und Diagnose (siehe entwickler/logs-und-diagnose) [Stand: verfügbar (Entwicklungsstand) für Logs, Gesundheit und Fehlerzustände mit nächstem Schritt]: Wie Sie Logzeilen lesen, den Zustand eines Services prüfen und die Diagnose durch die KI nutzen.
+- Node-App als ZIP hochladen (siehe entwickler/node-app-als-zip) [Stand: verfügbar (Entwicklungsstand), Mock-getestet]: Wie Sie eine fertig gebaute Node.js-App als ZIP hochladen, starten lassen und später durch eine neue Version ersetzen, ohne Git und ohne Build auf dem Server.
 - Projekte und Umgebungen (siehe entwickler/projekte-und-umgebungen) [Stand: in Umsetzung]: Wie Ihre Anwendungen im Panel organisiert sind: Abonnement, Projekt, Umgebung und die Dienste darin.
 - Services deployen (siehe entwickler/services-deployen) [Stand: verfügbar (Entwicklungsstand) für Deployments aus Git und Images, Verlauf, Logs, Start, Stopp, Neustart und Rollback]: Wie Sie Ihre Anwendung aus Git, aus einem Dockerfile, aus Compose oder aus einem Image ausrollen, prüfen lassen und bei Bedarf zurücksetzen.
 - Staging und Vorschau (siehe entwickler/staging-und-vorschau) [Stand: in Umsetzung]: Wie Sie Änderungen gefahrlos testen: in einer Testkopie der Produktion (Staging) und in einer kurzlebigen Umgebung pro Branch (Vorschau).
@@ -1043,6 +1047,7 @@ Kurz und verbindlich: Kontext → Entscheidung → Konsequenzen. Status: vorgesc
 | 0028 (siehe adr/adr-0028-container-workloads) | Container-Workloads (OCI-Images als Dienste) und Terminal in den Container | angenommen, auf echtem Host nicht erprobt |
 | 0029 (siehe adr/adr-0029-multi-node-sicher) | Mehrknoten sicher: kein WireGuard, Worker nur über mTLS 1.3 mit `X25519MLKEM768` und gepinnten Schlüsseln, Beitritt per Datei mit Fingerabdruck-Vergleich, Aufnahme nur mit zweiter Signatur | angenommen, Phasen 0 bis 4 umgesetzt (gesperrt bis zur Abnahme) |
 | 0030 (siehe adr/adr-0030-compose-stacks-aus-git) | Eigene Compose-Stacks aus privaten Git-Repositories (nur Betreiber): Deploy-Key auf dem Server, gepinnter Host-Key von github.com, root-eigene Freigabe `approved-stacks`, strikte Compose-Teilmenge, ein Netz je Stack, Builds ohne Docker-Daemon | angenommen (2026-12-09), Phase 0 und Phase 1 (reiner Code) begonnen |
+| 0031 (siehe adr/adr-0031-private-git-repos) | Private Git-Repositories für Kunden-Services: Deploy-Key je Service auf dem Server, Abruf außerhalb der Zelle in einer Wegwerf-Instanz (System-Container, kein OCI), nur GitHub mit gepinntem Host-Key, Schalter des Betreibers plus Zugangsschalter, Zugangsdaten in URLs verboten | angenommen, auf echtem Host nicht erprobt |
 
 Offene Produktfragen (noch keine ADR): open-decisions.md (siehe adr/open-decisions).
 
@@ -3500,7 +3505,7 @@ Phase 0 (MN-00 bis MN-02) und die nexusd-Seite von Phase 1 (MN-10 bis MN-15) sin
 
 | | |
 |---|---|
-| Status | **angenommen (2026-12-09)**. Der Betreiber hat alle Empfehlungen und alle Empfehlungen der offenen Entscheidungen 1 bis 10 übernommen (Abschnitt „Entscheidungen des Betreibers“). Umsetzung phasenweise: Verträge (Abschnitt 9), Phase-0-Spike und die reinen Code-Teile von Phase 1 (`internal/compose`, `internal/stackapprove`, `nexusd stacks`) beginnen; das Incus-Backend (Stack-Netz, Build, Deploy) folgt nach den Messwerten des Spikes. Sicherheitsprüfpunkt D steht aus |
+| Status | **angenommen (2026-12-09)**. Der Betreiber hat alle Empfehlungen und alle Empfehlungen der offenen Entscheidungen 1 bis 10 übernommen (Abschnitt „Entscheidungen des Betreibers“). Umsetzung phasenweise: Verträge (Abschnitt 9), Phase-0-Spike und die reinen Code-Teile von Phase 1 (`internal/compose`, `internal/stackapprove`, `nexusd stacks`) beginnen; das Incus-Backend (Stack-Netz, Build, Deploy) folgt nach den Messwerten des Spikes. Sicherheitsprüfpunkt D steht aus. **Stand 2026-12-13, P1a umgesetzt:** `stack.key.*`, `stack.approvals.list`, Stack-Netz, Firewall (Host und nexusd) und Deploy von Stacks mit gezogenen Images (Status, Logs, Start, Stopp, Neustart, Löschen, Rückfall) mit Mock-Tests; Messwerte des Spikes befolgt (Abweichungen: `oci.entrypoint` trägt den ganzen Befehl als eine Zeichenkette mit Anführungszeichen, Incus 7.0.2 hat kein `oci.cmd`; „nicht umgesetzt“ meldet `backend.error` mit `params.reason`). **Stand 2026-12-13, P1b umgesetzt (Mock-Tests):** Fetch in der Wegwerf-Instanz mit gepinntem Host-Key, `stack.inspect`, Bau mit kaniko, Loopback-Registry in nexusd mit `certs.d`-Symlink aus `host-setup.sh`, Bindung gebauter Images an Stack und Commit, Schlüssel-Probe. Abweichungen: eigene Brücke je Auftrag statt `nexusbr0`; Plattform-Images sind Pflicht-Optionen ohne Standardwert (der Betreiber gibt die Digests frei). Messungen auf dem echten Host stehen aus (kaniko unter `no_new_privs`, Registry mit Symlink in den Zustand, Fetch mit Deploy-Key gegen ein privates Repository). Offen: P2 (Control Plane). Auf echtem Host ungetestet |
 | Datum | 2026-12-09 |
 | Konfidenz | `[Wahrscheinlich]` für Richtung, Zielgruppe und Vertrauensanker; `[Geraten]` für den Builder ohne Docker-Daemon, die lokale Image-Ablage für Incus, DNS im Stack-Netz und den Backup-Pfad der Volumes (alles Phase 0) |
 | Baut auf | ADR-0002 (siehe adr/adr-0002-cell-per-project) (Zelle pro Projekt), ADR-0010 (siehe adr/adr-0010-project-layer-fortress) / ADR-0011 (siehe adr/adr-0011-environments-security-contracts) (Umgebung = Zelle, Zellen sehen sich nicht), ADR-0017 (siehe adr/adr-0017-pruefpunkt-1-entscheidungen) (Snapshot vor Datenvernichtung), ADR-0021 (siehe adr/adr-0021-operator-roles-content-access) (Betreiberrollen), ADR-0023 (siehe adr/adr-0023-ssh-gateway-reverse-proxy) / ADR-0024 (siehe adr/adr-0024-database-local-only-external-optin) (nichts öffentlich ohne ausdrückliche Freigabe), ADR-0028 (siehe adr/adr-0028-container-workloads) (OCI-Dienste, Reduktion V7, BC-04-Freigabeliste) |
@@ -3801,6 +3806,78 @@ Die Verträge aus Abschnitt 9 stehen in contracts/nexusd-ops.md (siehe contracts
 8. **Grenzen:** 12 Dienste, Build 20/60 min, Fetch 200 MB/1 GB, Volume-Standard 5 GB. *Empfehlung: so starten.*
 9. **Signierte Commits als Pflicht:** *Empfehlung: optional ab Phase 3, Pflicht sobald Auto-Deploy eingeschaltet wird.*
 10. **Builds vor bestandenen feindlichen Image-Tests:** *Empfehlung: nein* (MVP ohne bestandene Tests nur mit gezogenen Images; der App-Dienst muss dann aus einem öffentlichen Image kommen).
+
+# Seite: adr/adr-0031-private-git-repos (Quelle: docs/decisions/adr-0031-private-git-repos.md; Zielgruppe: referenz)
+
+## ADR-0031: Private Git-Repositories für Kunden-Services (Deploy-Key je Service, Zugangsdaten in URLs verboten)
+
+| | |
+|---|---|
+| Status | **angenommen (2026-12-13)**, Entscheidung des Betreibers. Umgesetzt mit Mock-Tests (nexusd, Control Plane, Oberfläche); **auf echtem Host (Debian, Incus 6.0.4) ungetestet**, Messliste siehe Abschnitt 9. |
+| Datum | 2026-12-13 |
+| Konfidenz | `[Wahrscheinlich]` für Schlüsselmodell, Host-Pinning und Verbot der URL-Zugangsdaten; `[Geraten]` für den lokalen Fetch-Image-Bau auf Debians Incus 6.0.4 und das Verhalten von GitHub mit dem hybriden Schlüsselaustausch |
+| Baut auf | ADR-0030 (siehe adr/adr-0030-compose-stacks-aus-git) (Deploy-Key auf dem Server, gepinnter Host-Key, Fetch in Wegwerf-Instanz), ADR-0011 (siehe adr/adr-0011-environments-security-contracts) (Zellen sehen sich nicht), ADR-0017 (siehe adr/adr-0017-pruefpunkt-1-entscheidungen) |
+| Schließt | Offene Entscheidung 5 des Prüfberichts Prüfpunkt 1 („Zugangsdaten in `source.git`“) |
+| Verträge | contracts/nexusd-ops.md (siehe contracts/nexusd-ops) (`git.key.*`, `git.check`, `source.private`), [contracts/openapi.yaml](../../contracts/openapi.yaml), contracts/error-states.md (siehe contracts/error-states) |
+
+## Entscheidung
+
+Kunden dürfen „App aus Git“ und die Git-Quelle einer Website aus einem **privaten GitHub-Repository** bereitstellen, gelesen mit einem **serverseitig erzeugten, nur lesenden Deploy-Key je Service**. Das gilt **nur, wenn der Betreiber es erlaubt**. **Zugangsdaten in einer Git-URL (`https://user:token@…`) sind ab jetzt überall verboten.**
+
+1. **Nur GitHub**, nur `ssh://git@github.com/<owner>/<repo>.git`; die Formen `git@github.com:owner/repo.git` und `https://github.com/owner/repo` werden beim Speichern dazu normalisiert. Host-Key von github.com **fest hinterlegt** (`SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU`), kein Trust-on-first-use, `StrictHostKeyChecking=yes`. Andere Hosts: `422 git.private_host_unsupported`.
+2. **Zwei Schalter, beide nötig:**
+   - Einstellung des Betreibers **„Private Git-Repos erlauben“** (`security.privateGit.enabled`, Standard **aus**). Aus gilt für **alle**, auch für Betreiber.
+   - Zugangsschalter **`privateGit`** je Tarif und Abonnement (`Access::OFF_BY_DEFAULT`). Betreiber bestehen den Schalter, nicht die Einstellung.
+   Beim Bereitstellen werden beide erneut geprüft (kein Betreiber-Vorbeigehen in Jobs).
+3. **Ein Schlüssel je Service**, Ed25519, in Go auf dem Node erzeugt. Der private Teil liegt nur unter `<state>/gitkeys/<zelle>/<service>/deploy_key` (`0600`), verlässt den Node nie, erscheint in keiner Antwort, keinem Protokoll und keinem Ereignis, und wird mit dem Service gelöscht. API: Schlüssel anzeigen (nur öffentlicher Teil, Fingerabdruck), erneuern, löschen, Verbindung prüfen.
+4. **Der Abruf läuft außerhalb der Kundenzelle** in einer Wegwerf-Instanz mit eigenem Netz, Ausgang nur `github.com:22` und DNS nur dafür. Der Schlüssel kommt mit `0400` in diese Instanz und stirbt mit ihr. In die Zelle gelangt **nur der Baum** (`git archive`, ohne `.git`), als Archiv per Datei-API und entpackt als Projektbenutzer. Öffentliche Repositories laufen unverändert in der Zelle.
+5. **Kein OCI.** Der produktive Host ist Debian mit Incus 6.0.4 **ohne OCI-Unterstützung**; die Fetch-Instanz ist ein **normaler System-Container** aus einem lokal gebauten Image (Debian-Basis, `git`, `openssh-client`, `ca-certificates`). nexusd baut es einmal beim ersten Bedarf in einer Wegwerf-Instanz, deren Ausgang nur die Debian-Spiegel (`deb.debian.org`, `security.debian.org`) erlaubt, veröffentlicht es und bindet es per Fingerabdruck (`incus-images.json`, Schlüssel `gitfetch`).
+6. **Zugangsdaten in URLs:** abgelehnt beim Anlegen und Ändern (`422 git.url_credentials`), in nexusd (`args.invalid`), und **nie im Klartext ausgegeben** (Dienst-Ansicht, Protokolle, Fehlertexte zeigen `https://***@…`).
+
+## Bedrohungsmodell
+
+| Bedrohung | Maßnahme |
+|---|---|
+| Ein Schlüssel öffnet mehr als nötig | Deploy-Key gilt bei GitHub für genau **ein** Repository und ist **nur lesend**; je Service ein eigener Schlüssel, nie geteilt zwischen Services oder Kunden. Die Anleitung sagt ausdrücklich: „Allow write access“ **nicht** ankreuzen. |
+| Kunde oder Code der Zelle liest den Schlüssel | Der Schlüssel betritt die Zelle nie. Der Abruf läuft in einer anderen Instanz; die Zelle bekommt nur Dateien. Ein bösartiges Repository kann den Schlüssel nicht erreichen, weil dort kein Repository-Code ausgeführt wird (`core.hooksPath` leer, keine Submodule, kein LFS, nur `git archive`). |
+| Schlüssel bleibt liegen | Privater Teil nur auf dem Node, `0600`, wird mit dem Service gelöscht; in der Fetch-Instanz `0400`, zerstört mit der Instanz auf jedem Ausgang (auch Fehler, Abbruch, Zeitlimit). |
+| Man-in-the-Middle auf dem Weg zu GitHub | Gepinnter Host-Key, kein TOFU, Abweichung bricht ab (`git.host_key_mismatch`, Ereignis `security`). |
+| Fetch-Instanz als Sprungbrett | Eigenes Netz ohne NAT, Ausgang nur `github.com:22`, DNS antwortet nur für diesen Namen, unprivilegiert, isolierte idmap, 1 CPU, 1 GB, Größen- und Zeitlimit. |
+| Gestohlene Zugangsdaten in URLs | Verboten (siehe unten); Deploy-Keys statt Tokens. |
+| Offenlegung über Fehlertexte | Ausgaben von git/ssh werden bereinigt; Meldungen enthalten nie Schlüsselmaterial. |
+
+**Warum nicht Personal Access Token oder GitHub App?** Ein PAT gilt für ein Konto und viele Repositories, steht meist im Klartext in der URL oder im Speicher des Web-Prozesses und ist bei Abfluss ein Vollzugriff auf alles, was der Kunde besitzt. Eine GitHub App braucht eine Installation des Betreibers bei jedem Kunden-Konto, ein App-Geheimnis in der Control Plane (Kompromittierung = alle Kunden-Repositories) und kurzlebige Tokens, die wieder in URLs landen. Ein Deploy-Key ist das kleinste Recht, das GitHub kennt, und das Geheimnis liegt dort, wo es gebraucht wird.
+
+**Warum außerhalb der Zelle?** In der Zelle läuft Kundencode (auch Build-Skripte des Repositories). Läge der Schlüssel dort, wäre er für den Kunden lesbar und damit weitergebbar; ein Deploy-Key ist zwar nur lesend, aber sein Besitz wäre dauerhaft, nicht an das Deployment gebunden.
+
+**Warum Ed25519?** GitHub kennt keine Post-Quanten-Signaturschlüssel für Deploy-Keys. Ed25519 ist der kleinste, am breitesten unterstützte Typ. Wo PQ möglich ist, gilt es: der **Schlüsselaustausch** der Verbindung ist hybrid (`mlkem768x25519-sha256` zuerst, `curve25519-sha256` als Rückfall); ob GitHub ihn anbietet, misst Abschnitt 9.
+
+## Verbot von Zugangsdaten in URLs und Übergang
+
+- Neu: `source.url` darf keine Zugangsdaten tragen (Passwort, `user:token@`, anderer Benutzer als `git@` bei ssh). Control Plane: `422 git.url_credentials`. nexusd lehnt dieselben URLs ab.
+- **Bestehende Services** mit Zugangsdaten in der gespeicherten URL: **weitere Bereitstellungen werden verweigert** (`service.git_url_credentials`, Zustand `deployment.git_url_credentials`) mit klarer Anweisung („URL ohne Zugangsdaten setzen, für private Repositories den Deploy-Key nutzen“). Die URL wird **nicht stillschweigend gekürzt**: der Kunde soll wissen, dass das Token kompromittiert gelten und bei GitHub widerrufen werden sollte.
+- Die gespeicherte URL erscheint in API-Antworten und Protokollen nur mit `***@`. Der Wert in der Datenbank bleibt, bis der Kunde ihn ändert (kein Datenverlust, kein stilles Verhalten).
+- Laufende Services bleiben unberührt; nur die **nächste** Bereitstellung wird gestoppt.
+
+## Folgen und Abweichungen
+
+- Die erste Bereitstellung eines neuen privaten Services scheitert mit `git.auth_failed`, bis der Kunde den öffentlichen Schlüssel bei GitHub eingetragen hat (der Schlüssel entsteht beim ersten Anzeigen oder Bereitstellen). Die Oberfläche zeigt die Karte mit Schlüssel und Anleitung direkt nach dem Anlegen.
+- `git.key.rotate` ersetzt den Schlüssel **sofort** (kein Zwei-Phasen-Wechsel wie bei Stacks); bis zum Eintragen des neuen scheitern Abrufe.
+- Löschen des Schlüssels beendet den privaten Modus (`source.private` fällt weg, Neu-Bereitstellung nötig). Der Eintrag bei GitHub muss dort entfernt werden.
+- Bau aus Dockerfile (`build.run`) ist im Incus-Backend noch nicht umgesetzt; `source.private` wird durchgereicht, mehr nicht.
+- Sechste geprüfte Ausnahme in der `nosh`-Regel N4: das feste Abrufskript (`internal/gitfetch`) hat einen Shebang; der Eintrittspunkt ist das Skript selbst, nexusd startet keine Shell.
+
+## 9. Messungen auf dem echten Host (Debian, Incus 6.0.4)
+
+1. System-Container aus dem lokal gebauten Image startet mit `security.idmap.isolated`, ohne die `raw.lxc`-Reduktion der OCI-Dienste (sie würde systemd stoppen).
+2. DHCP und dnsmasq auf der Build-Brücke für einen Nicht-OCI-Container.
+3. nft-Ausgang nur zu `github.com:22` plus DNS nur für diesen Namen; Verhalten bei wechselnden GitHub-Adressen.
+4. Image-Bau mit Ausgang nur zu den Debian-Spiegeln (CDN-Adressen zwischen der Auflösung auf dem Host und im Container können abweichen).
+5. `POST /1.0/images` mit `source.type=instance` und das Pinnen.
+6. Größen- und Zeitlimits, Entpacken als Projektbenutzer.
+7. Verhalten bei falschem Host-Key (Abbruch, Ereignis).
+8. Nimmt GitHub den Ed25519-Schlüssel mit `mlkem768x25519-sha256` an, oder fällt die Verbindung auf `curve25519-sha256` zurück?
+9. Der Host-Key-Fingerabdruck gegen die GitHub-Dokumentation, außerhalb des Kanals bestätigt.
 
 # Seite: adr/open-decisions (Quelle: docs/decisions/open-decisions.md; Zielgruppe: referenz)
 
@@ -5802,6 +5879,35 @@ Jede Änderung wird im Audit-Protokoll geführt (`php.settings.changed`, `php.de
 
 Die Feed-Daten (Patchstände, Lücken) sind eingebettet, bis der signierte Store-Feed und der CVE-Abgleich angebunden sind. `php.config.set` ist im Incus-Backend umgesetzt und gegen den Incus-Mock getestet, **auf dem echten Host noch nicht**. Erweiterungen kommen als Debian-Pakete aus dem Debian-Archiv (`php-imagick` hängt auf Debian 13 von `php8.4-imagick` ab, das Modul wird für CLI und FPM aktiviert); ein Fremd-Repository (Sury) ist nicht nötig.
 
+# Seite: admin/private-git-repos (Quelle: docs/handbuch/admin/private-git-repos.md; Zielgruppe: admin)
+
+## Private Git-Repositories für Kunden freigeben
+
+So erlauben Sie Kunden, Dienste aus privaten GitHub-Repositories bereitzustellen.
+
+[Stand: verfügbar (Entwicklungsstand, auf einem echten Host noch nicht geprüft; siehe ADR-0031). Standard: aus.]
+
+## Zwei Schalter, beide nötig
+
+1. **Globale Einstellung** (Einstellungen → Sicherheit): **Private Git-Repos erlauben**. Aus = für alle gesperrt, auch für Sie als Betreiber. Das Ändern verlangt eine erneute Anmeldung.
+2. **Zugangsschalter „Private Git-Repos“** im Tarif (Serviceplan) oder als Ausnahme je Abonnement. Standard aus. Betreiber bestehen den Schalter immer, die globale Einstellung aber nicht.
+
+## Wie es funktioniert
+
+- Je Dienst erzeugt nexusd einen Ed25519-Deploy-Key (nur lesend). Der private Teil liegt nur auf dem Server (`gitkeys`-Verzeichnis von nexusd, `0600`) und wird mit dem Dienst gelöscht.
+- Der Abruf läuft **außerhalb der Kundenzelle** in einer Wegwerf-Instanz mit Ausgang nur zu `github.com:22`. In die Zelle kommt nur der Dateibaum, ohne `.git`.
+- Nur GitHub, mit fest hinterlegtem Host-Key (kein Trust-on-first-use). Weicht der Schlüssel ab, bricht der Abruf ab.
+- Die Fetch-Instanz ist ein normaler System-Container (der Server braucht keine OCI-Unterstützung). Das Image baut nexusd beim ersten Bedarf einmal selbst; dafür muss der Server `deb.debian.org` und `security.debian.org` erreichen.
+- Audit-Ereignisse: `git_key.created`, `git_key.rotated`, `git_key.deleted`, `git_key.checked` (Kategorie Geheimnisse). Der Schlüssel steht in keinem Ereignis.
+
+## Zugangsdaten in Git-Adressen
+
+Sind verboten. Bestehende Dienste mit `user:token@` in der Adresse werden **nicht mehr bereitgestellt** (Fehler „Die gespeicherte Git-URL enthält Zugangsdaten“), und die Adresse erscheint nur als `***@`. Der Kunde muss sie ändern; das alte Token sollte bei GitHub widerrufen werden.
+
+## Prüfen auf dem echten Host
+
+Die Messliste steht in ADR-0031, Abschnitt 9 (siehe adr/adr-0031-private-git-repos).
+
 # Seite: admin/protokoll-und-audit (Quelle: docs/handbuch/admin/protokoll-und-audit.md; Zielgruppe: admin)
 
 ## Protokoll und Audit
@@ -7163,6 +7269,90 @@ Für die Einrichtung der Modelle siehe KI-Gateway (siehe entwickler/ki-gateway) 
 | Die Diagnose nennt eine Ursache, die Sie nicht verstehen. | Melden Sie den Zustand über Hilfe anfordern (siehe kunden/hilfe-anfordern). |
 | Der Zustand `unknown` erscheint. | Das System kennt den Fehler noch nicht. Schreiben Sie mit der Fehlermeldung und der Zeit an den Betreiber. |
 
+# Seite: entwickler/node-app-als-zip (Quelle: docs/handbuch/entwickler/node-app-als-zip.md; Zielgruppe: entwickler)
+
+## Node-App als ZIP hochladen
+
+Wie Sie eine fertig gebaute Node.js-App als ZIP hochladen, starten lassen und später durch eine neue Version ersetzen, ohne Git und ohne Build auf dem Server.
+
+[Stand: verfügbar (Entwicklungsstand), Mock-getestet. Auf einem echten Host sind Entpacken, Node-Download und WebSocket durch beide Edge-Stufen noch nicht gemessen (siehe „Was noch nicht gemessen ist“).]
+
+## Worum geht es?
+
+Sie bauen Ihre App bei sich (`npm run build`), packen das Ergebnis in ein ZIP und laden es im Panel hoch. Das System entpackt es **sicher**, wählt den Startbefehl, vergibt eine **Adresse** und hält genau **einen** Prozess dauerhaft am Laufen. Eine neue Version laden Sie genauso hoch; sie startet neben der alten und ersetzt sie erst, wenn die Gesundheitsprüfung besteht.
+
+Beispiel: ein Spiel mit einem Node-Prozess, der HTTP und Socket.IO auf einem Anschluss ausliefert.
+
+## Schritt für Schritt
+
+1. Bauen Sie die App lokal und prüfen Sie, dass `node apps/server/dist/server.mjs` (oder Ihr Startbefehl) dort läuft.
+2. Packen Sie den Ordner mit der App in ein ZIP (oder `.tar.gz`). Es darf **einen** Oberordner haben; er wird beim Entpacken entfernt.
+3. Öffnen Sie **Neuer Service** und wählen Sie **ZIP hochladen**.
+4. Ziehen Sie das ZIP in das Feld. Wählen Sie die Node-Version (22 ist empfohlen) und den Anschluss, auf dem Ihre App lauscht. Den Startbefehl dürfen Sie leer lassen.
+5. Klicken Sie **Anlegen**. Das System richtet den Service ein und vergibt sofort eine Adresse.
+6. Das ZIP wird hochgeladen und geprüft. Sie sehen den **erkannten Startbefehl** und können ihn ändern, bevor etwas startet.
+7. Klicken Sie **Jetzt starten**. Nach bestandener Prüfung ist die App unter „Erreichbar unter …“ online.
+8. Für eine neue Version öffnen Sie den Service, Reiter **Deployments**, und laden unter **Neue Version hochladen** das nächste ZIP hoch. Zurück geht es über die Liste darunter (Rollback).
+
+## Checkliste für Entwickler
+
+- [ ] **Fertig gebaut.** Der Server baut nichts. Legen Sie die gebauten Dateien ins ZIP.
+- [ ] **Ein Prozess, ein Anschluss.** HTTP und WebSocket (Socket.IO) laufen auf demselben Anschluss.
+- [ ] **`PORT` aus der Umgebung lesen**, nie fest eintragen: `process.env.PORT`.
+- [ ] **`TRUST_PROXY=1` beachten.** Das TLS endet am Rand des Systems, Ihre App sieht HTTP. Mit `TRUST_PROXY=1` vertraut sie dem vorgeschalteten Proxy (Express: `app.set('trust proxy', 1)`), damit `https`, Client-IP und `Secure`-Cookies stimmen.
+- [ ] **`PUBLIC_URL` für absolute Links** (CORS-Ursprung, Socket.IO-`cors.origin`, E-Mail-Links) verwenden. Der Wert wird nie fest einkompiliert.
+- [ ] **Startbefehl:** nur `node`, `npm` oder `npx` mit einfachen Argumenten und einem Pfad **im ZIP** (`node apps/server/dist/server.mjs`). Keine Shell-Zeichen (`;`, `|`, `&`, `$`).
+- [ ] **Node-Version:** 20, 22 oder 24. `engines.node` in der `package.json` wird gelesen und als Hinweis gezeigt.
+- [ ] **Abhängigkeiten:** Steht keine `dependencies` in der `package.json`, wird nichts installiert (ein einzelnes gebündeltes `server.mjs` braucht keine). Sonst läuft `npm ci --ignore-scripts` (ohne Installationsskripte; `package-lock.json` empfohlen).
+- [ ] **Speicher:** ca. 200 MB RAM sind für ein einzelnes Spiel realistisch. Stellen Sie sie im Tarif bereit; bei Überschreitung beendet der Kernel den Prozess und er wird neu gestartet.
+- [ ] **Gesundheitspfad:** ein Pfad, der mit `2xx`/`3xx` antwortet (Standard `/`).
+- [ ] **Schreiben nur in Ihr Datenverzeichnis.** Das Release-Verzeichnis ist nach dem Entpacken nicht beschreibbar. Dauerhafte Daten gehören nach `/srv/project/data`.
+- [ ] **Keine Links im ZIP.** Symbolische und harte Verknüpfungen, Geräte- und setuid-Dateien sowie Pfade mit `..` oder absolute Pfade lehnt das System ab.
+
+## Wie der Startbefehl erkannt wird
+
+Lassen Sie das Feld leer, sucht das System in dieser Reihenfolge:
+
+1. `scripts.start` in der `package.json` ergibt `npm start`.
+2. `main` (oder `exports` als Text) zeigt auf eine vorhandene `.js`, `.mjs` oder `.cjs`-Datei: `node <Datei>`.
+3. Eine bekannte Datei (`server`, `index`, `main`, `app`; `.mjs` vor `.js`) in der Wurzel, dann in `dist/`, `build/`, `apps/server/dist/`, `server/dist/`, `packages/server/dist/`.
+4. Genau eine Datei `dist/server.mjs|js|cjs` irgendwo (bis Tiefe 4, ohne `node_modules`).
+5. Sonst eine klare Meldung mit den gefundenen Kandidaten. Tragen Sie den Befehl dann selbst ein.
+
+Das Ergebnis sehen Sie **vor** dem Start und können es überschreiben. Ein geänderter Befehl wird für diese und künftige Versionen im Service gespeichert.
+
+## Adresse und Variablen, die das System setzt
+
+Das System vergibt beim Anlegen eine temporäre Adresse `<zufall>.<Server-Domain>` und leitet sie mit WebSocket zu Ihrem Anschluss. Ist für die Installation **keine Server-Domain** eingerichtet, sagt Ihnen das der Assistent; verbinden Sie dann eine Ihrer Domains unter **Domains** mit der App.
+
+Diese drei Variablen setzt das System selbst. Sie erscheinen im Panel nur lesend und können **nicht überschrieben** werden (Fehler `env.platform_managed`):
+
+| Variable | Wert |
+|---|---|
+| `PORT` | der Anschluss, den Sie eingestellt haben |
+| `PUBLIC_URL` | `https://<Hauptadresse des Services>` |
+| `TRUST_PROXY` | `1` |
+
+Machen Sie später **Ihre eigene Domain zur Hauptadresse**, folgt `PUBLIC_URL` und die App wird mit der neuen Umgebung neu gestartet. Alle anderen Variablen tragen Sie selbst ein (siehe Umgebungsvariablen und Secrets (siehe entwickler/umgebungsvariablen-und-secrets)).
+
+## Grenzen und Sicherheit
+
+- Archiv höchstens 200 MiB (einstellbar durch den Betreiber), entpackt höchstens 1 GiB oder die Hälfte der Platte des Tarifs, höchstens 20 000 Dateien. Übertrifft es das Verhältnis eines Zip-Bombe-Verdachts, wird es abgelehnt.
+- Das Entpacken passiert in der Zelle, als eigener unprivilegierter Benutzer. Vorher wird die Dateiliste geprüft, nachher der Baum noch einmal.
+- Genau **eine** Instanz pro Service. Fällt der Prozess aus, startet ihn systemd nach 2 Sekunden neu (`Restart=on-failure`). Er läuft dauerhaft, auch nach einem Neustart der Zelle.
+- Es werden die drei neuesten Releases aufbewahrt. Schlägt die Prüfung einer neuen Version fehl, bleibt die alte aktiv und die neue wird entfernt.
+
+## Was noch nicht gemessen ist
+
+Mock-getestet, aber auf einem echten Host offen: Verhalten von `unzip`/`tar` unter Debian 13, Download und Prüfung von Node 22/24, tatsächlicher RAM-Bedarf, WebSocket (HTTP/1.1 und HTTP/2) durch beide Caddy-Stufen und die an der App ankommenden `X-Forwarded-*`-Header, Dauer eines 200-MiB-Uploads über das Relay.
+
+## Siehe auch
+
+- Services deployen (siehe entwickler/services-deployen)
+- Umgebungsvariablen und Secrets (siehe entwickler/umgebungsvariablen-und-secrets)
+- Domain verbinden (siehe kunden/domain-verbinden)
+- Temporäre Adresse ausstellen (siehe kunden/temporaere-adresse)
+
 # Seite: entwickler/projekte-und-umgebungen (Quelle: docs/handbuch/entwickler/projekte-und-umgebungen.md; Zielgruppe: entwickler)
 
 ## Projekte und Umgebungen
@@ -8052,6 +8242,43 @@ Ein neuer Link macht alle älteren Links dieser Person ungültig. Der Vorgang st
 | Der Link ist ungültig | Der Link wurde beim Kopieren abgeschnitten oder unvollständig eingefügt. | Öffnen Sie den Link direkt aus der E-Mail oder fordern Sie einen neuen an. |
 
 Für Betreiber: Kunden und Abonnements (siehe admin/kunden-und-abonnements) beschreibt, wie Sie Passwort-Links senden.
+
+# Seite: kunden/private-git-repos (Quelle: docs/handbuch/kunden/private-git-repos.md; Zielgruppe: kunden)
+
+## App aus einem privaten GitHub-Repository bereitstellen
+
+So stellen Sie einen Dienst aus einem privaten GitHub-Repository bereit, ohne ein Passwort oder Token weiterzugeben.
+
+[Stand: verfügbar (Entwicklungsstand, auf einem echten Host noch nicht geprüft). Die Funktion ist im Standard aus: Der Betreiber muss „Private Git-Repos“ erlauben, und Ihr Abonnement braucht den Zugangsschalter „Private Git-Repos“. Sehen Sie den Schalter „Privates Repository“ nicht, bitten Sie den Betreiber darum.]
+
+## Worum geht es?
+
+Für jeden Dienst erzeugt der Server einen eigenen **Deploy-Key**: ein Schlüsselpaar, das nur lesen darf und nur für ein einziges Repository bei GitHub eingetragen wird. Den privaten Teil bekommen Sie nie zu sehen und er verlässt den Server nicht; er gelangt auch nicht in Ihren Dienst. Sie tragen nur den **öffentlichen Schlüssel** bei GitHub ein.
+
+**Zugangsdaten in der Git-Adresse (`https://benutzer:token@github.com/...`) sind nicht mehr erlaubt.** Sie landen sonst in Protokollen und Fehlermeldungen.
+
+## Schritt für Schritt
+
+1. Legen Sie einen Dienst „App aus Git“ (oder eine Website mit Git-Quelle) an und tragen Sie die Adresse Ihres Repositories ein, zum Beispiel `https://github.com/firma/projekt` oder `git@github.com:firma/projekt.git`. Nur GitHub wird unterstützt.
+2. Schalten Sie **Privates Repository** ein und legen Sie den Dienst an.
+3. Auf der Dienst-Seite erscheint die Karte **Deploy-Key**. Kopieren Sie den öffentlichen Schlüssel mit dem Kopier-Knopf.
+4. Öffnen Sie bei GitHub: Ihr Repository → **Settings** → **Deploy keys** → **Add deploy key**. Fügen Sie den Schlüssel ein. **Lassen Sie „Allow write access“ ausgeschaltet.** Der Fingerabdruck bei GitHub muss mit dem in der Karte übereinstimmen.
+5. Klicken Sie auf **Verbindung prüfen**. Bei „Verbindung erfolgreich“ können Sie bereitstellen. Die erste Bereitstellung schlägt fehl, solange der Schlüssel bei GitHub fehlt (Meldung „GitHub hat den Deploy-Key nicht akzeptiert“).
+
+## Schlüssel erneuern oder löschen
+
+- **Erneuern:** Der alte Schlüssel gilt sofort nicht mehr. Tragen Sie den neuen bei GitHub ein und entfernen Sie den alten dort. Bis dahin schlagen Bereitstellungen fehl.
+- **Löschen:** Der Schlüssel wird auf dem Server gelöscht, der Dienst wird nicht mehr als privat geführt, und die nächste Bereitstellung braucht ein öffentliches Repository oder einen neuen Schlüssel. Entfernen Sie den Eintrag auch bei GitHub. Löschen Sie den Dienst, wird der Schlüssel automatisch gelöscht.
+
+## Wenn etwas nicht klappt
+
+| Meldung | Bedeutung |
+|---|---|
+| GitHub hat den Deploy-Key nicht akzeptiert | Schlüssel bei GitHub nicht eingetragen, falsches Repository oder frisch erneuert. |
+| Das Repository enthält diesen Branch oder Tag nicht | Branch oder Tag in den Dienst-Einstellungen prüfen. |
+| Die gespeicherte Git-URL enthält Zugangsdaten | Ältere Dienste: Adresse ohne Zugangsdaten eintragen und das alte Token bei GitHub widerrufen. Die Bereitstellung bleibt gesperrt, bis die Adresse geändert ist. |
+| Server-Schlüssel von github.com stimmt nicht überein | Der Abruf wurde zur Sicherheit abgebrochen. Informieren Sie den Betreiber. |
+| Private Git-Repositories sind nicht freigeschaltet | Der Betreiber hat die Funktion aus. |
 
 # Seite: kunden/rechnungen-und-zahlung (Quelle: docs/handbuch/kunden/rechnungen-und-zahlung.md; Zielgruppe: kunden)
 
@@ -9530,6 +9757,10 @@ Regeln:
 | `deployment.build_resource_limit` | Der Build hat Zeit- oder Speichergrenze überschritten. | `outcome: timeout\|oom`, Grenzwert | Build-Limits des Plans prüfen → Hilfe/Plan wechseln |
 | `deployment.policy_violation` | Die Konfiguration verletzt eine Sicherheitsregel. | Regel-IDs, Fundstelle | Einstellung korrigieren; Ausnahme beantragen (Hilfe) |
 | `deployment.image_pull_failed` | Das Image konnte nicht geladen werden. | Image, Fehlermeldung | Name/Tag prüfen → `updateService` |
+| `deployment.git_auth_failed` | GitHub hat den Deploy-Key des Services nicht akzeptiert (nicht eingetragen, nur mit Schreibrecht neu angelegt, Repository falsch) oder der Service hat noch keinen Schlüssel. | Repository, Fingerabdruck des Schlüssels | Öffentlichen Schlüssel bei GitHub eintragen (Repository → Settings → Deploy keys, nur lesend), dann „Verbindung prüfen“ → `getServiceGitKey` |
+| `deployment.git_fetch_failed` | Das private Repository konnte nicht gelesen werden (Branch oder Tag fehlt, Host-Schlüssel von github.com weicht ab, zu groß, Zeitüberschreitung, Netz). | nexusd-Code (`git.ref_not_found`, `git.host_key_mismatch`, `git.too_large`, `git.timeout`, `git.fetch_failed`) | Branch prüfen, „Verbindung prüfen“ → `checkServiceGitKey`; bei `git.host_key_mismatch` Betreiber verständigen |
+| `deployment.git_url_credentials` | Die gespeicherte Git-URL enthält Zugangsdaten (`user:token@`); sie werden nicht verwendet und nicht stillschweigend entfernt (ADR-0031). | – (die URL erscheint nie im Klartext) | URL ohne Zugangsdaten setzen, für private Repositories den Deploy-Key nutzen → `updateService` |
+| `deployment.private_git_disabled` | Private Git-Repos sind abgeschaltet (Einstellung des Betreibers oder Zugangsschalter `privateGit` des Abonnements). | Code | Betreiber um Freigabe bitten (Hilfe) |
 | `service.out_of_memory` | Der Service wurde wegen Speichermangels beendet. | OOM-Zeile, Speicherlimit | Plan/Limit erhöhen → `changeSubscriptionPlan` bzw. Hilfe |
 | `service.disk_full` | Der Speicherplatz ist voll. | Belegung/Limit | Daten bereinigen; Limit erhöhen |
 | `service.crashed` | Der Service ist abgestürzt. | Exit-Code, letzte Zeilen | `service.restart` → `restartService` |
@@ -9600,6 +9831,9 @@ Regeln:
 | `runtime.eol` | Die gewählte Laufzeit-Version erhält keine Sicherheitsupdates mehr. | Version, EOL-Datum | auf unterstützte Version wechseln → `updateService` |
 | `runtime.lockfile_missing` | Für die Node.js-App fehlt die Lockfile. | erwartete Dateien | Lockfile ins Repository legen (Text); Ausnahme beantragen |
 | `runtime.command_invalid` | Der Install-, Build- oder Startbefehl enthält nicht erlaubte Zeichen oder ein nicht erlaubtes Programm. | Feld, Zeichen | Befehl vereinfachen → `updateService` |
+| `runtime.start_undetected` | Im hochgeladenen Archiv wurde kein Startbefehl gefunden und keiner angegeben. | Kandidaten (Dateien) | Startbefehl eintragen (z. B. `node server.mjs`) → `createDeployment` mit neuem Archiv oder `updateService` |
+| `upload.not_found` | Das hochgeladene Archiv gibt es nicht (mehr) (abgelaufen oder bereits verwendet). | Archiv-Kennung | Archiv erneut hochladen → `createServiceUpload` |
+| `env.platform_managed` | `PORT`, `PUBLIC_URL` und `TRUST_PROXY` setzt die Plattform für hochgeladene Node-Apps; eigene Werte sind nicht erlaubt. | Variablenname | Variable entfernen; die Adresse ändert sich über Domains |
 | `files.conflict` | Die Datei wurde inzwischen geändert (anderer Benutzer oder Deployment). | eigene und aktuelle `mtime` | neu laden und Änderungen zusammenführen (Editor zeigt Unterschied) |
 | `files.path_denied` | Dieser Pfad ist nicht zugänglich. | Pfad, Regel | anderen Pfad wählen |
 | `files.archive_unsafe` | Das Archiv enthält Pfade oder Verknüpfungen außerhalb des Zielordners oder überschreitet die Grenzen. | erster Eintrag, Regel | Archiv prüfen/neu packen |
@@ -10855,7 +11089,7 @@ Kein Bestandteil verlässt sich auf einen Namen: Zellen, Services und Netze werd
 
 Menschliche Namen reisen nur als **Markierungen** (`label`, optional, höchstens 64 Zeichen, nur Anzeige und Logs) mit: `cell.create`, `workload.deploy`, `database.create` nehmen `label` an und geben es in Listen zurück; nexusd verwendet es nie zur Adressierung. Muster `^[A-Za-z0-9 ._-]{0,64}$`.
 
-Pro Projekt gibt es **eine Zelle je Umgebung** (Produktion, Staging, Vorschau); alle auf dem Node des Projekts. Zellen verschiedener Umgebungen und Projekte haben kein gemeinsames Netz (auch nicht dasselbe Projekt: Staging erreicht die Produktion nicht). Der Umzug bewegt alle Zellen eines Projekts gemeinsam. Die Zuordnung `Umgebung → Zellkennung` steht in der Control Plane (`Environment.cellId`); Hostnamen: gültiger DNS-Name in Kleinbuchstaben. `source.git`: nur `https://…` oder `ssh://…` mit Host (kein `file:`, `ext::`, lokale Pfade, kein führendes `-`); `source.ref`: nicht leer, kein führendes `-`, keine Leerzeichen/Steuerzeichen, kein `..`.
+Pro Projekt gibt es **eine Zelle je Umgebung** (Produktion, Staging, Vorschau); alle auf dem Node des Projekts. Zellen verschiedener Umgebungen und Projekte haben kein gemeinsames Netz (auch nicht dasselbe Projekt: Staging erreicht die Produktion nicht). Der Umzug bewegt alle Zellen eines Projekts gemeinsam. Die Zuordnung `Umgebung → Zellkennung` steht in der Control Plane (`Environment.cellId`); Hostnamen: gültiger DNS-Name in Kleinbuchstaben. `source.git`: nur `https://…` oder `ssh://…` mit Host (kein `file:`, `ext::`, lokale Pfade, kein führendes `-`) und **ohne Zugangsdaten** (`user:token@`, Passwort, ein anderer Benutzer als `git@` bei ssh: `args.invalid`; ADR-0031); `source.private: true` nur mit `ssh://git@github.com/<owner>/<repo>.git`; `source.ref`: nicht leer, kein führendes `-`, keine Leerzeichen/Steuerzeichen, kein `..`.
 
 ## Operationen
 
@@ -10892,12 +11126,14 @@ Pro Projekt gibt es **eine Zelle je Umgebung** (Produktion, Staging, Vorschau); 
 | `cell.import.prepare` | `{sha256, sizeBytes}` | `{importId, ticket, expiresAt}` (MN-30: kündigt einen Import an, den das Relay mit `PUT /v1/imports/{ticket}` schreibt; `sizeBytes` 1 bis 8 GiB; Einmal-Ticket, 1 h; höchstens 8 wartende Importe, sonst `transfer.busy` (409); Strom mit anderer Größe oder anderem SHA-256: `transfer.integrity` (400), nichts bleibt liegen, das Ticket ist verbraucht) |
 | `build.run` | `{buildId, cell, source:{git, ref}, dockerfile?, limits:{cpu, memoryMB, diskGB, timeoutSeconds}}` | `{buildId, outcome:"succeeded"\|"failed"\|"timeout"\|"oom", imageDigest\|null, sbomRef\|null, durationSeconds}` |
 | `compose.check` | `{spec: string (Compose-YAML, ≤ 256 KiB), exceptions:[ruleId], profile?:"catalog"\|"stack"}` | `{ok, violations:[{rule, service, path}]}` (`profile: "stack"`: striktes Modell aus ADR-0030, `exceptions` muss leer sein, siehe „Eigene Compose-Stacks“; Umstellung der Operation folgt mit Phase 1 des Backends) |
-| `workload.deploy` | `{cell, service, label?, kind, runtime, source:{git, ref}\|null, image:{name, tag?, digest}\|null (bei `runtime: image` Digest Pflicht, weitere Felder siehe „Container-Dienste“), catalog:{id, inputs}\|null, port (1–65535)\|null, env:{KEY:value}, healthCheck:{path, expectedStatus, timeoutSeconds, observeSeconds}\|null, exclusiveVolume:bool, policyExceptions:[ruleId], documentRoot?:string, nur bei `runtime: image`: ports, volumes, limits, egress, upstream, tlsInsecureInternal?, runAsNonRoot?}` | `{revision, startedAt, finishedAt, outcome:"switched"\|"rolled_back", verified:bool, observedFor, restarts}` |
-| `workload.logs` | `{cell, service, lines (1–1000), since?}` | `{lines:[{time, stream, text}]}` |
-| `workload.start` / `workload.stop` | `{cell, service}` | `WorkloadStatus` |
-| `workload.restart` | `{cell, service, env?:{KEY:value}, documentRoot?:string}` | `WorkloadStatus` (siehe unten) |
-| `workload.status` | `{cell, service}` | `WorkloadStatus` |
-| `workload.delete` | `{cell, service, purgeData:bool}` | `{}` (zerstörend) |
+| `workload.deploy` | `{cell, service, label?, kind, runtime, source:{git, ref, private?}\|{upload:{name, sha256?, limits?}}\|null, image:{name, tag?, digest}\|null (bei `runtime: image` Digest Pflicht, weitere Felder siehe „Container-Dienste“), catalog:{id, inputs}\|null, port (1–65535)\|null, env:{KEY:value}, healthCheck:{path, expectedStatus, timeoutSeconds, observeSeconds}\|null, exclusiveVolume:bool, policyExceptions:[ruleId], documentRoot?:string, nur bei `runtime: image`: ports, volumes, limits, egress, upstream, tlsInsecureInternal?, runAsNonRoot?}` | `{revision, startedAt, finishedAt, outcome:"switched"\|"rolled_back", verified:bool, observedFor, restarts}` |
+| `workload.upload.prepare` | `{cell, service, name, maxBytes}` | `{ticket, expiresAt}` (Einmal-Ticket, 60 s, für **ein** Archiv `name` im Staging-Verzeichnis des Dienstes; siehe „Hochgeladene Node-Apps“) |
+| `workload.upload.inspect` | `{cell, service, name, limits?}` | `{format, entries, unpackedBytes, archiveBytes, stripPrefix, start:[…]\|null, startSource, candidates:[…], nodeHint, hasPackageJson, hasDependencies}` (lesend; nichts wird entpackt) |
+| `workload.logs` | `{cell, service, composeService?, lines (1–1000), since?}` | `{lines:[{time, stream, text}]}` |
+| `workload.start` / `workload.stop` | `{cell, service, composeService?}` | `WorkloadStatus` |
+| `workload.restart` | `{cell, service, composeService?, env?:{KEY:value}, documentRoot?:string}` | `WorkloadStatus` (siehe unten) |
+| `workload.status` | `{cell, service, composeService?}` | `WorkloadStatus` |
+| `workload.delete` | `{cell, service, composeService?, purgeData:bool}` | `{}` (zerstörend) |
 | `database.create` | `{cell, service, label?, engine:"mariadb"\|"postgres", version, database}` | `{host, port, database, username, password}` |
 | `database.delete` | `{cell, service}` | `{}` (zerstörend) |
 | `database.rotate_password` | `{cell, service}` | `{password, rotatedAt}` |
@@ -11350,7 +11586,30 @@ Die lokale KI-Runtime läuft in der Plattformzelle **`p-ai`** (Adresse **`.8`** 
 - **apt:** nur in Projektzellen, nur aus dem **Snapshot** (`snapshot` Pflicht, `package.snapshot_unknown` (400), wenn nicht gespiegelt); nexusd schreibt `/etc/apt/sources.list.d/nexus-snapshot.sources` aus typisierten Werten (`Signed-By` auf den fest hinterlegten Archiv-Schlüsselring, `check-valid-until` aus), `apt-get` läuft mit `AllowUnauthenticated=false` und ohne Empfehlungen; `sha256` des Pakets wird gegen den Snapshot-Index geprüft. `Pin-Priority` erlaubt nur dieses Paket und seine Abhängigkeiten.
 - **Maintainer-Skripte** (apt) laufen in der Zelle als root der **Zelle** (nicht des Hosts) mit Ausgangssperre `strict`; die Zelle ist die Isolationsgrenze (ADR-0002).
 - Befehle in `settings` bei `node`: `installCommand`, `buildCommand`, `startCommand` kommen als **Argumentlisten** an (`["npm","ci"]`), nie als Zeichenkette; das erste Element muss in `{node, npm, npx, pnpm, yarn}` liegen, jedes Argument erfüllt `^[A-Za-z0-9._:/@=,+-]{1,200}$`, sonst `runtime.command_invalid` (400). Die Control Plane zerlegt Eingaben nach einer strengen Grammatik (Leerzeichen trennen, keine Anführungszeichen, keine Operatoren).
-- `workload.deploy` wird additiv erweitert: `kind: app` mit `runtime: "node"` und Feld `node:{version, packageManager, installCommand:[…], buildCommand:[…]\|null, startCommand:[…], requireLockfile:bool, workingDirectory, nodeEnv}`; `kind: website` mit `runtime: "php"\|"php-legacy"` und Feld `php:{version, engine, workerMode, settings:{memoryLimit, uploadMaxFilesize, postMaxSize, maxExecutionTime, maxInputVars, opcache:{enabled, validateTimestamps}}, extensions:[…], node?:"22"}`. Nicht passende Felder müssen `null` sein bzw. fehlen (`op.invalid`). `php` wird **streng** wie `php.config.set` geprüft: `version` 8.1–8.5, `engine` ∈ `frankenphp`, `php-fpm`, `apache-fpm`, `workerMode` nur mit `frankenphp`, die Werte aus `settings` mit denselben Mustern und Bereichen wie die ini-Schlüssel (`memory_limit`, `upload_max_filesize`, `post_max_size` als `^[0-9]{1,5}M$`, `max_execution_time` 1–600, `max_input_vars` 100–100000, `opcache.enable`, `opcache.validate_timestamps`; sonst `args.invalid`), unbekannte Felder `op.invalid`. Das Incus-Backend schreibt die Werte als `php_admin_value[…]` in den FPM-Pool der Zelle (feste Schlüssel, keine freien Zeilen; sie bleiben bei `workload.restart` mit `env` erhalten), installiert Erweiterungen außerhalb des Grundsatzes als Debian-Pakete (`bcmath`, `pgsql`/`pdo_pgsql`, `redis`, `imagick`, `apcu`) und liefert `runtime.version_unavailable` (404), wenn die Zelle die gewünschte Nebenversion nicht hat (Debian 13: 8.4). **`php.node`** (optional, Hauptversion `"22"` oder `"24"`, sonst `runtime.version_unavailable` 404): legt Node.js samt npm für Build-Skripte der Website auf den `PATH` der Zelle (`/usr/local/bin/{node,npm,npx}`). Quelle ist **nur** der offizielle Tarball `https://nodejs.org/dist/v<Version>/node-v<Version>-linux-<x64|arm64>.tar.xz` (URL aus der festen Tabelle `ops.NodeToolsReleases`, `curl --proto =https`, kein `curl | sh`, kein NodeSource-apt-Schlüssel); entpackt wird erst, wenn `sha256sum --check` gegen die in nexusd festgelegte Prüfsumme besteht (sonst `args.invalid`, nichts wird entpackt). Läuft als root der Zelle in der Bereitstellungsphase (wie `apt`), idempotent über eine Markierung je Release; die Zelle braucht in dieser Phase Zugriff auf `nodejs.org:443`. Die Control Plane setzt es aus `stack.website.node` einer Store-Vorlage. Die Engine `frankenphp` wird im Incus-Backend vorerst von php-fpm bedient, `workerMode` ist dort `backend.error`; `node` wird akzeptiert (Befehle als Argumentlisten, `runtime: "node"`), das Incus-Backend führt Node-Apps aber noch nur mit `runtime: "auto"` aus (`backend.error` für `runtime: "node"`). Erweiterungen müssen in der Allowlist des Store-Eintrags der Laufzeit liegen (`runtime.extension_forbidden`, 400). EOL-Versionen: `runtime.version_eol` für neue Zellen; `runtime.version_unavailable` (404), wenn sie nicht im Node-Store liegt.
+- `workload.deploy` wird additiv erweitert: `kind: app` mit `runtime: "node"` und Feld `node:{version, packageManager, installCommand:[…], buildCommand:[…]\|null, startCommand:[…], requireLockfile:bool, workingDirectory, nodeEnv}`; `kind: website` mit `runtime: "php"\|"php-legacy"` und Feld `php:{version, engine, workerMode, settings:{memoryLimit, uploadMaxFilesize, postMaxSize, maxExecutionTime, maxInputVars, opcache:{enabled, validateTimestamps}}, extensions:[…], node?:"22"}`. Nicht passende Felder müssen `null` sein bzw. fehlen (`op.invalid`). `php` wird **streng** wie `php.config.set` geprüft: `version` 8.1–8.5, `engine` ∈ `frankenphp`, `php-fpm`, `apache-fpm`, `workerMode` nur mit `frankenphp`, die Werte aus `settings` mit denselben Mustern und Bereichen wie die ini-Schlüssel (`memory_limit`, `upload_max_filesize`, `post_max_size` als `^[0-9]{1,5}M$`, `max_execution_time` 1–600, `max_input_vars` 100–100000, `opcache.enable`, `opcache.validate_timestamps`; sonst `args.invalid`), unbekannte Felder `op.invalid`. Das Incus-Backend schreibt die Werte als `php_admin_value[…]` in den FPM-Pool der Zelle (feste Schlüssel, keine freien Zeilen; sie bleiben bei `workload.restart` mit `env` erhalten), installiert Erweiterungen außerhalb des Grundsatzes als Debian-Pakete (`bcmath`, `pgsql`/`pdo_pgsql`, `redis`, `imagick`, `apcu`) und liefert `runtime.version_unavailable` (404), wenn die Zelle die gewünschte Nebenversion nicht hat (Debian 13: 8.4). **`php.node`** (optional, Hauptversion `"22"` oder `"24"`, sonst `runtime.version_unavailable` 404): legt Node.js samt npm für Build-Skripte der Website auf den `PATH` der Zelle (`/usr/local/bin/{node,npm,npx}`). Quelle ist **nur** der offizielle Tarball `https://nodejs.org/dist/v<Version>/node-v<Version>-linux-<x64|arm64>.tar.xz` (URL aus der festen Tabelle `ops.NodeToolsReleases`, `curl --proto =https`, kein `curl | sh`, kein NodeSource-apt-Schlüssel); entpackt wird erst, wenn `sha256sum --check` gegen die in nexusd festgelegte Prüfsumme besteht (sonst `args.invalid`, nichts wird entpackt). Läuft als root der Zelle in der Bereitstellungsphase (wie `apt`), idempotent über eine Markierung je Release; die Zelle braucht in dieser Phase Zugriff auf `nodejs.org:443`. Die Control Plane setzt es aus `stack.website.node` einer Store-Vorlage. Die Engine `frankenphp` wird im Incus-Backend vorerst von php-fpm bedient, `workerMode` ist dort `backend.error`; `node` wird akzeptiert (Befehle als Argumentlisten, `runtime: "node"`), das Incus-Backend führt `runtime: "node"` seit nexusd 1.3 aus (siehe „Hochgeladene Node-Apps“); `runtime: "auto"` bleibt unverändert. Erweiterungen müssen in der Allowlist des Store-Eintrags der Laufzeit liegen (`runtime.extension_forbidden`, 400). EOL-Versionen: `runtime.version_eol` für neue Zellen; `runtime.version_unavailable` (404), wenn sie nicht im Node-Store liegt.
+
+### Hochgeladene Node-Apps (`runtime: node`, `source.upload`)
+
+Ein Kunde lädt ein fertig gebautes Node.js-Programm als ZIP oder `.tar.gz` hoch (Beispiel: ein Spiel als **ein** Prozess mit HTTP und Socket.IO auf einem Port, ein einzelnes Server-Bundle, kein `node_modules`). Die Bytes laufen **nie** über die Control Plane: derselbe Ticket- und Relay-Weg wie beim Datei-Upload (siehe „Stream-Relay“).
+
+**Ablauf.** (1) `workload.upload.prepare` → Ticket für **ein** Archiv; `name` ist `<24 Hex>.zip|.tar.gz|.tgz` (die Control Plane würfelt ihn; das Verzeichnis legt nexusd fest: `/srv/project/.releases/<service>/.incoming/`, für den Dateimanager gesperrt wie das ganze `.releases`). Das Ticket höchstens `maxBytes` (≤ 1 GiB; die Control Plane setzt 200 MiB). Der Browser sendet den Inhalt über den Relay (`PUT /v1/files/{ticket}` an nexusd, wie `files.upload.prepare`). Archive, die nicht abgeholt werden, löscht nexusd nach 24 Stunden. (2) Optional `workload.upload.inspect`: liest das Archiv **ohne zu entpacken** und liefert den erkannten Startbefehl. (3) `workload.deploy` mit `runtime: "node"`, `source: {upload: {name, sha256?, limits?}}` und `node`.
+
+**`source.upload`.** `name` wie oben; `sha256` (optional, 64 Hex): stimmt die Prüfsumme der Datei nicht, bricht nexusd mit `transfer.integrity` ab, bevor etwas entpackt wird; `limits` (optional) `{maxArchiveBytes, maxUnpackedBytes, maxEntries}` kann die Standardgrenzen nur **ändern innerhalb fester Obergrenzen**: Standard 200 MiB gepackt, 1 GiB entpackt, 20 000 Einträge; Obergrenzen 1 GiB, 4 GiB, 100 000. `git`, `ref` und `private` fehlen dann. Nur für `kind: app` mit `runtime: node` (sonst `op.invalid`).
+
+**Sicheres Entpacken** (das Incus-Backend, ohne `os/exec` auf dem Host). nexusd listet das Archiv **in der Zelle** mit festen Argumentvektoren (`unzip -Z1|-Z`, `tar -tzf|-tvzf`) und beurteilt die Liste selbst; erst danach entpackt dasselbe Werkzeug als Benutzer `project` in ein frisches Verzeichnis:
+
+- abgelehnt (`files.archive_unsafe`, 400, nichts entpackt): absolute Pfade, `..`-Segmente, Rückwärtsschrägstriche und Steuerzeichen in Namen; **jede** Verknüpfung (Symlink und Hardlink; strenger als „zeigt nach außen“, weil die ZIP-Liste kein Ziel zeigt und ein späterer Eintrag ein Ziel verbiegen könnte); Geräte-, FIFO- und Socket-Dateien; setuid- und setgid-Dateien; mehr Einträge als erlaubt; entpackte Größe (Summe der angegebenen Größen) über der Grenze; ein Verhältnis entpackt/gepackt über 200 bei mehr als 64 MiB (Dekompressionsbombe); gepackte Datei über der Grenze; zwei Listen, die sich widersprechen (Namen mit Zeilenumbruch).
+- **Nach** dem Entpacken prüft nexusd das Ergebnis erneut (`find`: nur Dateien und Verzeichnisse, keine setuid/setgid-Bits; `du` gegen die Grenze) und entfernt es bei einem Fund (`files.archive_unsafe`). `unzip` ohne `-K` und `tar --no-same-owner --no-same-permissions` verwerfen Sonderbits ohnehin; danach `chmod -R u+rwX,go-w`.
+- Hat das Archiv **genau einen** Ordner auf oberster Ebene (macOS-Ordner `__MACOSX` zählt nicht mit), wird dieser Ordner entfernt (sein Inhalt wird die Wurzel des Releases).
+- Warum in der Zelle und nicht per Datei-API vom Host: ein Entpacken Datei für Datei über die Incus-Datei-API bräuchte bis zu 20 000 API-Aufrufe und einen eigenen ZIP-/tar-Leser mit den Rechten des Daemons für nicht vertrauenswürdige Daten; die Werkzeuge in der Zelle laufen als unprivilegierter Benutzer innerhalb der Zellen-Sandbox, derselben Grenze, auf die jeder andere Dienstbefehl schon baut. **Restrisiko:** ein Archivkopf, der eine falsche Größe angibt, kann mehr entpacken als angegeben; begrenzt durch die Platte der Zelle, die Nachprüfung (`du`) entfernt das Release.
+
+**`workload.upload.inspect`** liefert `start` (Wörter, `null` wenn nichts gefunden), `startSource` und `candidates`. **Erkennungsreihenfolge** (fest, in dieser Reihenfolge; `package.json` nur auf der Wurzel des Releases): (1) `scripts.start` → `["npm","start"]`; (2) `main` (oder `exports` als Zeichenkette bzw. `exports["."]`) zeigt auf eine vorhandene `.js`/`.mjs`/`.cjs`-Datei → `["node","<Datei>"]`; (3) bekannte Dateien, erster Treffer: `server.mjs`, `server.js`, `index.mjs`, `index.js`, `main.mjs`, `main.js`, `app.mjs`, `app.js` – zuerst auf der Wurzel, dann in `dist/`, `build/`, `apps/server/dist/`, `server/dist/`, `packages/server/dist/`; (4) genau **eine** Datei `**/dist/server.{mjs,js,cjs}` (höchstens vier Verzeichnisse tief, nie in `node_modules`); (5) sonst `start: null` (`startSource` `none`, bei mehreren Treffern `ambiguous`) und `candidates`. Zusätzlich `nodeHint` (kleinste angebotene Hauptversion 20/22/24, die `engines.node` erfüllt, sonst `""`), `hasPackageJson` und `hasDependencies` (nur `dependencies`, nicht `devDependencies`).
+
+**`node` bei `runtime: node`.** `startCommand` ist eine Argumentliste (nie eine Shell-Zeile): erstes Wort `node`, `npm` oder `npx`; Wörter aus `[A-Za-z0-9._:/@=,+-]`, höchstens 32; bei `node` ein **relativer** Skriptpfad im Release (kein `..`, nicht `-e`/`--eval`/`-p`/`-i`; Optionen mit Wert in der Form `--opt=wert`). Leer (nur bei `source.upload`): nexusd nimmt den erkannten Startbefehl, sonst `runtime.start_undetected` (400) mit `params.candidates`. Das Skript muss im Release **existieren** (`args.invalid`). `installCommand` darf leer sein: dann installiert nexusd **nur**, wenn `package.json` mit `dependencies` vorhanden ist (`npm ci --ignore-scripts --no-audit --no-fund` mit Lockfile, sonst `npm install …`); ein fertiges Bundle ohne Abhängigkeiten braucht keine Installation. Angegebene Install- und Build-Befehle: erstes Wort `node`, `npm` oder `npx` (`pnpm`, `yarn` → `backend.error` nicht implementiert). `version`: `"20"` = Debian-Paket der Zelle (Standard der Zelle), `"22"` und `"24"` = offizieller Tarball von nodejs.org aus `ops.NodeToolsReleases` (SHA-256 fest, **dieselbe** Installation wie `php.node`, Zugriff auf `nodejs.org:443` in der Bereitstellungsphase nötig); sonst `runtime.version_unavailable` (404). `env` darf `PORT` nicht enthalten (`args.invalid`; nexusd setzt `PORT`).
+
+**Release und Rückfall.** Wie bei `runtime: binary`: ein Verzeichnis je Revision (`/srv/project/.releases/<service>/<rev>/`), das neue Release läuft zuerst als Kandidat auf einem anderen Port und wird geprüft; dann wird der Link `current` **atomar** umgeschaltet und die Unit neu geschrieben, der Dienst neu gestartet und gegen den echten Port geprüft. Scheitert etwas, kommen Link **und** vorherige Unit zurück und das vorherige Release wird neu gestartet (`outcome: rolled_back`); ein gescheitertes Release wird gelöscht. Nach Erfolg behält nexusd die jüngsten **drei** Release-Verzeichnisse (und das laufende). Die Unit (`<service>.service`) läuft als `project`, `Restart=on-failure`, `RestartSec=2`, `NoNewPrivileges`, `PrivateTmp`, `ProtectSystem=full`, `LimitNOFILE=65536`, mit `Environment=PORT=<port>`, `NODE_ENV=<node.nodeEnv>` und `PATH` mit dem Verzeichnis der gewählten Node-Version; **ein** Prozess je Dienst (keine Instanzen, kein Leerlauf-Schlafen). Die Rücknahme auf ein älteres Release durch den Kunden ist die der Control Plane (`snapshot.restore`), nicht eine eigene Operation.
+
+**Netz.** Die Edge-Route (`route.set`) hat für Apps keinen Upstream-Transport (Caddy spricht HTTP/1.1) und keine Zeitgrenzen; WebSocket-Upgrades (Socket.IO) laufen deshalb unverändert durch (`caddy/websocket_test.go`). Auf dem echten Host ungetestet.
 
 ### Laufzeit `binary` (fertiges Release-Programm)
 
@@ -11531,7 +11790,7 @@ Status: Phase 1–3 freigegeben, **Mock-getestet, auf echtem Host ungetestet** (
 |---|---|---|
 | `image.resolve` | `{name, tag\|digest}` | `{name, digest, registry, os, arch, entrypoint, cmd, user, exposedPorts:[…], volumes:[…], sizeBytes, layerCount, trust:"official"\|"verified"\|"community"}` (löst einen Tag zu einem Digest auf, liest nur Metadaten, startet nichts; Registry nicht in der Allowlist: `image.registry_forbidden` (400); falsche Plattform: `image.unsupported_platform` (400); Größe, Layer-Anzahl oder entpackte Größe über der Grenze: `image.too_large` (400); Phase 1 nur für Betreiber, sonst `image.operator_only`) |
 | `image.approvals.list` | `{}` | `{path, state:"ok"\|"missing"\|"insecure", entries:[{image:"registry/name@sha256:…", comment?}]}` (**nur lesend**, BC-04: die knotenlokale Liste freigegebener Images; es gibt **keine** Operation, die sie ändert, siehe unten) |
-| `workload.logs` | `{cell, service, lines (1–1000), since?}` | `{lines:[…], truncated}` (lesend; Konsolenprotokoll des Dienstes; Bytes, Zeilen und Zeilenlänge begrenzt, Steuersequenzen und Unicode-Formatzeichen (Richtungssteuerung, Zeilentrenner) entfernt; „nexusd fügt keine Umgebungswerte hinzu, Ausgaben der Anwendung sind nicht vertrauenswürdig“; `service.not_found` (404)) |
+| `workload.logs` | `{cell, service, composeService?, lines (1–1000), since?}` | `{lines:[…], truncated}` (lesend; Konsolenprotokoll des Dienstes; Bytes, Zeilen und Zeilenlänge begrenzt, Steuersequenzen und Unicode-Formatzeichen (Richtungssteuerung, Zeilentrenner) entfernt; „nexusd fügt keine Umgebungswerte hinzu, Ausgaben der Anwendung sind nicht vertrauenswürdig“; `service.not_found` (404)) |
 
 **Registry-Client (`image.resolve` und Pull-Vorbereitung):** nur `https`; keine Redirects außerhalb der Allowlist; bei Bearer-Authentifizierung wird der Host des `realm` gegen die Allowlist geprüft; Grenzen für Größe, Zeit und Anzahl der Antworten; **kein Proxy**. Allowlist-Standard: `docker.io`, `ghcr.io`, `registry.gitlab.com`, `quay.io`; alles andere `image.registry_forbidden`. Die Allowlist ist **keine Vertrauenskontrolle** (Vertrauen entsteht durch Kuratierung und Digest).
 
@@ -11555,7 +11814,20 @@ Status: Phase 1–3 freigegeben, **Mock-getestet, auf echtem Host ungetestet** (
 
 ### Eigene Compose-Stacks (`runtime: compose` mit `stack`, ADR-0030, verbindlich ab 2026-12-09)
 
-Stand: Vertrag angenommen. Umgesetzt sind das strikte Compose-Modell (`internal/compose`), die Server-Freigabe (`internal/stackapprove`) und der Konsolenbefehl `nexusd stacks`. Die Operationen `stack.*` und der Deploy auf Incus (Stack-Netz, Build, Instanzen) folgen nach dem Phase-0-Spike (`scripts/spike/compose-spike.sh`). Bis dahin sind sie nicht registriert (`op.unknown`), und das Incus-Backend antwortet für `runtime: compose` wie bisher mit `backend.unsupported`. Alles hier gilt nur für **Betreiberrollen**: Kunden erreichen nichts davon (`stack.operator_only`), denn die Control Plane lehnt ab, bevor sie nexusd fragt. Ist das Modul `stacks` aus, verweigert die Control Plane die Familie `stack.*` und `workload.deploy` mit `stack`.
+Stand (2026-12-13, Pakete P1a und P1b, mit Mock-Tests, auf echtem Host ungetestet): Vertrag angenommen. Umgesetzt sind das strikte Compose-Modell (`internal/compose`), die Server-Freigabe (`internal/stackapprove`), der Konsolenbefehl `nexusd stacks` und **P1a**: die Operationen `stack.key.create|rotate|delete` und `stack.approvals.list` sind registriert (Incus- und Fake-Backend; Schlüssel werden in Go erzeugt, kein `os/exec`), und `workload.deploy` mit `stack` läuft für Stacks, deren Dienste **alle ein gezogenes Image** (`image:`) nutzen: Stack-Netz mit opakem Namen (`n-…`, `ipv4.nat=false`, statische Adressen, `raw.dnsmasq` mit `host-record=` aus nexusd), eine OCI-Instanz je Dienst mit voller Reduktion, Volumes, `depends_on`-Reihenfolge mit `service_healthy`, Rückfall (Stopp-Start), `composeService` bei `workload.status|logs|start|stop|restart|delete` und der Abgleich (Widerruf der Freigabe hält die Instanzen an). **P1b (Fetch, Bau, Inspect):** nexusd holt die Compose-Datei in einer Wegwerf-Instanz `b-<id>` aus Git, `stack.inspect` ist registriert (Incus- und Fake-Backend), Dienste mit `build:` werden mit kaniko in einer zweiten Wegwerf-Instanz gebaut und aus der Loopback-Registry von nexusd gestartet, und der zweite `stack.key.rotate`-Aufruf befördert den neuen Schlüssel nach einem Probe-Fetch (siehe „Fetch, Bau und lokale Registry (P1b)“). Ohne die Plattform-Images (`--stack-fetch-image`, `--stack-build-image`) antwortet ein Deploy weiter mit `backend.error`, `params.reason: "fetch"` bzw. `"build"`, bevor etwas verändert wird. **P2:** Control Plane, typisierte öffentliche Ports von Stacks (`port.set` auf einen Stack ergibt `ports.forbidden`), Terminal in Stack-Diensten. Als Fehlercode für „noch nicht umgesetzt“ dient `backend.error` mit `params.reason` (die Konstante `backend.unsupported` gibt es in nexusd nicht). Alles hier gilt nur für **Betreiberrollen**: Kunden erreichen nichts davon (`stack.operator_only`), denn die Control Plane lehnt ab, bevor sie nexusd fragt. Ist das Modul `stacks` aus, verweigert die Control Plane die Familie `stack.*` und `workload.deploy` mit `stack`.
+
+**Fetch, Bau und lokale Registry (P1b):**
+
+- **Wegwerf-Instanz je Auftrag** (`b-<id>`, `user.opennexus.kind=build`): OCI-Instanz unter der vollen Reduktion von ADR-0028 (unprivilegiert, isolierte idmap, kein Nesting, `lxc.no_new_privs=1`), keine Laufzeit-Secrets, Root-Quota und CPU/Speicher-Grenzen. Sie hängt an einer **eigenen** Brücke `n-…` (Art `buildnet`) mit strikter Egress-Liste und DNS nur für diese Namen (Auflösung nur mit `--stack-dns`). Beim Fetch ist das genau `github.com:22`; beim Bau die erlaubten Registries samt Token- und Blob-Hosts, die Paket-Hosts aus ADR-0030 4.2 und `stack.buildHosts` auf 80/443. Ein Auftrag räumt Instanz, Brücke, nft-Regeln und Arbeitsverzeichnis bei **jedem** Fehler weg; ein Wächter entfernt Reste älter als 3 Stunden. Abweichung von der ADR (`nexusbr0` mit Port-Isolation): die eigene Brücke gibt DNS nur für die erlaubten Namen und nutzt die Host-Eingangsregel der Stack-Netze (nur DHCP und DNS).
+- **Plattform-Images:** `--stack-fetch-image` und `--stack-build-image` (je `registry/repo@sha256:<digest>`) sind **Pflicht-Optionen ohne Standardwert** und müssen zusätzlich mit `opennexus images approve` freigegeben sein (`image.not_approved` nennt den Befehl). Das Fetch-Image braucht `sh`, `git`, `openssh-client`, `timeout`, `awk`, `du`, `wc`, `grep`; das Build-Image ist kaniko (`ghcr.io/osscontainertools/kaniko`, gemessen v1.29.3). `scripts/host-setup.sh` kennt `--stack-fetch-image`, `--stack-build-image` und `--stack-registry-port`.
+- **Fetch:** Das Skript in der Instanz ist eine Konstante von nexusd (`internal/stackfetch`); Eingaben nur als `NX_*`-Variablen, von Go geprüft. Tiefe 1, Auflösung zur Commit-SHA (Branch-Regel: die Spitze, oder der gepinnte Commit, wenn er ein Vorfahre der Spitze ist), Host-Key nur gegen den gepinnten Eintrag (`stack.host_key_mismatch`, danach Warnung im Log und `meta`), Größenlimit (`stack.fetch_too_large`, Standard 200 MB, höchstens 1 GB), bei Signaturpflicht `verify-commit` mit der `allowed_signers`-Datei der Freigabe (`stack.commit_unsigned`). Alle anderen Fehler: `stack.fetch_failed` mit `params.reason` (`git`, `timeout`, `no_result`, `bad_result`, `commit_mismatch`, `no_compose_file`, `archive`, `key_untrusted`) und einem bereinigten Ausschnitt der Fehlerausgabe. Die Compose-Datei liest nexusd selbst aus dem Archiv (nur Wurzel, Reihenfolge `compose.yaml`, `compose.yml`, `docker-compose.yaml`, `docker-compose.yml`) und bildet `composeSha256`; nexusd führt nie `git` aus (Regel N4).
+- **Bau:** kaniko mit `--context dir:///workspace/ctx --dockerfile … --no-push --tar-path /workspace/out.tar` (gemessen). Der Kontext ist der bereinigte Teilbaum des Commits (kein `..`, keine absoluten Pfade, keine Hardlinks oder Geräte), Dockerfile-Pfad und `--build-arg` kommen nur aus dem Modell, es gibt keine Secrets. Grenzen: 20 Minuten (`build.timeout`, 504), Speicher (`build.oom`, 422; Erkennung über das Konsolenprotokoll, **nicht gemessen**), 2 CPUs, 2 GB, 20 GB; Ergebnisgrenzen 2 GB komprimiert, 8 GB entpackt, 127 Schichten (`image.too_large`, `params.reason` `compressed|unpacked|layers`). Sonst `build.failed` (422, `params.service`, `params.reason`). **Ein** Bau je Node, 2 warten (`build.queue_full`); Fetch: 2 parallel, 4 warten. Läuft ein Bau länger als der Aufruf (140 s), antwortet der Aufruf mit `backend.error`, `params.reason: "build_running"`; der Bau läuft weiter, ein erneutes `workload.deploy` findet ihn oder das fertige Image. **Offen:** kaniko unter `lxc.no_new_privs=1` ist nicht gemessen (die Messung lief ohne NNP-Zeile in der Reduktion).
+- **Lokale Registry:** nexusd bedient in Go (ohne `os/exec`) `127.0.0.1:5810` (`--stack-registry-listen`): nur lesend (`GET`/`HEAD`), nur Manifeste und Blobs **nach Digest**, unveränderlich, nur Images dieses Nodes (Repository `st-<id>/<dienst>`), nur Verbindungen von Loopback, TLS 1.3 mit selbst erzeugtem Zertifikat (ECDSA P-256, nur für diese Adresse, 30 Tage vor Ablauf erneuert). nexusd rechnet das Docker-Archiv von kaniko selbst in ein OCI-Image um (Schichten als gzip-Blobs, Konfiguration byteweise, Manifest von nexusd geschrieben, `diff_ids` geprüft); der Digest ist **von nexusd berechnet**. Incus vertraut dem Zertifikat nur über `certs.d/127.0.0.1:<port>/ca.crt` (Messwert: http-Remotes lehnt Incus ab, `incus image import` eines OCI-Archivs geht nicht). Weil nexusd außerhalb seines Zustandsverzeichnisses nichts schreibt, legt `host-setup.sh` unter `/etc/containers/certs.d` und `/etc/docker/certs.d` je einen Symlink auf `/var/lib/opennexus/nexusd/registry/tls/ca.crt` an. Der Pull läuft als `source.server=https://127.0.0.1:<port>` über dieselben Prüfungen wie ein gezogenes Image.
+- **Bindung gebauter Images:** Eine gebaute Instanz trägt `user.opennexus.built=<commit>`; ihr `user.opennexus.image` ist `opennexus-local/st-<id>/<dienst>`. Bei **jedem** Start prüft nexusd, dass der Digest als Build **dieses** Stacks im Speicher steht (`image.not_approved` sonst); es gibt keine Freigabe je Build-Digest. Nach einem Wechsel bleiben die Builds der letzten drei Revisionen, jüngere als 30 Minuten werden nie entfernt; `workload.delete` entfernt alle Builds des Stacks.
+- **Probe-Fetch:** `KeyStore.Probe` ist ein Fetch der freigegebenen Ref (Branch oder Commit; ein Tag-Muster hat keine abrufbare Ref, der Schlüssel bleibt dann `pending`) mit dem **neuen** Schlüssel in derselben Wegwerf-Instanz, ohne Zelle.
+- **`stack.inspect`:** wie die Tabelle oben; `violations` nicht leer heißt: nur `commit`, `composeSha256` und `violations` sind gefüllt, `compose` fehlt (`null`). `images[].approved` ist `true`, wenn der Digest in `approved-images` steht. Die Warnungen `env_file_in_repo` (eine `env_file` des Modells liegt im Repository), `dotenv_in_repo` (`.env` in der Wurzel), `ignored_keys` (nicht gelesene `x-*`/`version`/`name`) sind sortiert. Antworten wie ein Deploy in der Prüfreihenfolge unten; die Kategorie im Audit ist `deployment`.
+
+**Stack-Netz und Firewall (P1a):** Der Host-Firewall-Teil steht in `scripts/host-setup.sh` (Tabelle `inet opennexus_host`, Eingangskette): Brücken `n-*` erreichen den Host nur für DHCP (UDP 67) und DNS (UDP/TCP 53), alles andere fällt dort vor den SSH-/Port-Regeln; ein `accept` in der Tabelle von nexusd hebt ein `drop` der Host-Tabelle nicht auf. nexusd selbst legt in `inet opennexus` je Stack Regeln im selben Satz wie die der Instanzen an: Verkehr nur innerhalb des Stacks, Port 25 nie, Ausgang je Instanz nur zu den Einträgen von `stack.egress` (strikt, genaue Hosts; die Zugriffsliste der Eltern-Zelle wird nicht dazugemischt), Zugriff vom Rand-Caddy nur auf den `routePort`, sonst Drop in beide Richtungen, plus eine `nat`-Kette für den erlaubten Ausgang. Namen außerhalb des Stacks löst die Brücke nur auf, wenn Betreiber mit `--stack-dns` Upstream-Resolver konfigurieren (dann je erlaubtem Egress-Namen `server=/name/ip`). Pool der Stack-Netze: `--stack-pool` (Standard `10.80.0.0/16`, je Stack ein /27, darf `--subnet` nicht überlappen).
 
 **Kennungen:** Ein Stack heißt in nexusd `st-<ulid>`, also die ULID des Stacks in der Control Plane, kleingeschrieben (Muster `^st-[0-9a-hjkmnp-tv-z]{26}$`). Instanzen, Netze und Volumes eines Stacks tragen opake Namen, die nexusd erzeugt. Der Compose-Dienstname erscheint nur in DNS, in `user.opennexus.compose_service` und in Anzeigen, nie in einer Berechtigung.
 
@@ -11612,7 +11884,7 @@ Stand: Vertrag angenommen. Umgesetzt sind das strikte Compose-Modell (`internal/
 | `policyExceptions` | muss leer sein (`op.invalid`) |
 | Ergebnis | zusätzlich `services:[{name, instance, digest, healthy}]` |
 
-nexusd holt die Compose-Datei **selbst** aus dem Commit, nie aus dem Aufruf. Dann prüft es `composeSha256`, parst die Datei mit dem strikten Modell und vergleicht `stack.services` und `stack.volumes` mit den Diensten und Volumes der Datei; fehlende oder zusätzliche Namen ergeben `args.invalid`. `workload.status|logs|start|stop|restart|delete` nehmen optional `composeService` (Name des Compose-Dienstes im Stack `service`). Abfolge, Rückfall, Volumes, Quarantäne und Neustartgrenzen stehen in ADR-0030, Abschnitte 6 und 7.
+nexusd holt die Compose-Datei **selbst** aus dem Commit, nie aus dem Aufruf. Dann prüft es `composeSha256`, parst die Datei mit dem strikten Modell und vergleicht `stack.services` und `stack.volumes` mit den Diensten und Volumes der Datei; fehlende oder zusätzliche Namen ergeben `args.invalid`. `workload.status|logs|start|stop|restart|delete` nehmen optional `composeService` (Name des Compose-Dienstes im Stack `service`). Ohne `composeService` gilt die Operation für den ganzen Stack (Start in `depends_on`-Reihenfolge, Stopp in umgekehrter; `status` liefert zusätzlich `services:[{name, instance, state, health, restarts}]`); `workload.logs` auf einem Stack **verlangt** `composeService` (`args.invalid`), weil es je Dienst ein Protokoll gibt. `workload.delete` ohne `composeService` entfernt Instanzen, Routen und Netz des Stacks, die Volumes bleiben (mit `purgeData` nach Schnappschuss und Schonfrist); mit `composeService` entfällt nur dieser Dienst. `workload.restart` mit `env` nimmt nur die verschachtelte Form (Variablen je Compose-Dienst) und baut die Umgebung aus den `environment`-Vorlagen der Datei neu. `composeService` auf einem Dienst, der kein Stack ist, und auf `database.*` ergibt `args.invalid`. Bei einem Fehlschlag der neuen Revision stellt nexusd die alte wieder her (`outcome: rolled_back`), und ein erster, gescheiterter Deploy hinterlässt weder Instanzen noch Netz. Abfolge, Rückfall, Volumes, Quarantäne und Neustartgrenzen stehen in ADR-0030, Abschnitte 6 und 7.
 
 **Strikte Compose-Teilmenge** (gilt für `compose.check` mit `profile: "stack"` und für jeden Deploy eines Stacks; beide nutzen dieselbe Go-Funktion `compose.Parse`):
 
@@ -11660,7 +11932,28 @@ nexusd holt die Compose-Datei **selbst** aus dem Commit, nie aus dem Aufruf. Dan
   - `compose.unsupported_key`: alles andere, u. a. `secrets`, `configs`, `profiles`, `extends`, `cap_drop`, `read_only`, `deploy.*` außer `resources.limits`/`replicas`, `healthcheck.start_interval`, `depends_on.*.restart|required`, `condition: service_completed_successfully`, `build.dockerfile_inline` und Dienst-`x-*`.
 - `x-opennexus`: `{volumes:{<name>:{size:"10GiB"}}, services:{<name>:{health:{http:"/pfad", port} | {tcp: port}, web:{port}}}}`. Größe 1–4096 GiB, Standard 5. Alles andere ergibt `compose.unsupported_key`; die genannten Namen müssen existieren (`args.invalid`).
 
-**Fehlercodes:** `stack.operator_only` (403), `stack.not_approved` (403), `stack.ref_not_allowed` (403), `stack.commit_unsigned` (403), `stack.host_key_mismatch` (502), `stack.fetch_failed` (502), `stack.fetch_too_large` (413), `stack.key_missing` (409), `stack.not_found` (404).
+**Fehlercodes:** `stack.operator_only` (403), `stack.not_approved` (403), `stack.ref_not_allowed` (403), `stack.commit_unsigned` (403), `stack.host_key_mismatch` (502), `stack.fetch_failed` (502), `stack.fetch_too_large` (413), `stack.key_missing` (409), `stack.not_found` (404), `build.timeout` (504), `build.oom` (422), `build.failed` (422), `build.queue_full` (409, wie bisher), `image.too_large` (413, wie bisher).
+
+### Private Git-Repos von Kunden-Services (`source.private`, ADR-0031)
+
+Stand (2026-12-13, mit Mock-Tests, **auf echtem Host ungetestet**): Ein Service darf aus einem **privaten GitHub-Repository** bereitgestellt werden, gelesen mit einem **nur lesenden Deploy-Key**, den nexusd je Service erzeugt. Nur GitHub (fest hinterlegter Host-Schlüssel `SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU`, kein Trust-on-first-use), nur `ssh://git@github.com/<owner>/<repo>.git`. Zugangsdaten in der URL sind **überall verboten**. Öffentliche Repositories laufen unverändert in der Zelle (`git fetch` als Projektbenutzer).
+
+**Schlüssel:** je Service ein Ed25519-Schlüssel, in Go auf dem Node erzeugt (Ed25519, weil GitHub keine Post-Quanten-Signaturschlüssel kennt; der Schlüsselaustausch der Verbindung ist hybrid, `mlkem768x25519-sha256` zuerst). Privater Teil: `<state-dir>/gitkeys/<cell>/<service>/deploy_key` (root, `0600`, Verzeichnis `0700`), verlässt den Node nie und gelangt **nie in die Zelle**. Er wird mit dem Service gelöscht (`workload.delete`) und mit `git.key.delete`.
+
+**Abruf:** außerhalb der Zelle in einer Wegwerf-Instanz `b-<opak>`. Das ist ein **normaler System-Container** (kein OCI: Debians Incus 6.0.4 hat keinen OCI-Support) aus einem lokalen Image (das gepinnte Debian-Basis-Image plus `git`, `openssh-client`, `ca-certificates`), das nexusd beim ersten privaten Abruf einmal baut (Instanz mit Egress nur auf `deb.debian.org` und `security.debian.org`, danach `incus publish`, Fingerabdruck in `incus-images.json` unter `gitfetch`). Die Fetch-Instanz: isolierter idmap, unprivilegiert, kein Nesting, kein `guestapi`, 1 CPU, 1 GB RAM ohne Swap, Plattenquota nach Abruflimit, **eigenes Netz** `n-<opak>` (`kindBuildNet`, `ipv4.nat=false`) mit strikter Ausgangsliste `github.com:22` und DNS nur für `github.com` (dieselbe Firewall- und DNS-Maschinerie wie die Stack-Instanzen, `stackjob.go`). Der Schlüssel kommt per Incus-Datei-API mit `0400` hinein, das feste Skript (`internal/gitfetch`, einzige Eingaben: die `NX_*`-Werte, die nexusd geprüft hat) läuft per exec; es holt `--depth=1` und schreibt `git archive` (kein `.git`). nexusd liest das Ergebnis, kopiert das Archiv in die Zelle (Datei-API, danach `tar -x` als Projektbenutzer in dasselbe Verzeichnis, in das `fetchSource` sonst klont) und löscht Instanz, Netz und Regeln auf **jedem** Ausgang. Grenzen: Archiv und `.git` höchstens 200 MiB (`git.too_large`), Zeitlimit 5 Minuten (`git.timeout`); höchstens zwei Abrufe gleichzeitig je Node, eine Warteschlange von vier.
+
+| op | args | result |
+|---|---|---|
+| `git.key.create` | `{cell, service}` | `{publicKey:"ssh-ed25519 AAAA… opennexus-<service>", fingerprint:"SHA256:…", created?:true}` (idempotent; `created` nur, wenn dieser Aufruf den Schlüssel angelegt hat) |
+| `git.key.rotate` | `{cell, service}` | `{publicKey, fingerprint, created:true}` (ersetzt den Schlüssel **sofort**: der alte gilt auf dem Node nicht mehr, Abrufe scheitern mit `git.auth_failed`, bis der neue bei GitHub steht; ohne Schlüssel `git.key_missing`) |
+| `git.key.delete` | `{cell, service}` | `{}` (zerstörend; was nicht da ist, ist kein Fehler) |
+| `git.check` | `{cell, service, git, ref}` | `{commit?}` (Instanz wie beim Abruf, nur `ls-remote`: kann der Schlüssel den Branch oder Tag lesen? Nichts bleibt zurück) |
+
+`workload.deploy` mit `source: {git, ref, private: true}` (`kind` `website` oder `app`, `runtime` `auto`/`node`/`static`/`php`) holt den Baum so statt in der Zelle; ohne Schlüssel `git.key_missing` (409), bevor etwas verändert wird. `build.run` nimmt `source.private` an, das Incus-Backend führt `build.run` aber noch nicht aus.
+
+**Fehlercodes:** `git.auth_failed` (422; GitHub nimmt den Schlüssel nicht an oder das Repository ist für ihn unsichtbar, `params.hint: "add_deploy_key"`: „Deploy-Key bei GitHub hinterlegen“), `git.ref_not_found` (422), `git.host_key_mismatch` (502; github.com legt nicht den hinterlegten Host-Schlüssel vor, Abbruch, Ereignis mit erwartetem Fingerabdruck), `git.fetch_failed` (502, `params.reason`: `git`, `no_result`, `bad_result`, `exec`, `not_ready`, `archive`, `key_untrusted`, `image_build`), `git.too_large` (413), `git.timeout` (504), `git.key_missing` (409). Meldungen enthalten nie den Schlüssel; die Ausgabe von git wird vor dem Log bereinigt.
+
+**Ereignisse:** `git.key.create|rotate|delete` (Kategorie `security`) und `git.check` (`deployment`) wie alle Operationen; der private Schlüssel steht nie in einem Ereignis.
 
 ### Relay als Node-Verbinder (ADR-0029, Phase 2, MN-21)
 
@@ -11801,7 +12094,7 @@ Neue Fehlercodes: `waf.apply_failed` (409), `waf.directive_forbidden` (400), `wa
 
 - Jede Container-Zelle: `limits.processes` (2048), `limits.disk.priority` (3), `security.guestapi=false` (B-14, B-26); ältere Zellen werden beim Start nachgerüstet, ein vom Betreiber gesetzter Wert bleibt. Virtuelle Maschinen: ohne `limits.processes` (gibt es dort nicht).
 - Das Basis-Image wird nach dem ersten Abruf an den Fingerabdruck gebunden; ein erneuter Abruf mit anderem Fingerabdruck wird abgelehnt (B-15).
-- Zugangsdaten in Fehlermeldungen von Werkzeugen der Zelle (URL mit `user:token@`, `Authorization`, `token=`, bekannte Token-Muster) werden entfernt, bevor nexusd sie loggt (B-24). `source.git` darf weiterhin Zugangsdaten in der URL tragen (siehe „Offene Entscheidungen“ im Prüfbericht).
+- Zugangsdaten in Fehlermeldungen von Werkzeugen der Zelle (URL mit `user:token@`, `Authorization`, `token=`, bekannte Token-Muster) werden entfernt, bevor nexusd sie loggt (B-24). `source.git` darf **keine** Zugangsdaten mehr in der URL tragen (ADR-0031, schließt Offene Entscheidung 5 des Prüfberichts): nexusd lehnt sie mit `args.invalid` ab; private Repositories nutzen den Deploy-Key (Abschnitt „Private Git-Repos“).
 
 ### Incus-Backend: Export, Import, Klon und `p-scan` (Q19)
 
@@ -13314,6 +13607,8 @@ Websites, Apps, Datenbanken, Katalogdienste einer Umgebung; Deployments, Logs, U
 | `getServiceEffectiveEnv` | GET | `/services/{serviceId}/env/effective` | Wirksame Umgebung eines Services mit Quelle | `service.env.read` | content |
 | `listDeployments` | GET | `/services/{serviceId}/deployments` | Deployment-Historie | `service.read` |  |
 | `createDeployment` | POST | `/services/{serviceId}/deployments` | Deployment starten | `service.deploy` |  |
+| `createServiceUpload` | POST | `/services/{serviceId}/upload-link` | Adresse für das Hochladen eines Archivs (ZIP, tar.gz) | `service.deploy` |  |
+| `inspectServiceUpload` | GET | `/services/{serviceId}/uploads/{uploadId}` | Hochgeladenes Archiv ansehen (ohne Entpacken) | `service.deploy` |  |
 | `getDeployment` | GET | `/services/{serviceId}/deployments/{deploymentId}` | Deployment abrufen | `service.read` |  |
 | `rollbackService` | POST | `/services/{serviceId}/rollback` | Rollback (Plan, dann bestätigen) | `service.deploy` |  |
 | `createDatabaseAdminSession` | POST | `/services/{serviceId}/database/admin-session` | Datenbank im Browser verwalten (phpMyAdmin / Adminer) – kurzlebige Sitzung | `database.admin` | reauth, content |
@@ -13324,6 +13619,11 @@ Websites, Apps, Datenbanken, Katalogdienste einer Umgebung; Deployments, Logs, U
 | `listServicePorts` | GET | `/services/{serviceId}/ports` | Öffentliche Ports eines Dienstes auflisten | `service.read` |  |
 | `createServicePort` | POST | `/services/{serviceId}/ports` | Öffentlichen Port eines Dienstes freigeben | `service.manage` |  |
 | `deleteServicePort` | DELETE | `/services/{serviceId}/ports/{portId}` | Öffentlichen Port eines Dienstes schließen | `service.manage` |  |
+| `getEnvironmentPrivateGit` | GET | `/environments/{environmentId}/private-git` | Sind private Git-Repos hier erlaubt? | `service.read` |  |
+| `getServiceGitKey` | GET | `/services/{serviceId}/git-key` | Deploy-Key eines Services mit privatem Git-Repo | `service.read` |  |
+| `deleteServiceGitKey` | DELETE | `/services/{serviceId}/git-key` | Deploy-Key löschen und den privaten Modus beenden | `service.manage` |  |
+| `rotateServiceGitKey` | POST | `/services/{serviceId}/git-key/rotate` | Deploy-Key erneuern | `service.manage` |  |
+| `checkServiceGitKey` | POST | `/services/{serviceId}/git-key/check` | Verbindung prüfen | `service.manage` |  |
 | `updateServiceDocumentRoot` | PUT | `/services/{serviceId}/document-root` | Startverzeichnis einer Website ändern (Plan, dann bestätigen) | `service.manage` |  |
 | `getServiceWebSettings` | GET | `/services/{serviceId}/web-settings` | Webserver-Einstellungen eines Services | `service.read` |  |
 | `updateServiceWebSettings` | PUT | `/services/{serviceId}/web-settings` | Webserver-Einstellungen ändern (Plan, dann bestätigen) | `service.manage` |  |

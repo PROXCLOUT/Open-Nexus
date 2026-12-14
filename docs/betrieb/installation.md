@@ -67,7 +67,7 @@ Was der Installer dafür tut: `edge.acme.set` (E-Mail, Produktion oder Staging) 
 | `--approval-listen <h:p>` `--approval-origin <https-url>` | Freigabeseite von nexusd (zweite Signatur, [ADR-0017](../decisions/adr-0017-pruefpunkt-1-entscheidungen.md)); beide zusammen. Siehe [hetzner.md](hetzner.md), Abschnitt 5 und 7. |
 | `--version <X.Y.Z>` | Bestimmte Version statt „latest“. |
 | `--yes`, `-y` | Keine Rückfragen (nötig bei `curl … \| bash`). |
-| `--dry-run` | Nur den Plan zeigen. Braucht kein root, lädt nichts, ändert nichts. |
+| `--dry-run` | Nur den Plan zeigen. Braucht kein root, lädt nichts, ändert nichts. Prüft auch die Tunnel-Altlast bei `--ingress direct` (nur lesend). |
 | `--download-only` | Laden, prüfen, ablegen, dann stoppen. |
 | `--uninstall [--purge-data]` | Rückbau über `host-uninstall.sh`. Ohne `--purge-data` bleiben Zellen und Daten; mit löscht es **alles** (Rückfrage bzw. `--yes`). |
 | `--lang de\|en` | Sprache; Standard aus `$LANG` (Deutsch, sonst Englisch). |
@@ -75,16 +75,18 @@ Was der Installer dafür tut: `edge.acme.set` (E-Mail, Produktion oder Staging) 
 
 ## Was der Installer tut
 
-1. **Prüft** root, Debian 13, Architektur (amd64/arm64), RAM (mindestens 3 GB, empfohlen 4 GB), freien Platz (20 GB), Virtualisierung (kein Container-in-Container), systemd.
+1. **Prüft** root, Debian 13, Architektur (amd64/arm64), RAM (mindestens 3 GB, empfohlen 4 GB), freien Platz (20 GB), Virtualisierung (kein Container-in-Container), systemd. Außerdem läuft der **Preflight** (`host-setup.sh --check-only`: Optionen und Voraussetzungen prüfen, ändert nichts). Mit `--ingress direct` bricht er ab, wenn eine **Tunnel-Altlast** existiert (`/etc/cloudflared/token` oder ein aktiviertes `cloudflared.service`); dieselbe Prüfung macht schon der `--dry-run`. Ohne root sagt er deutlich, was er nicht prüfen konnte.
 2. **Installiert** Abhängigkeiten (`curl`, `openssh-client`, `jq`, `openssl`, …).
 3. **Lädt** `SHA256SUMS` und `SHA256SUMS.sig`, **prüft die Signatur** (`ssh-keygen -Y verify`, Namespace `opennexus-release`, eingebetteter Schlüssel) und erst dann **jede Datei gegen die Summen**. Fehlschlag = Abbruch, nichts wird verändert.
-4. **Legt** das Host-Bundle (Skripte, `nexusd`, `nexus-relay`, `nexus`) nach `/opt/opennexus-os/releases/<version>` und schaltet `/opt/opennexus-os/current` um (die letzten 3 Versionen bleiben).
+4. **Legt** das Host-Bundle (Skripte, `nexusd`, `nexus-relay`, `nexus`) nach `/opt/opennexus-os/releases/<version>` ab und schaltet `/opt/opennexus-os/current` um (die letzten 3 Versionen bleiben). Das Umschalten erfolgt **erst nach bestandenem Preflight**. Scheitert danach `host-setup.sh` oder der Panel-Schritt, setzt ein Trap `current` automatisch auf das vorherige Ziel zurück und sagt das deutlich. Ein erneuter Lauf macht dort weiter, wo er abgebrochen ist (idempotent).
 5. **Host** (`host-setup.sh`): Incus (Debian, auf Wunsch Zabbly, siehe unten), nftables, `nexusd` samt Autostart (nur Unix-Socket, kein TCP-Port), **Härtung des Host-`sshd`** (siehe [SSH des Hosts](#ssh-des-hosts-hp-06)), nur mit `--ingress tunnel` zusätzlich `cloudflared`; vorher `install-panel.sh keygen`.
    Dazu legt der Installer den **signierten Edge-Caddy** (Caddy 2.11.x mit Coraza-WAF und Cloudflare-DNS, `components/edge-caddy`) aus dem Release nach `/opt/opennexus-os/edge/` und übergibt ihn mit `--edge-caddy`. **Er ist Pflicht** (HP-01): fehlt er im Release oder ist die Signatur falsch, bricht die Installation ab; es gibt **keinen Rückfall auf Debians Caddy**. Es gibt ihn nur für amd64: auf arm64 bricht der Installer mit einer klaren Meldung ab.
 6. **Panel** (`install-panel.sh`): `p-panel` mit PostgreSQL, PHP-FPM, Caddy, Worker und Timern; bei einem **zweiten Lauf** mit schon installiertem Panel stattdessen `update-panel.sh` (mit Rückfall).
 7. **Wartet** auf `http://127.0.0.1:8081/api/v1/health` in `p-panel`, zeigt `opennexus-status`, die Panel-Adresse und die Erstanmeldung.
 
 Idempotent: ein zweiter Lauf ändert nichts, was schon stimmt, und aktualisiert, was neuer ist. Ein vorhandenes `panel.env` (und damit `APP_SECRET`) wird nie überschrieben.
+
+**Update:** Ein bestehender Server wird aktualisiert, indem Sie den Installer erneut ausführen, zum Beispiel `sudo bash install.sh --domain example.com --yes` (optional `--version <X.Y.Z>` für eine bestimmte Version). Der Lauf prüft zuerst den Preflight und das neue Release, legt es ab, schaltet `current` um und aktualisiert Host und Panel (`update-panel.sh`, mit Rückfall). Mit `--dry-run` sehen Sie vorher den Plan. Scheitert das Update nach dem Umschalten, setzt der Installer `current` zurück (Schritt 4); ein erneuter Lauf setzt den Vorgang fort.
 
 ## Sicherheit ab Werk
 

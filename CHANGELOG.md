@@ -14,7 +14,8 @@ Versionierung geplant nach [Semantic Versioning](https://semver.org/lang/de/).
 - **Startbefehl-Erkennung** (leer lassen): `scripts.start`, `main`/`exports`, bekannte Dateien, genau eine `dist/server.*`, sonst Fehler mit Kandidaten. Das Ergebnis erscheint **vor** dem Start (`GET /services/{id}/uploads/{uploadId}`) und ist überschreibbar; `engines.node` liefert einen Versionshinweis; ohne `dependencies` wird nichts installiert.
 - **Adresse und Umgebung automatisch:** temporäre Adresse beim Anlegen (ADR-0019); `PORT`, `PUBLIC_URL`, `TRUST_PROXY=1` setzt das System, nur lesbar, nicht überschreibbar (`422 env.platform_managed`); wird eine eigene Domain Hauptadresse, folgt `PUBLIC_URL` und die App startet neu.
 - **API:** `POST /services/{id}/upload-link`, `GET /services/{id}/uploads/{uploadId}`, `POST /services/{id}/deployments` mit `uploadId`/`sha256`; Fehler `runtime.start_undetected`, `upload.not_found`, `env.platform_managed`; Audit `service.package_upload_authorized`; Einstellung `files.deployUploadLimitMB`. nexusd: `workload.upload.prepare`, `workload.upload.inspect`, `workload.deploy` mit `source.upload` und `runtime: node` (Incus und Fake).
-- **WebSocket geprüft** (Test gegen die Edge-Konfiguration): Die App-Route reicht Upgrades unverändert weiter. Offen: zweite Stufe ohne `trusted_proxies` (siehe Handbuch), echter Host.
+- **Proxy-Kopfzeilen bleiben erhalten:** Der Edge vertraut dem Loopback-Hop zur App (nur `127.0.0.1`), damit `X-Forwarded-Proto` und `X-Forwarded-For` die App erreichen. Vorher ersetzte Caddy sie, und Apps mit `TRUST_PROXY=1` sahen weder HTTPS noch die Client-Adresse.
+- **WebSocket geprüft** (Test gegen die Edge-Konfiguration): Die App-Route reicht Upgrades unverändert weiter. Offen: echter Host.
 - **Nicht gemessen:** alles auf einem echten Host (Entpacken, Node-Download, RAM, WebSocket über beide Caddy-Stufen und HTTP/2, Upload von 200 MiB).
 
 ### ADR-0031: Private Git-Repositories für Kunden-Services (2026-12-13)
