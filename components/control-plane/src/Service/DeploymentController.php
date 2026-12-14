@@ -48,8 +48,19 @@ final class DeploymentController extends ApiController
     {
         $service = $this->deployable($serviceId);
         Environments::assertUsable($service->getEnvironment());
-        $ref = Body::from($request)->optionalString('ref', 1, 255);
-        $ref === null || ServiceSpec::ref($ref) || throw ProblemException::invalid('ref', 'valid branch, tag or commit');
+        $body = Body::from($request);
+        if (ServiceSpec::isUpload($service)) { // a new version of an uploaded app is an archive that was uploaded before (`createServiceUpload`)
+            $id = $body->string('uploadId', 1, 60);
+            preg_match(UploadPackages::ID_PATTERN, $id) === 1 || throw ProblemException::invalid('uploadId', 'an id from createServiceUpload');
+            $sha = $body->optionalString('sha256', 64, 64);
+            $sha === null || preg_match('/^[a-f0-9]{64}$/', $sha) === 1 || throw ProblemException::invalid('sha256', '64 lowercase hex digits');
+            $body->has('ref') && throw ProblemException::invalid('ref', 'not allowed for an uploaded app');
+            $ref = UploadPackages::ref($id, $sha);
+        } else {
+            $body->has('uploadId') && throw ProblemException::invalid('uploadId', 'only for an uploaded app');
+            $ref = $body->optionalString('ref', 1, 255);
+            $ref === null || ServiceSpec::ref($ref) || throw ProblemException::invalid('ref', 'valid branch, tag or commit');
+        }
         $this->active($service) && throw ProblemException::conflict('deployment.in_progress');
 
         $deployment = new Deployment($service, $ref);

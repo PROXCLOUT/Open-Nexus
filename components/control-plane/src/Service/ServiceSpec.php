@@ -60,7 +60,7 @@ final class ServiceSpec
         }
         $spec = $service->getSpec();
 
-        $keep = array_intersect_key($spec, ['web' => 1, 'maintenance' => 1]); // own endpoints: PATCH never drops them
+        $keep = array_intersect_key($spec, ['web' => 1, 'maintenance' => 1, 'appliedPublicUrl' => 1]); // own endpoints: PATCH never drops them
 
         return match ($service->getKind()) {
             'website' => $body->has('website') ? self::website(Body::of($body->object('website')), $spec['php']['version'] ?? null, DocumentRoot::stored($spec['documentRoot'] ?? null)) + array_intersect_key($spec, ['phpState' => 1]) + $keep : $spec,
@@ -89,6 +89,12 @@ final class ServiceSpec
         ] + $php;
     }
 
+    /** An app that is deployed from an uploaded archive (ZIP or tar.gz), see {@see UploadPackages} */
+    public static function isUpload(Service $service): bool
+    {
+        return $service->getKind() === 'app' && ($service->getSpec()['source']['type'] ?? '') === 'upload';
+    }
+
     /** @return array<string, mixed> */
     private static function app(Body $b, bool $keepsImage = false): array
     {
@@ -109,9 +115,10 @@ final class ServiceSpec
         in_array($build, self::BUILDS, true) || throw ProblemException::invalid('app.build', 'one of: '.implode(', ', self::BUILDS));
 
         $node = [];
+        $type === 'upload' && $runtime !== 'node' && throw ProblemException::invalid('app.source.type', 'upload only with runtime node');
         if ($runtime === 'node') {
-            $type === 'git' || throw ProblemException::invalid('app.source.type', 'git for runtime node');
-            $node = ['node' => RuntimeSpecs::node($b->object('node'))];
+            in_array($type, ['git', 'upload'], true) || throw ProblemException::invalid('app.source.type', 'git or upload for runtime node');
+            $node = ['node' => RuntimeSpecs::node($b->object('node'), null, $type === 'upload')];
         } elseif ($b->optionalObject('node') !== null) {
             throw ProblemException::invalid('app.node', 'only with runtime node');
         }
@@ -121,7 +128,8 @@ final class ServiceSpec
             'source' => match ($type) {
                 'git' => self::git($source, 'app.source'),
                 'image' => self::image($source),
-                default => throw ProblemException::invalid('app.source.type', 'git or image'),
+                'upload' => ['type' => 'upload'], // the archive itself comes with every deployment (`POST /services/{id}/upload-link`)
+                default => throw ProblemException::invalid('app.source.type', 'git, image or upload'),
             },
             'build' => $build,
             'dockerfilePath' => $b->optionalString('dockerfilePath', 1, 255) ?? 'Dockerfile',

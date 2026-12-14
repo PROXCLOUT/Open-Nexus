@@ -12,6 +12,9 @@ use App\Hosting\Php\PhpDirectives;
 final class RuntimeSpecs
 {
     private const NODE_ENV = ['production', 'development'];
+    /** Node.js majors of an uploaded app: 20 is the Debian package of the cell, 22 and 24 the pinned releases of nodejs.org (nexusd `ops.NodeToolsReleases`) */
+    public const UPLOAD_NODE_VERSIONS = ['20', '22', '24'];
+    public const UPLOAD_NODE_DEFAULT = '22';
 
     /**
      * @param array<string, mixed>|null $raw     `website.php`; null = defaults
@@ -135,10 +138,12 @@ final class RuntimeSpecs
      *
      * @throws ProblemException 422 validation.failed|runtime.version_eol|runtime.command_invalid
      */
-    public static function node(array $raw, ?\DateTimeImmutable $now = null): array
+    public static function node(array $raw, ?\DateTimeImmutable $now = null, bool $upload = false): array
     {
         $b = Body::of($raw);
-        $version = $b->optionalString('version', 1, 10) ?? RuntimeCatalog::NODE_DEFAULT;
+        // an uploaded app is prebuilt: the start command may be left empty (nexusd detects it in the archive), install and build are not asked
+        $version = $b->optionalString('version', 1, 10) ?? ($upload ? self::UPLOAD_NODE_DEFAULT : RuntimeCatalog::NODE_DEFAULT);
+        $upload && !in_array($version, self::UPLOAD_NODE_VERSIONS, true) && throw ProblemException::invalid('app.node.version', 'one of: '.implode(', ', self::UPLOAD_NODE_VERSIONS));
         isset(RuntimeCatalog::NODE_VERSIONS[$version]) || throw ProblemException::invalid('app.node.version', 'one of: '.implode(', ', array_keys(RuntimeCatalog::NODE_VERSIONS)));
         RuntimeCatalog::isEol('node', $version, $now) && throw new ProblemException(422, 'runtime.version_eol', ['version' => $version]);
         $manager = $b->optionalString('packageManager', 1, 10) ?? 'npm';
@@ -147,16 +152,17 @@ final class RuntimeSpecs
         in_array($env, self::NODE_ENV, true) || throw ProblemException::invalid('app.node.nodeEnv', 'production or development');
         $directory = $b->optionalString('workingDirectory', 1, 255) ?? '.';
         preg_match('#^[A-Za-z0-9._/-]+$#', $directory) === 1 && !str_contains($directory, '..') && $directory[0] !== '/' || throw ProblemException::invalid('app.node.workingDirectory', 'relative path');
-        $install = $b->optionalString('installCommand', 1, 200) ?? ['npm' => 'npm ci', 'pnpm' => 'pnpm install --frozen-lockfile', 'yarn' => 'yarn install --frozen-lockfile'][$manager];
+        $install = $b->optionalString('installCommand', 1, 200) ?? ($upload ? null : ['npm' => 'npm ci', 'pnpm' => 'pnpm install --frozen-lockfile', 'yarn' => 'yarn install --frozen-lockfile'][$manager]);
         $build = $b->optionalString('buildCommand', 1, 200);
-        $start = $b->string('startCommand', 1, 200);
-        CommandLine::parse($install, 'installCommand');
+        $start = $upload ? $b->optionalString('startCommand', 1, 200) : $b->string('startCommand', 1, 200);
+        $upload && ($install !== null || $build !== null) && throw ProblemException::invalid('app.node.installCommand', 'not allowed for an uploaded app (prebuilt)');
+        $install === null || CommandLine::parse($install, 'installCommand');
         $build === null || CommandLine::parse($build, 'buildCommand');
-        CommandLine::parse($start, 'startCommand');
+        $start === null || CommandLine::parse($start, 'startCommand');
 
         return [
             'version' => $version, 'packageManager' => $manager, 'installCommand' => $install, 'buildCommand' => $build, 'startCommand' => $start,
-            'requireLockfile' => $b->optionalBool('requireLockfile') ?? true, 'workingDirectory' => $directory, 'nodeEnv' => $env,
+            'requireLockfile' => $b->optionalBool('requireLockfile') ?? !$upload, 'workingDirectory' => $directory, 'nodeEnv' => $env,
         ];
     }
 
@@ -190,9 +196,9 @@ final class RuntimeSpecs
     {
         return [
             'version' => $node['version'], 'packageManager' => $node['packageManager'],
-            'installCommand' => CommandLine::parse($node['installCommand'], 'installCommand'),
+            'installCommand' => ($node['installCommand'] ?? null) === null ? [] : CommandLine::parse($node['installCommand'], 'installCommand'),
             'buildCommand' => $node['buildCommand'] === null ? null : CommandLine::parse($node['buildCommand'], 'buildCommand'),
-            'startCommand' => CommandLine::parse($node['startCommand'], 'startCommand'),
+            'startCommand' => ($node['startCommand'] ?? null) === null ? [] : CommandLine::parse($node['startCommand'], 'startCommand'),
             'requireLockfile' => $node['requireLockfile'], 'workingDirectory' => $node['workingDirectory'], 'nodeEnv' => $node['nodeEnv'],
         ];
     }

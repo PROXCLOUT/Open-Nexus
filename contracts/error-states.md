@@ -103,6 +103,9 @@ Regeln:
 | `runtime.eol` | Die gewählte Laufzeit-Version erhält keine Sicherheitsupdates mehr. | Version, EOL-Datum | auf unterstützte Version wechseln → `updateService` |
 | `runtime.lockfile_missing` | Für die Node.js-App fehlt die Lockfile. | erwartete Dateien | Lockfile ins Repository legen (Text); Ausnahme beantragen |
 | `runtime.command_invalid` | Der Install-, Build- oder Startbefehl enthält nicht erlaubte Zeichen oder ein nicht erlaubtes Programm. | Feld, Zeichen | Befehl vereinfachen → `updateService` |
+| `runtime.start_undetected` | Im hochgeladenen Archiv wurde kein Startbefehl gefunden und keiner angegeben. | Kandidaten (Dateien) | Startbefehl eintragen (z. B. `node server.mjs`) → `createDeployment` mit neuem Archiv oder `updateService` |
+| `upload.not_found` | Das hochgeladene Archiv gibt es nicht (mehr) (abgelaufen oder bereits verwendet). | Archiv-Kennung | Archiv erneut hochladen → `createServiceUpload` |
+| `env.platform_managed` | `PORT`, `PUBLIC_URL` und `TRUST_PROXY` setzt die Plattform für hochgeladene Node-Apps; eigene Werte sind nicht erlaubt. | Variablenname | Variable entfernen; die Adresse ändert sich über Domains |
 | `files.conflict` | Die Datei wurde inzwischen geändert (anderer Benutzer oder Deployment). | eigene und aktuelle `mtime` | neu laden und Änderungen zusammenführen (Editor zeigt Unterschied) |
 | `files.path_denied` | Dieser Pfad ist nicht zugänglich. | Pfad, Regel | anderen Pfad wählen |
 | `files.archive_unsafe` | Das Archiv enthält Pfade oder Verknüpfungen außerhalb des Zielordners oder überschreitet die Grenzen. | erster Eintrag, Regel | Archiv prüfen/neu packen |

@@ -17,7 +17,7 @@ final class HostingErrors
         'files.path_invalid' => 422, 'files.path_denied' => 403, 'files.not_found' => 404, 'files.conflict' => 409, 'files.exists' => 409, 'files.too_large' => 413,
         'files.not_text' => 415, 'files.archive_unsafe' => 422, 'files.mode_invalid' => 422,
         'ssh.key_invalid' => 422, 'ssh.login_exists' => 409, 'terminal.limit' => 409, 'cell.quarantined' => 409,
-        'runtime.version_unavailable' => 422, 'runtime.version_eol' => 422, 'runtime.extension_forbidden' => 422, 'runtime.command_invalid' => 422,
+        'runtime.version_unavailable' => 422, 'runtime.version_eol' => 422, 'runtime.extension_forbidden' => 422, 'runtime.command_invalid' => 422, 'runtime.start_undetected' => 422, 'upload.not_found' => 404,
         'package.integrity_mismatch' => 409, 'package.snapshot_unknown' => 422, 'package.not_deactivated' => 409, 'package.not_found' => 404,
         'dns.record_invalid' => 422,
         // container services (ADR-0028): the API answers 422 where nexusd's 400 is a validation of the request, 409 for state

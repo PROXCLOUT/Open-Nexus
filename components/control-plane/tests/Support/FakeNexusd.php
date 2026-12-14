@@ -176,6 +176,8 @@ final class FakeNexusd implements NexusdClientInterface
             'build.run' => $this->build + ['buildId' => $args['buildId'], 'outcome' => 'succeeded', 'imageDigest' => 'sha256:'.str_repeat('b', 64), 'sbomRef' => 'sbom-'.$args['buildId'], 'durationSeconds' => 3],
             'compose.check' => ['ok' => $this->violations === [], 'violations' => array_map(static fn (array $v) => ['rule' => $v[0], 'service' => $v[1], 'path' => $v[2]], $this->violations)],
             'workload.deploy' => $this->deploy($args),
+            'workload.upload.prepare' => ['ticket' => 'up-'.++$this->counter, 'expiresAt' => gmdate('Y-m-d\TH:i:s\Z', time() + 60)],
+            'workload.upload.inspect' => $this->inspectUpload($args),
             'git.key.create', 'git.key.rotate', 'git.key.delete', 'git.check' => $this->git($op, $args),
             'image.resolve' => $this->resolveImage($args),
             'image.approvals.list' => ['path' => '/etc/opennexus/approved-images', 'state' => $this->approvalsState, 'entries' => $this->approvalsState === 'ok' ? array_map(static fn (string $k) => ['image' => $k], $this->approved ?? []) : []],
@@ -585,6 +587,20 @@ final class FakeNexusd implements NexusdClientInterface
 
                 return ['commit' => str_repeat('a', 40)];
         }
+    }
+
+    /** What `workload.upload.inspect` answers (merged over a game bundle in one folder); set `uploadError` to make it fail like nexusd (`files.archive_unsafe`, `upload.not_found`) */
+    public array $uploadInspect = [];
+    public ?NexusdException $uploadError = null;
+
+    /** @return array<string, mixed> */
+    private function inspectUpload(array $args): array
+    {
+        $this->live($args['cell']);
+        $this->uploadError === null || throw $this->uploadError;
+
+        return $this->uploadInspect + ['format' => 'zip', 'entries' => 4, 'unpackedBytes' => 90040, 'archiveBytes' => 30000, 'stripPrefix' => 'game', 'start' => ['node', 'apps/server/dist/server.mjs'], 'startSource' => 'wellKnown',
+            'candidates' => ['apps/server/dist/server.mjs'], 'nodeHint' => '22', 'hasPackageJson' => true, 'hasDependencies' => false];
     }
 
     private function deploy(array $args): array

@@ -48,7 +48,8 @@ final class NexusdOps
             'compose.check' => ['spec' => 'str', 'exceptions' => 'list', 'profile?' => 'enum:catalog|stack'],
             'workload.deploy' => $service + [
                 'label?' => 'label', 'kind' => 'enum:website|app|catalog', 'runtime' => 'str',
-                'source' => ['git' => 'str', 'ref' => 'str', 'private?' => 'bool', '|null' => true],
+                // `upload`: an archive staged by workload.upload.prepare (runtime node, then git and ref are absent)
+                'source' => ['git?' => 'str', 'ref?' => 'str', 'private?' => 'bool', 'upload?' => ['name' => 'str', 'sha256?' => 'str', 'limits?' => 'any'], '|null' => true],
                 'image' => ['name' => 'str', 'tag' => 'str', 'digest?' => 'str', '|null' => true],
                 'catalog' => ['id' => 'str', 'inputs' => 'map', '|null' => true],
                 'port' => 'int|null', 'env' => 'map',
@@ -66,6 +67,8 @@ final class NexusdOps
                 // runtime compose with a stack (nexusd-ops.md, "Eigene Compose-Stacks", ADR-0030): the object is checked by nexusd, not by this table
                 'stack?' => 'any|null',
             ],
+            'workload.upload.prepare' => $service + ['name' => 'str', 'maxBytes' => 'int'],
+            'workload.upload.inspect' => $service + ['name' => 'str', 'limits?' => 'any'],
             'image.resolve' => ['name' => 'str', 'tag?' => 'str', 'digest?' => 'str'],
             'image.approvals.list' => [],
             'stack.key.create' => ['stackId' => 'str'], 'stack.key.rotate' => ['stackId' => 'str'], 'stack.key.delete' => ['stackId' => 'str'],

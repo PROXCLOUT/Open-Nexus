@@ -98,6 +98,9 @@ final readonly class ServiceJobs implements JobAction
             return $this->createDatabase($service, $job);
         }
         $deployment = $this->em->getRepository(Deployment::class)->findOneBy(['service' => $service]);
+        if ($deployment === null && ServiceSpec::isUpload($service)) {
+            return null; // an uploaded app waits for its first archive: the wizard uploads it and creates the first deployment
+        }
         if ($deployment === null) {
             $this->em->persist($deployment = new Deployment($service, null));
             $this->em->flush();

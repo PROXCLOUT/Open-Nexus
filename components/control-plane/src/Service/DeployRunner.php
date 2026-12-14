@@ -48,6 +48,8 @@ final readonly class DeployRunner
         private \App\Hosting\Ports\ServicePorts $ports,
         private \App\Nexusd\Actor $actor,
         private PrivateGit $privateGit,
+        private UploadPackages $uploads,
+        private PublicUrl $publicUrl,
     ) {
     }
 
@@ -111,6 +113,7 @@ final readonly class DeployRunner
         }
 
         $firstDeploy = $service->getCurrentDeploymentId() === null;
+        $this->recordPublicUrl($service);
         $deployment->finish('succeeded', $result['revision'] ?? null);
         $service->setStatus('online');
         $service->setDiagnosis(null);
@@ -152,6 +155,32 @@ final readonly class DeployRunner
             : $this->events->publish('service.deploy_failed', $params + ['code' => $code], $this->ids($service), 'service.deploy_failed:'.$deployment->getId());
     }
 
+    /** Remembers the address an uploaded app was started with (`PUBLIC_URL`), so that a later change of the primary address is noticed. */
+    private function recordPublicUrl(Service $service): void
+    {
+        if (ServiceSpec::isUpload($service)) {
+            $spec = $service->getSpec();
+            $spec['appliedPublicUrl'] = $this->publicUrl->of($service);
+            $service->setSpec($spec);
+        }
+    }
+
+    /**
+     * The primary address of an uploaded app changed (own domain verified, temporary address replaced): `PUBLIC_URL` follows, the app restarts
+     * with the new environment (no new revision). Called after `domain.route`; does nothing when the address is the one the app runs with.
+     */
+    public function followAddress(Service $service, Job $job): void
+    {
+        if (!ServiceSpec::isUpload($service) || $service->getCurrentDeploymentId() === null || $service->getStatus() !== 'online') {
+            return;
+        }
+        $url = $this->publicUrl->of($service);
+        if ($url === null || ($service->getSpec()['appliedPublicUrl'] ?? null) === $url) {
+            return;
+        }
+        $this->restartWithEnv($service, $job);
+    }
+
     /** Applies a changed environment without a new revision (`workload.restart` with the complete `env`, nexusd-ops.md). */
     public function restartWithEnv(Service $service, Job $job): void
     {
@@ -170,6 +199,7 @@ final readonly class DeployRunner
             default => $this->env->forDeploy($service),
         };
         $this->cells->call($service, 'workload.restart', ['env' => (object) $env], $job->step('restart:'.$service->getId()));
+        $this->recordPublicUrl($service);
         $service->setStatus('online');
         $service->setEnvDirty(false);
         $this->em->flush();
@@ -189,6 +219,13 @@ final readonly class DeployRunner
         }
         if (isset($spec['binary'])) { // an app of runtime binary, or a store template of source binary (a catalog service that runs a workload)
             return $this->binaryPayload($service, $spec) + $payload + ['env' => (object) $this->binaryEnv($service), 'healthCheck' => $this->nexusdCheck($service), 'exclusiveVolume' => (bool) ($spec['exclusiveVolume'] ?? false), 'policyExceptions' => []];
+        }
+        if (ServiceSpec::isUpload($service)) { // a prebuilt Node.js app from an uploaded archive: runtime node, the archive named by the deployment ref
+            $upload = UploadPackages::parseRef($ref) ?? throw new JobFailure('upload.not_found');
+            $source = ['upload' => ['name' => $upload['id'], 'limits' => $this->uploads->limits($service)] + ($upload['sha256'] === null ? [] : ['sha256' => $upload['sha256']])];
+
+            return ['runtime' => 'node', 'source' => $source, 'node' => RuntimeSpecs::nodePayload($spec['node']), 'port' => $spec['port'], 'env' => (object) $this->env->forDeploy($service),
+                'healthCheck' => $this->nexusdCheck($service), 'exclusiveVolume' => (bool) ($spec['exclusiveVolume'] ?? false), 'policyExceptions' => []] + $payload;
         }
         $payload = match ($service->getKind()) {
             'website' => ['runtime' => $spec['runtime'], 'source' => $spec['source'] === null ? null : $git($spec['source']), 'documentRoot' => DocumentRoot::stored($spec['documentRoot'] ?? null)] + (isset($spec['php']) && (!RuntimeSpecs::isDefaultPhp($spec['php'], $spec['runtime']) || isset($spec['nodeTools'])) ? ['php' => RuntimeSpecs::phpPayload($spec['php']) + (isset($spec['nodeTools']) ? ['node' => $spec['nodeTools']] : [])] : []) + $payload,

@@ -7,7 +7,7 @@ import "regexp"
 
 // CodeNodeStartUndetected: the start command was neither given nor found in the release (400). params.candidates lists files
 // that could be meant.
-const CodeNodeStartUndetected = "node.start_undetected"
+const CodeNodeStartUndetected = "runtime.start_undetected"
 
 // CodeUploadMissing: the staged archive does not exist (any more) (404).
 const CodeUploadMissing = "upload.not_found"

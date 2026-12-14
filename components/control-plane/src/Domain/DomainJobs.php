@@ -12,7 +12,7 @@ use Doctrine\ORM\EntityManagerInterface;
 
 final readonly class DomainJobs implements JobAction
 {
-    public function __construct(private EntityManagerInterface $em, private DomainVerifier $verifier, private DomainRouter $router, private DomainRenamer $renamer)
+    public function __construct(private EntityManagerInterface $em, private DomainVerifier $verifier, private DomainRouter $router, private DomainRenamer $renamer, private \App\Service\DeployRunner $runner)
     {
     }
 
@@ -34,7 +34,7 @@ final readonly class DomainJobs implements JobAction
             return $this->verifier->diagnose($domain, $job->getActor()); // `status` and the reason why the proof is missing: the wizard shows it
         }
         match ($job->getType()) {
-            'domain.route' => $this->router->sync($domain, $job),
+            'domain.route' => $this->route($domain, $job),
             default => $this->delete($domain, $job),
         };
 
@@ -47,6 +47,14 @@ final readonly class DomainJobs implements JobAction
             $domain->setCertificate('failed');
             $this->em->flush();
         }
+    }
+
+    private function route(Domain $domain, Job $job): void
+    {
+        $this->router->sync($domain, $job);
+        // the primary address of an uploaded Node.js app is part of its environment (PUBLIC_URL): the app follows it
+        $service = $domain->getService();
+        $service === null || $this->runner->followAddress($service, $job);
     }
 
     private function delete(Domain $domain, Job $job): void

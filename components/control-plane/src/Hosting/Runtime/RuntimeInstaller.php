@@ -22,7 +22,7 @@ final readonly class RuntimeInstaller
         $spec = $service->getSpec();
         [$kind, $settings] = match (true) {
             $service->getKind() === 'website' && isset($spec['php']) && !RuntimeSpecs::isDefaultPhp($spec['php'], $spec['runtime']) => ['php', ['engine' => $spec['php']['engine'], 'workerMode' => $spec['php']['workerMode'], 'extensions' => $spec['php']['extensions']] + RuntimeSpecs::phpPayload($spec['php'])['settings']],
-            $service->getKind() === 'app' && ($spec['runtime'] ?? 'container') === 'node' => ['node', array_diff_key(RuntimeSpecs::nodePayload($spec['node']), ['version' => 1])],
+            $service->getKind() === 'app' && ($spec['runtime'] ?? 'container') === 'node' && ($spec['source']['type'] ?? '') !== 'upload' => ['node', array_diff_key(RuntimeSpecs::nodePayload($spec['node']), ['version' => 1])],
             default => [null, []],
         };
         if ($kind === null) {

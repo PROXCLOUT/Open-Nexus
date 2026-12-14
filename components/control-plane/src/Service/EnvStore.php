@@ -22,7 +22,7 @@ final readonly class EnvStore
     private const RESERVED = ['DATABASE_URL', 'PATH', 'HOME', 'USER', 'SHELL', 'PWD', 'HOSTNAME', 'PORT', 'IFS', 'PHPRC', 'PHP_INI_SCAN_DIR', 'TERM', 'LANG'];
     private const RESERVED_PREFIXES = ['DB_', 'NEXUS_', 'OPENNEXUS_', 'LD_'];
 
-    public function __construct(private EntityManagerInterface $em, private Secrets $secrets)
+    public function __construct(private EntityManagerInterface $em, private Secrets $secrets, private PublicUrl $publicUrl)
     {
     }
 
@@ -49,6 +49,11 @@ final readonly class EnvStore
             $existing[$var->getName()] = $var;
         }
         $changed = [];
+        if (ServiceSpec::isUpload($service)) { // PORT, PUBLIC_URL and TRUST_PROXY belong to the platform: a value of the customer would break the address or the TLS handling
+            foreach ([...array_column($set, 'key'), ...$unset] as $key) {
+                in_array($key, PublicUrl::INJECTED, true) && throw new ProblemException(422, 'env.platform_managed', ['key' => $key]);
+            }
+        }
         foreach ($set as $item) {
             ($existing[$item['key']] ?? null)?->isManaged() === true && throw ProblemException::invalid('set.'.$item['key'], 'managed by the system');
             $value = $item['secret'] ? $this->secrets->encrypt($item['value']) : $item['value'];
@@ -221,6 +226,11 @@ final readonly class EnvStore
                 }
             }
         }
+        if (ServiceSpec::isUpload($service)) { // set by the platform, shown read-only (`source: system`)
+            foreach ($this->publicUrl->display($service) as $key => $value) {
+                $rows[$key] = ['key' => $key, 'value' => $value, 'secret' => false, 'source' => 'system', 'overrides' => isset($rows[$key]), 'missing' => false];
+            }
+        }
         ksort($rows);
 
         return array_values($rows);
@@ -301,6 +311,11 @@ final readonly class EnvStore
             foreach ($this->plain($database) as $key => $value) {
                 $env[$prefix.substr($key, 3)] = $value; // DB_HOST -> DB_<NAME>_HOST
             }
+        }
+        if (ServiceSpec::isUpload($service)) {
+            unset($env['PORT']);
+
+            return array_replace($env, $this->publicUrl->injected($service)); // the platform wins over every other source
         }
         if (($service->getSpec()['build'] ?? null) !== 'compose') {
             return $env;
