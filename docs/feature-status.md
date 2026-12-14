@@ -1,6 +1,6 @@
 # Feature-Status OpenNexus OS
 
-> Erzeugt am 2026-12-09 aus dem Stand von `main` mit `node scripts/feature-status.mjs`. Nicht von Hand ändern: Die Tabellen kommen aus dem Code (Vertrag, Control-Plane-Routen, PHPUnit-Tests, nexusd-Backends, UI-Router, CLI-README). Nur die Testlauf-Zeilen werden nach einem Lauf im Skript nachgetragen.
+> Erzeugt am 2026-12-14 aus dem Stand von `main` mit `node scripts/feature-status.mjs`. Nicht von Hand ändern: Die Tabellen kommen aus dem Code (Vertrag, Control-Plane-Routen, PHPUnit-Tests, nexusd-Backends, UI-Router, CLI-README). Nur die Testlauf-Zeilen werden nach einem Lauf im Skript nachgetragen.
 
 ## Kurzfazit
 
@@ -12,12 +12,12 @@ Alles andere läuft weiterhin nur gegen das *Fake*-Backend von nexusd oder gegen
 
 | Kennzahl | Wert |
 |---|---|
-| Operationen im API-Vertrag (`contracts/openapi.yaml`) | **718** |
-| davon umgesetzt in der Control Plane (nicht 501) | **718** (100 %) |
-| davon getestet (PHPUnit fragt den Pfad an) | **707** (98 % der umgesetzten) |
+| Operationen im API-Vertrag (`contracts/openapi.yaml`) | **725** |
+| davon umgesetzt in der Control Plane (nicht 501) | **725** (100 %) |
+| davon getestet (PHPUnit fragt den Pfad an) | **713** (98 % der umgesetzten) |
 | davon mit echter nexusd getestet (`RealNexusdTest`, nexusd mit Fake-Backend als echter Prozess) | **17** |
 | im Vertrag geplant, antwortet 501 `feature.not_available` | **0** |
-| nexusd-Operationen im Vertrag / im Code | 164 / 154 |
+| nexusd-Operationen im Vertrag / im Code | 170 / 165 |
 | UI-Seiten (Routen) / davon mit echten Daten / nur Platzhalter oder Demo | 45 / 42 / 0 |
 | CLI-Befehle (README) / davon gegen den aktuellen Vertrag auflösbar | 92 / 89 |
 
@@ -30,7 +30,7 @@ Testläufe auf `main` (2026-11-29):
 | nexusd (Go) | `make -C components/nexusd test` | go vet ohne Befund, Tests grün (Lauf 2026-11-29) |
 | CLI (Go) | `make -C components/cli test` | go vet + 58 Go-Tests grün (inkl. Vertragsprüfung; Lauf 2026-11-24) |
 
-Statisch gezählte Testfälle im Quelltext: Control Plane 1270 Testmethoden, nexusd 990 Go-Tests/Fuzz-Ziele, UI 702 `it/test`-Blöcke, CLI 58 Go-Tests.
+Statisch gezählte Testfälle im Quelltext: Control Plane 1292 Testmethoden, nexusd 1122 Go-Tests/Fuzz-Ziele, UI 710 `it/test`-Blöcke, CLI 58 Go-Tests.
 
 **Wie „getestet“ gezählt wird:** Eine Operation gilt als getestet, wenn ein PHPUnit-Test (außer `ContractTest`) ihren Pfad mit passender Methode anfragt. Tests, die nur die 501-Antwort prüfen, zählen nicht, weil 501-Operationen ohnehin nicht als umgesetzt gelten. Das Skript erkennt Pfade aus `api(...)`-Aufrufen inklusive zusammengesetzter Pfade; dynamisch aufgebaute Pfade können übersehen werden (dann wird eher zu wenig als zu viel gezählt). „Getestet“ heißt: der Pfad wird angesprochen und seine Antwort geprüft, nicht, dass jeder Fehlerfall abgedeckt ist.
 
@@ -54,7 +54,7 @@ Die Spalte „Ebenen“ nennt je Ebene den Stand: **API** = umgesetzte von allen
 | Grundlagen: Übersicht, Suche, Jobs, Benachrichtigungen, Hilfeanfragen | ✅ umgesetzt + getestet | API 14/14 · UI ✓ (9) · nexusd – · CLI ✓ (7) | 14 von 14 umgesetzten Operationen getestet; 2 mit echter nexusd (Fake-Backend) |
 | Kunden & Abonnements (inkl. Servicepläne) | ✅ umgesetzt + getestet | API 38/38 · UI ✓ (34) · nexusd – · CLI ✓ (9) | 38 von 38 umgesetzten Operationen getestet; 1 mit echter nexusd (Fake-Backend) |
 | Projekte & Umgebungen | 🧪 simuliert, teils auf echtem Host geprüft | API 28/28 · UI ✓ (28) · nexusd cell.*, route.* · CLI ✓ (11) | 26 von 28 umgesetzten Operationen getestet; 6 mit echter nexusd (Fake-Backend); auf echtem Host geprüft: Projektzellen angelegt, Startverzeichnis, Standardseite bei leerer Website, Snapshots anlegen/wiederherstellen |
-| Services & Deployments (Websites, Apps, Datenbanken) | 🧪 simuliert, teils auf echtem Host geprüft | API 31/31 · UI ✓ (26) · nexusd workload.*, database.*, build.run, compose.check · CLI ✓ (13) | 27 von 31 umgesetzten Operationen getestet; 4 mit echter nexusd (Fake-Backend); auf echtem Host geprüft: Website-Deploys (statisch, PHP), MariaDB inkl. Passwortwechsel, Contao-Vorlage installiert und erreichbar |
+| Services & Deployments (Websites, Apps, Datenbanken) | 🧪 simuliert, teils auf echtem Host geprüft | API 38/38 · UI ✓ (33) · nexusd workload.*, database.*, build.run, compose.check · CLI ✓ (13) | 33 von 38 umgesetzten Operationen getestet; 4 mit echter nexusd (Fake-Backend); auf echtem Host geprüft: Website-Deploys (statisch, PHP), MariaDB inkl. Passwortwechsel, Contao-Vorlage installiert und erreichbar |
 | Domains | 🧪 simuliert, teils auf echtem Host geprüft | API 9/9 · UI ✓ (9) · nexusd route.*, ingress.tunnel.*, edge.route.set · CLI ✓ (7) | 9 von 9 umgesetzten Operationen getestet; auf echtem Host geprüft: Cloudflare Tunnel, Edge-Route (p-edge), Server-Domain pipercode.dev, temporäre Adressen automatisch |
 | DNS (Zonen, Anbieter, Einträge) | 🧪 nur simuliert (Fake-Backend) | API 43/43 · UI ✓ (23) · nexusd dns.* (Fake und Incus-Mock) · CLI ✓ (4) | 43 von 43 umgesetzten Operationen getestet |
 | Zertifikate (Let's Encrypt, eigene) | 🧪 nur simuliert (Fake-Backend) | API 7/7 · UI ✓ (1) · nexusd edge.cert.*, edge.acme.* (Incus-Mock) · CLI – | 7 von 7 umgesetzten Operationen getestet |
@@ -100,8 +100,8 @@ Weitere Bereiche ohne eigene API-Operationen:
 
 Aus den Zahlen abgeleitet; Reihenfolge nach Gewicht für den Weg zum ersten echten Einsatz.
 
-1. Nur die im Kurzfazit genannten Pfade sind auf dem echten Host gelaufen. Im Incus-Backend sind 136 nexusd-Operationen umgesetzt, 10 Stub und 10 nur im Vertrag; der Rest ist nur gegen Fake oder Incus-Mock getestet.
-2. 0 von 718 API-Operationen (0 %) antworten noch 501 (Selbstregistrierung, Beta, Backlog B1).
+1. Nur die im Kurzfazit genannten Pfade sind auf dem echten Host gelaufen. Im Incus-Backend sind 147 nexusd-Operationen umgesetzt, 10 Stub und 5 nur im Vertrag; der Rest ist nur gegen Fake oder Incus-Mock getestet.
+2. 0 von 725 API-Operationen (0 %) antworten noch 501 (Selbstregistrierung, Beta, Backlog B1).
 3. Bereiche ohne eine einzige umgesetzte Operation: keine.
 4. OS-Image (Debian 13, mkosi, A/B-Updates) ist im Repo, aber auf dem Host nicht als Update- und Rollback-Lauf dokumentiert; dm-verity ist nicht umgesetzt (Stufe 0 der Roadmap).
 5. Mail (Stufe 3): Postfächer, Queue und Spam sind nur im Vertrag bzw. gegen Fake getestet (52 von 52 umgesetzte Operationen getestet). DNS (43 von 43) und Zertifikate sind umgesetzt, auf dem Host nicht verifiziert.
@@ -203,9 +203,9 @@ Aus den Zahlen abgeleitet; Reihenfolge nach Gewicht für den Weg zum ersten echt
 | 0026 | Lokale KI in der Plattformzelle `p-ai` (Ollama nie auf dem Host) | angenommen, auf echtem Host nicht erprobt |
 | 0027 | Break-glass System-Terminal: Root-Shell auf dem Host nur mit zweiter Signatur, aufgezeichnet und befristet | **überholt** (2026-12-06, HP-10: System-Terminal entfernt; `asRoot` in der Zelle bleibt) |
 | 0028 | Container-Workloads (OCI-Images als Dienste) und Terminal in den Container | angenommen, auf echtem Host nicht erprobt |
-| 0031 | Private Git-Repositories für Kunden-Services: Deploy-Key je Service auf dem Server, Abruf außerhalb der Zelle (System-Container, kein OCI), nur GitHub mit gepinntem Host-Key, Betreiber-Schalter plus Zugangsschalter, Zugangsdaten in URLs verboten | angenommen (2026-12-13), mit Mock-Tests umgesetzt, auf echtem Host ungetestet |
 | 0029 | Mehrknoten sicher: kein WireGuard, Worker nur über mTLS 1.3 mit `X25519MLKEM768` und gepinnten Schlüsseln, Beitritt per Datei mit Fingerabdruck-Vergleich, Aufnahme nur mit zweiter Signatur | angenommen, Phasen 0 bis 4 umgesetzt (gesperrt bis zur Abnahme) |
 | 0030 | Eigene Compose-Stacks aus privaten Git-Repositories (nur Betreiber): Deploy-Key auf dem Server, gepinnter Host-Key von github.com, root-eigene Freigabe `approved-stacks`, strikte Compose-Teilmenge, ein Netz je Stack, Builds ohne Docker-Daemon | angenommen (2026-12-09), Phase 0 und Phase 1 (reiner Code) begonnen |
+| 0031 | Private Git-Repositories für Kunden-Services: Deploy-Key je Service auf dem Server, Abruf außerhalb der Zelle in einer Wegwerf-Instanz (System-Container, kein OCI), nur GitHub mit gepinntem Host-Key, Schalter des Betreibers plus Zugangsschalter, Zugangsdaten in URLs verboten | angenommen, auf echtem Host nicht erprobt |
 
 Alle ADRs sind Entscheidungen, keine Umsetzungsnachweise. Welche Teile umgesetzt sind, zeigt die Bereichstabelle.
 
@@ -370,6 +370,8 @@ Achtung: 37 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 | `getServiceEffectiveEnv` | GET `/api/v1/services/{serviceId}/env/effective` | service.env.read | ✓ | ✓ | – | ✓ | – | Wirksame Umgebung eines Services mit Quelle |
 | `listDeployments` | GET `/api/v1/services/{serviceId}/deployments` | service.read | ✓ | ✓ | ✓ | ✓ | ✓ | Deployment-Historie |
 | `createDeployment` | POST `/api/v1/services/{serviceId}/deployments` | service.deploy | ✓ | ✓ | – | ✓ | ✓ | Deployment starten |
+| `createServiceUpload` | POST `/api/v1/services/{serviceId}/upload-link` | service.deploy | ✓ | ✓ | – | ✓ | – | Adresse für das Hochladen eines Archivs (ZIP, tar.gz) |
+| `inspectServiceUpload` | GET `/api/v1/services/{serviceId}/uploads/{uploadId}` | service.deploy | ✓ | ✓ | – | ✓ | – | Hochgeladenes Archiv ansehen (ohne Entpacken) |
 | `getDeployment` | GET `/api/v1/services/{serviceId}/deployments/{deploymentId}` | service.read | ✓ | – | – | – | – | Deployment abrufen |
 | `rollbackService` | POST `/api/v1/services/{serviceId}/rollback` | service.deploy | ✓ | ✓ | – | ✓ | ✓ | Rollback (Plan, dann bestätigen) |
 | `createDatabaseAdminSession` | POST `/api/v1/services/{serviceId}/database/admin-session` | database.admin | ✓ | ✓ | – | ✓ | – | Datenbank im Browser verwalten (phpMyAdmin / Adminer) – kurzlebige Sitzung |
@@ -380,6 +382,11 @@ Achtung: 37 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 | `listServicePorts` | GET `/api/v1/services/{serviceId}/ports` | service.read | ✓ | – | – | ✓ | – | Öffentliche Ports eines Dienstes auflisten |
 | `createServicePort` | POST `/api/v1/services/{serviceId}/ports` | service.manage | ✓ | – | – | ✓ | – | Öffentlichen Port eines Dienstes freigeben |
 | `deleteServicePort` | DELETE `/api/v1/services/{serviceId}/ports/{portId}` | service.manage | ✓ | – | – | ✓ | – | Öffentlichen Port eines Dienstes schließen |
+| `getEnvironmentPrivateGit` | GET `/api/v1/environments/{environmentId}/private-git` | service.read | ✓ | – | – | ✓ | – | Sind private Git-Repos hier erlaubt? |
+| `getServiceGitKey` | GET `/api/v1/services/{serviceId}/git-key` | service.read | ✓ | ✓ | – | ✓ | – | Deploy-Key eines Services mit privatem Git-Repo |
+| `deleteServiceGitKey` | DELETE `/api/v1/services/{serviceId}/git-key` | service.manage | ✓ | ✓ | – | ✓ | – | Deploy-Key löschen und den privaten Modus beenden |
+| `rotateServiceGitKey` | POST `/api/v1/services/{serviceId}/git-key/rotate` | service.manage | ✓ | ✓ | – | ✓ | – | Deploy-Key erneuern |
+| `checkServiceGitKey` | POST `/api/v1/services/{serviceId}/git-key/check` | service.manage | ✓ | ✓ | – | ✓ | – | Verbindung prüfen |
 | `updateServiceDocumentRoot` | PUT `/api/v1/services/{serviceId}/document-root` | service.manage | ✓ | ✓ | – | ✓ | – | Startverzeichnis einer Website ändern (Plan, dann bestätigen) |
 | `getServiceWebSettings` | GET `/api/v1/services/{serviceId}/web-settings` | service.read | ✓ | ✓ | – | ✓ | – | Webserver-Einstellungen eines Services |
 | `updateServiceWebSettings` | PUT `/api/v1/services/{serviceId}/web-settings` | service.manage | ✓ | ✓ | – | ✓ | – | Webserver-Einstellungen ändern (Plan, dann bestätigen) |
@@ -1117,7 +1124,7 @@ Achtung: 37 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 
 Quelle: Operationstabellen in `contracts/nexusd-ops.md` gegen die Läufer in `components/nexusd/internal/api/api.go` und die Backends in `internal/backend/{fake,incus}`. **Hinweis:** „Incus umgesetzt“ heißt: Code vorhanden und in Tests gegen den nachgebauten Incus-REST-Mock geprüft. Welche Pfade auf dem echten Host gelaufen sind, steht im Kurzfazit.
 
-Im Vertrag: 164 Operationen; im Code mit Läufer und Schema: 154; Fake-Backend umgesetzt: 139; Incus umgesetzt: 136; Handler (backend-unabhängig): 8.
+Im Vertrag: 170 Operationen; im Code mit Läufer und Schema: 165; Fake-Backend umgesetzt: 150; Incus umgesetzt: 147; Handler (backend-unabhängig): 8.
 
 Fake: „nicht unterstützt“ = Operation antwortet `backend.error` (eingebettetes `backend.Unsupported`). Incus: „Stub“ = Methode antwortet „not implemented“; „nicht umgesetzt“ = nicht überschrieben, also ebenfalls `backend.error`.
 
@@ -1154,6 +1161,8 @@ Fake: „nicht unterstützt“ = Operation antwortet `backend.error` (eingebette
 | `build.run` | Operationen | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
 | `compose.check` | Operationen | ✓ | Handler | Handler | API/Ops |
 | `workload.deploy` | Operationen | ✓ | umgesetzt | Stub | API/Ops, Fake, Incus (Mock) |
+| `workload.upload.prepare` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
+| `workload.upload.inspect` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `workload.logs` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `workload.start` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `workload.stop` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
@@ -1249,11 +1258,15 @@ Fake: „nicht unterstützt“ = Operation antwortet `backend.error` (eingebette
 | `ssh.gateway.set` | SSH-Gateway (`p-ssh`) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `image.resolve` | Container-Dienste (`runtime: image`, ADR-0028, verbindlich ab 2026-12-05) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `image.approvals.list` | Container-Dienste (`runtime: image`, ADR-0028, verbindlich ab 2026-12-05) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
-| `stack.key.create` | Eigene Compose-Stacks (`runtime: compose` mit `stack`, ADR-0030, verbindlich ab 2026-12-09) | nur Vertrag | – | – | – |
-| `stack.key.rotate` | Eigene Compose-Stacks (`runtime: compose` mit `stack`, ADR-0030, verbindlich ab 2026-12-09) | nur Vertrag | – | – | – |
-| `stack.key.delete` | Eigene Compose-Stacks (`runtime: compose` mit `stack`, ADR-0030, verbindlich ab 2026-12-09) | nur Vertrag | – | – | – |
-| `stack.inspect` | Eigene Compose-Stacks (`runtime: compose` mit `stack`, ADR-0030, verbindlich ab 2026-12-09) | nur Vertrag | – | – | – |
-| `stack.approvals.list` | Eigene Compose-Stacks (`runtime: compose` mit `stack`, ADR-0030, verbindlich ab 2026-12-09) | nur Vertrag | – | – | – |
+| `stack.key.create` | Eigene Compose-Stacks (`runtime: compose` mit `stack`, ADR-0030, verbindlich ab 2026-12-09) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
+| `stack.key.rotate` | Eigene Compose-Stacks (`runtime: compose` mit `stack`, ADR-0030, verbindlich ab 2026-12-09) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
+| `stack.key.delete` | Eigene Compose-Stacks (`runtime: compose` mit `stack`, ADR-0030, verbindlich ab 2026-12-09) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
+| `stack.inspect` | Eigene Compose-Stacks (`runtime: compose` mit `stack`, ADR-0030, verbindlich ab 2026-12-09) | ✓ | umgesetzt | umgesetzt | API/Ops, Incus (Mock) |
+| `stack.approvals.list` | Eigene Compose-Stacks (`runtime: compose` mit `stack`, ADR-0030, verbindlich ab 2026-12-09) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
+| `git.key.create` | Private Git-Repos von Kunden-Services (`source.private`, ADR-0031) | ✓ | umgesetzt | umgesetzt | API/Ops, Incus (Mock) |
+| `git.key.rotate` | Private Git-Repos von Kunden-Services (`source.private`, ADR-0031) | ✓ | umgesetzt | umgesetzt | API/Ops, Incus (Mock) |
+| `git.key.delete` | Private Git-Repos von Kunden-Services (`source.private`, ADR-0031) | ✓ | umgesetzt | umgesetzt | API/Ops, Incus (Mock) |
+| `git.check` | Private Git-Repos von Kunden-Services (`source.private`, ADR-0031) | ✓ | umgesetzt | umgesetzt | API/Ops, Incus (Mock) |
 | `waf.config.set` | WAF (Edge, Coraza in `p-edge`) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `ips.config.set` | Einbruchsabwehr (CrowdSec \| Fail2Ban in `p-edge`) | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
 | `ips.decisions.list` | Einbruchsabwehr (CrowdSec \| Fail2Ban in `p-edge`) | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
@@ -1320,8 +1333,8 @@ Im Code, aber nicht in der Operationstabelle des Vertrags: `php.config.set`.
 | `/billing` | nav.billing | billing.read | 17 | echte Daten |
 | `/billing/return` | nav.billing | billing.read | 2 | echte Daten |
 | `/services` | nav.services | service.read | 14 | echte Daten |
-| `/services/new` | services.new | service.manage | 5 | echte Daten |
-| `/services/:id/:section?` | (Detail) | service.read | 58 | echte Daten |
+| `/services/new` | services.new | service.manage | 12 | echte Daten |
+| `/services/:id/:section?` | (Detail) | service.read | 64 | echte Daten |
 | `/domains` | nav.domains | domain.read | 24 | echte Daten |
 | `/domains/:id/:section?` | (Detail) | domain.read | 32 | echte Daten |
 | `/backups` | nav.backups | backup.read | 6 | echte Daten |
@@ -1371,7 +1384,7 @@ Seiten, die nur 501-Operationen aufrufen, zeigen „Bald verfügbar“ bzw. Demo
 | help | `/help` | system | help.read | footer |
 | docs | `/docs` | system | system.read, service.env.read | footer |
 
-UI ruft 387 verschiedene Operationen auf, davon 0 noch 501.
+UI ruft 394 verschiedene Operationen auf, davon 0 noch 501.
 
 ## Anhang D: CLI `nexus`
 
