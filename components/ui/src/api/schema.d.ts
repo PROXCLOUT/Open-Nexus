@@ -1897,6 +1897,51 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/services/{serviceId}/upload-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serviceId: components["parameters"]["serviceId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Adresse für das Hochladen eines Archivs (ZIP, tar.gz)
+         * @description Nur für Apps mit `source.type: upload`. Meldet **ein** Archiv beim Stream-Relay an und liefert eine kurzlebige (60 s), einmal nutzbare Adresse. Der Browser sendet den **rohen Inhalt** mit `POST` (`Content-Type: application/octet-stream`, `Content-Length` gesetzt) an diese Adresse; die Bytes laufen über Relay und nexusd direkt in das Staging-Verzeichnis des Dienstes in der Zelle (nie über die Control Plane). Höchstgröße `settings.files.deployUploadLimitMB` (Standard 200 MiB; `413 files.too_large`); entpackt höchstens 1 GiB bzw. die Hälfte der Platte des Plans, höchstens 20 000 Einträge. Ist kein Relay eingerichtet: `409 files.stream_unavailable`. Danach `inspectServiceUpload` und `createDeployment`. Auditiert als `service.package_upload_authorized`.
+         */
+        post: operations["createServiceUpload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/services/{serviceId}/uploads/{uploadId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serviceId: components["parameters"]["serviceId"];
+                uploadId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Hochgeladenes Archiv ansehen (ohne Entpacken)
+         * @description Prüft das Archiv (keine absoluten Pfade, kein `..`, keine Verknüpfungen, keine Geräte- oder setuid-Dateien, Grenzen für Größe, Anzahl und Verhältnis; sonst `422 files.archive_unsafe`) und liefert den **erkannten Startbefehl**, **bevor** ein Deployment beginnt. Erkennung in dieser Reihenfolge: `scripts.start` (`npm start`); `main`/`exports` auf eine vorhandene Datei (`node <Datei>`); bekannte Dateien (`server.mjs`, `server.js`, `index.*`, `main.*`, `app.*`) in der Wurzel, `dist/`, `build/`, `apps/server/dist/`, `server/dist/`, `packages/server/dist/`; genau eine `**\/dist/server.{mjs,js,cjs}`. Sonst `start: null` mit den Kandidaten; die Oberfläche lässt den Kunden den Befehl eintragen. `404 upload.not_found`, wenn das Archiv fehlt.
+         */
+        get: operations["inspectServiceUpload"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/services/{serviceId}/deployments/{deploymentId}": {
         parameters: {
             query?: never;
@@ -12857,7 +12902,15 @@ export interface components {
                 };
             };
         };
-        AppSource: components["schemas"]["GitSource"] | components["schemas"]["ImageSource"];
+        /** @description Quelle `upload`: ein fertig gebautes Node.js-Programm als ZIP oder `.tar.gz`, das für jedes Deployment neu hochgeladen wird (`createServiceUpload`, dann `createDeployment` mit `uploadId`). Nur mit `runtime: node`. Beim Anlegen wartet der Service (`status: provisioning`) auf das erste Archiv. */
+        UploadSource: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "upload";
+        };
+        AppSource: components["schemas"]["GitSource"] | components["schemas"]["ImageSource"] | components["schemas"]["UploadSource"];
         WebsiteSpec: {
             runtime: components["schemas"]["WebsiteRuntime"];
             /** @description null = leere Website (Dateien über Deployment/Git) */
@@ -20188,10 +20241,50 @@ export interface components {
             /** @description Direktiven (Ids wie `memoryLimit`, `advanced.log_errors`) und `extensions`, die dem **Systemstandard** folgen („Standard verwenden“). Gilt: eigener Wert des Services > Systemstandard (Einstellungen › PHP) > eingebauter PHP-Wert. Bei neuen Websites folgt alles, was die Anfrage nicht selbst setzt. */
             inherit?: string[];
         };
+        ServiceUploadLink: {
+            /** @description Kennung des Archivs; geht in `inspectServiceUpload` und `createDeployment` */
+            uploadId: string;
+            /** Format: uri */
+            url: string;
+            /** @enum {string} */
+            method: "POST";
+            /** Format: date-time */
+            expiresAt: string;
+            maxBytes: number;
+        };
+        ServiceUploadInfo: {
+            /** @enum {string} */
+            format: "zip" | "tar.gz";
+            entries: number;
+            /** @description Summe der angegebenen Größen */
+            unpackedBytes: number;
+            archiveBytes: number;
+            /** @description Der einzige Ordner auf oberster Ebene, der beim Entpacken entfällt (`""` = keiner) */
+            stripPrefix: string;
+            /** @description Erkannter Startbefehl als Wörter; `null` = nichts oder mehreres gefunden */
+            start: string[] | null;
+            /**
+             * @description Dasselbe als Zeile für das Eingabefeld
+             * @example node apps/server/dist/server.mjs
+             */
+            startCommand: string | null;
+            /** @enum {string} */
+            startSource: "packageStart" | "packageMain" | "wellKnown" | "distServer" | "ambiguous" | "none";
+            /** @description Dateien, die gemeint sein könnten (höchstens 20) */
+            candidates: string[];
+            /**
+             * @description Kleinste angebotene Node-Version, die `engines.node` aus `package.json` erfüllt
+             * @enum {string|null}
+             */
+            nodeHint: "20" | "22" | "24" | null;
+            hasPackageJson: boolean;
+            /** @description `dependencies` in `package.json`; nur dann installiert nexusd (`npm ci --ignore-scripts`) */
+            hasDependencies: boolean;
+        };
         /** @description Node.js-Einstellungen eines `app`-Services mit `runtime: node` */
         NodeSettings: {
             /**
-             * @description LTS aus dem Store; EOL nicht neu wählbar
+             * @description LTS aus dem Store; EOL nicht neu wählbar. Bei `source.type: upload` nur `20` (Debian-Paket der Zelle), `22` (Standard) oder `24` (offizielles Release von nodejs.org, SHA-256 fest)
              * @enum {string}
              */
             version?: "18" | "20" | "22" | "24";
@@ -20201,13 +20294,16 @@ export interface components {
              */
             packageManager: "npm" | "pnpm" | "yarn";
             /**
-             * @description Wird in Argumente zerlegt (kein Shell: kein `;|&$()<>` und keine Anführungszeichen-Verschachtelung, `422 runtime.command_invalid`); erstes Wort nur `npm`, `pnpm`, `yarn`, `node`, `npx`; Installationsskripte der Pakete sind aus
+             * @description Bei `source.type: upload` nicht erlaubt (fertig gebaut; nexusd installiert nur, wenn `package.json` Abhängigkeiten nennt). Wird in Argumente zerlegt (kein Shell: kein `;|&$()<>` und keine Anführungszeichen-Verschachtelung, `422 runtime.command_invalid`); erstes Wort nur `npm`, `pnpm`, `yarn`, `node`, `npx`; Installationsskripte der Pakete sind aus
              * @default npm ci
              */
             installCommand: string;
             /** @example npm run build */
             buildCommand?: string | null;
-            /** @example node server.js */
+            /**
+             * @description Pflicht, außer bei `source.type: upload`: dort leer = Erkennung im Archiv (siehe `inspectServiceUpload`: `scripts.start`, `main`, bekannte Dateien, genau eine `dist/server.*`), sonst `422 runtime.start_undetected`. Erstes Wort `node`, `npm` oder `npx`; bei `node` ein relativer Pfad im Release
+             * @example node server.js
+             */
             startCommand?: string;
             /**
              * @description Lockfile (`package-lock.json`, `pnpm-lock.yaml`, `yarn.lock`) Pflicht; abschalten nur mit Ausnahme (`422 runtime.lockfile_missing`)
@@ -27807,13 +27903,88 @@ export interface operations {
         requestBody?: {
             content: {
                 "application/json": {
-                    /** @description Branch, Tag oder Commit; Standard: Branch des Services */
+                    /** @description Branch, Tag oder Commit; Standard: Branch des Services. Nicht bei Apps mit `source.type: upload` */
                     ref?: string;
+                    /** @description Nur bei `source.type: upload` (Pflicht): die Kennung aus `createServiceUpload`, nachdem das Archiv hochgeladen ist; `404 upload.not_found`, wenn es fehlt oder schon verwendet wurde. Das neue Release wird neben dem laufenden vorbereitet und atomar umgeschaltet, das vorherige bleibt (Rückfall bei Fehlschlag) */
+                    uploadId?: string;
+                    /** @description Nur mit `uploadId`, optional: Prüfsumme des Archivs (64 Hex-Zeichen); stimmt sie nicht, wird nichts entpackt */
+                    sha256?: string;
                 };
             };
         };
         responses: {
             202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    createServiceUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serviceId: components["parameters"]["serviceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Endet auf `.zip`, `.tar.gz` oder `.tgz` */
+                    fileName: string;
+                    /** @description Größe der Datei (frühe Ablehnung, `413`) */
+                    sizeBytes?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Upload-Adresse */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUploadLink"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            /** @description Datei zu groß (`files.too_large`) */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    inspectServiceUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serviceId: components["parameters"]["serviceId"];
+                uploadId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Inhalt des Archivs */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUploadInfo"];
+                };
+            };
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];

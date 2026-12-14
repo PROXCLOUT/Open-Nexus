@@ -17,6 +17,7 @@ import Badge from '@/components/ui/Badge.vue'
 import JobProgress from '@/components/ui/JobProgress.vue'
 import HowItWorks, { type HowStep } from '@/components/ui/HowItWorks.vue'
 import StepIntro from '@/components/ui/StepIntro.vue'
+import UploadDeploy from './UploadDeploy.vue'
 import type { Job, S, Service } from '@/api/types'
 
 type Deployment = S['Deployment']
@@ -69,6 +70,7 @@ const pipeline = computed<HowStep[]>(() => {
   })
 })
 
+const isUpload = computed(() => props.service.app?.source?.type === 'upload')
 const jobId = ref('')
 const busy = ref(false)
 async function deploy() {
@@ -97,6 +99,10 @@ const short = (s?: string | null) => (s ? s.slice(0, 12) : '')
 
 <template>
   <div class="stack">
+    <section v-if="isUpload && can('service.deploy')" class="newver">
+      <h3>{{ t('upload.new_version') }}</h3>
+      <UploadDeploy :service-id="service.id" @deployed="() => { void table.reload(); emit('changed') }" />
+    </section>
     <StepIntro :what="t('deployments.intro_what')" :next="t('deployments.intro_next')" />
     <HowItWorks v-if="latest" :steps="pipeline" :label="t('deployments.pipeline')" />
     <div v-if="latest?.status === 'verifying' && health?.observeSeconds" class="obs" role="status">
@@ -118,7 +124,7 @@ const short = (s?: string | null) => (s ? s.slice(0, 12) : '')
     </section>
     <JobProgress v-if="jobId" :job-id="jobId" @done="deployed" />
     <ListView :table="table" :columns="columns" :row-key="(d) => d.id" :caption="t('deployments.title')" :empty-title="t('deployments.empty')" :empty-text="t('deployments.empty_hint')" :empty-icon="Rocket" :searchable="false">
-      <template v-if="can('service.deploy')" #actions><Button variant="primary" :icon="Rocket" :busy="busy" :disabled="!!jobId || active" @click="deploy">{{ t('deployments.deploy') }}</Button></template>
+      <template v-if="can('service.deploy') && !isUpload" #actions><Button variant="primary" :icon="Rocket" :busy="busy" :disabled="!!jobId || active" @click="deploy">{{ t('deployments.deploy') }}</Button></template>
       <template #cell-revision="{ row }">
         <div class="row"><code>{{ (row.revision ?? row.ref ?? row.id).slice(0, 10) }}</code><Badge v-if="service.currentDeploymentId === row.id" tone="ok">{{ t('deployments.current') }}</Badge></div>
       </template>
@@ -134,6 +140,8 @@ const short = (s?: string | null) => (s ? s.slice(0, 12) : '')
 </template>
 
 <style scoped>
+.newver { display: grid; gap: var(--sp-2); padding: var(--sp-3) var(--sp-4); border: 1px solid var(--border); border-radius: var(--radius); }
+.newver h3 { margin: 0; font-size: var(--fs); }
 .obs { display: grid; gap: var(--sp-1); }
 .obs p { margin: 0; }
 .note { margin: 0; padding: var(--sp-3) var(--sp-4); border: 1px solid var(--warn); border-radius: var(--radius); background: color-mix(in srgb, var(--warn) 10%, var(--surface)); }

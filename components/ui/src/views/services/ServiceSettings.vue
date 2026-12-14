@@ -90,7 +90,7 @@ async function save() {
       : s.app
         ? s.app.runtime === 'binary'
           ? { app: { ...s.app, port: Number(app.port), healthCheck: { expectedStatus: '2xx', timeoutSeconds: 5, observeSeconds: 60, ...s.app.healthCheck, path: app.health } } } // a prebuilt program has no source and no build
-          : { app: { ...s.app, port: Number(app.port), healthCheck: { expectedStatus: '2xx', timeoutSeconds: 5, observeSeconds: 60, ...s.app.healthCheck, path: app.health }, build: app.build, source: s.app.source?.type === 'git' ? { ...s.app.source, branch: app.branch } : { ...s.app.source, tag: app.tag } } as S['AppSpec'] }
+          : { app: { ...s.app, port: Number(app.port), healthCheck: { expectedStatus: '2xx', timeoutSeconds: 5, observeSeconds: 60, ...s.app.healthCheck, path: app.health }, build: app.build, source: s.app.source?.type === 'git' ? { ...s.app.source, branch: app.branch } : s.app.source?.type === 'image' ? { ...s.app.source, tag: app.tag } : s.app.source } as S['AppSpec'] }
         : {}
     await unwrap(api.PATCH('/services/{serviceId}', { params: { path: { serviceId: s.id } }, body }))
     push(t('services.settings_saved'))

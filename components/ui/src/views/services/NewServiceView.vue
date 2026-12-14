@@ -3,7 +3,7 @@ import { toSlug, SLUG_PATTERN } from '@/utils/slug'
 import { computed, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { Globe, GitBranch, PackageOpen, Database, LayoutGrid, ArrowLeft, ArrowRight } from 'lucide-vue-next'
+import { Globe, GitBranch, PackageOpen, Upload, Database, LayoutGrid, ArrowLeft, ArrowRight } from 'lucide-vue-next'
 import { api, errorMessage, unwrap, useLoad, query } from '@/composables/useApi'
 import { useDialogs } from '@/composables/useDialogs'
 import { databaseFits } from '@/utils/stack'
@@ -20,14 +20,17 @@ import HelpLinks from '@/components/store/HelpLinks.vue'
 import WebsiteFields from './kinds/WebsiteFields.vue'
 import GitFields from './kinds/GitFields.vue'
 import BinaryFields from './kinds/BinaryFields.vue'
+import UploadFields from './kinds/UploadFields.vue'
+import UploadDeploy from './UploadDeploy.vue'
 import DatabaseFields from './kinds/DatabaseFields.vue'
 import { normalizeDocumentRoot } from './documentRoot'
 import { looksLikeCredentialUrl } from './gitSource'
 import { binaryArgs, binaryValid } from './binaryForm'
+import { archiveNameValid, parseEnvLines, uploadFormValid, UPLOAD_MAX_BYTES, type UploadForm } from './uploadForm'
 import JobProgress from '@/components/ui/JobProgress.vue'
 import type { Job, S } from '@/api/types'
 
-type Kind = 'website' | 'git' | 'binary' | 'database' | 'catalog'
+type Kind = 'website' | 'git' | 'upload' | 'binary' | 'database' | 'catalog'
 const { t, te } = useI18n()
 const route = useRoute()
 const { confirmPlan } = useDialogs()
@@ -42,16 +45,19 @@ const busy = ref(false)
 const error = ref('')
 const jobId = ref('')
 const createdId = ref('')
+const archive = ref<File | null>(null)
+const uploadStage = ref(false)
 
 
 const kinds: { id: Kind; icon: typeof Globe }[] = [
-  { id: 'website', icon: Globe }, { id: 'git', icon: GitBranch }, { id: 'binary', icon: PackageOpen }, { id: 'database', icon: Database }, { id: 'catalog', icon: LayoutGrid },
+  { id: 'website', icon: Globe }, { id: 'git', icon: GitBranch }, { id: 'upload', icon: Upload }, { id: 'binary', icon: PackageOpen }, { id: 'database', icon: Database }, { id: 'catalog', icon: LayoutGrid },
 ]
 
 
 const forms = reactive({
   web: { runtime: 'static' as S['WebsiteRuntime'], phpVersion: '8.3', documentRoot: '.', gitUrl: '', gitPrivate: false, gitBranch: 'main' },
   git: { url: '', private: false, branch: 'main', build: 'auto' as 'auto' | 'dockerfile' | 'compose', port: '8080', health: '/', runtime: 'container' as 'container' | 'node', nodeVersion: '22', installCommand: 'npm ci', buildCommand: 'npm run build', startCommand: 'npm start' },
+  upload: { nodeVersion: '22', startCommand: '', port: '3000', health: '/', env: '' } as UploadForm,
   binary: { url: '', sha256: '', archive: 'none' as 'none' | 'tar.gz' | 'zip', entrypoint: '', args: '', tls: false, port: '8080', health: '/' },
   db: { engine: 'mariadb' as S['DatabaseEngine'], version: '11', databaseName: '' },
 })
@@ -93,6 +99,7 @@ function body(): S['ServiceInput'] {
   const base = { name: toSlug(name.value) }
   if (kind.value === 'website') return { ...base, kind: 'website', website: { runtime: forms.web.runtime, documentRoot: rootValue(), ...(forms.web.runtime !== 'static' ? { php: { version: forms.web.phpVersion as '8.1' | '8.2' | '8.3' | '8.4', workerMode: false, memoryLimit: '256M', uploadMaxFilesize: '64M', postMaxSize: '64M', maxExecutionTime: 30, maxInputVars: 1000 } } : {}), ...(forms.web.gitUrl ? { source: { type: 'git' as const, url: forms.web.gitUrl, branch: forms.web.gitBranch, private: forms.web.gitPrivate } } : {}) } }
   if (kind.value === 'git') return { ...base, kind: 'app', app: { runtime: forms.git.runtime, ...(forms.git.runtime === 'node' ? { node: { version: forms.git.nodeVersion as '18' | '20' | '22' | '24', packageManager: 'npm' as const, installCommand: forms.git.installCommand, buildCommand: forms.git.buildCommand || null, startCommand: forms.git.startCommand, requireLockfile: true, workingDirectory: '.', nodeEnv: 'production' as const } } : {}), source: { type: 'git', url: forms.git.url, branch: forms.git.branch, private: forms.git.private }, build: forms.git.build, dockerfilePath: 'Dockerfile', composeFile: 'docker-compose.yml', port: Number(forms.git.port), healthCheck: { path: forms.git.health, expectedStatus: '2xx', timeoutSeconds: 5, observeSeconds: 60 }, exclusiveVolume: false } }
+  if (kind.value === 'upload') return { ...base, kind: 'app', app: { runtime: 'node' as const, source: { type: 'upload' as const }, node: { version: forms.upload.nodeVersion, packageManager: 'npm' as const, ...(forms.upload.startCommand.trim() ? { startCommand: forms.upload.startCommand.trim() } : {}), requireLockfile: false, workingDirectory: '.', nodeEnv: 'production' as const }, port: Number(forms.upload.port), healthCheck: { path: forms.upload.health || '/', expectedStatus: '2xx', timeoutSeconds: 5, observeSeconds: 60 }, exclusiveVolume: false } as S['AppSpec'] }
   if (kind.value === 'binary') return { ...base, kind: 'app', app: { runtime: 'binary' as const, binary: { url: forms.binary.url.trim(), sha256: forms.binary.sha256.trim().toLowerCase(), archive: forms.binary.archive, ...(forms.binary.entrypoint.trim() ? { entrypoint: forms.binary.entrypoint.trim() } : {}), args: binaryArgs(forms.binary.args), tls: forms.binary.tls }, port: Number(forms.binary.port), healthCheck: { path: forms.binary.health, expectedStatus: '2xx', timeoutSeconds: 5, observeSeconds: 60 }, exclusiveVolume: false } as S['AppSpec'] }
   if (kind.value === 'database') return { ...base, kind: 'database', database: { engine: forms.db.engine, version: forms.db.version, ...(forms.db.databaseName ? { databaseName: forms.db.databaseName } : {}) } }
   return { ...base, kind: 'catalog', catalog: { catalogId: chosen.value?.id ?? '', inputs: sentInputs(), ...(reuseId.value ? { stack: { reuseDatabaseId: reuseId.value } } : {}) } }
@@ -108,6 +115,7 @@ const configValid = computed(() => {
   if (looksLikeCredentialUrl(kind.value === 'git' ? forms.git.url : kind.value === 'website' ? forms.web.gitUrl : '')) return false
   if (kind.value === 'git') return !!forms.git.url && !!forms.git.port
   if (kind.value === 'binary') return binaryValid(forms.binary)
+  if (kind.value === 'upload') return !!archive.value && archiveNameValid(archive.value.name) && archive.value.size <= UPLOAD_MAX_BYTES && uploadFormValid(forms.upload)
   if (kind.value === 'catalog') return !!chosen.value && visibleInputs.value.every((f) => !f.required || inputs[f.key] !== '')
   if (kind.value === 'website') return normalizeDocumentRoot(forms.web.documentRoot).ok
   return true
@@ -137,6 +145,8 @@ async function create() {
   }
 }
 function done(job: Job) {
+  // the service of an uploaded app waits for its first archive: it goes up (and is looked into) right here, before the deployment starts
+  if (kind.value === 'upload' && createdId.value) { if (job.status === 'succeeded') uploadStage.value = true; return }
   // a private repository needs its deploy key at GitHub first: the first deployment may fail, the key card is on the service page (ADR-0031)
   const privateRepo = (kind.value === 'git' && forms.git.private) || (kind.value === 'website' && forms.web.gitPrivate)
   if (job.status === 'succeeded' || (privateRepo && createdId.value)) void router.push(`/services/${job.resource?.id ?? createdId.value}`)
@@ -168,6 +178,7 @@ function done(job: Job) {
 
           <WebsiteFields v-if="kind === 'website'" :environment-id="environmentId" :form="forms.web" />
           <GitFields v-if="kind === 'git'" :environment-id="environmentId" :form="forms.git" />
+          <UploadFields v-if="kind === 'upload'" v-model:file="archive" :form="forms.upload" />
           <BinaryFields v-if="kind === 'binary'" :form="forms.binary" />
           <DatabaseFields v-if="kind === 'database'" :form="forms.db" />
 
@@ -209,6 +220,7 @@ function done(job: Job) {
 
       <Card v-else :title="t('services.wizard.creating')">
         <JobProgress :job-id="jobId" @done="done" />
+        <UploadDeploy v-if="uploadStage" :service-id="createdId" :file="archive" :env="parseEnvLines(forms.upload.env).items" auto @deployed="(j) => router.push(`/services/${j.resource?.id ?? createdId}`)" />
       </Card>
     </div>
   </LoadState>

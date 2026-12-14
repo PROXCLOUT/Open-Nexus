@@ -70,6 +70,7 @@ function rotate() {
       <p class="muted">{{ t('defaultpages.nocontent') }}</p>
       <p v-if="previewUrl"><a :href="previewUrl" target="_blank" rel="noopener noreferrer"><ExternalLink :size="14" aria-hidden="true" /> {{ t('defaultpages.nocontent_preview') }}</a></p>
     </Card>
+    <p v-if="service.app?.source?.type === 'upload' && !service.currentDeploymentId" class="banner">{{ t('upload.waiting') }} <RouterLink :to="{ query: { tab: 'deployments' } }">{{ t('upload.waiting_link') }}</RouterLink></p>
     <p v-if="service.pendingRedeploy" class="banner">{{ t('services.pending_redeploy') }}</p>
 
     <div class="cols-2">
@@ -105,6 +106,7 @@ function rotate() {
             <dd>
               <code v-if="service.app.binary">{{ service.app.binary.url }}</code>
               <code v-else-if="service.app.source?.type === 'git'">{{ service.app.source.url }}@{{ service.app.source.branch }}</code>
+              <span v-else-if="service.app.source?.type === 'upload'">{{ t('upload.source') }}</span>
               <code v-else-if="service.app.source?.type === 'image'">{{ service.app.source.image }}:{{ service.app.source.tag }}</code>
             </dd>
             <template v-if="service.app.binary"><dt>{{ t('services.wizard.binary_sha256') }}</dt><dd><code class="small">{{ service.app.binary.sha256 }}</code></dd></template>
