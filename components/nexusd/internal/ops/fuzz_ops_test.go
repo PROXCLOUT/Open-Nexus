@@ -326,6 +326,10 @@ func FuzzArgs_workload_status(f *testing.F) { fuzzOp(f, "workload.status") }
 
 func FuzzArgs_workload_stop(f *testing.F) { fuzzOp(f, "workload.stop") }
 
+func FuzzArgs_workload_upload_inspect(f *testing.F) { fuzzOp(f, "workload.upload.inspect") }
+
+func FuzzArgs_workload_upload_prepare(f *testing.F) { fuzzOp(f, "workload.upload.prepare") }
+
 func FuzzArgs_wp_admin_reset_password(f *testing.F) { fuzzOp(f, "wp.admin.reset_password") }
 
 func FuzzArgs_wp_clone(f *testing.F) { fuzzOp(f, "wp.clone") }

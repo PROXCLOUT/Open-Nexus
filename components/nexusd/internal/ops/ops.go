@@ -81,9 +81,9 @@ func (e *Error) Status() int {
 	switch e.Code {
 	case CodeOpInvalid, CodeArgsInvalid, CodeStoreScriptHash, CodePort25Forbidden, CodeEgressInvalid, CodePolicyViolation, CodeEventsAfterInvalid,
 		CodePlatformRoleInvalid, CodeIngressOrigin, CodeFilesPathInvalid, CodeFilesArchiveUnsafe, CodeFilesModeInvalid, CodeSshKeyInvalid,
-		CodeBackupTargetInvalid, CodeRuntimeExtensionForbidden, CodeTransferIntegrity:
+		CodeBackupTargetInvalid, CodeRuntimeExtensionForbidden, CodeTransferIntegrity, CodeNodeStartUndetected:
 		return 400
-	case CodeBackupRepoNotFound, CodeBackupPathNotFound, CodeRuntimeVersionUnavailable, CodeStoreRunNotFound:
+	case CodeBackupRepoNotFound, CodeBackupPathNotFound, CodeRuntimeVersionUnavailable, CodeStoreRunNotFound, CodeUploadMissing:
 		return 404
 	case CodeBackupWrongPassphrase:
 		return 403

@@ -33,6 +33,42 @@ type Source struct {
 	// Private: the repository is read with the deploy key of the service (git.key.create), in a throw-away instance outside the
 	// cell (ADR-0031). Only ssh://git@github.com/<owner>/<repo>.git.
 	Private bool `json:"private,omitempty"`
+	// Upload: the source is an archive that workload.upload.prepare staged in the cell (runtime node only). Git, Ref and
+	// Private stay empty then.
+	Upload *UploadSource `json:"upload,omitempty"`
+}
+
+// UploadSource names a staged archive (nexusd-ops.md, "Hochgeladene Node-Apps").
+type UploadSource struct {
+	// Name is the file name given to workload.upload.prepare (<24 hex>.zip|.tar.gz|.tgz); the directory is fixed by nexusd.
+	Name string `json:"name"`
+	// SHA256 is optional; if set the staged file must have this digest.
+	SHA256 string `json:"sha256,omitempty"`
+	// Limits may only lower the defaults, up to the ceilings of nodeapp.
+	Limits *UploadLimits `json:"limits,omitempty"`
+}
+
+// UploadLimits bound an uploaded archive; zero fields mean the defaults (200 MiB, 1 GiB, 20000 entries).
+type UploadLimits struct {
+	MaxArchiveBytes  int64 `json:"maxArchiveBytes"`
+	MaxUnpackedBytes int64 `json:"maxUnpackedBytes"`
+	MaxEntries       int   `json:"maxEntries"`
+}
+
+var uploadStageName = regexp.MustCompile(`^[a-f0-9]{24}\.(zip|tar\.gz|tgz)$`)
+
+// Validate checks the staged file name, the digest and the limits.
+func (u UploadSource) Validate() error {
+	if !uploadStageName.MatchString(u.Name) {
+		return invalid("source.upload.name must be <24 hex>.zip, .tar.gz or .tgz")
+	}
+	if u.SHA256 != "" && !hexSHA256.MatchString(u.SHA256) {
+		return invalid("source.upload.sha256 must be 64 lowercase hex digits")
+	}
+	if l := u.Limits; l != nil && (l.MaxArchiveBytes < 0 || l.MaxUnpackedBytes < 0 || l.MaxEntries < 0) {
+		return invalid("source.upload.limits must not be negative")
+	}
+	return nil
 }
 
 // Image is a container image reference.
@@ -301,7 +337,17 @@ func (a DeployArgs) Validate() error {
 	if a.Port != nil && (*a.Port < 1 || *a.Port > 65535) {
 		return invalid("port must be 1-65535")
 	}
-	if s := a.Source; s != nil {
+	if s := a.Source; s != nil && s.Upload != nil {
+		if s.Git != "" || s.Ref != "" || s.Private {
+			return opInvalid("source.upload excludes git, ref and private")
+		}
+		if a.Kind != "app" || a.Runtime != "node" {
+			return opInvalid("source.upload is only allowed for kind app with runtime node")
+		}
+		if err := s.Upload.Validate(); err != nil {
+			return err
+		}
+	} else if s != nil {
 		if err := validGit(s.Git); err != nil {
 			return err
 		}
@@ -343,7 +389,7 @@ func (a DeployArgs) Validate() error {
 		}
 	}
 	if a.Node != nil {
-		if err := a.Node.Validate(); err != nil {
+		if err := a.Node.validate(a.Source != nil && a.Source.Upload != nil); err != nil {
 			return err
 		}
 	}

@@ -52,6 +52,10 @@ type Backend interface {
 	OpenExport(id, token string) ([]byte, error)
 	BuildRun(context.Context, ops.BuildRunArgs) (ops.BuildResult, error)
 	WorkloadDeploy(context.Context, ops.DeployArgs) (ops.DeployResult, error)
+	// WorkloadUploadPrepare issues the stream ticket for an archive of an uploaded Node.js app (staging directory of the service in
+	// its cell); WorkloadUploadInspect reads that archive (nothing is unpacked): safety checks, detected start command, hints.
+	WorkloadUploadPrepare(context.Context, ops.UploadPrepareArgs) (ops.TicketResult, error)
+	WorkloadUploadInspect(context.Context, ops.UploadInspectArgs) (ops.UploadInspectResult, error)
 	// ImageResolve reads the metadata of a container image (ADR-0028); nothing is pulled or started.
 	ImageResolve(context.Context, ops.ImageResolveArgs) (ops.ImageResolveResult, error)
 	// ImageApprovals reads the node's own list of approved images (BC-04). READ-ONLY: there is no write method and no op to approve.

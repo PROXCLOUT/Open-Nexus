@@ -1,6 +1,7 @@
 package ops
 
 import (
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/nodeapp"
 	"regexp"
 	"slices"
 	"sort"
@@ -122,9 +123,15 @@ func validArgv(name string, argv []string, required bool) error {
 }
 
 // Validate checks the typed Node.js settings.
-func (n NodeDeploy) Validate() error {
+func (n NodeDeploy) Validate() error { return n.validate(false) }
+
+// validate: allowEmptyStart is true for uploaded apps, where nexusd detects the start command in the release.
+func (n NodeDeploy) validate(allowEmptyStart bool) error {
 	if !nodeVersionRe.MatchString(n.Version) {
 		return invalid("node.version must be a major version like 24")
+	}
+	if _, offered := NodeToolsReleases[n.Version]; !offered && n.Version != nodeapp.DebianMajor {
+		return Errorf(CodeRuntimeVersionUnavailable, "node.version %q is not offered (known: %s)", n.Version, strings.Join(append([]string{nodeapp.DebianMajor}, NodeToolsMajors()...), ", "))
 	}
 	switch n.PackageManager {
 	case "npm", "pnpm", "yarn":
@@ -139,13 +146,22 @@ func (n NodeDeploy) Validate() error {
 	if !nodeWorkDirRe.MatchString(n.WorkingDirectory) || strings.Contains(n.WorkingDirectory, "..") || strings.HasPrefix(n.WorkingDirectory, "/") {
 		return invalid("node.workingDirectory must be a relative path")
 	}
-	if err := validArgv("installCommand", n.InstallCommand, true); err != nil {
+	if err := validArgv("installCommand", n.InstallCommand, false); err != nil { // empty: nexusd decides (npm ci only with a lockfile and dependencies)
 		return err
 	}
 	if err := validArgv("buildCommand", n.BuildCommand, false); err != nil {
 		return err
 	}
-	return validArgv("startCommand", n.StartCommand, true)
+	// empty startCommand: nexusd detects it in the unpacked release (uploaded apps only; checked by the backend)
+	if err := validArgv("startCommand", n.StartCommand, !allowEmptyStart); err != nil {
+		return err
+	}
+	if len(n.StartCommand) > 0 {
+		if err := nodeapp.ValidateStart(n.StartCommand); err != nil {
+			return invalid("node.startCommand: %v", err)
+		}
+	}
+	return nil
 }
 
 // PHP settings of a website service (contracts/nexusd-ops.md, "php.config.set").

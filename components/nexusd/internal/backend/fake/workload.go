@@ -188,6 +188,13 @@ func (b *Backend) WorkloadDeploy(_ context.Context, a ops.DeployArgs) (ops.Deplo
 			return ops.DeployResult{}, err
 		}
 	}
+	startLine := ""
+	if a.Source != nil && a.Source.Upload != nil {
+		var err error
+		if startLine, err = b.checkUploadDeploy(a); err != nil {
+			return ops.DeployResult{}, err
+		}
+	}
 	if a.Source != nil && a.Source.Private {
 		if _, err := b.gitRead(a.Cell, a.Service, a.Source.Git, a.Source.Ref); err != nil {
 			return ops.DeployResult{}, err
@@ -222,6 +229,9 @@ func (b *Backend) WorkloadDeploy(_ context.Context, a ops.DeployArgs) (ops.Deplo
 	switch {
 	case a.Source != nil:
 		src = a.Source.Git + "\n" + a.Source.Ref
+		if a.Source.Upload != nil {
+			src = "upload:" + a.Source.Upload.Name
+		}
 	case a.Image != nil:
 		src = a.Image.Name + ":" + a.Image.Tag + "@" + a.Image.Digest
 	case a.Catalog != nil:
@@ -270,6 +280,10 @@ func (b *Backend) WorkloadDeploy(_ context.Context, a ops.DeployArgs) (ops.Deplo
 		s.Catalog = a.Catalog.ID
 	}
 	s.logf(now, "stdout", "deploy %s: kind=%s runtime=%s", rev, a.Kind, a.Runtime)
+	if startLine != "" {
+		s.logf(now, "stdout", "start command: %s", startLine)
+		b.dropStaged(a)
+	}
 	if old != nil && a.ExclusiveVolume {
 		s.logf(now, "stdout", "old revision %s stopped before the new one (exclusive volume)", old.Revision)
 	}

@@ -70,3 +70,13 @@ func (Unsupported) FileDownload(context.Context, string) (Download, error) {
 func (Unsupported) FileUpload(context.Context, string, io.Reader) (int64, error) {
 	return 0, unsupported("file upload")
 }
+
+// WorkloadUploadPrepare is not implemented.
+func (Unsupported) WorkloadUploadPrepare(context.Context, ops.UploadPrepareArgs) (ops.TicketResult, error) {
+	return ops.TicketResult{}, unsupported("workload.upload.prepare")
+}
+
+// WorkloadUploadInspect is not implemented.
+func (Unsupported) WorkloadUploadInspect(context.Context, ops.UploadInspectArgs) (ops.UploadInspectResult, error) {
+	return ops.UploadInspectResult{}, unsupported("workload.upload.inspect")
+}

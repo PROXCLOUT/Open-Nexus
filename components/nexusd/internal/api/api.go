@@ -242,6 +242,8 @@ func New(b backend.Backend, keys []ed25519.PublicKey, log *slog.Logger, opt Opti
 		"build.run":                bind(b.BuildRun),
 		"compose.check":            bind(h.composeCheck),
 		"workload.deploy":          bind(b.WorkloadDeploy),
+		"workload.upload.prepare":  bind(b.WorkloadUploadPrepare),
+		"workload.upload.inspect":  bind(b.WorkloadUploadInspect),
 		"workload.logs":            bind(b.WorkloadLogs),
 		"image.resolve":            bind(b.ImageResolve),
 		"image.approvals.list":     bind(b.ImageApprovals),

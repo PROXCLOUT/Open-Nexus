@@ -157,6 +157,7 @@ func TestEveryOpHasASpec(t *testing.T) {
 		"mail.queue.status", "mail.queue.list", "mail.queue.action", "mail.quarantine.list", "mail.quarantine.release", "mail.quarantine.delete", "mail.spam.stats",
 		"mail.selftest", "mail.cert.sync", "mail.replication.set") // Postfix, Dovecot, Rspamd in p-mail
 	want = append(want, "terminal.open", "files.download.prepare", "files.upload.prepare")                                                // byte streams (tickets)
+	want = append(want, "workload.upload.prepare", "workload.upload.inspect")                                                             // uploaded Node.js apps
 	want = append(want, "dns.zone.set", "dns.zone.delete", "dns.zone.status", "dns.record.set", "dns.record.delete", "dns.secondary.set") // PowerDNS in p-dns
 	for _, n := range want {
 		if _, ok := Specs[n]; !ok {

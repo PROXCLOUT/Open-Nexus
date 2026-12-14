@@ -229,6 +229,8 @@ func (b *Backend) WorkloadDeploy(ctx context.Context, a ops.DeployArgs) (ops.Dep
 		return ops.DeployResult{}, notImplemented("runtime " + a.Runtime + " (Debian ships no legacy PHP)")
 	case a.Kind == "app" && a.Runtime == "auto":
 		res, err = b.deployNode(ctx, in, a, hc)
+	case a.Kind == "app" && a.Runtime == "node":
+		res, err = b.deployNodeRuntime(ctx, in, a, hc)
 	case a.Kind == "app" && a.Runtime == "binary":
 		res, err = b.deployBinary(ctx, in, a, hc)
 	case a.Kind == "app" && a.Runtime == "image":

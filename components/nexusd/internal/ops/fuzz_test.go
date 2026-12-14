@@ -149,6 +149,8 @@ var seedArgs = map[string][]string{
 	"files.read":               {`{"cell":` + fc + `,"service":null,"path":"/www/index.php","maxBytes":65536}`},
 	"terminal.open":            {`{"cell":` + fc + `,"service":null,"cols":120,"rows":30,"maxMinutes":30,"idleMinutes":10,"record":false}`},
 	"files.download.prepare":   {`{"cell":` + fc + `,"service":` + fs + `,"path":"/www/archive.zip","maxBytes":1073741824}`},
+	"workload.upload.prepare":  {`{"cell":` + fc + `,"service":"s-01jabcdefghjkmnpqrstvwxyz0","name":"0123456789abcdef01234567.zip","maxBytes":209715200}`},
+	"workload.upload.inspect":  {`{"cell":` + fc + `,"service":"s-01jabcdefghjkmnpqrstvwxyz0","name":"0123456789abcdef01234567.zip"}`},
 	"files.upload.prepare":     {`{"cell":` + fc + `,"service":null,"dir":"/www","name":"photo 1.png","maxBytes":104857600,"overwrite":false}`},
 	"files.write":              {`{"cell":` + fc + `,"service":null,"path":"/www/index.html","content":"<h1>hi</h1>\n","expectedMtime":null,"mode":"0644","overwrite":false}`},
 	"files.move":               {`{"cell":` + fc + `,"service":null,"from":["/a.txt"],"to":"/b.txt","overwrite":false}`},
