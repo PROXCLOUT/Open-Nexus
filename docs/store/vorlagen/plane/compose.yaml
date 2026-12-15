@@ -1,0 +1,351 @@
+# Plane Community Edition v1.5.1 für OpenNexus (Betreiber-Stack nach ADR-0030, docs/store/vorlagen/plane/README.md).
+#
+# Aus deployments/cli/community/docker-compose.yml (makeplane/plane, Tag v1.5.1, Stand 2026-11-25) für den strengen nexusd-Parser umgebaut:
+#  - feste Versionen statt ${APP_RELEASE:-stable} (Interpolation ist nur in `environment` erlaubt, nie in `image`)
+#  - keine YAML-Anker und keine Merge-Schlüssel: jede Umgebung steht je Dienst ausgeschrieben da
+#  - keine verschachtelten ${...} in Standardwerten: DATABASE_URL und AMQP_URL sind zusammengesetzt (Passwörter nur aus [A-Za-z0-9])
+#  - kein deploy.replicas/restart_policy (restart: unless-stopped), keine `ports`: OpenNexus routet genau EINEN Dienst, den `proxy`
+#    (Plane braucht Pfad-Routing /api, /auth, /spaces, /god-mode, /live, /uploads auf verschiedene Dienste; das macht der Proxy von Plane)
+#  - höchstens 12 Dienste: der Einmal-Job `migrator` ist in `api` aufgegangen (erst migrate, dann der API-Start)
+#  - jedes Volume gehört genau einem Dienst; Healthchecks nur in der Form ["CMD", ...]
+#
+# Pflichtvariablen (ohne Standardwert, fehlt eine, verweigert nexusd den Deploy mit stack.variables_missing):
+#   APP_DOMAIN, SECRET_KEY, LIVE_SERVER_SECRET_KEY, POSTGRES_PASSWORD, RABBITMQ_PASSWORD, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY
+# Welche Variable welchem Dienst zugeordnet sein muss: README.md (Tabelle "Variablen").
+
+services:
+  # ── Eingang: einziger gerouteter Dienst (Plane-Proxy, Caddy), verteilt nach Pfad ───────────
+  proxy:
+    image: makeplane/plane-proxy:v1.5.1
+    restart: unless-stopped
+    depends_on:
+      web: { condition: service_started }
+      api: { condition: service_started }
+      space: { condition: service_started }
+      admin: { condition: service_started }
+      live: { condition: service_started }
+      plane-minio: { condition: service_started }
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN}
+      FILE_SIZE_LIMIT: ${FILE_SIZE_LIMIT:-5242880}
+      BUCKET_NAME: uploads
+      SITE_ADDRESS: ":80"
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-private_ranges}
+      CERT_ACME_CA: https://acme-v02.api.letsencrypt.org/directory
+    expose:
+      - "80"
+    volumes:
+      - proxy_config:/config
+      - proxy_data:/data
+    mem_limit: 128m
+
+  web:
+    image: makeplane/plane-frontend:v1.5.1
+    restart: unless-stopped
+    depends_on:
+      api: { condition: service_started }
+    expose:
+      - "3000"
+    mem_limit: 384m
+
+  space:
+    image: makeplane/plane-space:v1.5.1
+    restart: unless-stopped
+    depends_on:
+      api: { condition: service_started }
+    expose:
+      - "3000"
+    mem_limit: 256m
+
+  admin:
+    image: makeplane/plane-admin:v1.5.1
+    restart: unless-stopped
+    depends_on:
+      api: { condition: service_started }
+    expose:
+      - "3000"
+    mem_limit: 256m
+
+  live:
+    image: makeplane/plane-live:v1.5.1
+    restart: unless-stopped
+    stop_grace_period: 30s
+    depends_on:
+      api: { condition: service_started }
+      plane-redis: { condition: service_healthy }
+    environment:
+      API_BASE_URL: http://api:8000
+      LIVE_SERVER_SECRET_KEY: ${LIVE_SERVER_SECRET_KEY}
+      REDIS_HOST: plane-redis
+      REDIS_PORT: "6379"
+      REDIS_URL: redis://plane-redis:6379/
+    expose:
+      - "3000"
+    mem_limit: 256m
+
+  # ── Anwendung ─────────────────────────────────────────────────────────────
+  api:
+    image: makeplane/plane-backend:v1.5.1
+    restart: unless-stopped
+    command: ["/bin/bash", "-c", "./bin/docker-entrypoint-migrator.sh && exec ./bin/docker-entrypoint-api.sh"]
+    depends_on:
+      plane-db: { condition: service_healthy }
+      plane-redis: { condition: service_healthy }
+      plane-mq: { condition: service_healthy }
+    environment:
+      WEB_URL: https://${APP_DOMAIN}
+      DEBUG: "0"
+      CORS_ALLOWED_ORIGINS: https://${APP_DOMAIN}
+      GUNICORN_WORKERS: ${GUNICORN_WORKERS:-2}
+      USE_MINIO: "1"
+      DATABASE_URL: postgresql://plane:${POSTGRES_PASSWORD}@plane-db:5432/plane
+      SECRET_KEY: ${SECRET_KEY}
+      AMQP_URL: amqp://plane:${RABBITMQ_PASSWORD}@plane-mq:5672/plane
+      RABBITMQ_HOST: plane-mq
+      RABBITMQ_PORT: "5672"
+      RABBITMQ_USER: plane
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
+      RABBITMQ_VHOST: plane
+      API_KEY_RATE_LIMIT: ${API_KEY_RATE_LIMIT:-60/minute}
+      AUTHENTICATION_RATE_LIMIT: ${AUTHENTICATION_RATE_LIMIT:-10/minute}
+      NUM_PROXIES: ${NUM_PROXIES:-2}
+      MINIO_ENDPOINT_SSL: ${MINIO_ENDPOINT_SSL:-1}
+      LIVE_SERVER_SECRET_KEY: ${LIVE_SERVER_SECRET_KEY}
+      WEBHOOK_ALLOWED_IPS: ${WEBHOOK_ALLOWED_IPS:-}
+      WEBHOOK_ALLOWED_HOSTS: ${WEBHOOK_ALLOWED_HOSTS:-}
+      APP_DOMAIN: ${APP_DOMAIN}
+      FILE_SIZE_LIMIT: ${FILE_SIZE_LIMIT:-5242880}
+      PGHOST: plane-db
+      PGDATABASE: plane
+      POSTGRES_USER: plane
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: plane
+      POSTGRES_PORT: "5432"
+      PGDATA: /var/lib/postgresql/data
+      REDIS_HOST: plane-redis
+      REDIS_PORT: "6379"
+      REDIS_URL: redis://plane-redis:6379/
+      AWS_REGION: ${AWS_REGION:-}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY}
+      AWS_S3_ENDPOINT_URL: http://plane-minio:9000
+      AWS_S3_BUCKET_NAME: uploads
+    expose:
+      - "8000"
+    volumes:
+      - logs_api:/code/plane/logs
+    mem_limit: 768m
+
+  worker:
+    image: makeplane/plane-backend:v1.5.1
+    restart: unless-stopped
+    command: ["./bin/docker-entrypoint-worker.sh"]
+    depends_on:
+      plane-db: { condition: service_healthy }
+      plane-redis: { condition: service_healthy }
+      plane-mq: { condition: service_healthy }
+      api: { condition: service_started }
+    environment:
+      WEB_URL: https://${APP_DOMAIN}
+      DEBUG: "0"
+      CORS_ALLOWED_ORIGINS: https://${APP_DOMAIN}
+      GUNICORN_WORKERS: ${GUNICORN_WORKERS:-2}
+      USE_MINIO: "1"
+      DATABASE_URL: postgresql://plane:${POSTGRES_PASSWORD}@plane-db:5432/plane
+      SECRET_KEY: ${SECRET_KEY}
+      AMQP_URL: amqp://plane:${RABBITMQ_PASSWORD}@plane-mq:5672/plane
+      RABBITMQ_HOST: plane-mq
+      RABBITMQ_PORT: "5672"
+      RABBITMQ_USER: plane
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
+      RABBITMQ_VHOST: plane
+      API_KEY_RATE_LIMIT: ${API_KEY_RATE_LIMIT:-60/minute}
+      AUTHENTICATION_RATE_LIMIT: ${AUTHENTICATION_RATE_LIMIT:-10/minute}
+      NUM_PROXIES: ${NUM_PROXIES:-2}
+      MINIO_ENDPOINT_SSL: ${MINIO_ENDPOINT_SSL:-1}
+      LIVE_SERVER_SECRET_KEY: ${LIVE_SERVER_SECRET_KEY}
+      WEBHOOK_ALLOWED_IPS: ${WEBHOOK_ALLOWED_IPS:-}
+      WEBHOOK_ALLOWED_HOSTS: ${WEBHOOK_ALLOWED_HOSTS:-}
+      APP_DOMAIN: ${APP_DOMAIN}
+      FILE_SIZE_LIMIT: ${FILE_SIZE_LIMIT:-5242880}
+      PGHOST: plane-db
+      PGDATABASE: plane
+      POSTGRES_USER: plane
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: plane
+      POSTGRES_PORT: "5432"
+      PGDATA: /var/lib/postgresql/data
+      REDIS_HOST: plane-redis
+      REDIS_PORT: "6379"
+      REDIS_URL: redis://plane-redis:6379/
+      AWS_REGION: ${AWS_REGION:-}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY}
+      AWS_S3_ENDPOINT_URL: http://plane-minio:9000
+      AWS_S3_BUCKET_NAME: uploads
+    volumes:
+      - logs_worker:/code/plane/logs
+    mem_limit: 768m
+
+  beat-worker:
+    image: makeplane/plane-backend:v1.5.1
+    restart: unless-stopped
+    command: ["./bin/docker-entrypoint-beat.sh"]
+    depends_on:
+      plane-db: { condition: service_healthy }
+      plane-redis: { condition: service_healthy }
+      plane-mq: { condition: service_healthy }
+      api: { condition: service_started }
+    environment:
+      WEB_URL: https://${APP_DOMAIN}
+      DEBUG: "0"
+      CORS_ALLOWED_ORIGINS: https://${APP_DOMAIN}
+      GUNICORN_WORKERS: ${GUNICORN_WORKERS:-2}
+      USE_MINIO: "1"
+      DATABASE_URL: postgresql://plane:${POSTGRES_PASSWORD}@plane-db:5432/plane
+      SECRET_KEY: ${SECRET_KEY}
+      AMQP_URL: amqp://plane:${RABBITMQ_PASSWORD}@plane-mq:5672/plane
+      RABBITMQ_HOST: plane-mq
+      RABBITMQ_PORT: "5672"
+      RABBITMQ_USER: plane
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
+      RABBITMQ_VHOST: plane
+      API_KEY_RATE_LIMIT: ${API_KEY_RATE_LIMIT:-60/minute}
+      AUTHENTICATION_RATE_LIMIT: ${AUTHENTICATION_RATE_LIMIT:-10/minute}
+      NUM_PROXIES: ${NUM_PROXIES:-2}
+      MINIO_ENDPOINT_SSL: ${MINIO_ENDPOINT_SSL:-1}
+      LIVE_SERVER_SECRET_KEY: ${LIVE_SERVER_SECRET_KEY}
+      WEBHOOK_ALLOWED_IPS: ${WEBHOOK_ALLOWED_IPS:-}
+      WEBHOOK_ALLOWED_HOSTS: ${WEBHOOK_ALLOWED_HOSTS:-}
+      APP_DOMAIN: ${APP_DOMAIN}
+      FILE_SIZE_LIMIT: ${FILE_SIZE_LIMIT:-5242880}
+      PGHOST: plane-db
+      PGDATABASE: plane
+      POSTGRES_USER: plane
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: plane
+      POSTGRES_PORT: "5432"
+      PGDATA: /var/lib/postgresql/data
+      REDIS_HOST: plane-redis
+      REDIS_PORT: "6379"
+      REDIS_URL: redis://plane-redis:6379/
+      AWS_REGION: ${AWS_REGION:-}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY}
+      AWS_S3_ENDPOINT_URL: http://plane-minio:9000
+      AWS_S3_BUCKET_NAME: uploads
+    volumes:
+      - logs_beat_worker:/code/plane/logs
+    mem_limit: 384m
+
+  # ── Daten ─────────────────────────────────────────────────────────────────
+  plane-db:
+    image: postgres:15.7-alpine
+    restart: unless-stopped
+    command: ["postgres", "-c", "max_connections=200"]
+    environment:
+      PGHOST: plane-db
+      PGDATABASE: plane
+      POSTGRES_USER: plane
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: plane
+      POSTGRES_PORT: "5432"
+      PGDATA: /var/lib/postgresql/data
+    expose:
+      - "5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "plane", "-d", "plane"]
+      interval: 10s
+      retries: 5
+    mem_limit: 768m
+
+  plane-redis:
+    image: valkey/valkey:7.2.11-alpine
+    restart: unless-stopped
+    expose:
+      - "6379"
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 10s
+      retries: 5
+    mem_limit: 128m
+
+  plane-mq:
+    image: rabbitmq:3.13.6-management-alpine
+    restart: unless-stopped
+    environment:
+      RABBITMQ_HOST: plane-mq
+      RABBITMQ_PORT: "5672"
+      RABBITMQ_DEFAULT_USER: plane
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
+      RABBITMQ_DEFAULT_VHOST: plane
+      RABBITMQ_VHOST: plane
+    expose:
+      - "5672"
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 30s
+      timeout: 15s
+      retries: 5
+      start_period: 60s
+    mem_limit: 384m
+
+  # Datei-Ablage (S3-kompatibel): ein Datenträger, ein Dienst. Wer externes S3 nutzt, nimmt diesen Dienst heraus (README).
+  plane-minio:
+    image: docker.io/pgsty/silo:RELEASE.2026-09-16T00-00-00Z
+    restart: unless-stopped
+    command: ["server", "/export", "--console-address", ":9090"]
+    environment:
+      MINIO_ROOT_USER: ${AWS_ACCESS_KEY_ID}
+      MINIO_ROOT_PASSWORD: ${AWS_SECRET_ACCESS_KEY}
+    expose:
+      - "9000"
+    volumes:
+      - uploads:/export
+    mem_limit: 256m
+
+volumes:
+  pgdata:
+  redisdata:
+  uploads:
+  logs_api:
+  logs_worker:
+  logs_beat_worker:
+  rabbitmq_data:
+  proxy_config:
+  proxy_data:
+
+# OpenNexus: Größen der Datenträger (Standard sonst 5 GiB), Web-Route und Gesundheitsprüfungen von nexusd
+x-opennexus:
+  volumes:
+    pgdata: { size: "10GiB" }
+    redisdata: { size: "1GiB" }
+    uploads: { size: "20GiB" }
+    logs_api: { size: "1GiB" }
+    logs_worker: { size: "1GiB" }
+    logs_beat_worker: { size: "1GiB" }
+    rabbitmq_data: { size: "2GiB" }
+    proxy_config: { size: "1GiB" }
+    proxy_data: { size: "1GiB" }
+  services:
+    proxy:
+      web: { port: 80 }
+      health: { http: "/", port: 80 }
+    web:
+      health: { tcp: 3000 }
+    space:
+      health: { tcp: 3000 }
+    admin:
+      health: { tcp: 3000 }
+    live:
+      health: { tcp: 3000 }
+    api:
+      health: { tcp: 8000 }
+    plane-minio:
+      health: { tcp: 9000 }
