@@ -16,7 +16,7 @@ final class OperatorRoles
     /** The roles whose permissions an administrator may adjust; `administrator` always holds everything (no lock-out), custom roles are frozen legacy */
     public const ADJUSTABLE = ['support', 'technician', 'readonly'];
     /** Never part of an adjustable role: only the administrator holds them */
-    public const ADMIN_ONLY = ['content.access', 'operator.team.manage', 'system.purge'];
+    public const ADMIN_ONLY = ['content.access', 'operator.team.manage', 'system.purge', 'stack.manage']; // stack.manage: own containers with their own images and builds (ADR-0030, only owner/admin of the operator organisation)
 
     /** @var array<string, list<string>> stored adjustments per fixed role (set per request from the settings, see `OperatorRoleSettings`) */
     private static array $adjusted = [];
@@ -67,7 +67,7 @@ final class OperatorRoles
     /** @return list<string>|null null = every capability (administrator); the shipped permissions of the role, without the operator's adjustments */
     public static function defaultCapabilities(string $id): ?array
     {
-        $support = array_values(array_diff(self::catalog(), [self::CONTENT, self::MANAGE, self::PURGE]));
+        $support = array_values(array_diff(self::catalog(), self::ADMIN_ONLY));
 
         return match ($id) {
             'support' => $support,
