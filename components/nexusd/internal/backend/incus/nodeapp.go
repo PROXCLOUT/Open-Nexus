@@ -270,7 +270,11 @@ func (b *Backend) unpackStaged(ctx context.Context, cell, svc, rev, relDir strin
 
 // nodeExecStart turns the start command into the ExecStart line: the program is replaced by its absolute path in binDir.
 func nodeExecStart(binDir string, argv []string) string {
-	out := append([]string{binDir + "/" + argv[0]}, argv[1:]...)
+	prog := binDir + "/" + argv[0]
+	if argv[0] == "sh" { // only `sh <script under /srv/project>`, see nodeapp.ValidateStackStart
+		prog = scriptShell
+	}
+	out := append([]string{prog}, argv[1:]...)
 	return strings.Join(out, " ")
 }
 
@@ -330,6 +334,9 @@ func (b *Backend) deployNodeRuntime(ctx context.Context, in instance, a ops.Depl
 	n := a.Node
 	if n == nil {
 		return ops.DeployResult{}, ops.Errorf(ops.CodeOpInvalid, "runtime node requires node")
+	}
+	if a.Source != nil && a.Source.Stack {
+		return b.deployStackNode(ctx, in, a, hc)
 	}
 	if _, ok := a.Env.Flat["PORT"]; ok {
 		return ops.DeployResult{}, ops.Errorf(ops.CodeArgsInvalid, "env must not set PORT: the platform sets it")

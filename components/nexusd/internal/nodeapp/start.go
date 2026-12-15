@@ -275,3 +275,26 @@ func satisfies(major int, alt string) bool {
 	}
 	return true
 }
+
+// StackRoot is the project directory of the cell; a stack app's code lives below it (built by the install script of the template).
+const StackRoot = "/srv/project"
+
+var stackScriptPath = regexp.MustCompile(`^/srv/project/[A-Za-z0-9._/-]{1,200}\.sh$`)
+
+// ValidateStackStart checks the start command of an app of a store stack (code built in the cell by the template's own script).
+// Besides the commands ValidateStart accepts it allows exactly one more form: `sh <absolute script under /srv/project>`. No option
+// (so no -c), no second word, no ".." and no "//": the shell only ever runs a file inside the project directory, which the
+// project user owns anyway (the same user runs the app). The existence of the file is checked by the backend.
+func ValidateStackStart(argv []string) error {
+	if len(argv) > 0 && argv[0] == "sh" {
+		if len(argv) != 2 {
+			return fmt.Errorf("sh takes exactly one script path")
+		}
+		p := argv[1]
+		if !stackScriptPath.MatchString(p) || strings.Contains(p, "..") || strings.Contains(p, "//") {
+			return fmt.Errorf("the script must be an absolute .sh path below %s", StackRoot)
+		}
+		return nil
+	}
+	return ValidateStart(argv)
+}

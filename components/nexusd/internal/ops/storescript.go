@@ -54,6 +54,8 @@ type StoreScriptRunArgs struct {
 	Env            map[string]string `json:"env"`
 	SecretKeys     []string          `json:"secretKeys"`
 	TimeoutSeconds int               `json:"timeoutSeconds"`
+	// Prepare: Node.js and allowlisted Debian packages nexusd installs as root of the cell before the script runs (install and update only).
+	Prepare *StorePrepare `json:"prepare,omitempty"`
 }
 
 // Validate checks every field against a fixed pattern and the hash.
@@ -85,6 +87,14 @@ func (a StoreScriptRunArgs) Validate() error {
 	}
 	if a.TimeoutSeconds < 1 || a.TimeoutSeconds > MaxStoreTimeoutSecs {
 		return invalid("timeoutSeconds must be 1-%d", MaxStoreTimeoutSecs)
+	}
+	if !a.Prepare.Empty() {
+		if a.Phase != "install" && a.Phase != "update" {
+			return invalid("prepare is only allowed for the phases install and update")
+		}
+		if err := a.Prepare.Validate(); err != nil {
+			return err
+		}
 	}
 	return validateStoreEnv(a.Env, a.SecretKeys)
 }

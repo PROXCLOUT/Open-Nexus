@@ -82,6 +82,9 @@ func (b *Backend) StoreScriptStart(ctx context.Context, a ops.StoreScriptStartAr
 		}
 		cwd = root
 	}
+	if err := b.prepareCell(ctx, a.Cell, a.Prepare); err != nil { // Node.js and allowlisted packages, as root, before the unprivileged script starts
+		return ops.StoreScriptStartResult{}, err
+	}
 	scriptDir := ops.StoreScriptDirPrefix + "/" + a.ItemID + "/" + a.Version
 	owner := strconv.Itoa(projectUID)
 	for _, argv := range [][]string{

@@ -19,6 +19,7 @@ type ScriptRun struct {
 	EnvNames                                                  []string
 	TimeoutSeconds                                            int
 	ExitCode                                                  int
+	Prepare                                                   *ops.StorePrepare
 }
 
 var exitNonZero = regexp.MustCompile(`(?m)^\s*exit\s+[1-9][0-9]*\s*$`)
@@ -66,7 +67,7 @@ func (b *Backend) runLocked(a ops.StoreScriptRunArgs) (simRun, error) {
 		errOut.WriteString("[fake] script exited with a non-zero status\n")
 	}
 	b.scriptRuns = append(b.scriptRuns, ScriptRun{Cell: a.Cell, Service: svc, ItemID: a.ItemID, Version: a.Version, Phase: a.Phase, Path: a.ScriptPath(),
-		ScriptSha256: a.ScriptSha256, EnvNames: names, TimeoutSeconds: a.TimeoutSeconds, ExitCode: code})
+		ScriptSha256: a.ScriptSha256, EnvNames: names, TimeoutSeconds: a.TimeoutSeconds, ExitCode: code, Prepare: a.Prepare})
 	return simRun{code: code, out: out.String(), err: errOut.String()}, nil
 }
 

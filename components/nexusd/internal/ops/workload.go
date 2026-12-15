@@ -36,6 +36,9 @@ type Source struct {
 	// Upload: the source is an archive that workload.upload.prepare staged in the cell (runtime node only). Git, Ref and
 	// Private stay empty then.
 	Upload *UploadSource `json:"upload,omitempty"`
+	// Stack: the code is already in the cell below /srv/project, built by the install script of a store template with a stack app
+	// (runtime node only, no git, no upload). Nothing is fetched or unpacked; the start command names the file to run.
+	Stack bool `json:"stack,omitempty"`
 }
 
 // UploadSource names a staged archive (nexusd-ops.md, "Hochgeladene Node-Apps").
@@ -337,7 +340,14 @@ func (a DeployArgs) Validate() error {
 	if a.Port != nil && (*a.Port < 1 || *a.Port > 65535) {
 		return invalid("port must be 1-65535")
 	}
-	if s := a.Source; s != nil && s.Upload != nil {
+	if s := a.Source; s != nil && s.Stack {
+		if s.Git != "" || s.Ref != "" || s.Private || s.Upload != nil {
+			return opInvalid("source.stack excludes git, ref, private and upload")
+		}
+		if a.Kind != "app" || a.Runtime != "node" {
+			return opInvalid("source.stack is only allowed for kind app with runtime node")
+		}
+	} else if s := a.Source; s != nil && s.Upload != nil {
 		if s.Git != "" || s.Ref != "" || s.Private {
 			return opInvalid("source.upload excludes git, ref and private")
 		}
@@ -389,7 +399,7 @@ func (a DeployArgs) Validate() error {
 		}
 	}
 	if a.Node != nil {
-		if err := a.Node.validate(a.Source != nil && a.Source.Upload != nil); err != nil {
+		if err := a.Node.validateFor(a.Source); err != nil {
 			return err
 		}
 	}

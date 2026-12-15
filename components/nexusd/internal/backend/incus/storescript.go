@@ -41,6 +41,9 @@ func (b *Backend) StoreScriptRun(ctx context.Context, a ops.StoreScriptRunArgs) 
 		}
 		cwd = root
 	}
+	if err := b.prepareCell(ctx, a.Cell, a.Prepare); err != nil {
+		return ops.StoreScriptResult{}, err
+	}
 	path := a.ScriptPath()
 	dir := ops.StoreScriptDirPrefix + "/" + a.ItemID + "/" + a.Version
 	if _, err := b.run(ctx, a.Cell, []string{"/usr/bin/install", "-d", "-o", "root", "-g", "root", "-m", "0755", ops.StoreScriptDirPrefix, ops.StoreScriptDirPrefix + "/" + a.ItemID, dir}, execOpts{}); err != nil {

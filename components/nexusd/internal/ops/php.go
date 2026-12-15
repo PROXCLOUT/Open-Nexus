@@ -123,10 +123,21 @@ func validArgv(name string, argv []string, required bool) error {
 }
 
 // Validate checks the typed Node.js settings.
-func (n NodeDeploy) Validate() error { return n.validate(false) }
+func (n NodeDeploy) Validate() error { return n.validate(false, nodeapp.ValidateStart) }
+
+// validateFor picks the rules of the source: an upload may leave the start command empty, a stack app may start `sh <script>`.
+func (n NodeDeploy) validateFor(src *Source) error {
+	if src != nil && src.Stack {
+		if len(n.InstallCommand) > 0 || len(n.BuildCommand) > 0 {
+			return opInvalid("node.installCommand and node.buildCommand must be empty for source.stack: the template script builds")
+		}
+		return n.validate(false, nodeapp.ValidateStackStart)
+	}
+	return n.validate(src != nil && src.Upload != nil, nodeapp.ValidateStart)
+}
 
 // validate: allowEmptyStart is true for uploaded apps, where nexusd detects the start command in the release.
-func (n NodeDeploy) validate(allowEmptyStart bool) error {
+func (n NodeDeploy) validate(allowEmptyStart bool, checkStart func([]string) error) error {
 	if !nodeVersionRe.MatchString(n.Version) {
 		return invalid("node.version must be a major version like 24")
 	}
@@ -157,7 +168,7 @@ func (n NodeDeploy) validate(allowEmptyStart bool) error {
 		return err
 	}
 	if len(n.StartCommand) > 0 {
-		if err := nodeapp.ValidateStart(n.StartCommand); err != nil {
+		if err := checkStart(n.StartCommand); err != nil {
 			return invalid("node.startCommand: %v", err)
 		}
 	}
