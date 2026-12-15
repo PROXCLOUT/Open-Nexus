@@ -94,7 +94,7 @@ Die TLS-Edge (Caddy in der Plattformzelle `p-edge`) ist **eine andere Zelle**, n
 
 ## Noch zu prüfen auf dem echten Host
 
-- Debian-Paketinstallation und Node-22-Tarball in der Zelle (Dauer, Netz); Chromium-Start mit den 18 Paketen (reicht die Liste, oder fehlt eine abhängige Bibliothek?).
+- Debian-Paketinstallation und Node-22-Tarball in der Zelle (Dauer, Netz). **Risiko:** nexusd beendet jede Operation nach 140 s; die Vorbereitung (apt mit 18 Paketen, Node-Archiv) läuft vor dem Start des Skripts **innerhalb** dieser Operation. Dauert sie beim ersten Mal länger, bricht der Schritt ab; der erneute Versuch macht dort weiter (Markierungen), aber ein mitten im Lauf abgebrochenes `apt` kann Nacharbeit brauchen (`dpkg --configure -a`). Dasselbe Risiko haben schon die PHP-Erweiterungen; Chromium-Start mit den 18 Paketen (reicht die Liste, oder fehlt eine abhängige Bibliothek?).
 - Start der Einheit mit `sh /srv/project/app/opennexus/start.sh` unter `ProtectSystem=full` und `PrivateTmp`: schreibt die App oder Chromium irgendwo außerhalb von `/srv/project` und `/tmp`?
 - Speicherbedarf bei einem Scan mit 20 Seiten in 2 GB.
 - Wie `TRUST_PROXY=1` in der App wirkt (Client-Adresse, `Secure`-Cookies) und ob `X-Forwarded-Proto` ankommt.
