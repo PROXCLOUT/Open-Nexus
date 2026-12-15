@@ -497,3 +497,19 @@ func TestCheckMatchesParse(t *testing.T) {
 		t.Fatal("unreadable must be an error")
 	}
 }
+
+func TestInterpolateStrictReportsOnlyNamesWithoutDefaultThatAreNotProvided(t *testing.T) {
+	vars := map[string]string{"A": "1", "EMPTY": ""}
+	look := func(n string) (string, bool) { v, ok := vars[n]; return v, ok }
+	out, missing, err := InterpolateStrict("${A}-${EMPTY}-${D:-def}-${GONE}-$$", look)
+	if err != nil || out != "1--def--$" || len(missing) != 1 || missing[0] != "GONE" {
+		t.Fatalf("%q %v %v", out, missing, err)
+	}
+	// the plain form keeps its documented behaviour: unknown is empty
+	if out, err := Interpolate("${GONE}x", look); err != nil || out != "x" {
+		t.Fatalf("%q %v", out, err)
+	}
+	if _, _, err := InterpolateStrict("${A", look); err == nil {
+		t.Fatal("an unterminated reference is an error")
+	}
+}

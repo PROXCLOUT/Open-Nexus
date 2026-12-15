@@ -279,9 +279,15 @@ func (b *Backend) stackRestart(ctx context.Context, h *stackHandle, a ops.Restar
 			if a.ComposeService != "" && svc != a.ComposeService {
 				return ops.WorkloadStatus{}, ops.Errorf(ops.CodeArgsInvalid, "env names a compose service other than composeService")
 			}
-			env, err := stackEnv(&compose.Service{Name: svc, Environment: s.EnvTemplate}, vars)
+			env, miss, err := stackEnv(&compose.Service{Name: svc, Environment: s.EnvTemplate}, vars)
 			if err != nil {
 				return ops.WorkloadStatus{}, err
+			}
+			if len(miss) > 0 {
+				for i := range miss {
+					miss[i] = svc + "." + miss[i]
+				}
+				return ops.WorkloadStatus{}, missingVariables(miss)
 			}
 			want := map[string]string{}
 			for k, v := range env {

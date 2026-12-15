@@ -211,11 +211,16 @@ func (b *Backend) planStack(ctx context.Context, a ops.DeployArgs, stack *compos
 
 	// the rest of every service needs its image (command, user)
 	sizesFor := sizes
+	var unset []string // fail closed: a ${NAME} without default that the variable store lacks refuses the whole stack, before anything is created
 	for i := range plan {
 		p := &plan[i]
 		var err error
-		if p.Env, err = stackEnv(p.Sv, a.Env.Nested[p.Name]); err != nil {
+		var miss []string
+		if p.Env, miss, err = stackEnv(p.Sv, a.Env.Nested[p.Name]); err != nil {
 			return nil, err
+		}
+		for _, n := range miss {
+			unset = append(unset, p.Name+"."+n)
 		}
 		if p.Cmd, err = stackCommand(p.Sv, p.Img); err != nil {
 			return nil, err
@@ -225,6 +230,9 @@ func (b *Backend) planStack(ctx context.Context, a ops.DeployArgs, stack *compos
 		}
 		p.UID, p.GID = stackUser(p.Sv.User, p.Img.User)
 		p.Ext, p.HC = stackHealthOf(p.Sv, p.Spec)
+	}
+	if len(unset) > 0 {
+		return nil, missingVariables(unset)
 	}
 	return plan, nil
 }

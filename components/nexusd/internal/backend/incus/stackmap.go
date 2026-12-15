@@ -18,12 +18,16 @@ import (
 // compose service, from the variable store, never from the repository). Precedence as in Compose: the variables of the sets
 // (env_file) first, the `environment` entries of the file over them; `${NAME}` and `${NAME:-default}` read vars only (never the
 // server's environment); the list form "- NAME" passes the variable of the same name if there is one.
-func stackEnv(sv *compose.Service, vars map[string]string) (map[string]string, error) {
+//
+// A `${NAME}` without a default that vars does not hold is NOT silently empty (fail closed): the second result lists such names,
+// the deploy refuses the whole stack with stack.variables_missing. A variable that is set to an empty value counts as provided.
+func stackEnv(sv *compose.Service, vars map[string]string) (map[string]string, []string, error) {
 	out := map[string]string{}
 	for k, v := range vars {
 		out[k] = v
 	}
 	lookup := func(name string) (string, bool) { v, ok := vars[name]; return v, ok }
+	var missing []string
 	for _, e := range sv.Environment {
 		switch {
 		case e.Ref:
@@ -31,17 +35,27 @@ func stackEnv(sv *compose.Service, vars map[string]string) (map[string]string, e
 				out[e.Name] = v
 			}
 		default:
-			v, err := compose.Interpolate(e.Value, lookup)
+			v, miss, err := compose.InterpolateStrict(e.Value, lookup)
 			if err != nil {
-				return nil, ops.Errorf(ops.CodeArgsInvalid, "services.%s.environment.%s: %v", sv.Name, e.Name, err)
+				return nil, nil, ops.Errorf(ops.CodeArgsInvalid, "services.%s.environment.%s: %v", sv.Name, e.Name, err)
 			}
+			missing = append(missing, miss...)
 			out[e.Name] = v
 		}
 	}
 	if len(out) > compose.MaxEnv {
-		return nil, ops.Errorf(ops.CodeArgsInvalid, "services.%s: more than %d environment variables", sv.Name, compose.MaxEnv)
+		return nil, nil, ops.Errorf(ops.CodeArgsInvalid, "services.%s: more than %d environment variables", sv.Name, compose.MaxEnv)
 	}
-	return out, nil
+	return out, missing, nil
+}
+
+// missingVariables is the refusal for names `${NAME}` needs but the variable store of the stack does not hold: one error that
+// lists every service.NAME at once (the operator fixes them in one go), never a value.
+func missingVariables(missing []string) error {
+	sort.Strings(missing)
+	e := ops.Errorf(ops.CodeStackVariablesMissing, "the variable store of the stack lacks %d variable(s) that the compose file uses without a default: %s", len(missing), strings.Join(missing, ", "))
+	e.Params = map[string]any{"variables": strings.Join(missing, ",")}
+	return e
 }
 
 // stackUser maps compose `user: uid[:gid]` onto oci.uid and oci.gid. The group is always explicit (phase-0 finding: without a group

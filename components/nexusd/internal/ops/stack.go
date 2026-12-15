@@ -12,15 +12,16 @@ import (
 
 // Error codes of stacks.
 const (
-	CodeStackOperatorOnly    = "stack.operator_only"     // 403: only operator roles (control plane; nexusd never sees customers)
-	CodeStackNotApproved     = "stack.not_approved"      // 403: not in /etc/opennexus/approved-stacks, or repo/key differ
-	CodeStackRefNotAllowed   = "stack.ref_not_allowed"   // 403: the ref is not the approved ref rule, or the commit is not reachable
-	CodeStackCommitUnsigned  = "stack.commit_unsigned"   // 403: signers required, no valid SSH signature
-	CodeStackHostKeyMismatch = "stack.host_key_mismatch" // 502: github.com did not present the pinned host key
-	CodeStackFetchFailed     = "stack.fetch_failed"      // 502: fetch failed (key not added in GitHub, repo gone, network)
-	CodeStackFetchTooLarge   = "stack.fetch_too_large"   // 413: the revision is larger than the fetch limit
-	CodeStackKeyMissing      = "stack.key_missing"       // 409: no deploy key for this stack on this node (stack.key.create first)
-	CodeStackNotFound        = "stack.not_found"         // 404
+	CodeStackOperatorOnly     = "stack.operator_only"     // 403: only operator roles (control plane; nexusd never sees customers)
+	CodeStackNotApproved      = "stack.not_approved"      // 403: not in /etc/opennexus/approved-stacks, or repo/key differ
+	CodeStackRefNotAllowed    = "stack.ref_not_allowed"   // 403: the ref is not the approved ref rule, or the commit is not reachable
+	CodeStackCommitUnsigned   = "stack.commit_unsigned"   // 403: signers required, no valid SSH signature
+	CodeStackHostKeyMismatch  = "stack.host_key_mismatch" // 502: github.com did not present the pinned host key
+	CodeStackFetchFailed      = "stack.fetch_failed"      // 502: fetch failed (key not added in GitHub, repo gone, network)
+	CodeStackFetchTooLarge    = "stack.fetch_too_large"   // 413: the revision is larger than the fetch limit
+	CodeStackKeyMissing       = "stack.key_missing"       // 409: no deploy key for this stack on this node (stack.key.create first)
+	CodeStackVariablesMissing = "stack.variables_missing" // 422: a ${NAME} without default is not in the variable store of the stack (params.variables "service.NAME,…")
+	CodeStackNotFound         = "stack.not_found"         // 404
 
 	// Builds of a stack (ADR-0030 4.2; build.queue_full is in ops.go). A failed build changes nothing on the node.
 	CodeBuildTimeout = "build.timeout" // 504: the build ran longer than its limit (the build instance is gone)
@@ -36,6 +37,7 @@ func init() {
 	securityStatus[CodeStackFetchFailed] = 502
 	securityStatus[CodeStackFetchTooLarge] = 413
 	securityStatus[CodeStackKeyMissing] = 409
+	securityStatus[CodeStackVariablesMissing] = 422
 	securityStatus[CodeStackNotFound] = 404
 	securityStatus[CodeBuildTimeout] = 504
 	securityStatus[CodeBuildOOM] = 422

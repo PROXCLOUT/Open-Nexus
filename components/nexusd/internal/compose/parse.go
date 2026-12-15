@@ -649,12 +649,26 @@ func checkInterpolation(s string) error {
 
 // Interpolate resolves ${NAME} and ${NAME:-default} in an environment value from the stack's variable store (lookup); "$$" is a
 // literal "$". Every other use of "$" is an error (compose.interpolation_forbidden). A name that lookup does not know is
-// empty, as in Compose, unless a default is given.
+// empty, as in Compose, unless a default is given. Deploys do not use this form: they call InterpolateStrict.
 func Interpolate(s string, lookup func(string) (string, bool)) (string, error) {
+	out, _, err := interpolate(s, lookup)
+	return out, err
+}
+
+// InterpolateStrict is Interpolate that also returns the names the value needs but the variable store does not hold: `${NAME}`
+// without a default whose lookup says "not provided". A variable that is provided with an empty value is NOT missing (the operator
+// set it on purpose); `${NAME:-default}` never is. The caller refuses the deploy when the list is not empty (fail closed): a
+// forgotten password must not silently become an empty password.
+func InterpolateStrict(s string, lookup func(string) (string, bool)) (value string, missing []string, err error) {
+	return interpolate(s, lookup)
+}
+
+func interpolate(s string, lookup func(string) (string, bool)) (string, []string, error) {
 	if !strings.Contains(s, "$") {
-		return s, nil
+		return s, nil, nil
 	}
 	var b strings.Builder
+	var missing []string
 	for i := 0; i < len(s); i++ {
 		if s[i] != '$' {
 			b.WriteByte(s[i])
@@ -666,25 +680,28 @@ func Interpolate(s string, lookup func(string) (string, bool)) (string, error) {
 			continue
 		}
 		if i+1 >= len(s) || s[i+1] != '{' {
-			return "", fmt.Errorf("only ${NAME} and ${NAME:-default} are allowed")
+			return "", nil, fmt.Errorf("only ${NAME} and ${NAME:-default} are allowed")
 		}
 		end := strings.IndexByte(s[i+2:], '}')
 		if end < 0 {
-			return "", fmt.Errorf("unterminated ${")
+			return "", nil, fmt.Errorf("unterminated ${")
 		}
 		expr := s[i+2 : i+2+end]
 		name, def, hasDef := strings.Cut(expr, ":-")
 		if !varNameRe.MatchString(name) || strings.ContainsAny(def, "${") {
-			return "", fmt.Errorf("only ${NAME} and ${NAME:-default} are allowed")
+			return "", nil, fmt.Errorf("only ${NAME} and ${NAME:-default} are allowed")
 		}
 		val, ok := lookup(name)
+		if !ok && !hasDef {
+			missing = append(missing, name)
+		}
 		if (!ok || val == "") && hasDef {
 			val = def
 		}
 		b.WriteString(val)
 		i += 2 + end
 	}
-	return b.String(), nil
+	return b.String(), missing, nil
 }
 
 func (p *parser) envFiles(sv *Service, v any, at string) {

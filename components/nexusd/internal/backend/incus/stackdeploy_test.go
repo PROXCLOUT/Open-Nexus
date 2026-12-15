@@ -254,6 +254,34 @@ func TestStackDeployStartsInDependsOnOrder(t *testing.T) {
 	}
 }
 
+func TestStackDeployRefusesVariablesTheStoreLacks(t *testing.T) {
+	m, b, _ := stackEnvSetup(t)
+	a := stackDeployArgs(tCompose)
+	a.Env.Nested = map[string]map[string]string{"app": {}, "db": {"DB_PASSWORD": "set"}} // app has no DB_PASSWORD
+	_, err := b.WorkloadDeploy(context.Background(), a)
+	oe, _ := err.(*ops.Error)
+	if oe == nil || oe.Code != ops.CodeStackVariablesMissing || oe.Params["variables"] != "app.DB_PASSWORD" {
+		t.Fatalf("want stack.variables_missing for app.DB_PASSWORD, got %v", err)
+	}
+	if oe.Status() != 422 || strings.Contains(oe.Message, "set") && strings.Contains(oe.Message, "s3cret") {
+		t.Errorf("status %d", oe.Status())
+	}
+	if len(serviceInstances(m)) != 0 || len(m.networks) != 0 || len(m.volumes) != 0 {
+		t.Error("a refused deploy must leave nothing behind")
+	}
+	// nothing at all provided: every service.NAME is listed once
+	a.Env.Nested = nil
+	_, err = b.WorkloadDeploy(context.Background(), a)
+	if oe, _ := err.(*ops.Error); oe == nil || oe.Params["variables"] != "app.DB_PASSWORD,db.DB_PASSWORD" {
+		t.Fatalf("got %v", err)
+	}
+	// an explicitly empty value is the operator's choice
+	a.Env.Nested = map[string]map[string]string{"app": {"DB_PASSWORD": ""}, "db": {"DB_PASSWORD": ""}}
+	if res, err := b.WorkloadDeploy(context.Background(), a); err != nil || res.Outcome != "switched" {
+		t.Fatalf("empty but provided must deploy: %+v %v", res, err)
+	}
+}
+
 func TestStackDeployRefusals(t *testing.T) {
 	ctx := context.Background()
 	t.Run("build is not yet implemented and changes nothing", func(t *testing.T) {

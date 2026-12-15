@@ -23,7 +23,7 @@ func parseStackT(t *testing.T, src string) *compose.Stack {
 func TestStackEnvPrecedenceAndInterpolation(t *testing.T) {
 	st := parseStackT(t, tCompose)
 	app := st.Service("app")
-	env, err := stackEnv(app, map[string]string{"DB_PASSWORD": "pw", "EXTRA": "x"})
+	env, _, err := stackEnv(app, map[string]string{"DB_PASSWORD": "pw", "EXTRA": "x"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -32,13 +32,13 @@ func TestStackEnvPrecedenceAndInterpolation(t *testing.T) {
 	}
 	// the server's own environment is never read
 	t.Setenv("DB_PASSWORD", "from-the-host")
-	env, _ = stackEnv(app, nil)
+	env, _, _ = stackEnv(app, nil)
 	if strings.Contains(env["DATABASE_URL"], "from-the-host") {
 		t.Errorf("host environment leaked: %v", env)
 	}
 	// the file's environment wins over the variable set of the same name
 	db := st.Service("db")
-	env, _ = stackEnv(db, map[string]string{"POSTGRES_PASSWORD": "set-value", "DB_PASSWORD": "file-value"})
+	env, _, _ = stackEnv(db, map[string]string{"POSTGRES_PASSWORD": "set-value", "DB_PASSWORD": "file-value"})
 	if env["POSTGRES_PASSWORD"] != "file-value" {
 		t.Errorf("precedence: %v", env)
 	}
@@ -107,5 +107,28 @@ func TestStackDNSRecordsIncludeAliases(t *testing.T) {
 	}
 	if _, err := stackDNSRecords(st, map[string]string{"db": "10.80.0.34"}); err == nil {
 		t.Error("a service without an address must be an error")
+	}
+}
+
+func TestStackEnvReportsVariablesThatAreNotProvided(t *testing.T) {
+	st := parseStackT(t, `services:
+  app:
+    image: nginx:1
+    environment:
+      A: "${SET_VALUE}"
+      B: "${SET_EMPTY}"
+      C: "${NOT_SET:-fallback}"
+      D: "x-${GONE}-${ALSO_GONE}"
+      E: "${SET_VALUE}"
+`)
+	env, missing, err := stackEnv(st.Service("app"), map[string]string{"SET_VALUE": "v", "SET_EMPTY": ""})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(missing, ",") != "GONE,ALSO_GONE" {
+		t.Errorf("missing: %v (a default, a value and an explicit empty value are all provided)", missing)
+	}
+	if env["A"] != "v" || env["B"] != "" || env["C"] != "fallback" {
+		t.Errorf("env: %v", env)
 	}
 }
