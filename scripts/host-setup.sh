@@ -55,6 +55,11 @@ APPROVAL_CERT=""          # TLS-Zertifikat/-Schluessel der Freigabeseite (PEM); 
 APPROVAL_KEY=""
 STACK_FETCH_IMAGE=""      # Plattform-Image der Fetch-Instanz fuer Compose-Stacks (registry/repo@sha256:..., ADR-0030 2.2)
 STACK_BUILD_IMAGE=""      # Plattform-Image der Build-Instanz (kaniko), ADR-0030 4.2
+# Standard-Plattform-Images fuer Compose-Stacks (nur mit OCI, also Incus aus Zabbly): fest per Digest, mit dem Release gepflegt.
+# Ohne diese Standardwerte fielen die Optionen bei jedem Update per install.sh weg (der Installer kennt sie nicht).
+# Fetch: alpine/git v2.49.1 (git, openssh-client, busybox sh/timeout/awk/du/wc/grep). Build: kaniko v1.29.3 (gemessen unter V7).
+STACK_FETCH_IMAGE_DEFAULT="docker.io/alpine/git@sha256:c0280cf9572316299b08544065d3bf35db65043d5e3963982ec50647d2746e26"
+STACK_BUILD_IMAGE_DEFAULT="ghcr.io/osscontainertools/kaniko@sha256:8270cd5da1d57d522285d3761bbd3d8dbfea6d9cbf90e8105cc2f5251015827e"
 STACK_REGISTRY_PORT=5810  # Loopback-Port der Registry fuer gebaute Images (nexusd, 127.0.0.1)
 PANEL_EGRESS=""           # weitere Ziele der Control-Plane-Zelle p-panel (host:port, z. B. der SMTP-Relay), ADR-0022
 EXPECTED_PORTS=""         # weitere Ports, die auf einer Nicht-Loopback-Adresse lauschen duerfen (node.baseline ports.expected)
@@ -1394,6 +1399,10 @@ NEXUSD_LOGIN=""; [ -z "$LOGIN_ORIGIN" ] || NEXUSD_LOGIN="  --login-origin $LOGIN
 [ -z "$EXPECTED_PORTS" ] || NEXUSD_EXTRA="$NEXUSD_EXTRA --expected-ports $EXPECTED_PORTS"
 [ -z "$IMAGE_FINGERPRINT" ] || NEXUSD_EXTRA="$NEXUSD_EXTRA --image-fingerprint $IMAGE_FINGERPRINT"
 [ -z "$PANEL_EGRESS" ] || NEXUSD_EXTRA="$NEXUSD_EXTRA --panel-egress $PANEL_EGRESS"
+if [ "$INCUS_SOURCE" = zabbly ]; then   # OCI vorhanden: Stacks ohne weitere Angaben moeglich, auch nach Updates
+  [ -n "$STACK_FETCH_IMAGE" ] || STACK_FETCH_IMAGE="$STACK_FETCH_IMAGE_DEFAULT"
+  [ -n "$STACK_BUILD_IMAGE" ] || STACK_BUILD_IMAGE="$STACK_BUILD_IMAGE_DEFAULT"
+fi
 [ -z "$STACK_FETCH_IMAGE" ] || NEXUSD_EXTRA="$NEXUSD_EXTRA --stack-fetch-image $STACK_FETCH_IMAGE"
 [ -z "$STACK_BUILD_IMAGE" ] || NEXUSD_EXTRA="$NEXUSD_EXTRA --stack-build-image $STACK_BUILD_IMAGE --stack-registry-listen 127.0.0.1:$STACK_REGISTRY_PORT"
 [ -z "$STACK_FETCH_IMAGE$STACK_BUILD_IMAGE" ] || note "Stack-Plattform-Images muessen freigegeben sein: sudo opennexus images approve <Image@sha256:...> (Fetch: $STACK_FETCH_IMAGE, Build: $STACK_BUILD_IMAGE)"

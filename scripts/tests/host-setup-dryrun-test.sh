@@ -518,6 +518,13 @@ has   "Ziel liegt in nexusds Zustandsverzeichnis" '^REGISTRY_CA="\$STATE_DIR/nex
 has   "nexusd bekommt das Build-Image"          'NEXUSD_EXTRA --stack-fetch-image'
 has   "Registry-Adresse nur Loopback"           '--stack-registry-listen 127\.0\.0\.1:\$STACK_REGISTRY_PORT'
 echo "== Rueckwaertsprobe: Trockenlauf bricht ohne root sauber ab"
+# Standard-Plattform-Images der Stacks: per Digest, passend zur eigenen Formatpruefung, nur bei Zabbly gesetzt
+eval "$(grep -E '^(STACK_FETCH_IMAGE_DEFAULT|STACK_BUILD_IMAGE_DEFAULT)=' "$HS")"
+eval "$(grep -E "^_stack_img_re=" "$HS")"
+for v in "$STACK_FETCH_IMAGE_DEFAULT" "$STACK_BUILD_IMAGE_DEFAULT"; do
+  if [[ "$v" =~ $_stack_img_re ]]; then ok "Stack-Standard-Image mit Digest: ${v%%@*}"; else fail "Stack-Standard-Image ohne gueltigen Digest: $v"; fi
+done
+if grep -q 'if \[ "\$INCUS_SOURCE" = zabbly \]; then   # OCI vorhanden' "$HS"; then ok "Stack-Standard-Images nur bei Zabbly"; else fail "Stack-Standard-Images: Zabbly-Bedingung fehlt"; fi
 out="$(bash "$HS" --dry-run 2>&1 || true)"
 if [ "$(id -u)" = 0 ]; then ok "(als root: Trockenlauf-Probe uebersprungen)"; elif grep -q 'als root ausfuehren' <<<"$out"; then ok "ohne root: klare Meldung"; else fail "ohne root: $out"; fi
 
