@@ -1,6 +1,6 @@
 {
   "hub.entry.modules.title": "Módulos",
-  "hub.entry.modules.desc": "Activar o desactivar áreas enteras: correo, contenedores, supervisión, IA, integraciones, facturación, WordPress, DNS propio.",
+  "hub.entry.modules.desc": "Activar o desactivar áreas enteras: correo, contenedores, supervisión, IA, integraciones, facturación, WordPress, DNS propio, stacks propios.",
   "modules.title": "Módulos",
   "modules.subtitle": "Desactive las áreas que no necesite. Menos funciones significan menos superficie de ataque.",
   "modules.intro": "Un módulo desactivado queda bloqueado en el servidor: sus interfaces responden «no encontrado», sus páginas desaparecen y su trabajo en segundo plano se detiene. Los datos nunca se borran; al activarlo de nuevo, todo vuelve.",
@@ -34,5 +34,7 @@
   "modules.dns.name": "Servidor de nombres propio (DNS)",
   "modules.dns.desc": "Zonas DNS, cuentas de proveedores, plantillas y túneles. Sin este módulo gestiona los registros DNS en su proveedor de dominios.",
   "module.disabled": "Esta área está desactivada en este servidor. El operador puede activarla en Ajustes > Módulos.",
-  "module.not_found": "Este módulo no existe."
+  "module.not_found": "Este módulo no existe.",
+  "modules.stacks.name": "Stacks Compose propios",
+  "modules.stacks.desc": "Aplicaciones de varias partes desde un repositorio de GitHub (archivo Compose), solo para operadores. Desactivado de fábrica."
 }

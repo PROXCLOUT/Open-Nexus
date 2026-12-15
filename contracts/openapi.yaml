@@ -12435,7 +12435,7 @@ components:
     domainId: { name: domainId, in: path, required: true, schema: { type: string } }
     backupId: { name: backupId, in: path, required: true, schema: { type: string } }
     nodeId: { name: nodeId, in: path, required: true, schema: { type: string } }
-    moduleId: { name: moduleId, in: path, required: true, schema: { type: string, enum: [mail, containers, monitoring, ai, integrations, billing, wordpress, dns] } }
+    moduleId: { name: moduleId, in: path, required: true, schema: { type: string, enum: [mail, containers, monitoring, ai, integrations, billing, wordpress, dns, stacks] } }
     joinTokenId: { name: joinTokenId, in: path, required: true, schema: { type: string } }
     serverDomainId: { name: serverDomainId, in: path, required: true, schema: { type: string } }
     automationId: { name: automationId, in: path, required: true, schema: { type: string } }
@@ -15092,7 +15092,7 @@ components:
       type: object
       required: [id, enabled, default]
       properties:
-        id: { type: string, enum: [mail, containers, monitoring, ai, integrations, billing, wordpress, dns] }
+        id: { type: string, enum: [mail, containers, monitoring, ai, integrations, billing, wordpress, dns, stacks] }
         enabled: { type: boolean, description: 'Wirksamer Zustand' }
         default: { type: boolean, description: 'Standard einer Neuinstallation' }
     ModuleList:

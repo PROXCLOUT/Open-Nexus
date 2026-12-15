@@ -1,6 +1,6 @@
 import type { Component } from 'vue'
 import {
-  Users, Package, ShieldCheck, Globe, Boxes, DatabaseBackup, Workflow, Sparkles, Layers, Server, RefreshCw, ScrollText, LifeBuoy, LayoutDashboard, Orbit, FolderKanban, Store, Settings2, Receipt, PackageCheck, BookOpen, PackagePlus, FolderTree, FileCode2, Mail, Activity,
+  Users, Package, ShieldCheck, Globe, Boxes, DatabaseBackup, Workflow, Sparkles, Layers, Server, RefreshCw, ScrollText, LifeBuoy, LayoutDashboard, Orbit, FolderKanban, Store, Settings2, Receipt, PackageCheck, BookOpen, PackagePlus, FolderTree, FileCode2, Mail, Activity, Container,
 } from 'lucide-vue-next'
 
 export type NavGroupId = 'hosting' | 'automation' | 'operations' | 'admin' | 'system'
@@ -22,6 +22,7 @@ const MODULE_PATHS: ReadonlyArray<readonly [RegExp, string]> = [
   [/^\/(monitoring|system\/alerts)(\/|$)/, 'monitoring'],
   [/^\/environments\/[^/]+\/wordpress(\/|$)/, 'wordpress'],
   [/^\/system\/dns(\/|$)/, 'dns'],
+  [/^\/stacks(\/|$)/, 'stacks'],
 ]
 
 export function moduleOfPath(path: string): string | null {
@@ -76,6 +77,8 @@ export const NAV: NavItem[] = [
   { id: 'servers', to: '/system/nodes', icon: Server, label: 'nav.servers', group: 'operations', capabilities: ['node.manage'], shortcut: 'v', tier: 'more' },
   // Operators: utilisation of the whole server by customer, subscription, project, environment, service. Shortcut `g 1` (all letters are taken).
   { id: 'monitoring', to: '/monitoring', icon: Activity, label: 'nav.monitoring', group: 'operations', capabilities: ['metrics.system.read'], shortcut: '1', tier: 'more', module: 'monitoring' },
+  // Operators: own Compose stacks from a GitHub repository (ADR-0030). Shortcut `g 2`; the module switch `stacks` is off by default.
+  { id: 'stacks', to: '/stacks', icon: Container, label: 'nav.stacks', group: 'operations', capabilities: ['stack.read'], shortcut: '2', tier: 'more', module: 'stacks' },
   { id: 'php', to: '/system/php', icon: FileCode2, label: 'nav.php', group: 'operations', capabilities: ['php.system.read'], shortcut: 'q', tier: 'more' },
   { id: 'backuptargets', to: '/system/backup-targets', icon: DatabaseBackup, label: 'nav.backuptargets', group: 'operations', capabilities: ['backuptarget.read'], shortcut: 'z', tier: 'more' },
   { id: 'updates', to: '/system/updates', icon: RefreshCw, label: 'nav.updates', group: 'operations', capabilities: ['system.update'], shortcut: 'u', tier: 'more' },

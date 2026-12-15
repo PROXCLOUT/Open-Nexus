@@ -1,6 +1,6 @@
 {
   "hub.entry.modules.title": "Modules",
-  "hub.entry.modules.desc": "Activer ou désactiver des domaines entiers : e-mail, conteneurs, surveillance, IA, intégrations, facturation, WordPress, DNS propre.",
+  "hub.entry.modules.desc": "Activer ou désactiver des domaines entiers : e-mail, conteneurs, surveillance, IA, intégrations, facturation, WordPress, DNS propre, stacks propres.",
   "modules.title": "Modules",
   "modules.subtitle": "Désactivez les domaines dont vous n'avez pas besoin. Moins de fonctions, moins de surface d'attaque.",
   "modules.intro": "Un module désactivé est bloqué sur le serveur : ses interfaces répondent « introuvable », ses pages disparaissent et son travail en arrière-plan s'arrête. Les données ne sont jamais supprimées ; à la réactivation, tout est de retour.",
@@ -34,5 +34,7 @@
   "modules.dns.name": "Serveur de noms propre (DNS)",
   "modules.dns.desc": "Zones DNS, comptes de prestataires, modèles et tunnels. Sans ce module, vous gérez les enregistrements DNS chez votre registraire.",
   "module.disabled": "Ce domaine est désactivé sur ce serveur. L'opérateur peut l'activer sous Paramètres > Modules.",
-  "module.not_found": "Ce module n'existe pas."
+  "module.not_found": "Ce module n'existe pas.",
+  "modules.stacks.name": "Stacks Compose propres",
+  "modules.stacks.desc": "Applications multi-services depuis un dépôt GitHub (fichier Compose), réservé aux opérateurs. Désactivé par défaut."
 }

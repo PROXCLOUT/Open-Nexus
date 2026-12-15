@@ -498,6 +498,7 @@ Alle Seiten des Handbuchs nach Zielgruppe, jeweils mit einer Zeile Zusammenfassu
 - Benachrichtigungen und Webhooks (siehe admin/benachrichtigungen-und-webhooks) [Stand: verfügbar (Entwicklungsstand) für E-Mail, Webhooks, Ruhezeiten und die Wiederholung von Zustellungen]: Wie Meldungen an Personen und Fremdsysteme verteilt werden, welche Empfänger es gibt und wie Sie einen Webhook sicher prüfen.
 - Container-Dienste aus Images (siehe admin/container-dienste-aus-images) [Stand: simuliert getestet (Fake-Backend, Mock)]: Wie Sie ein fertiges Docker/OCI-Image als Dienst anbieten: Vorlage im Store pflegen, Digest auflösen, Registries festlegen und was Kunden dabei sehen und bekommen.
 - DNS und Cloudflare verwalten (siehe admin/dns-cloudflare) [Stand: verfügbar (Entwicklungsstand), nur gegen einen nachgebauten Cloudflare-Server getestet]: Dieses Kapitel richtet sich an Betreiber. Hintergrund und Entscheidungen: ADR-0025 .
+- Eigene Compose-Stacks aus privaten GitHub-Repositories (siehe admin/eigene-compose-stacks) [Stand: verfügbar (Entwicklungsstand, mit Mock-Tests von Control Plane und nexusd, auf einem echten Host noch nicht geprüft; siehe [ADR-0030](]: So betreiben Sie als Betreiber Ihre eigene Software, die als compose.yaml in einem privaten GitHub-Repository liegt (zum Beispiel acht Dienste hinter einem Eingang), direkt aus dem Panel: mit Deploy-Key, Freigabe auf dem Server, Variablen, Domains, Verlauf und Zurückrollen.
 - Einzelbetrieb (nur mein Server, keine Kunden) (siehe admin/einzelbetrieb) [Stand: umgesetzt gegen das Fake-Backend (Entwicklungsstand 2026-11-29): Einstellung, Sperren der ausgeblendeten Bereiche, direkte Projektanlage und Wiederherstellung sind getestet]: Wie Sie Kunden, Abonnements und Zahlung ausschalten, wenn der Server nur Ihnen gehört.
 - Endgültig löschen (ohne Wartezeit) (siehe admin/endgueltig-loeschen) [Stand: umgesetzt gegen das Fake-Backend (Entwicklungsstand 2026-11-27)]: Wie Administratoren etwas sofort und unwiderruflich löschen, statt die Wartezeit abzuwarten, und warum dafür trotzdem eine zweite Signatur mit dem Passkey nötig sein kann.
 - Externe Sicherungen: Ziele, Richtlinien und Wiederherstellung (siehe admin/externe-sicherungen) [Stand: verfügbar (Entwicklungsstand) mit simuliertem nexusd]: So sichern Sie Ihre Server und Kundenprojekte auf einen anderen Ort (zum Beispiel einen FTPS-, SFTP- oder S3-Server) und stellen sie bei Bedarf wieder her.
@@ -1049,7 +1050,7 @@ Kurz und verbindlich: Kontext → Entscheidung → Konsequenzen. Status: vorgesc
 | 0027 (siehe adr/adr-0027-break-glass-system-terminal) | Break-glass System-Terminal: Root-Shell auf dem Host nur mit zweiter Signatur, aufgezeichnet und befristet | **überholt** (2026-12-06, HP-10: System-Terminal entfernt; `asRoot` in der Zelle bleibt) |
 | 0028 (siehe adr/adr-0028-container-workloads) | Container-Workloads (OCI-Images als Dienste) und Terminal in den Container | angenommen, auf echtem Host nicht erprobt |
 | 0029 (siehe adr/adr-0029-multi-node-sicher) | Mehrknoten sicher: kein WireGuard, Worker nur über mTLS 1.3 mit `X25519MLKEM768` und gepinnten Schlüsseln, Beitritt per Datei mit Fingerabdruck-Vergleich, Aufnahme nur mit zweiter Signatur | angenommen, Phasen 0 bis 4 umgesetzt (gesperrt bis zur Abnahme) |
-| 0030 (siehe adr/adr-0030-compose-stacks-aus-git) | Eigene Compose-Stacks aus privaten Git-Repositories (nur Betreiber): Deploy-Key auf dem Server, gepinnter Host-Key von github.com, root-eigene Freigabe `approved-stacks`, strikte Compose-Teilmenge, ein Netz je Stack, Builds ohne Docker-Daemon | angenommen (2026-12-09), Phase 0 und Phase 1 (reiner Code) begonnen |
+| 0030 (siehe adr/adr-0030-compose-stacks-aus-git) | Eigene Compose-Stacks aus privaten Git-Repositories (nur Betreiber): Deploy-Key auf dem Server, gepinnter Host-Key von github.com, root-eigene Freigabe `approved-stacks`, strikte Compose-Teilmenge, ein Netz je Stack, Builds ohne Docker-Daemon | angenommen (2026-12-09), Phase 1 und Phase 2 (Control Plane und Panel) umgesetzt, Mock-getestet |
 | 0031 (siehe adr/adr-0031-private-git-repos) | Private Git-Repositories für Kunden-Services: Deploy-Key je Service auf dem Server, Abruf außerhalb der Zelle in einer Wegwerf-Instanz (System-Container, kein OCI), nur GitHub mit gepinntem Host-Key, Schalter des Betreibers plus Zugangsschalter, Zugangsdaten in URLs verboten | angenommen, auf echtem Host nicht erprobt |
 
 Offene Produktfragen (noch keine ADR): open-decisions.md (siehe adr/open-decisions).
@@ -3518,7 +3519,7 @@ Phase 0 (MN-00 bis MN-02) und die nexusd-Seite von Phase 1 (MN-10 bis MN-15) sin
 
 | | |
 |---|---|
-| Status | **angenommen (2026-12-09)**. Der Betreiber hat alle Empfehlungen und alle Empfehlungen der offenen Entscheidungen 1 bis 10 übernommen (Abschnitt „Entscheidungen des Betreibers“). Umsetzung phasenweise: Verträge (Abschnitt 9), Phase-0-Spike und die reinen Code-Teile von Phase 1 (`internal/compose`, `internal/stackapprove`, `nexusd stacks`) beginnen; das Incus-Backend (Stack-Netz, Build, Deploy) folgt nach den Messwerten des Spikes. Sicherheitsprüfpunkt D steht aus. **Stand 2026-12-13, P1a umgesetzt:** `stack.key.*`, `stack.approvals.list`, Stack-Netz, Firewall (Host und nexusd) und Deploy von Stacks mit gezogenen Images (Status, Logs, Start, Stopp, Neustart, Löschen, Rückfall) mit Mock-Tests; Messwerte des Spikes befolgt (Abweichungen: `oci.entrypoint` trägt den ganzen Befehl als eine Zeichenkette mit Anführungszeichen, Incus 7.0.2 hat kein `oci.cmd`; „nicht umgesetzt“ meldet `backend.error` mit `params.reason`). **Stand 2026-12-13, P1b umgesetzt (Mock-Tests):** Fetch in der Wegwerf-Instanz mit gepinntem Host-Key, `stack.inspect`, Bau mit kaniko, Loopback-Registry in nexusd mit `certs.d`-Symlink aus `host-setup.sh`, Bindung gebauter Images an Stack und Commit, Schlüssel-Probe. Abweichungen: eigene Brücke je Auftrag statt `nexusbr0`; Plattform-Images sind Pflicht-Optionen ohne Standardwert (der Betreiber gibt die Digests frei). Messungen auf dem echten Host stehen aus (kaniko unter `no_new_privs`, Registry mit Symlink in den Zustand, Fetch mit Deploy-Key gegen ein privates Repository). Offen: P2 (Control Plane). Auf echtem Host ungetestet |
+| Status | **angenommen (2026-12-09)**. Der Betreiber hat alle Empfehlungen und alle Empfehlungen der offenen Entscheidungen 1 bis 10 übernommen (Abschnitt „Entscheidungen des Betreibers“). Umsetzung phasenweise: Verträge (Abschnitt 9), Phase-0-Spike und die reinen Code-Teile von Phase 1 (`internal/compose`, `internal/stackapprove`, `nexusd stacks`) beginnen; das Incus-Backend (Stack-Netz, Build, Deploy) folgt nach den Messwerten des Spikes. Sicherheitsprüfpunkt D steht aus. **Stand 2026-12-13, P1a umgesetzt:** `stack.key.*`, `stack.approvals.list`, Stack-Netz, Firewall (Host und nexusd) und Deploy von Stacks mit gezogenen Images (Status, Logs, Start, Stopp, Neustart, Löschen, Rückfall) mit Mock-Tests; Messwerte des Spikes befolgt (Abweichungen: `oci.entrypoint` trägt den ganzen Befehl als eine Zeichenkette mit Anführungszeichen, Incus 7.0.2 hat kein `oci.cmd`; „nicht umgesetzt“ meldet `backend.error` mit `params.reason`). **Stand 2026-12-13, P1b umgesetzt (Mock-Tests):** Fetch in der Wegwerf-Instanz mit gepinntem Host-Key, `stack.inspect`, Bau mit kaniko, Loopback-Registry in nexusd mit `certs.d`-Symlink aus `host-setup.sh`, Bindung gebauter Images an Stack und Commit, Schlüssel-Probe. Abweichungen: eigene Brücke je Auftrag statt `nexusbr0`; Plattform-Images sind Pflicht-Optionen ohne Standardwert (der Betreiber gibt die Digests frei). Messungen auf dem echten Host stehen aus (kaniko unter `no_new_privs`, Registry mit Symlink in den Zustand, Fetch mit Deploy-Key gegen ein privates Repository). **Stand 2026-12-15, P2 umgesetzt (Mock-Tests):** Modul `stacks` (Standard aus), Stack-Entität mit Revisionen und Variablenspeicher, Panel-Bereich „Stacks“ (Assistent mit Schlüsselkarte, Serverfreigabe-Befehl, „Ref prüfen“, Dienste, Variablen, Domains, Netz, Volumes, Logs, Verlauf, Zurückrollen, Löschen), Aufträge `stacks.*`, Fehlerabbildung mit genauen Befehlen. Abweichungen: Kontingent wird angezeigt, nicht hart erzwungen; Projekt-Schalter „Eigene Stacks erlaubt“ und Webhook-Auslöser (Phase 3) fehlen; Auslöser ist nur der Knopf. Offen: Messungen auf dem echten Host (Zabbly-Incus 7.0.2). Auf echtem Host ungetestet |
 | Datum | 2026-12-09 |
 | Konfidenz | `[Wahrscheinlich]` für Richtung, Zielgruppe und Vertrauensanker; `[Geraten]` für den Builder ohne Docker-Daemon, die lokale Image-Ablage für Incus, DNS im Stack-Netz und den Backup-Pfad der Volumes (alles Phase 0) |
 | Baut auf | ADR-0002 (siehe adr/adr-0002-cell-per-project) (Zelle pro Projekt), ADR-0010 (siehe adr/adr-0010-project-layer-fortress) / ADR-0011 (siehe adr/adr-0011-environments-security-contracts) (Umgebung = Zelle, Zellen sehen sich nicht), ADR-0017 (siehe adr/adr-0017-pruefpunkt-1-entscheidungen) (Snapshot vor Datenvernichtung), ADR-0021 (siehe adr/adr-0021-operator-roles-content-access) (Betreiberrollen), ADR-0023 (siehe adr/adr-0023-ssh-gateway-reverse-proxy) / ADR-0024 (siehe adr/adr-0024-database-local-only-external-optin) (nichts öffentlich ohne ausdrückliche Freigabe), ADR-0028 (siehe adr/adr-0028-container-workloads) (OCI-Dienste, Reduktion V7, BC-04-Freigabeliste) |
@@ -4479,6 +4480,113 @@ Cloudflare-Fehler erscheinen als Code (`dns.provider_auth_failed`, `dns.provider
 ## Noch nicht auf einem echten Konto geprüft
 
 Alles ist gegen einen nachgebauten Cloudflare-Server getestet (Seiten, 429, 5xx, Doppelte). Beim ersten Lauf auf einem echten Konto prüfen: Seitenumbruch großer Zonen, Fehlerformen, TXT-Anführungszeichen, SRV/CAA, Tunnel-Konfiguration.
+
+# Seite: admin/eigene-compose-stacks (Quelle: docs/handbuch/admin/eigene-compose-stacks.md; Zielgruppe: admin)
+
+## Eigene Compose-Stacks aus privaten GitHub-Repositories
+
+So betreiben Sie als Betreiber Ihre eigene Software, die als `compose.yaml` in einem privaten GitHub-Repository liegt (zum Beispiel acht Dienste hinter einem Eingang), direkt aus dem Panel: mit Deploy-Key, Freigabe auf dem Server, Variablen, Domains, Verlauf und Zurückrollen.
+
+Stand: verfügbar (Entwicklungsstand, mit Mock-Tests von Control Plane und nexusd, auf einem echten Host noch nicht geprüft; siehe [ADR-0030 (siehe adr/adr-0030-compose-stacks-aus-git)). Das Modul ist ab Werk aus. Nur Betreiber sehen und nutzen es; Kunden haben nie einen Weg dorthin.]
+
+## Was Sie damit bekommen und was nicht
+
+- **Ja:** Ein Stack besteht aus bis zu zwölf Diensten (je ein Container), eigenem Netz, benannten Datenträgern und **genau einem** gerouteten Dienst mit einem Port. Auf diesem Dienst liegen eine oder mehrere Domains. Images werden gezogen (`image:`) oder aus Ihrem Repository gebaut (`build:`, mit kaniko, ohne Docker).
+- **Nein:** Es gibt kein Docker und kein `docker compose up`. nexusd liest nur eine **strenge Teilmenge** von Compose (siehe Vertrag (siehe contracts/nexusd-ops), Abschnitt „Strikte Compose-Teilmenge“). Was nicht ausdrücklich unterstützt ist, ist ein Verstoß; Ausnahmen gibt es nicht. Typische Verstöße: `privileged`, `network_mode: host`, Bind-Mounts auf den Host, `secrets:` und `configs:`, mehrere Netze, ein Datenträger in zwei Diensten, `command` als Zeichenkette.
+- Die `.env` und alle `env_file`-Dateien Ihres Repositorys werden **nie** gelesen. Variablen tragen Sie im Panel ein (siehe unten).
+
+## Voraussetzungen auf dem Server
+
+1. **Incus mit OCI-Unterstützung** (Zabbly Incus 7.0.2 oder neuer). Mit Debians Incus 6.0.4 laufen keine Container aus Images. Den Wechsel erledigt `host-setup.sh --incus-source zabbly` (siehe Entwicklungs-Host); das Update-Verhalten bleibt unverändert.
+2. **Plattform-Images für den Abruf und den Bau.** Für Git-Abruf und Bau startet nexusd Wegwerf-Instanzen. Deren Images sind **Pflicht-Optionen ohne Standardwert**: `--stack-fetch-image <registry/repo@sha256:…>` (braucht `sh`, `git`, `openssh-client`, `timeout`, `awk`, `du`, `wc`, `grep`) und für `build:` zusätzlich `--stack-build-image <…>` (kaniko). Beide übergeben Sie `host-setup.sh` und geben sie **zusätzlich** mit `sudo opennexus images approve` frei. Ohne sie antwortet ein Deploy mit „Der Server ist für Stacks nicht eingerichtet“ (`stack.not_configured`), bevor etwas verändert wird.
+3. **Modul einschalten:** Einstellungen → Module → „Eigene Compose-Stacks“ → Einschalten (Betreiber, erneute Anmeldung). Danach erscheint „Stacks“ im Bereich „Betrieb“.
+4. Eine **Umgebung der Stufe „standard“** (nicht die VM-Stufe) mit aktiver Zelle. Der Stack gehört zu dieser Umgebung und läuft auf dem Server ihres Projekts.
+
+## Schritt für Schritt
+
+Die Reihenfolge ist wichtig: der Befehl auf dem Server liest den Fingerabdruck **aus der Schlüsseldatei des Servers**, nicht aus dem Panel. Ohne Schlüssel gibt es nichts freizugeben.
+
+1. **Stack anlegen** (Stacks → „Stack anlegen“): Umgebung, Name, Repository und Ref.
+   - Repository: `git@github.com:PROXCLOUT/ClientPortal.git` oder `ssh://git@github.com/PROXCLOUT/ClientPortal.git` (wird umgeschrieben). Nur GitHub, nur SSH.
+   - Ref: genau eine Regel. Ein Branch (`opennexus`, wird zu `refs/heads/opennexus` und folgt dem Kopf), ein Tag-Muster (`refs/tags/v*`) oder ein fester Commit (40 Zeichen). Ein Branch ist bequem, aber wer auf ihn pushen kann, bestimmt, was nach Ihrem Klick auf „Ausrollen“ läuft; ein Tag-Muster oder ein Commit ist enger.
+   - Der Server erzeugt jetzt einen Ed25519-**Deploy-Key**. Der private Teil verlässt den Server nie; das Panel zeigt nur den öffentlichen Schlüssel und den Fingerabdruck.
+2. **Schlüssel bei GitHub eintragen** (Karte „Deploy-Key“): öffentlichen Schlüssel kopieren, bei GitHub unter *Repository → Settings → Deploy keys → Add deploy key* einfügen, „Allow write access“ **aus** lassen. Ein Schlüssel passt zu genau einem Repository.
+3. **Stack auf dem Server freigeben** (Feld „Freigabe auf dem Server“): Das Panel zeigt den fertigen Befehl, den Sie auf dem Server als root ausführen:
+
+   ```
+   sudo opennexus stacks approve st-<kennung> --repo ssh://git@github.com/<owner>/<repo>.git --ref refs/heads/<branch>
+   ```
+
+   Der Befehl zeigt Repository, Ref, Fingerabdruck und einen Satz-Hash und verlangt dessen **letzte acht Zeichen**. Danach steht der Stack in `/etc/opennexus/approved-stacks`. Das Panel kann diese Datei weder schreiben noch umgehen; deshalb hält das Modell auch, wenn das Panel oder ein Betreiberkonto übernommen würde. Der Stand (`freigegeben`, `ausstehend`, `weicht ab`, `unbrauchbar`) wird laufend angezeigt.
+4. **Ref prüfen:** nexusd holt die Ref in einer Wegwerf-Instanz (Ausgang nur zu `github.com:22`, Host-Key fest hinterlegt), liest die Compose-Datei streng und löst Image-Tags zu Digests auf. Das Panel zeigt den Commit, die Dienste, die Images (mit „freigegeben ja/nein“), die Builds, die Datenträger, Warnungen und Verstöße. Bei Verstößen können Sie nicht ausrollen; beheben Sie sie im Repository und prüfen Sie erneut.
+5. **Images freigeben:** Jedes Image muss je Digest auf dem Server freigegeben sein (`/etc/opennexus/approved-images`). Das Panel zeigt den fertigen Befehl mit **allen** noch nicht freigegebenen Digests:
+
+   ```
+   sudo opennexus images approve 'ghcr.io/example/app@sha256:…' 'postgres@sha256:…'
+   ```
+
+   Danach „Ref prüfen“ erneut, damit die Anzeige stimmt. Eigene Builds (`build:`) brauchen keine Freigabe je Image; nexusd bindet das gebaute Image an Stack und Commit.
+6. **Variablen** (Reiter „Variablen“): je Compose-Dienst. Das Panel zeigt oben, welche `${NAME}` ohne Standardwert die Datei braucht („Pflicht“); ein `${NAME:-wert}` ist nie Pflicht. Sie können Werte einzeln eintragen oder einen `.env`-Block **einfügen** (je Dienst). Namen, die nach Passwort, Schlüssel oder Token aussehen, sind automatisch **geheim**: geheime Werte werden verschlüsselt gespeichert und **nie wieder angezeigt**; zum Ändern tragen Sie einen neuen Wert ein. Fehlt eine Pflichtvariable, lehnt das Panel das Ausrollen ab und nennt alle fehlenden Namen als `dienst.NAME`. Eine Variable gehört **einem Dienst**: tragen Sie sie bei jedem Dienst ein, der sie braucht.
+7. **Entscheidungen** (Reiter „Dienste“, „Netz“, „Volumes“):
+   - Grenzen je Dienst: CPU (ganze Kerne, 1 bis 64), Arbeitsspeicher in MB, Root-Größe in GB. Das Panel schlägt den Arbeitsspeicher aus der Datei vor (`mem_limit`) und sonst 512 MB.
+   - **Der eine geroutete Dienst** mit seinem Port (Auswahlknopf). Alle Domains des Stacks zeigen darauf. Gibt die Datei per `x-opennexus` genau einen Web-Port an, ist er vorausgewählt. Ein Stack ohne Route ist erlaubt (zum Beispiel nur Hintergrunddienste).
+   - Größe je Datenträger (Vorgabe aus der Datei, sonst 5 GB). Daten überleben jedes Ausrollen.
+   - **Ausgang (Egress)** des Stacks: nur die Einträge `host:port`, die Sie eintragen, **genaue Namen** (keine Platzhalter), Port 25 nie. Das DNS im Stack löst nur diese Namen und die Namen der Dienste untereinander auf; alles andere schlägt fehl. Eintragen müssen Sie zum Beispiel den Mail-Server (`smtp.example.com:587`) und jede externe Anmelde-Adresse, die ein Dienst aufruft.
+   - `buildHosts`: zusätzliche Hosts (Port 80 und 443) nur **während eines Baus**.
+8. **Domains** (Reiter „Domains“): eigene Domain eintragen (TXT-Eintrag als Eigentumsnachweis wie bei jeder Domain) oder eine **temporäre Adresse** unter einer Server-Domain ausstellen (ADR-0019, ohne Nachweis; braucht eine bereit gemeldete Server-Domain unter Server → Domains). Mehrere Domains auf derselben Route sind der Normalfall; die Route wird gesetzt, sobald die Domain bestätigt ist **und** der Stack läuft.
+9. **Ausrollen:** „Ausrollen“ zeigt zuerst den **Plan** (Commit, Dienste, Bau, Route, ob eine laufende Revision ersetzt wird, Kontingent). Mit dem Bestätigen geben Sie genau den **Commit** frei, den Sie gesehen haben; hat sich der Branch inzwischen bewegt, fragt das Panel erneut nach einer Prüfung. Danach läuft der Auftrag:
+   - Bau (falls nötig; kann bis zu 20 Minuten dauern, das Panel wartet geduldig und fragt nexusd wiederholt), Images ziehen, Schnappschuss der Datenträger, alte Instanzen anhalten, neue in der Reihenfolge von `depends_on` starten, auf Gesundheit warten, Beobachtungszeit (60 Sekunden), Route bestätigen.
+   - **Stopp-Start, kein Null-Ausfall.** Scheitert die neue Revision, stellt nexusd die alte wieder her (`zurückgerollt`). **Daten werden nicht automatisch zurückgesetzt**: eine Migration der neuen Version kann sie verändert haben.
+10. **Betrieb:** Reiter „Dienste“ zeigt Zustand, Gesundheit und Neustarts je Dienst; Starten, Stoppen und Neustarten geht für den ganzen Stack oder einen Dienst. **Geänderte Variablen** gelten nach einem **Neustart des ganzen Stacks** (ohne neuen Bau); das Panel weist darauf hin. „Logs“ zeigt das Protokoll eines Dienstes (die Ausgabe eines Images sind Daten: Steuerzeichen werden entfernt).
+
+## Zurückrollen und Verlauf
+
+Jedes Ausrollen ist eine **Revision** (Commit, Hash der Compose-Datei, Entscheidungen, Ergebnis je Dienst, Fehler). Die letzten drei erfolgreichen können Sie erneut ausrollen („Zurückrollen“): gleicher Commit, gleiche Datei, gleiche Entscheidungen; ein Bau entfällt, wenn nexusd das Image noch hat. **Daten werden nicht zurückgesetzt**; der Plan sagt es. Wiederherstellen von Daten geht über die Sicherungen der Umgebung.
+
+## Fehler und was sie bedeuten
+
+| Meldung | Was tun |
+|---|---|
+| Der Server hat diesen Stack nicht freigegeben (`stack.not_approved`) | Den angezeigten Befehl `sudo opennexus stacks approve …` auf dem Server ausführen. Grund steht dabei: nicht gelistet, Liste fehlt oder unbrauchbar, Repository oder Schlüssel weichen ab. Nach einem neuen Schlüssel muss neu freigegeben werden. |
+| Die Ref ist nicht erlaubt (`stack.ref_not_allowed`) | Die Ref passt nicht zur freigegebenen Regel. Ref im Panel ändern oder auf dem Server mit der gewünschten Regel neu freigeben. |
+| Images nicht freigegeben (`stack.image_not_approved`) | Der angezeigte Befehl `sudo opennexus images approve …` mit den genannten Digests. |
+| Variablen fehlen (`stack.variables_missing`) | Die genannten `dienst.NAME` im Reiter „Variablen“ eintragen. Ein leerer Wert zählt als gesetzt. |
+| Host-Key von GitHub passt nicht (`stack.host_key_mismatch`) | **Nicht weitermachen.** Nichts wurde geladen. Prüfen Sie das ausserhalb des Panels; ein Schlüsselwechsel bei GitHub ist ein nexusd-Update. |
+| Abruf fehlgeschlagen (`stack.fetch_failed`) | Meist ist der Schlüssel bei GitHub nicht eingetragen oder gehört zu einem anderen Repository. Der Grund (`git`, `timeout`, `no_compose_file`, …) steht dabei. |
+| Bau fehlgeschlagen (`stack.build_failed`) | Dienst und Grund stehen dabei; das Bau-Protokoll steht im Auftrag. `build:`-Hosts außerhalb der Registries gehören in `buildHosts`. |
+| Der Server ist für Stacks nicht eingerichtet (`stack.not_configured`) | `--stack-fetch-image` (und für Builds `--stack-build-image`) fehlen bei `host-setup.sh`. |
+| Zurückgerollt (`stack.rolled_back`) | Die neue Revision wurde nicht gesund. Die alte läuft weiter. Logs der genannten Dienste ansehen. |
+
+## Beispiel: PROXCLOUT/ClientPortal
+
+Acht Dienste, ein gerouteter Dienst `edge` auf Port `8080`, drei Domains auf dieser Route, Branch `opennexus`, `compose.yaml` in der Wurzel, viele `${VAR}`:
+
+1. Stack „clientportal“ anlegen: Repository `git@github.com:PROXCLOUT/ClientPortal.git`, Ref `opennexus`.
+2. Den Schlüssel bei GitHub eintragen (nur lesend), dann auf dem Server den angezeigten `opennexus stacks approve`-Befehl ausführen.
+3. „Ref prüfen“. Die Images des Portals und `postgres`/`redis` mit **einem** `sudo opennexus images approve …` freigeben (Befehl aus dem Panel), erneut prüfen.
+4. Variablen je Dienst eintragen (der `.env`-Block lässt sich je Dienst einfügen). Die Zuordnung der Pflichtvariablen zu den Diensten steht in der Prüfung der Vorlage; das Panel zeigt dieselben Namen unter „Pflicht“.
+5. Route: Dienst `edge`, Port `8080`. Ausgang: Mail-Server und die öffentliche Anmelde-Domain. Drei Domains eintragen und bestätigen.
+6. „Ausrollen“, Plan prüfen, bestätigen. Nextcloud braucht beim ersten Start mehrere Minuten (`start_period`), Keycloak bis zu zwei.
+
+Plane (`docs/store/vorlagen/plane/compose.yaml`) geht ebenso; geroutet ist der Dienst `proxy`.
+
+## Löschen
+
+„Stack löschen“ zeigt zuerst den Plan. Standard: Instanzen, Netz und Routen verschwinden, der Deploy-Key auf dem Server wird gelöscht, **die Datenträger bleiben** (abgehängt). Nur mit dem Haken „Auch die Daten löschen“ und der Eingabe des Stack-Namens werden sie nach einem Schnappschuss gelöscht. Die Domains bleiben ohne Route stehen. Danach liegt es bei Ihnen:
+
+- bei GitHub den Deploy-Key entfernen (*Settings → Deploy keys*),
+- auf dem Server `sudo opennexus stacks revoke st-<kennung>` ausführen (nexusd hält laufende Instanzen des Stacks dann innerhalb von fünf Minuten an, falls noch welche liefen).
+
+## Sicherheit in Kürze
+
+- Nur Betreiber: Ansehen (`stack.read`) alle Betreiberrollen, Anlegen, Ändern und Ausrollen (`stack.manage`) **nur der Administrator** der Betreiberorganisation (die Rechte lassen sich nicht an Support oder Technik vergeben); jede Änderung verlangt eine frische Bestätigung; alles im Audit-Protokoll (nie ein Wert einer Variable).
+- Drei Schlüssel müssen passen: Modul an, Betreiberrolle und die **Freigabe auf dem Server**, die nur ein Mensch mit `sudo` setzt.
+- Git läuft nie auf dem Host und nie in nexusd, sondern in einer Wegwerf-Instanz; der Schlüssel liegt nur dort und nur für die Dauer des Abrufs.
+- Restrisiken (Werte stehen im Klartext in der Incus-Datenbank und deren Sicherungen; feindliche Image-Tests stehen aus) stehen in ADR-0030, Abschnitt 8 (siehe adr/adr-0030-compose-stacks-aus-git).
+
+## Updates des Panels
+
+Das Modul ändert nichts an Installation und Aktualisierung: die neue Datenbank-Migration legt nur Tabellen an (und prüft vorher, ob sie schon da sind), das Modul ist ab Werk aus, und `host-setup.sh` braucht keine neuen Pflicht-Optionen. Ein Panel-Update über `install.sh` oder das Panel (`opennexus update`) läuft wie bisher.
 
 # Seite: admin/einzelbetrieb (Quelle: docs/handbuch/admin/einzelbetrieb.md; Zielgruppe: admin)
 
@@ -6689,7 +6797,7 @@ Beispiel: WWWAnalyzer (Datei `components/control-plane/fixtures/store/wwwanalyze
 
 ## Systempakete (feste Plattform-Liste)
 
-Manche Programme brauchen Systembibliotheken, die ein Skript nicht installieren kann (es läuft ohne `sudo`). Dafür gibt es `systemPackages`: Sie wählen im Reiter Stack Kästchen aus einer **festen, geprüften Liste** (heute die 18 Debian-13-Pakete für Playwright-Chromium: `libnss3 libnspr4 libatk1.0-0t64 libatk-bridge2.0-0t64 libcups2t64 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libpango-1.0-0 libcairo2 libasound2t64 libatspi2.0-0t64 fonts-liberation fonts-noto-color-emoji`). nexusd installiert sie als root **vor** dem Installations- und dem Update-Skript. Weitere Pakete gibt es nicht per Einstellung: das ist eine geprüfte Änderung an OpenNexus (Liste in `contracts/nexusd-ops.md`, „Vorbereitung der Zelle“). Die Versionen sind die des Debian-Archivs der Zelle, nicht angeheftet. Die Zelle braucht dafür Zugriff auf die Debian-Paketquellen und `nodejs.org:443` (im Standard-Netz offen).
+Manche Programme brauchen Systembibliotheken, die ein Skript nicht installieren kann (es läuft ohne `sudo`). Dafür gibt es `systemPackages`: Sie wählen im Reiter Stack Kästchen aus einer **festen, geprüften Liste** (heute die 18 Debian-13-Pakete für Playwright-Chromium: `libnss3 libnspr4 libatk1.0-0t64 libatk-bridge2.0-0t64 libcups2t64 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libpango-1.0-0 libcairo2 libasound2t64 libatspi2.0-0t64 fonts-liberation fonts-noto-color-emoji`). nexusd installiert sie als root **vor** dem Installations- und dem Update-Skript. Weitere Pakete gibt es nicht per Einstellung: das ist eine geprüfte Änderung an OpenNexus (Liste in `contracts/nexusd-ops.md`, „Vorbereitung der Zelle“). Die Versionen sind die des Debian-Archivs der Zelle, nicht angeheftet. Die Zelle braucht dafür Zugriff auf die Debian-Paketquellen und `nodejs.org:443` (im Standard-Netz offen). **Grenze:** nexusd beendet jede Operation nach 140 s, und die Vorbereitung läuft innerhalb der Operation, die das Skript startet; ein erster Lauf mit vielen Paketen auf langsamer Leitung kann daran scheitern (der Auftrag versucht es erneut, die Pakete werden dort fortgesetzt).
 
 ## Netz (Egress) einer Vorlage
 
@@ -9981,6 +10089,10 @@ Regeln:
 | `service.deployed` | `service`, `subscription`, `revision` | `info` | developer | Job `service.deploy` | `/services/{id}` |
 | `service.deploy_failed` | `service`, `subscription`, `code` | `warning` | developer | Job `service.deploy` | `/services/{id}` |
 | `service.deploy_rolled_back` | `service`, `subscription`, `state` (Fehlerzustand, error-states.md (siehe contracts/error-states)) | `warning` | customer, developer | Job `service.deploy`: Prüfung oder Beobachtungszeit fehlgeschlagen, alte Version läuft weiter | `/services/{id}` |
+| `stack.deployed` | `stack`, `commit`, `outcome` (`switched`) | `info` | – | Job `stacks.deploy` (nie Env oder Variablen) | `/stacks/{id}` |
+| `stack.deploy_failed` | `stack`, `code` | `warning` | operator | Job `stacks.deploy` scheitert oder nexusd rollt zurück | `/stacks/{id}` |
+| `stack.approval_missing` | `stack`, `reason` | `warning` | operator | `stack.inspect` oder Deploy: `stack.not_approved` oder `stack.ref_not_allowed` (höchstens einmal je Stunde); der Text weist auf `sudo opennexus stacks approve` hin | `/stacks/{id}` |
+| `stack.host_key_mismatch` | `stack` | `critical` | operator | der Host-Key von github.com passt nicht zum Pin in nexusd (höchstens einmal je Stunde) | `/stacks/{id}` |
 | `domain.verified` | `hostname` | `info` | customer | Job `domain.verify` | `/domains/{id}` |
 | `domain.renamed` | `oldHostname`, `hostname` | `info` | customer | Job `domain.rename` | `/domains/{id}` |
 | `domain.verification_failed` | `hostname` | `warning` | customer | TXT-Nachweis nach 7 Tagen nicht gefunden | `/domains/{id}` |
@@ -10175,10 +10287,7 @@ ADR-0014/0015. Zielgruppe `–` = nur Ereignis. Parameter: Anzeigewerte (`hostna
 
 Laufzeiten: EOL-Hinweise für PHP und Node.js nutzen die bestehenden Ereignisse `software.eol_approaching` und `software.eol_reached` (Komponenten `php`, `node`). Drift einer Plattformzelle: bestehendes `cell.drift`.
 
-Compose-Stacks (ADR-0030, kommen mit Phase 2 in Tabelle und Katalog, alle nur für Betreiber):
-- `stack.approval_missing` (`stack`, `reason`; `warning`): `stack.inspect` oder ein Stack-Deploy scheitert mit `stack.not_approved` oder `stack.ref_not_allowed`. Der Text weist auf `sudo opennexus stacks approve` hin.
-- `stack.host_key_mismatch` (`stack`, `node`; `critical`): der Host-Key von github.com passt nicht zum eingebauten Pin.
-- `stack.deployed` (`stack`, `commit`, `outcome` = `switched` oder `rolled_back`; `info`; nie Env).
+Compose-Stacks (ADR-0030, Phase 2, alle nur für Betreiber, Zeilen in der Tabelle oben): `stack.deployed`, `stack.deploy_failed`, `stack.approval_missing`, `stack.host_key_mismatch`. Neue `ids`: `stackId`.
 
 ## Sicherheits-Betrieb: WAF, Einbruchsabwehr, Schadsoftware, WordPress, Sicherungen, Überwachung, Schwachstellen, Lagezentrum
 
@@ -11858,7 +11967,7 @@ Status: Phase 1–3 freigegeben, **Mock-getestet, auf echtem Host ungetestet** (
 
 ### Eigene Compose-Stacks (`runtime: compose` mit `stack`, ADR-0030, verbindlich ab 2026-12-09)
 
-Stand (2026-12-13, Pakete P1a und P1b, mit Mock-Tests, auf echtem Host ungetestet): Vertrag angenommen. Umgesetzt sind das strikte Compose-Modell (`internal/compose`), die Server-Freigabe (`internal/stackapprove`), der Konsolenbefehl `nexusd stacks` und **P1a**: die Operationen `stack.key.create|rotate|delete` und `stack.approvals.list` sind registriert (Incus- und Fake-Backend; Schlüssel werden in Go erzeugt, kein `os/exec`), und `workload.deploy` mit `stack` läuft für Stacks, deren Dienste **alle ein gezogenes Image** (`image:`) nutzen: Stack-Netz mit opakem Namen (`n-…`, `ipv4.nat=false`, statische Adressen, `raw.dnsmasq` mit `host-record=` aus nexusd), eine OCI-Instanz je Dienst mit voller Reduktion, Volumes, `depends_on`-Reihenfolge mit `service_healthy`, Rückfall (Stopp-Start), `composeService` bei `workload.status|logs|start|stop|restart|delete` und der Abgleich (Widerruf der Freigabe hält die Instanzen an). **P1b (Fetch, Bau, Inspect):** nexusd holt die Compose-Datei in einer Wegwerf-Instanz `b-<id>` aus Git, `stack.inspect` ist registriert (Incus- und Fake-Backend), Dienste mit `build:` werden mit kaniko in einer zweiten Wegwerf-Instanz gebaut und aus der Loopback-Registry von nexusd gestartet, und der zweite `stack.key.rotate`-Aufruf befördert den neuen Schlüssel nach einem Probe-Fetch (siehe „Fetch, Bau und lokale Registry (P1b)“). Ohne die Plattform-Images (`--stack-fetch-image`, `--stack-build-image`) antwortet ein Deploy weiter mit `backend.error`, `params.reason: "fetch"` bzw. `"build"`, bevor etwas verändert wird. **P2:** Control Plane, typisierte öffentliche Ports von Stacks (`port.set` auf einen Stack ergibt `ports.forbidden`), Terminal in Stack-Diensten. Als Fehlercode für „noch nicht umgesetzt“ dient `backend.error` mit `params.reason` (die Konstante `backend.unsupported` gibt es in nexusd nicht). Alles hier gilt nur für **Betreiberrollen**: Kunden erreichen nichts davon (`stack.operator_only`), denn die Control Plane lehnt ab, bevor sie nexusd fragt. Ist das Modul `stacks` aus, verweigert die Control Plane die Familie `stack.*` und `workload.deploy` mit `stack`.
+Stand (2026-12-13, Pakete P1a und P1b, mit Mock-Tests, auf echtem Host ungetestet): Vertrag angenommen. Umgesetzt sind das strikte Compose-Modell (`internal/compose`), die Server-Freigabe (`internal/stackapprove`), der Konsolenbefehl `nexusd stacks` und **P1a**: die Operationen `stack.key.create|rotate|delete` und `stack.approvals.list` sind registriert (Incus- und Fake-Backend; Schlüssel werden in Go erzeugt, kein `os/exec`), und `workload.deploy` mit `stack` läuft für Stacks, deren Dienste **alle ein gezogenes Image** (`image:`) nutzen: Stack-Netz mit opakem Namen (`n-…`, `ipv4.nat=false`, statische Adressen, `raw.dnsmasq` mit `host-record=` aus nexusd), eine OCI-Instanz je Dienst mit voller Reduktion, Volumes, `depends_on`-Reihenfolge mit `service_healthy`, Rückfall (Stopp-Start), `composeService` bei `workload.status|logs|start|stop|restart|delete` und der Abgleich (Widerruf der Freigabe hält die Instanzen an). **P1b (Fetch, Bau, Inspect):** nexusd holt die Compose-Datei in einer Wegwerf-Instanz `b-<id>` aus Git, `stack.inspect` ist registriert (Incus- und Fake-Backend), Dienste mit `build:` werden mit kaniko in einer zweiten Wegwerf-Instanz gebaut und aus der Loopback-Registry von nexusd gestartet, und der zweite `stack.key.rotate`-Aufruf befördert den neuen Schlüssel nach einem Probe-Fetch (siehe „Fetch, Bau und lokale Registry (P1b)“). Ohne die Plattform-Images (`--stack-fetch-image`, `--stack-build-image`) antwortet ein Deploy weiter mit `backend.error`, `params.reason: "fetch"` bzw. `"build"`, bevor etwas verändert wird. **P2 (Stand 2026-12-15, Control Plane und Panel umgesetzt, Mock-Tests):** Die Control Plane ruft `stack.key.*`, `stack.approvals.list`, `stack.inspect`, `workload.deploy` mit `stack` und die `workload.*`-Operationen mit `composeService` auf (Aufträge `stacks.*`, Modul `stacks`); `NexusdException` trägt die `params` von nexusd (`images`, `variables`, `reason`). **Noch offen:** typisierte öffentliche Ports von Stacks (`port.set` auf einen Stack ergibt `ports.forbidden`), Terminal in Stack-Diensten. Als Fehlercode für „noch nicht umgesetzt“ dient `backend.error` mit `params.reason` (die Konstante `backend.unsupported` gibt es in nexusd nicht). Alles hier gilt nur für **Betreiberrollen**: Kunden erreichen nichts davon (`stack.operator_only`), denn die Control Plane lehnt ab, bevor sie nexusd fragt. Ist das Modul `stacks` aus, verweigert die Control Plane die Familie `stack.*` und `workload.deploy` mit `stack`.
 
 **Fetch, Bau und lokale Registry (P1b):**
 
@@ -13706,6 +13815,35 @@ Update-Center: Bestand, verfügbare Updates, Einspielen im Stapel, Update-Richtl
 | `setSubscriptionUpdatePolicy` | PUT | `/subscriptions/{subscriptionId}/update-policy` | Update-Richtlinie des Abonnements setzen | `software.policy.manage` |  |
 | `getProjectUpdatePolicy` | GET | `/projects/{projectId}/update-policy` | Update-Richtlinie des Projekts | `software.read` |  |
 | `setProjectUpdatePolicy` | PUT | `/projects/{projectId}/update-policy` | Update-Richtlinie des Projekts setzen | `software.policy.manage` |  |
+
+## Stacks
+
+Eigene Compose-Stacks aus privaten GitHub-Repositories (ADR-0030, nur Betreiber, Modul `stacks`)
+
+| operationId | Methode | Pfad | Zusammenfassung | x-capability | Schutz |
+|---|---|---|---|---|---|
+| `listStacks` | GET | `/stacks` | Eigene Compose-Stacks auflisten | `stack.read` |  |
+| `createStack` | POST | `/environments/{environmentId}/stacks` | Stack anlegen und Deploy-Key erzeugen | `stack.manage` | reauth |
+| `getStack` | GET | `/stacks/{stackId}` | Stack lesen | `stack.read` |  |
+| `updateStack` | PATCH | `/stacks/{stackId}` | Name, Repository oder Ref ändern | `stack.manage` | reauth |
+| `deleteStack` | DELETE | `/stacks/{stackId}` | Stack löschen (Plan, dann bestätigen) | `stack.manage` | reauth |
+| `updateStackConfig` | PUT | `/stacks/{stackId}/config` | Entscheidungen des Betreibers ändern | `stack.manage` | reauth |
+| `getStackKey` | GET | `/stacks/{stackId}/key` | Deploy-Key und Stand der Serverfreigabe | `stack.read` |  |
+| `deleteStackKey` | DELETE | `/stacks/{stackId}/key` | Deploy-Key löschen | `stack.manage` | reauth |
+| `rotateStackKey` | POST | `/stacks/{stackId}/key/rotate` | Deploy-Key erneuern | `stack.manage` | reauth |
+| `inspectStack` | POST | `/stacks/{stackId}/inspect` | Ref prüfen (stack.inspect) | `stack.manage` | reauth |
+| `listStackVariables` | GET | `/stacks/{stackId}/variables` | Variablen des Stacks | `stack.read` |  |
+| `updateStackVariables` | PUT | `/stacks/{stackId}/variables` | Variablen setzen und löschen | `stack.manage` | reauth |
+| `importStackVariables` | POST | `/stacks/{stackId}/variables/import` | Eingefügten .env-Block übernehmen | `stack.manage` | reauth |
+| `deployStack` | POST | `/stacks/{stackId}/deploy` | Ausrollen (Plan, dann bestätigen) | `stack.manage` | reauth |
+| `listStackRevisions` | GET | `/stacks/{stackId}/revisions` | Revisionen (Verlauf) | `stack.read` |  |
+| `rollbackStack` | POST | `/stacks/{stackId}/revisions/{revisionId}/rollback` | Auf eine frühere Revision zurückrollen (Plan, dann bestätigen) | `stack.manage` | reauth |
+| `controlStack` | POST | `/stacks/{stackId}/control` | Starten, Stoppen, Neustarten (ganzer Stack oder ein Dienst) | `stack.manage` | reauth |
+| `getStackStatus` | GET | `/stacks/{stackId}/status` | Zustand der Dienste | `stack.read` |  |
+| `getStackLogs` | GET | `/stacks/{stackId}/logs` | Log eines Dienstes | `stack.read` |  |
+| `listStackDomains` | GET | `/stacks/{stackId}/domains` | Domains des Stacks | `stack.read` |  |
+| `createStackDomain` | POST | `/stacks/{stackId}/domains` | Eigene Domain auf den gerouteten Dienst legen | `stack.manage` | reauth |
+| `issueStackTemporaryAddress` | POST | `/stacks/{stackId}/temporary-addresses` | Temporäre Adresse für den Stack ausstellen | `stack.manage` | reauth |
 
 ## Store
 

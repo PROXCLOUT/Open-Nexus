@@ -7,7 +7,7 @@ import type { Me } from '../api/types'
 
 // Capability sets as granted by docs/architecture/control-plane.md (ADR-0007 table).
 const READ = ['subscription.read', 'project.read', 'service.read', 'domain.read', 'backup.read', 'automation.read', 'help.read', 'help.create', 'mail.read']
-const operator = [...READ, 'files.read', 'customer.create', 'customer.read', 'customer.suspend', 'serviceplan.manage', 'serviceplan.read', 'node.manage', 'system.read', 'system.update', 'extension.read', 'store.read', 'store.manage', 'software.read', 'billing.read', 'settings.read', 'security.read', 'ai.use', 'ai.manage', 'ai.assign', 'service.env.read', 'service.logs', 'automation.manage', 'automation.platform', 'php.system.read', 'backuptarget.read', 'metrics.system.read']
+const operator = [...READ, 'files.read', 'customer.create', 'customer.read', 'customer.suspend', 'serviceplan.manage', 'serviceplan.read', 'node.manage', 'system.read', 'system.update', 'extension.read', 'store.read', 'store.manage', 'software.read', 'billing.read', 'settings.read', 'security.read', 'ai.use', 'ai.manage', 'ai.assign', 'service.env.read', 'service.logs', 'automation.manage', 'automation.platform', 'php.system.read', 'backuptarget.read', 'metrics.system.read', 'stack.read']
 const owner = [...READ, 'extension.read', 'software.read', 'billing.read', 'customer.read', 'customer.update', 'serviceplan.read', 'service.logs', 'service.env.read', 'service.manage', 'automation.manage', 'ai.use', 'ai.keys.manage']
 const developer = [...READ, 'extension.read', 'software.read', 'service.logs', 'service.env.read', 'service.manage', 'automation.manage', 'ai.use', 'ai.keys.manage']
 const editor = [...READ, 'service.logs', 'ai.use']
@@ -57,7 +57,7 @@ describe('navigation by capability (ADR-0007)', () => {
 
   it('splits the operator area: Betrieb (what runs) and Verwaltung (what is configured), apart from the customer areas', () => {
     const g = Object.fromEntries(groupedNav(operator).map((x) => [x.id, x.items.map((i) => i.id)]))
-    expect(g.operations).toEqual(['world', 'servers', 'monitoring', 'php', 'backuptargets', 'updates', 'audit'])
+    expect(g.operations).toEqual(['world', 'servers', 'monitoring', 'stacks', 'php', 'backuptargets', 'updates', 'audit'])
     expect(g.admin).toEqual(['plans', 'billing', 'storeadmin', 'settings', 'security'])
     expect(groupedNav(operator).filter((x) => x.operator).map((x) => x.id)).toEqual(['operations', 'admin'])
     // customers keep their own account security under "System", never the operator groups

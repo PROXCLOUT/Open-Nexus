@@ -310,7 +310,7 @@ final class StackController extends ApiController
         $target = $this->em->find(StackRevision::class, $revisionId);
         $target !== null && $target->getStack()->getId() === $stack->getId() || throw ProblemException::notFound('stackrevision.not_found');
         in_array($target->getId(), array_map(static fn (StackRevision $r): string => $r->getId(), $this->runner->rollbackTargets($stack)), true) || throw ProblemException::conflict('stack.revision_not_restorable');
-        $steps = [['plan.stack_rollback', ['stack' => $stack->getName(), 'number' => $target->getNumber(), 'commit' => substr($target->getCommit(), 0, 12)]], 'plan.stack_rollback_data'];
+        $steps = [['plan.stack_revision_rollback', ['stack' => $stack->getName(), 'number' => $target->getNumber(), 'commit' => substr($target->getCommit(), 0, 12)]], 'plan.stack_rollback_data'];
 
         return $this->planOrJob($request, new Plan('stack.rollback', $steps, true), function () use ($stack, $target, $user) {
             $this->busy($stack);

@@ -15634,7 +15634,7 @@ export interface components {
         };
         Module: {
             /** @enum {string} */
-            id: "mail" | "containers" | "monitoring" | "ai" | "integrations" | "billing" | "wordpress" | "dns";
+            id: "mail" | "containers" | "monitoring" | "ai" | "integrations" | "billing" | "wordpress" | "dns" | "stacks";
             /** @description Wirksamer Zustand */
             enabled: boolean;
             /** @description Standard einer Neuinstallation */
@@ -25410,7 +25410,7 @@ export interface components {
         domainId: string;
         backupId: string;
         nodeId: string;
-        moduleId: "mail" | "containers" | "monitoring" | "ai" | "integrations" | "billing" | "wordpress" | "dns";
+        moduleId: "mail" | "containers" | "monitoring" | "ai" | "integrations" | "billing" | "wordpress" | "dns" | "stacks";
         joinTokenId: string;
         serverDomainId: string;
         automationId: string;

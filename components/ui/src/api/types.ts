@@ -23,3 +23,13 @@ export type AutomationDefinition = S['AutomationDefinition']
 /** Paginated envelope used by every collection endpoint. */
 export interface Page<T> { items: T[]; total: number; page: number; perPage: number }
 export type Channel = S['Channel']
+
+// Eigene Compose-Stacks (ADR-0030)
+export type ComposeStack = S['ComposeStack']
+export type StackKey = S['StackKey']
+export type StackInspection = S['ComposeStackInspection']
+export type StackVariablesView = S['ComposeStackVariables']
+export type StackVariable = S['StackVariable']
+export type StackRevision = S['ComposeStackRevision']
+export type StackRuntimeStatus = S['StackRuntimeStatus']
+export type StackStatusValue = S['StackStatus']

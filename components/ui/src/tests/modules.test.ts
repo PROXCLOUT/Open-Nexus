@@ -7,7 +7,7 @@ import en from '@/i18n/parts/modules.en.json'
 import fr from '@/i18n/parts/modules.fr.json'
 import es from '@/i18n/parts/modules.es.json'
 
-const IDS = ['mail', 'containers', 'monitoring', 'ai', 'integrations', 'billing', 'wordpress', 'dns']
+const IDS = ['mail', 'containers', 'monitoring', 'ai', 'integrations', 'billing', 'wordpress', 'dns', 'stacks']
 const all = ['system.read', 'mail.read', 'ai.use', 'ai.manage', 'automation.read', 'billing.read', 'metrics.system.read', 'settings.read', 'integration.read', 'monitor.read', 'dns.provider.read', 'wordpress.read', 'dns.read', 'service.read']
 const off = (...ids: string[]) => Object.fromEntries(IDS.map((i) => [i, !ids.includes(i)]))
 

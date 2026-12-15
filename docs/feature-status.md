@@ -1,6 +1,6 @@
 # Feature-Status OpenNexus OS
 
-> Erzeugt am 2026-12-14 aus dem Stand von `main` mit `node scripts/feature-status.mjs`. Nicht von Hand ändern: Die Tabellen kommen aus dem Code (Vertrag, Control-Plane-Routen, PHPUnit-Tests, nexusd-Backends, UI-Router, CLI-README). Nur die Testlauf-Zeilen werden nach einem Lauf im Skript nachgetragen.
+> Erzeugt am 2026-12-15 aus dem Stand von `main` mit `node scripts/feature-status.mjs`. Nicht von Hand ändern: Die Tabellen kommen aus dem Code (Vertrag, Control-Plane-Routen, PHPUnit-Tests, nexusd-Backends, UI-Router, CLI-README). Nur die Testlauf-Zeilen werden nach einem Lauf im Skript nachgetragen.
 
 ## Kurzfazit
 
@@ -12,13 +12,13 @@ Alles andere läuft weiterhin nur gegen das *Fake*-Backend von nexusd oder gegen
 
 | Kennzahl | Wert |
 |---|---|
-| Operationen im API-Vertrag (`contracts/openapi.yaml`) | **725** |
-| davon umgesetzt in der Control Plane (nicht 501) | **725** (100 %) |
-| davon getestet (PHPUnit fragt den Pfad an) | **713** (98 % der umgesetzten) |
+| Operationen im API-Vertrag (`contracts/openapi.yaml`) | **747** |
+| davon umgesetzt in der Control Plane (nicht 501) | **747** (100 %) |
+| davon getestet (PHPUnit fragt den Pfad an) | **732** (98 % der umgesetzten) |
 | davon mit echter nexusd getestet (`RealNexusdTest`, nexusd mit Fake-Backend als echter Prozess) | **17** |
 | im Vertrag geplant, antwortet 501 `feature.not_available` | **0** |
 | nexusd-Operationen im Vertrag / im Code | 170 / 165 |
-| UI-Seiten (Routen) / davon mit echten Daten / nur Platzhalter oder Demo | 45 / 42 / 0 |
+| UI-Seiten (Routen) / davon mit echten Daten / nur Platzhalter oder Demo | 46 / 43 / 0 |
 | CLI-Befehle (README) / davon gegen den aktuellen Vertrag auflösbar | 92 / 89 |
 
 Testläufe auf `main` (2026-11-29):
@@ -30,7 +30,7 @@ Testläufe auf `main` (2026-11-29):
 | nexusd (Go) | `make -C components/nexusd test` | go vet ohne Befund, Tests grün (Lauf 2026-11-29) |
 | CLI (Go) | `make -C components/cli test` | go vet + 58 Go-Tests grün (inkl. Vertragsprüfung; Lauf 2026-11-24) |
 
-Statisch gezählte Testfälle im Quelltext: Control Plane 1292 Testmethoden, nexusd 1122 Go-Tests/Fuzz-Ziele, UI 710 `it/test`-Blöcke, CLI 58 Go-Tests.
+Statisch gezählte Testfälle im Quelltext: Control Plane 1327 Testmethoden, nexusd 1135 Go-Tests/Fuzz-Ziele, UI 734 `it/test`-Blöcke, CLI 58 Go-Tests.
 
 **Wie „getestet“ gezählt wird:** Eine Operation gilt als getestet, wenn ein PHPUnit-Test (außer `ContractTest`) ihren Pfad mit passender Methode anfragt. Tests, die nur die 501-Antwort prüfen, zählen nicht, weil 501-Operationen ohnehin nicht als umgesetzt gelten. Das Skript erkennt Pfade aus `api(...)`-Aufrufen inklusive zusammengesetzter Pfade; dynamisch aufgebaute Pfade können übersehen werden (dann wird eher zu wenig als zu viel gezählt). „Getestet“ heißt: der Pfad wird angesprochen und seine Antwort geprüft, nicht, dass jeder Fehlerfall abgedeckt ist.
 
@@ -101,7 +101,7 @@ Weitere Bereiche ohne eigene API-Operationen:
 Aus den Zahlen abgeleitet; Reihenfolge nach Gewicht für den Weg zum ersten echten Einsatz.
 
 1. Nur die im Kurzfazit genannten Pfade sind auf dem echten Host gelaufen. Im Incus-Backend sind 147 nexusd-Operationen umgesetzt, 10 Stub und 5 nur im Vertrag; der Rest ist nur gegen Fake oder Incus-Mock getestet.
-2. 0 von 725 API-Operationen (0 %) antworten noch 501 (Selbstregistrierung, Beta, Backlog B1).
+2. 0 von 747 API-Operationen (0 %) antworten noch 501 (Selbstregistrierung, Beta, Backlog B1).
 3. Bereiche ohne eine einzige umgesetzte Operation: keine.
 4. OS-Image (Debian 13, mkosi, A/B-Updates) ist im Repo, aber auf dem Host nicht als Update- und Rollback-Lauf dokumentiert; dm-verity ist nicht umgesetzt (Stufe 0 der Roadmap).
 5. Mail (Stufe 3): Postfächer, Queue und Spam sind nur im Vertrag bzw. gegen Fake getestet (52 von 52 umgesetzte Operationen getestet). DNS (43 von 43) und Zertifikate sind umgesetzt, auf dem Host nicht verifiziert.
@@ -204,7 +204,7 @@ Aus den Zahlen abgeleitet; Reihenfolge nach Gewicht für den Weg zum ersten echt
 | 0027 | Break-glass System-Terminal: Root-Shell auf dem Host nur mit zweiter Signatur, aufgezeichnet und befristet | **überholt** (2026-12-06, HP-10: System-Terminal entfernt; `asRoot` in der Zelle bleibt) |
 | 0028 | Container-Workloads (OCI-Images als Dienste) und Terminal in den Container | angenommen, auf echtem Host nicht erprobt |
 | 0029 | Mehrknoten sicher: kein WireGuard, Worker nur über mTLS 1.3 mit `X25519MLKEM768` und gepinnten Schlüsseln, Beitritt per Datei mit Fingerabdruck-Vergleich, Aufnahme nur mit zweiter Signatur | angenommen, Phasen 0 bis 4 umgesetzt (gesperrt bis zur Abnahme) |
-| 0030 | Eigene Compose-Stacks aus privaten Git-Repositories (nur Betreiber): Deploy-Key auf dem Server, gepinnter Host-Key von github.com, root-eigene Freigabe `approved-stacks`, strikte Compose-Teilmenge, ein Netz je Stack, Builds ohne Docker-Daemon | angenommen (2026-12-09), Phase 0 und Phase 1 (reiner Code) begonnen |
+| 0030 | Eigene Compose-Stacks aus privaten Git-Repositories (nur Betreiber): Deploy-Key auf dem Server, gepinnter Host-Key von github.com, root-eigene Freigabe `approved-stacks`, strikte Compose-Teilmenge, ein Netz je Stack, Builds ohne Docker-Daemon | angenommen (2026-12-09), Phase 1 und Phase 2 (Control Plane und Panel) umgesetzt, Mock-getestet |
 | 0031 | Private Git-Repositories für Kunden-Services: Deploy-Key je Service auf dem Server, Abruf außerhalb der Zelle in einer Wegwerf-Instanz (System-Container, kein OCI), nur GitHub mit gepinntem Host-Key, Schalter des Betreibers plus Zugangsschalter, Zugangsdaten in URLs verboten | angenommen, auf echtem Host nicht erprobt |
 
 Alle ADRs sind Entscheidungen, keine Umsetzungsnachweise. Welche Teile umgesetzt sind, zeigt die Bereichstabelle.
@@ -213,7 +213,7 @@ Alle ADRs sind Entscheidungen, keine Umsetzungsnachweise. Welche Teile umgesetzt
 
 Spalten: **Impl.** ✓ = umgesetzt (nicht 501), 501 = Platzhalter, ? = nicht geroutet; **Test** ✓ = PHPUnit fragt den Pfad an; **Echt** ✓ = in `RealNexusdTest`; **UI** ✓ = eine UI-Seite ruft sie auf; **CLI** ✓ = ein CLI-Befehl ruft sie auf.
 
-Achtung: 37 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhpSettings, setPhpVersionEnabled, listPhpPlanPolicies, setPhpPlanPolicy, checkPhpSecurity, upgradePhpServices, applyPhpDefaults, getServicePhp, updateServicePhp, upgradeServicePhp, listStoreUpdates, listStoreItems, createStoreItem, importStoreItem, exportStoreItem, getStoreItemAdmin, updateStoreItem, deleteStoreItem, publishStoreItem, disableStoreItem, enableStoreItem, getStoreItemImageApproval, listStoreItemVersions, getStoreItemVersion, testRunStoreItem, listStoreItemInstallations, checkStoreScripts, listOperatorCapabilities, listOperatorRoles, updateOperatorRole, listOperators, getOperator, updateOperator, removeOperator, createOperatorPasswordLink, assignOperatorRole).
+Achtung: 59 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhpSettings, setPhpVersionEnabled, listPhpPlanPolicies, setPhpPlanPolicy, checkPhpSecurity, upgradePhpServices, applyPhpDefaults, listStacks, createStack, getStack, updateStack, deleteStack, updateStackConfig, getStackKey, deleteStackKey, rotateStackKey, inspectStack, listStackVariables, updateStackVariables, importStackVariables, deployStack, listStackRevisions, rollbackStack, controlStack, getStackStatus, getStackLogs, listStackDomains, createStackDomain, issueStackTemporaryAddress, getServicePhp, updateServicePhp, upgradeServicePhp, listStoreUpdates, listStoreItems, createStoreItem, importStoreItem, exportStoreItem, getStoreItemAdmin, updateStoreItem, deleteStoreItem, publishStoreItem, disableStoreItem, enableStoreItem, getStoreItemImageApproval, listStoreItemVersions, getStoreItemVersion, testRunStoreItem, listStoreItemInstallations, checkStoreScripts, listOperatorCapabilities, listOperatorRoles, updateOperatorRole, listOperators, getOperator, updateOperator, removeOperator, createOperatorPasswordLink, assignOperatorRole).
 
 ### Anmeldung, MFA, Passkeys, Sitzungen, Tokens
 
@@ -1090,6 +1090,28 @@ Achtung: 37 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 | `checkPhpSecurity` | POST `/api/v1/system/php/check` | php.system.manage | ✓ | ✓ | – | – | – | PHP-Sicherheitslage jetzt prüfen (Betreiber) |
 | `upgradePhpServices` | POST `/api/v1/system/php/upgrades` | php.system.manage | ✓ | ✓ | – | – | – | Betroffene Services auf den neuesten Patchstand bringen (Plan, dann bestätigen) |
 | `applyPhpDefaults` | POST `/api/v1/system/php/defaults/apply` | php.system.manage | ✓ | ✓ | – | – | – | Geänderte Systemstandards auf alle Services anwenden, die sie nutzen (Plan, dann bestätigen) |
+| `listStacks` | GET `/api/v1/stacks` | stack.read | ✓ | ✓ | – | – | – | Eigene Compose-Stacks auflisten |
+| `createStack` | POST `/api/v1/environments/{environmentId}/stacks` | stack.manage | ✓ | ✓ | – | – | – | Stack anlegen und Deploy-Key erzeugen |
+| `getStack` | GET `/api/v1/stacks/{stackId}` | stack.read | ✓ | ✓ | – | ✓ | – | Stack lesen |
+| `updateStack` | PATCH `/api/v1/stacks/{stackId}` | stack.manage | ✓ | – | – | – | – | Name, Repository oder Ref ändern |
+| `deleteStack` | DELETE `/api/v1/stacks/{stackId}` | stack.manage | ✓ | ✓ | – | ✓ | – | Stack löschen (Plan, dann bestätigen) |
+| `updateStackConfig` | PUT `/api/v1/stacks/{stackId}/config` | stack.manage | ✓ | ✓ | – | ✓ | – | Entscheidungen des Betreibers ändern |
+| `getStackKey` | GET `/api/v1/stacks/{stackId}/key` | stack.read | ✓ | ✓ | – | ✓ | – | Deploy-Key und Stand der Serverfreigabe |
+| `deleteStackKey` | DELETE `/api/v1/stacks/{stackId}/key` | stack.manage | ✓ | – | – | ✓ | – | Deploy-Key löschen |
+| `rotateStackKey` | POST `/api/v1/stacks/{stackId}/key/rotate` | stack.manage | ✓ | ✓ | – | ✓ | – | Deploy-Key erneuern |
+| `inspectStack` | POST `/api/v1/stacks/{stackId}/inspect` | stack.manage | ✓ | ✓ | – | ✓ | – | Ref prüfen (stack.inspect) |
+| `listStackVariables` | GET `/api/v1/stacks/{stackId}/variables` | stack.read | ✓ | ✓ | – | ✓ | – | Variablen des Stacks |
+| `updateStackVariables` | PUT `/api/v1/stacks/{stackId}/variables` | stack.manage | ✓ | ✓ | – | ✓ | – | Variablen setzen und löschen |
+| `importStackVariables` | POST `/api/v1/stacks/{stackId}/variables/import` | stack.manage | ✓ | ✓ | – | ✓ | – | Eingefügten .env-Block übernehmen |
+| `deployStack` | POST `/api/v1/stacks/{stackId}/deploy` | stack.manage | ✓ | ✓ | – | ✓ | – | Ausrollen (Plan, dann bestätigen) |
+| `listStackRevisions` | GET `/api/v1/stacks/{stackId}/revisions` | stack.read | ✓ | ✓ | – | ✓ | – | Revisionen (Verlauf) |
+| `rollbackStack` | POST `/api/v1/stacks/{stackId}/revisions/{revisionId}/rollback` | stack.manage | ✓ | ✓ | – | ✓ | – | Auf eine frühere Revision zurückrollen (Plan, dann bestätigen) |
+| `controlStack` | POST `/api/v1/stacks/{stackId}/control` | stack.manage | ✓ | ✓ | – | ✓ | – | Starten, Stoppen, Neustarten (ganzer Stack oder ein Dienst) |
+| `getStackStatus` | GET `/api/v1/stacks/{stackId}/status` | stack.read | ✓ | ✓ | – | ✓ | – | Zustand der Dienste |
+| `getStackLogs` | GET `/api/v1/stacks/{stackId}/logs` | stack.read | ✓ | ✓ | – | ✓ | – | Log eines Dienstes |
+| `listStackDomains` | GET `/api/v1/stacks/{stackId}/domains` | stack.read | ✓ | ✓ | – | ✓ | – | Domains des Stacks |
+| `createStackDomain` | POST `/api/v1/stacks/{stackId}/domains` | stack.manage | ✓ | ✓ | – | ✓ | – | Eigene Domain auf den gerouteten Dienst legen |
+| `issueStackTemporaryAddress` | POST `/api/v1/stacks/{stackId}/temporary-addresses` | stack.manage | ✓ | – | – | ✓ | – | Temporäre Adresse für den Stack ausstellen |
 | `getServicePhp` | GET `/api/v1/services/{serviceId}/php` | php.read | ✓ | ✓ | – | ✓ | ✓ | PHP-Einstellungen eines Services |
 | `updateServicePhp` | PUT `/api/v1/services/{serviceId}/php` | php.manage | ✓ | ✓ | – | ✓ | ✓ | PHP-Einstellungen ändern (Plan, dann bestätigen) |
 | `upgradeServicePhp` | POST `/api/v1/services/{serviceId}/php/upgrade` | php.manage | ✓ | ✓ | – | ✓ | – | PHP-Version aktualisieren (Plan, dann bestätigen) |
@@ -1345,6 +1367,7 @@ Im Code, aber nicht in der Operationstabelle des Vertrags: `php.config.set`.
 | `/plans` | nav.plans | serviceplan.manage | 5 | echte Daten |
 | `/system/nodes/:id` | (Detail) | node.manage | 17 | echte Daten |
 | `/system/integrations/:id` | (Detail) | integration.read | 23 | echte Daten |
+| `/stacks/:id` | (Detail) | stack.read | 45 | echte Daten |
 | `/system/audit` | nav.audit | system.read | 14 | echte Daten |
 | `/docs` | docs.title | – | 0 | ohne API-Aufruf |
 | `/docs/:path(.*)` | docs.title | – | 0 | ohne API-Aufruf |
@@ -1384,7 +1407,7 @@ Seiten, die nur 501-Operationen aufrufen, zeigen „Bald verfügbar“ bzw. Demo
 | help | `/help` | system | help.read | footer |
 | docs | `/docs` | system | system.read, service.env.read | footer |
 
-UI ruft 394 verschiedene Operationen auf, davon 0 noch 501.
+UI ruft 413 verschiedene Operationen auf, davon 0 noch 501.
 
 ## Anhang D: CLI `nexus`
 

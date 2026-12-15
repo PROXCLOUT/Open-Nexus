@@ -1,6 +1,6 @@
 {
   "hub.entry.modules.title": "Modules",
-  "hub.entry.modules.desc": "Switch whole areas on or off: mail, containers, monitoring, AI, integrations, billing, WordPress, own DNS.",
+  "hub.entry.modules.desc": "Switch whole areas on or off: mail, containers, monitoring, AI, integrations, billing, WordPress, own DNS, own stacks.",
   "modules.title": "Modules",
   "modules.subtitle": "Switch off areas you do not need. Fewer features mean a smaller attack surface.",
   "modules.intro": "A module that is off is blocked on the server: its interfaces answer \"not found\", its pages disappear and its background work stops. Data is never deleted; when you switch it on again, everything is back.",
@@ -34,5 +34,7 @@
   "modules.dns.name": "Own name server (DNS)",
   "modules.dns.desc": "DNS zones, provider accounts, templates and tunnels. Without this module you maintain DNS records at your domain provider.",
   "module.disabled": "This area is switched off on this server. The operator can switch it on under Settings > Modules.",
-  "module.not_found": "This module does not exist."
+  "module.not_found": "This module does not exist.",
+  "modules.stacks.name": "Own Compose stacks",
+  "modules.stacks.desc": "Multi-part applications from a GitHub repository (Compose file), operators only. Off by default."
 }

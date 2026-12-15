@@ -1,6 +1,6 @@
 {
   "hub.entry.modules.title": "Module",
-  "hub.entry.modules.desc": "Ganze Bereiche ein- oder ausschalten: E-Mail, Container, Überwachung, KI, Integrationen, Abrechnung, WordPress, eigenes DNS.",
+  "hub.entry.modules.desc": "Ganze Bereiche ein- oder ausschalten: E-Mail, Container, Überwachung, KI, Integrationen, Abrechnung, WordPress, eigenes DNS, eigene Stacks.",
   "modules.title": "Module",
   "modules.subtitle": "Schalten Sie Bereiche ab, die Sie nicht brauchen. Weniger Funktionen bedeuten weniger Angriffsfläche.",
   "modules.intro": "Ein ausgeschaltetes Modul ist auf dem Server gesperrt: Seine Schnittstellen antworten „nicht gefunden“, seine Seiten verschwinden, Hintergrundarbeit läuft nicht mehr. Daten werden nie gelöscht; beim Einschalten ist alles wieder da.",
@@ -34,5 +34,7 @@
   "modules.dns.name": "Eigener Namensserver (DNS)",
   "modules.dns.desc": "DNS-Zonen, Anbieter-Konten, Vorlagen und Tunnel. Ohne dieses Modul pflegen Sie die DNS-Einträge bei Ihrem Domain-Anbieter.",
   "module.disabled": "Dieser Bereich ist auf diesem Server ausgeschaltet. Der Betreiber kann ihn unter Einstellungen › Module einschalten.",
-  "module.not_found": "Dieses Modul gibt es nicht."
+  "module.not_found": "Dieses Modul gibt es nicht.",
+  "modules.stacks.name": "Eigene Compose-Stacks",
+  "modules.stacks.desc": "Mehrteilige Anwendungen aus einem GitHub-Repository (Compose-Datei), nur für Betreiber. Ab Werk aus."
 }
