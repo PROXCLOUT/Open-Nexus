@@ -59,6 +59,10 @@ class Domain implements InProject
     #[ORM\Column(nullable: true)]
     private ?\DateTimeImmutable $expiryNotifiedAt = null;
 
+    /** The stack this domain is routed to (ADR-0030, operator stacks); null = routed to `service` or not at all. Exclusive with `service`. */
+    #[ORM\Column(length: 26, nullable: true)]
+    private ?string $stackId = null;
+
     /** Handed out automatically with a new service (not counted against `maxTemporaryAddresses`) */
     #[ORM\Column(options: ['default' => false])]
     private bool $autoIssued = false;
@@ -124,6 +128,19 @@ class Domain implements InProject
     public function routeTo(?Service $service): void
     {
         $this->service = $service;
+        $this->stackId = null; // a domain is routed to a service, to a stack or to nothing
+    }
+
+    public function getStackId(): ?string
+    {
+        return $this->stackId;
+    }
+
+    /** Routes the domain to the single routed service of a stack (the stack decides service and port); `null` removes the route */
+    public function routeToStack(?string $stackId): void
+    {
+        $this->stackId = $stackId;
+        $stackId === null || $this->service = null;
     }
 
     public function getHostname(): string
@@ -317,6 +334,7 @@ class Domain implements InProject
             'environmentId' => $this->environment->getId(),
             'customerId' => $this->environment->customerId(),
             'serviceId' => $this->service?->getId(),
+            'stackId' => $this->stackId,
             'dnsZoneId' => $this->dnsZoneId,
             'kind' => $this->kind(),
             'serverDomainId' => $this->serverDomainId,

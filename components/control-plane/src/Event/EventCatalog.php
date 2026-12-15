@@ -48,6 +48,10 @@ final class EventCatalog
         'service.health_recovered' => ['info', [], '/services/{serviceId}'],
         'service.deployed' => ['info', self::DEVELOPER, '/services/{serviceId}'],
         'service.deploy_failed' => ['warning', self::DEVELOPER, '/services/{serviceId}'],
+        'stack.deployed' => ['info', [], '/stacks/{stackId}'], // ADR-0030: operator stacks, nothing of a customer
+        'stack.deploy_failed' => ['warning', self::OP, '/stacks/{stackId}'],
+        'stack.approval_missing' => ['warning', self::OP, '/stacks/{stackId}'],
+        'stack.host_key_mismatch' => ['critical', self::OP, '/stacks/{stackId}'],
         'service.image_updated' => ['info', self::CUSTOMER, '/services/{serviceId}'],
         'image.approval_missing' => ['warning', self::OP, '/system/store-items'],
         'image.pulled' => ['info', self::OP, '/services/{serviceId}'],

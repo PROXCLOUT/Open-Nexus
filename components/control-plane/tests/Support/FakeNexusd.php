@@ -91,10 +91,13 @@ final class FakeNexusd implements NexusdClientInterface
     public array $rootActors = [];
     /** The hosting stack (platform cells, DNS, edge, mail, files, …) */
     public readonly FakeHosting $hosting;
+    /** Operator stacks (ADR-0030): deploy keys, approvals, inspection, Compose services */
+    public readonly FakeStacks $stacks;
 
     public function __construct(public readonly FakeFleet $fleet, public readonly string $address)
     {
         $this->hosting = new FakeHosting();
+        $this->stacks = new FakeStacks();
     }
 
     /** @return array<string, mixed> */
@@ -179,6 +182,7 @@ final class FakeNexusd implements NexusdClientInterface
             'workload.upload.prepare' => ['ticket' => 'up-'.++$this->counter, 'expiresAt' => gmdate('Y-m-d\TH:i:s\Z', time() + 60)],
             'workload.upload.inspect' => $this->inspectUpload($args),
             'git.key.create', 'git.key.rotate', 'git.key.delete', 'git.check' => $this->git($op, $args),
+            'stack.key.create', 'stack.key.rotate', 'stack.key.delete', 'stack.approvals.list', 'stack.inspect' => $this->stackOp($op, $args),
             'image.resolve' => $this->resolveImage($args),
             'image.approvals.list' => ['path' => '/etc/opennexus/approved-images', 'state' => $this->approvalsState, 'entries' => $this->approvalsState === 'ok' ? array_map(static fn (string $k) => ['image' => $k], $this->approved ?? []) : []],
             'workload.logs' => $this->workload($args) + ['lines' => $this->logLines ?? [['time' => '2026-01-01T00:00:00Z', 'stream' => 'stdout', 'text' => 'hello']]],
@@ -603,6 +607,14 @@ final class FakeNexusd implements NexusdClientInterface
             'candidates' => ['apps/server/dist/server.mjs'], 'nodeHint' => '22', 'hasPackageJson' => true, 'hasDependencies' => false];
     }
 
+    /** @param array<string, mixed> $args @return array<string, mixed> */
+    private function stackOp(string $op, array $args): array
+    {
+        $op === 'stack.inspect' && $this->live($args['cell']);
+
+        return $this->stacks->handle($op, $args);
+    }
+
     private function deploy(array $args): array
     {
         $this->live($args['cell']);
@@ -614,9 +626,14 @@ final class FakeNexusd implements NexusdClientInterface
         }
         ($this->services[$args['cell']][$args['service']]['kind'] ?? null) === 'database' && throw new NexusdException('args.invalid', 400);
         $this->violationsCheck($args);
+        $stackServices = isset($args['stack']) ? $this->stacks->deploy($args) : null;
         $result = (array_shift($this->deploy) ?? []) + ['outcome' => 'switched', 'verified' => true, 'observedFor' => $args['healthCheck']['observeSeconds'] ?? 60, 'restarts' => 0];
         $revision = 'rev'.++$this->counter;
         ($args['catalog']['id'] ?? null) === 'wordpress' && $this->hosting->wordpress->catalogService($args['cell'], $args['service']);
+        if ($stackServices !== null) {
+            $result += ['services' => $stackServices];
+            $result['outcome'] === 'switched' && $this->stacks->registerInstances($args['cell'].'/'.$args['service'], array_column($stackServices, 'name'));
+        }
         if ($result['outcome'] === 'switched') {
             $this->services[$args['cell']][$args['service']] = ['kind' => $args['kind'], 'state' => 'running', 'health' => 'healthy', 'revision' => $revision, 'restarts' => 0, 'env' => $args['env'], 'args' => $args];
         } elseif (!isset($this->services[$args['cell']][$args['service']])) { // first deployment failed: nothing runs
@@ -654,6 +671,9 @@ final class FakeNexusd implements NexusdClientInterface
     private function control(string $op, array $args): array
     {
         $this->workload($args);
+        if (isset($this->stacks->instances[$args['cell'].'/'.$args['service']])) {
+            $this->stacks->control($op, $args['cell'].'/'.$args['service'], $args['composeService'] ?? null);
+        }
         $state = ['workload.start' => 'running', 'workload.stop' => 'stopped', 'workload.restart' => 'running'][$op];
         $this->services[$args['cell']][$args['service']]['state'] = $state;
         if ($op === 'workload.restart' && array_key_exists('env', $args)) {
@@ -666,14 +686,19 @@ final class FakeNexusd implements NexusdClientInterface
     private function status(array $args): array
     {
         $service = $this->workload($args) + $this->services[$args['cell']][$args['service']];
+        $compose = $this->stacks->serviceStates($args['cell'].'/'.$args['service']);
+        if ($compose !== [] && !isset($args['composeService'])) {
+            $service['services'] = $compose;
+        }
 
-        return ['service' => $args['service'], 'kind' => $service['kind'], 'state' => $service['state'], 'health' => $service['state'] === 'running' ? $service['health'] : 'unknown', 'revision' => $service['revision'] ?? null, 'startedAt' => null, 'restarts' => $service['restarts']];
+        return ['service' => $args['service'], 'kind' => $service['kind'], 'state' => $service['state'], 'health' => $service['state'] === 'running' ? $service['health'] : 'unknown', 'revision' => $service['revision'] ?? null, 'startedAt' => null, 'restarts' => $service['restarts']] + (isset($service['services']) ? ['services' => $service['services']] : []);
     }
 
     private function deleteWorkload(array $args): array
     {
         $this->workload($args);
         ($this->services[$args['cell']][$args['service']]['kind'] ?? null) === 'database' && throw new NexusdException('args.invalid', 400);
+        unset($this->stacks->instances[$args['cell'].'/'.$args['service']]);
         unset($this->services[$args['cell']][$args['service']], $this->gitKeys[$args['cell'].'/'.$args['service']]);
 
         return [];
@@ -712,6 +737,7 @@ final class FakeNexusd implements NexusdClientInterface
     {
         $this->live($args['cell']);
         isset($this->services[$args['cell']][$args['service']]) || throw new NexusdException('service.not_found', 404);
+        isset($args['composeService']) && isset($this->stacks->instances[$args['cell'].'/'.$args['service']]) && !isset($this->stacks->instances[$args['cell'].'/'.$args['service']][$args['composeService']]) && throw new NexusdException('service.not_found', 404);
 
         return [];
     }

@@ -145,7 +145,7 @@ final class NexusdClient implements NexusdClientInterface
             // nexusd cuts every operation at 140 s (server write timeout 150 s) and answers a generic backend.error: a clear error of its own
             $code === 'backend.error' && $this->tooLong($begun) && $code = self::OP_TIMEOUT;
 
-            throw new NexusdException($code, $status, $data['error']['message'] ?? '');
+            throw new NexusdException($code, $status, $data['error']['message'] ?? '', is_array($data['error']['params'] ?? null) ? $data['error']['params'] : []);
         }
 
         return $data['result'] ?? [];

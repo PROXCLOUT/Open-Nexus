@@ -94,6 +94,8 @@ final class Capabilities
         'system.update' => 'o',
         'system.purge' => 'o', // "Endgültig löschen" without the grace period (ADR-0021 addendum); not held by Support/Technician/Read-only, see OperatorRoles
         'node.manage' => 'o',
+        'stack.read' => 'o', // ADR-0030: operator-only compose stacks from private repositories
+        'stack.manage' => 'o',
         'dns.read' => 'oOADER',
         'certificate.read' => 'oOADER',
         'dns.manage' => 'oOAD',

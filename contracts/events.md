@@ -75,6 +75,10 @@
 | `service.deployed` | `service`, `subscription`, `revision` | `info` | developer | Job `service.deploy` | `/services/{id}` |
 | `service.deploy_failed` | `service`, `subscription`, `code` | `warning` | developer | Job `service.deploy` | `/services/{id}` |
 | `service.deploy_rolled_back` | `service`, `subscription`, `state` (Fehlerzustand, [error-states.md](error-states.md)) | `warning` | customer, developer | Job `service.deploy`: Prüfung oder Beobachtungszeit fehlgeschlagen, alte Version läuft weiter | `/services/{id}` |
+| `stack.deployed` | `stack`, `commit`, `outcome` (`switched`) | `info` | – | Job `stacks.deploy` (nie Env oder Variablen) | `/stacks/{id}` |
+| `stack.deploy_failed` | `stack`, `code` | `warning` | operator | Job `stacks.deploy` scheitert oder nexusd rollt zurück | `/stacks/{id}` |
+| `stack.approval_missing` | `stack`, `reason` | `warning` | operator | `stack.inspect` oder Deploy: `stack.not_approved` oder `stack.ref_not_allowed` (höchstens einmal je Stunde); der Text weist auf `sudo opennexus stacks approve` hin | `/stacks/{id}` |
+| `stack.host_key_mismatch` | `stack` | `critical` | operator | der Host-Key von github.com passt nicht zum Pin in nexusd (höchstens einmal je Stunde) | `/stacks/{id}` |
 | `domain.verified` | `hostname` | `info` | customer | Job `domain.verify` | `/domains/{id}` |
 | `domain.renamed` | `oldHostname`, `hostname` | `info` | customer | Job `domain.rename` | `/domains/{id}` |
 | `domain.verification_failed` | `hostname` | `warning` | customer | TXT-Nachweis nach 7 Tagen nicht gefunden | `/domains/{id}` |
@@ -269,10 +273,7 @@ ADR-0014/0015. Zielgruppe `–` = nur Ereignis. Parameter: Anzeigewerte (`hostna
 
 Laufzeiten: EOL-Hinweise für PHP und Node.js nutzen die bestehenden Ereignisse `software.eol_approaching` und `software.eol_reached` (Komponenten `php`, `node`). Drift einer Plattformzelle: bestehendes `cell.drift`.
 
-Compose-Stacks (ADR-0030, kommen mit Phase 2 in Tabelle und Katalog, alle nur für Betreiber):
-- `stack.approval_missing` (`stack`, `reason`; `warning`): `stack.inspect` oder ein Stack-Deploy scheitert mit `stack.not_approved` oder `stack.ref_not_allowed`. Der Text weist auf `sudo opennexus stacks approve` hin.
-- `stack.host_key_mismatch` (`stack`, `node`; `critical`): der Host-Key von github.com passt nicht zum eingebauten Pin.
-- `stack.deployed` (`stack`, `commit`, `outcome` = `switched` oder `rolled_back`; `info`; nie Env).
+Compose-Stacks (ADR-0030, Phase 2, alle nur für Betreiber, Zeilen in der Tabelle oben): `stack.deployed`, `stack.deploy_failed`, `stack.approval_missing`, `stack.host_key_mismatch`. Neue `ids`: `stackId`.
 
 ## Sicherheits-Betrieb: WAF, Einbruchsabwehr, Schadsoftware, WordPress, Sicherungen, Überwachung, Schwachstellen, Lagezentrum
 

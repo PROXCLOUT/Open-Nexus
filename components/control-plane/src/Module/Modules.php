@@ -27,6 +27,7 @@ final class Modules
     public const BILLING = 'billing';
     public const WORDPRESS = 'wordpress';
     public const DNS = 'dns';
+    public const STACKS = 'stacks';
 
     /** id => default of a NEW installation. On: the everyday core. Off: billing, WordPress management and the own name server (explicit operator action). */
     public const DEFAULTS = [
@@ -38,6 +39,7 @@ final class Modules
         self::BILLING => false,
         self::WORDPRESS => false,
         self::DNS => false,
+        self::STACKS => false, // ADR-0030: own compose stacks of the operator, an explicit decision
     ];
 
     /** Namespace prefix of the controllers => module (the API routes of the module) */
@@ -52,6 +54,7 @@ final class Modules
         'App\\Billing\\' => self::BILLING,
         'App\\Wordpress\\' => self::WORDPRESS,
         'App\\Hosting\\Dns\\' => self::DNS,
+        'App\\Stack\\' => self::STACKS,
     ];
 
     /** Job type prefix => module (the jobs of a disabled module fail with `module.disabled`, they never run) */
@@ -65,12 +68,14 @@ final class Modules
         'billing.' => self::BILLING,
         'wordpress.' => self::WORDPRESS,
         'dns.' => self::DNS,
+        'stacks.' => self::STACKS, // not `stack.`: the install jobs of store stacks (`stack.install`) belong to the store
     ];
 
     /** nexusd operation prefix => module, only for families that belong to exactly one module */
     private const OPS = [
         'wp.' => self::WORDPRESS,
         'ai.' => self::AI,
+        'stack.' => self::STACKS,
     ];
 
     public function __construct(

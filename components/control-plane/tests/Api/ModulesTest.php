@@ -36,7 +36,7 @@ final class ModulesTest extends ApiTestCase
     public function testTheDefaultsOfANewInstallationAreTheOperatorDecision(): void
     {
         self::assertSame(
-            ['mail' => true, 'containers' => true, 'monitoring' => true, 'ai' => true, 'integrations' => true, 'billing' => false, 'wordpress' => false, 'dns' => false],
+            ['mail' => true, 'containers' => true, 'monitoring' => true, 'ai' => true, 'integrations' => true, 'billing' => false, 'wordpress' => false, 'dns' => false, 'stacks' => false],
             Modules::DEFAULTS,
         );
         // without `nexus.modules.all_on` (production) a module without an entry has its default

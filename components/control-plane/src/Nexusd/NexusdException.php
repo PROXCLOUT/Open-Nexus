@@ -11,6 +11,8 @@ final class NexusdException extends \RuntimeException
         public readonly string $errorCode,
         public readonly int $httpStatus = 0,
         string $message = '',
+        /** @var array<string, mixed> the `params` nexusd sent with the error (stack errors name images and variables; never values) */
+        public readonly array $params = [],
     ) {
         parent::__construct($message ?: $errorCode);
     }

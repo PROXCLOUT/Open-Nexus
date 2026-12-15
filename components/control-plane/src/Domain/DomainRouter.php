@@ -34,6 +34,9 @@ final readonly class DomainRouter
      */
     public function desired(Domain $domain): array
     {
+        if ($domain->getStackId() !== null) {
+            return $this->desiredForStack($domain);
+        }
         $service = $domain->getService();
         if ($service === null || !$domain->isVerified()) {
             return ['action' => 'none'];
@@ -54,6 +57,30 @@ final readonly class DomainRouter
         }
         if (($options = WebSettings::routeOptions($service->getSpec(), $this->ingress->mode() === 'tunnel')) !== null) {
             $args['options'] = $options; // always the complete set: a route.set without options removes them
+        }
+
+        return ['action' => 'route', 'args' => $args];
+    }
+
+    /**
+     * A domain of an operator stack (ADR-0030): the stack has exactly one routed service; its port is part of the stack's decisions. `skip` until the
+     * first revision runs (nexusd answers `service.not_found` before), `none` while the stack has no route or the domain is not verified.
+     *
+     * @return array{action: 'none'|'skip'|'route'|'page', page?: string, args?: array<string, mixed>}
+     */
+    private function desiredForStack(Domain $domain): array
+    {
+        $stack = $this->em->find(\App\Entity\Stack::class, (string) $domain->getStackId());
+        $route = $stack?->getConfig()['route'] ?? null;
+        if ($stack === null || !$domain->isVerified() || !is_array($route) || !isset($route['port'])) {
+            return ['action' => 'none'];
+        }
+        if ($stack->getCurrentRevisionId() === null || in_array($stack->getStatus(), ['draft', 'deleting'], true)) {
+            return ['action' => 'skip'];
+        }
+        $args = ['host' => $domain->getHostname(), 'service' => $stack->getWorkload(), 'port' => (int) $route['port']];
+        if (in_array($domain->getEnvironment()->getStatus(), self::UNAVAILABLE, true)) {
+            return ['action' => 'page', 'page' => 'suspended', 'args' => $args + ['page' => 'suspended']];
         }
 
         return ['action' => 'route', 'args' => $args];
@@ -87,6 +114,14 @@ final readonly class DomainRouter
      * After a deployment: route every verified domain of the service. A stack website also routes the domains of its stack
      * (they point to it, see routeTarget), so maintenance and web settings reach them too.
      */
+    /** Routes the verified domains of a stack (after a deployment, or when its route changed). */
+    public function syncStack(\App\Entity\Stack $stack, Job $job): void
+    {
+        foreach ($this->em->getRepository(Domain::class)->findBy(['stackId' => $stack->getId()]) as $domain) {
+            $this->sync($domain, $job);
+        }
+    }
+
     public function syncService(Service $service, Job $job): void
     {
         $services = [$service];

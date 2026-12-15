@@ -5362,6 +5362,399 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/stacks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Eigene Compose-Stacks auflisten
+         * @description ADR-0030, nur Betreiber (`stack.read`), Modul `stacks` (Standard aus: `404 module.disabled`). Filter `environmentId`, `status`; Suche `q` in Name und Repository; Sortierfelder `name`, `createdAt`, `status`.
+         */
+        get: operations["listStacks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/environments/{environmentId}/stacks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stack anlegen und Deploy-Key erzeugen
+         * @description Legt einen Stack in der Umgebung an (nur Stufe `standard`, sonst `409 container.runtime_unsupported_tier`). `repo` ist `ssh://git@github.com/<owner>/<repo>.git` oder `git@github.com:<owner>/<repo>.git` (wird umgeschrieben; `422 stack.repo_invalid`). `ref` ist ein Branch (`opennexus`, `refs/heads/opennexus`), ein Tag-Muster (`refs/tags/v*`) oder ein Commit (40 Hex): genau eine Regel (`422 stack.ref_invalid`). nexusd erzeugt den Deploy-Key auf dem Server (`stack.key.create`); die Antwort enthält nur den öffentlichen Schlüssel. Als Nächstes: den Schlüssel bei GitHub eintragen (nur lesend), dann den Stack auf dem Server freigeben (`sudo opennexus stacks approve …`, Befehl in `approveCommand`), dann `POST /stacks/{stackId}/inspect`.
+         */
+        post: operations["createStack"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stacks/{stackId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                stackId: components["parameters"]["stackId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Stack lesen
+         * @description Entscheidungen (`config`), Deploy-Key, letzte Prüfung (`inspection`: Commit, Dienste, Images mit Freigabe, Builds, Warnungen, Verstöße, Variablen die die Datei braucht) und `readiness` (was vor einem Ausrollen noch fehlt). Variablenwerte stehen nie darin.
+         */
+        get: operations["getStack"];
+        put?: never;
+        post?: never;
+        /**
+         * Stack löschen (Plan, dann bestätigen)
+         * @description Ohne `confirm: true` der Plan. Mit `confirm: true` der Job `stacks.delete` (`202`): Routen weg, Instanzen und Netz weg, Deploy-Key auf dem Server gelöscht; die Domains bleiben ohne Route, **die Volumes bleiben** (abgehängt). `purgeData: true` löscht auch die Volumes (nach Schnappschuss) und verlangt zusätzlich `confirmName` mit dem Namen des Stacks (`422 stack.confirm_name`). Die Freigabe auf dem Server (`sudo opennexus stacks revoke`) und der Deploy-Key bei GitHub bleiben stehen und werden vom Betreiber entfernt.
+         */
+        delete: operations["deleteStack"];
+        options?: never;
+        head?: never;
+        /**
+         * Name, Repository oder Ref ändern
+         * @description Ein anderes Repository oder eine andere Ref verwirft die letzte Prüfung; die Freigabe auf dem Server muss dazu passen (sonst `stack.not_approved`, `reason: repo_mismatch`).
+         */
+        patch: operations["updateStack"];
+        trace?: never;
+    };
+    "/stacks/{stackId}/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                stackId: components["parameters"]["stackId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Entscheidungen des Betreibers ändern
+         * @description Grenzen je Dienst (`cpu` 1-64, `memoryMB` 64-262144, `diskGB` 1-16384), Größe je Volume (`sizeGB` 1-4096), der **eine** geroutete Dienst mit Port (`route`; `null` = keine Route), Ausgangsliste des Stacks (`egress`, `host:port`, genaue Namen, nie Port 25) und `buildHosts`. Jeder genannte Schlüssel ersetzt seinen Teil. Nach einer Prüfung nur Dienste und Volumes der Datei (`422 stack.config_invalid`). Eine geänderte Route wird sofort auf die Domains angewendet (Job `stacks.route`); Grenzen, Volumes und Ausgang gelten ab dem nächsten Ausrollen.
+         */
+        put: operations["updateStackConfig"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stacks/{stackId}/key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                stackId: components["parameters"]["stackId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Deploy-Key und Stand der Serverfreigabe
+         * @description Der öffentliche Schlüssel (Ed25519, nur lesend) mit Fingerabdruck, der Link zu *Settings › Deploy keys* des Repositorys und der Stand der Freigabe auf dem Server (`approval.state`: `approved`, `pending`, `mismatch`, `insecure`, `unknown`) mit dem genauen Befehl `sudo opennexus stacks approve …`. Der private Teil verlässt den Server nie. **Reihenfolge:** erst den Schlüssel bei GitHub eintragen, dann freigeben (der Befehl liest den Fingerabdruck aus der Schlüsseldatei des Servers).
+         */
+        get: operations["getStackKey"];
+        put?: never;
+        post?: never;
+        /**
+         * Deploy-Key löschen
+         * @description Nur solange der Stack nie ausgerollt wurde (`409 stack.key_in_use`). Löscht den Schlüssel auf dem Server; bei GitHub entfernt ihn der Betreiber selbst.
+         */
+        delete: operations["deleteStackKey"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stacks/{stackId}/key/rotate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                stackId: components["parameters"]["stackId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Deploy-Key erneuern
+         * @description Der erste Aufruf legt einen neuen Schlüssel an (`pending`; der alte gilt weiter): neuen öffentlichen Schlüssel bei GitHub eintragen, auf dem Server mit dem neuen Fingerabdruck erneut freigeben. Der zweite Aufruf macht ihn zum Schlüssel, nachdem nexusd mit einem Probe-Abruf geprüft hat, dass er funktioniert.
+         */
+        post: operations["rotateStackKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stacks/{stackId}/inspect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                stackId: components["parameters"]["stackId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ref prüfen (stack.inspect)
+         * @description Job `stacks.inspect` (`202`): nexusd holt die Ref in einer Wegwerf-Instanz, löst sie zum Commit auf, liest die Compose-Datei streng und löst Image-Tags zu Digests auf. Ändert nichts. Das Ergebnis steht danach in `Stack.inspection`. Fehler am Job: `stack.not_approved` (Parameter `command`: der genaue Befehl für den Server), `stack.ref_not_allowed`, `stack.host_key_mismatch`, `stack.fetch_failed`, `stack.fetch_too_large`, `stack.key_missing`, `stack.not_configured`. `ref` ist nur für Tag-Muster nötig (ein konkretes Tag, `422 stack.ref_concrete_needed`).
+         */
+        post: operations["inspectStack"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stacks/{stackId}/variables": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                stackId: components["parameters"]["stackId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Variablen des Stacks
+         * @description Je Dienst, Werte nur für nicht geheime Variablen (`secret: true` hat nie einen Wert in der Antwort). `required` nennt die `${NAME}` ohne Standardwert, die die Compose-Datei braucht (Dienst, Name, `set`); `missing` die noch fehlenden als `dienst.NAME`. `dirty`: Variablen wurden seit dem letzten Ausrollen oder Neustart geändert, ein Neustart des Stacks wendet sie an.
+         */
+        get: operations["listStackVariables"];
+        /**
+         * Variablen setzen und löschen
+         * @description `set` (Dienst, Name `^[A-Z_][A-Z0-9_]{0,63}$`, Wert bis 4096 Byte ohne Zeilenumbruch, `secret`) und `delete`. Ein Name, der nach Passwort, Schlüssel oder Token aussieht, ist ohne Angabe geheim. Ein geheimer Wert wird nie wieder angezeigt; ohne `value` lässt sich nur `secret: true` setzen. Der Wert reicht nur in `workload.deploy` und `workload.restart` bis nexusd; er steht nie in Ereignissen, Logs oder im Protokoll.
+         */
+        put: operations["updateStackVariables"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stacks/{stackId}/variables/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                stackId: components["parameters"]["stackId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Eingefügten .env-Block übernehmen
+         * @description Liest `KEY=VALUE`-Zeilen (`export`, Anführungszeichen, Kommentare) und setzt sie für einen Dienst. Die Antwort nennt Zeilen, die nicht übernommen wurden (`syntax`, `name`, `value`, `duplicate`), nie Werte. Dateien aus dem Repository sind nie eine Quelle.
+         */
+        post: operations["importStackVariables"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stacks/{stackId}/deploy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                stackId: components["parameters"]["stackId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ausrollen (Plan, dann bestätigen)
+         * @description Verlangt eine Prüfung (`409 stack.not_inspected`) ohne Verstöße (`409 stack.has_violations`), den Deploy-Key, alle nötigen Variablen (`422 stack.variables_missing`, alle Namen auf einmal) und Platz im Kontingent (`409 limit.exceeded`). Ohne `confirm: true` der Plan. Mit `confirm: true` und dem `commit`, den der Betreiber gesehen hat (`409 stack.commit_changed`, sonst erneut prüfen) entsteht der Job `stacks.deploy` (`202`): `workload.deploy` mit `stack`, Bau läuft bei Bedarf über mehrere Aufrufe (Wiederholung mit Wartezeit), bei Fehlschlag stellt nexusd die alte Revision wieder her. Fehler am Job: `stack.image_not_approved` (Parameter `command`: `sudo opennexus images approve …` mit allen Digests), `stack.not_approved`, `stack.variables_missing`, `stack.build_failed`, `stack.rolled_back` u. a.
+         */
+        post: operations["deployStack"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stacks/{stackId}/revisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                stackId: components["parameters"]["stackId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Revisionen (Verlauf)
+         * @description Jedes Ausrollen ist eine Revision (Commit, Hash der Compose-Datei, Entscheidungen, Ergebnis je Dienst, Fehler). `rollbackTarget`: eine der letzten drei erfolgreichen, ohne die laufende.
+         */
+        get: operations["listStackRevisions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stacks/{stackId}/revisions/{revisionId}/rollback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                stackId: components["parameters"]["stackId"];
+                revisionId: components["parameters"]["stackRevisionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Auf eine frühere Revision zurückrollen (Plan, dann bestätigen)
+         * @description Deploy einer der drei gespeicherten Revisionen (gleiche Pipeline, kein Bau, wenn das Image noch da ist). **Daten werden nicht zurückgesetzt**; eine Migration der neuen Version kann sie verändert haben (der Plan sagt es). `409 stack.revision_not_restorable`.
+         */
+        post: operations["rollbackStack"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stacks/{stackId}/control": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                stackId: components["parameters"]["stackId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Starten, Stoppen, Neustarten (ganzer Stack oder ein Dienst)
+         * @description `action`: `start`, `stop`, `restart`; `composeService` nennt einen Dienst (ohne: der ganze Stack, Start in der Reihenfolge von `depends_on`, Stopp umgekehrt). Der Neustart des ganzen Stacks bringt geänderte Variablen mit (ohne neuen Bau). Job `stacks.control` (`202`).
+         */
+        post: operations["controlStack"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stacks/{stackId}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                stackId: components["parameters"]["stackId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Zustand der Dienste
+         * @description Fragt nexusd. Ein nicht erreichbarer Server ist eine Antwort (`reachable: false`), kein Fehler.
+         */
+        get: operations["getStackStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stacks/{stackId}/logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                stackId: components["parameters"]["stackId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Log eines Dienstes
+         * @description Ein Log je Compose-Dienst (`service`, Pflicht), 1-1000 Zeilen (`lines`, Standard 200). Die Ausgabe eines Images sind Daten: Steuerzeichen werden entfernt, nichts wird interpretiert.
+         */
+        get: operations["getStackLogs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stacks/{stackId}/domains": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                stackId: components["parameters"]["stackId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Domains des Stacks
+         * @description Domains auf dem einen gerouteten Dienst. Bearbeiten und Löschen über `/domains/{domainId}`.
+         */
+        get: operations["listStackDomains"];
+        put?: never;
+        /**
+         * Eigene Domain auf den gerouteten Dienst legen
+         * @description Wie `createDomain`, aber das Ziel ist der Stack: nach dem Eigentumsnachweis (TXT-Eintrag, `POST /domains/{domainId}/verify`) routet die Control Plane die Domain auf den **einen** gerouteten Dienst und Port (`config.route`). Mehrere Domains auf derselben Route sind der Normalfall.
+         */
+        post: operations["createStackDomain"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stacks/{stackId}/temporary-addresses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                stackId: components["parameters"]["stackId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Temporäre Adresse für den Stack ausstellen
+         * @description ADR-0019: `<label>.<Server-Domain>`, ohne Eigentumsnachweis, mit dem Platzhalter-Zertifikat der Server-Domain. Ohne `serverDomainId` die Standard-Domain des Nodes. `422 serverdomain.not_available`, `409 serverdomain.not_ready`.
+         */
+        post: operations["issueStackTemporaryAddress"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/environments/{environmentId}/private-git": {
         parameters: {
             query?: never;
@@ -12602,6 +12995,341 @@ export interface components {
             /** Format: date-time */
             checkedAt: string;
         };
+        /**
+         * @description `draft` = noch nie ausgerollt
+         * @enum {string}
+         */
+        StackStatus: "draft" | "deploying" | "online" | "stopped" | "error" | "deleting";
+        /** @description Entscheidungen des Betreibers (nexusd bekommt sie im Feld `stack` von `workload.deploy`) */
+        StackConfig: {
+            /** @description Grenzen je Compose-Dienst */
+            services: {
+                [key: string]: {
+                    cpu: number;
+                    memoryMB: number;
+                    diskGB: number;
+                };
+            };
+            volumes: {
+                [key: string]: {
+                    sizeGB: number;
+                };
+            };
+            /** @description Der eine geroutete Dienst mit seinem Port; alle Domains des Stacks zeigen darauf */
+            route: {
+                service?: string;
+                port?: number;
+            } | null;
+            /** @description Erlaubte Ziele des Stacks; DNS im Stack löst nur diese Namen auf (und die der Dienste untereinander) */
+            egress: string[];
+            /** @description Zusätzliche Hosts (80/443) nur während eines Baus */
+            buildHosts: string[];
+        };
+        /** @description Jeder genannte Schlüssel ersetzt seinen Teil */
+        StackConfigInput: {
+            services?: {
+                [key: string]: {
+                    cpu: number;
+                    memoryMB: number;
+                    diskGB?: number;
+                };
+            };
+            volumes?: {
+                [key: string]: {
+                    sizeGB: number;
+                };
+            };
+            route?: {
+                service?: string;
+                port?: number;
+            } | null;
+            egress?: string[];
+            buildHosts?: string[];
+        };
+        StackKeyInfo: {
+            /** @description `ssh-ed25519 AAAA… opennexus-st-…` */
+            publicKey: string;
+            /** @example SHA256:… */
+            fingerprint: string;
+            /** @description Neuer Schlüssel einer laufenden Erneuerung */
+            pending?: {
+                publicKey?: string;
+                fingerprint?: string;
+            } | null;
+        };
+        /** @description Stand der Freigabe in `/etc/opennexus/approved-stacks` auf dem Server (nur der Betreiber mit `sudo` ändert sie) */
+        StackApproval: {
+            /**
+             * @description `mismatch`: Eintrag vorhanden, aber Repository, Ref oder Schlüssel weichen ab (`differs`); `insecure`: die Liste ist unbrauchbar, nichts ist freigegeben; `unknown`: der Server antwortet nicht
+             * @enum {string}
+             */
+            state: "approved" | "pending" | "mismatch" | "insecure" | "unknown";
+            /** @enum {string|null} */
+            list?: "ok" | "missing" | "insecure" | null;
+            /** @description Der genaue Befehl für den Server, z. B. `sudo opennexus stacks approve st-… --repo ssh://git@github.com/o/r.git --ref refs/heads/opennexus` */
+            command: string;
+            differs?: ("repo" | "ref" | "key")[];
+        };
+        StackKey: components["schemas"]["StackKeyInfo"] & {
+            repo: string;
+            ref: string;
+            /** @description Der gepinnte Ed25519-Host-Key von github.com */
+            hostKeyFingerprint: string;
+            /** @description Seite „Add deploy key“ des Repositorys */
+            githubUrl?: string | null;
+            approval: components["schemas"]["StackApproval"];
+        };
+        /** @description Ergebnis von „Ref prüfen“ (`stack.inspect`) */
+        ComposeStackInspection: {
+            ref?: string | null;
+            commit: string;
+            composeSha256: string;
+            /** Format: date-time */
+            at?: string | null;
+            services: {
+                name: string;
+                image?: string | null;
+                build?: boolean;
+                ports?: number[];
+                webPort?: number | null;
+                volumes?: string[];
+                dependsOn?: string[];
+                hasHealthcheck?: boolean;
+            }[];
+            volumes: {
+                name?: string;
+                sizeGB?: number;
+                sizeSet?: boolean;
+                usedBy?: string;
+            }[];
+            images: {
+                service: string;
+                ref: string;
+                digest: string;
+                approved: boolean;
+                /** @description `registry/name@sha256:…`, der Schlüssel der Freigabeliste des Servers */
+                key: string;
+            }[];
+            builds: {
+                service?: string;
+                context?: string;
+                dockerfile?: string;
+            }[];
+            warnings: string[];
+            violations: {
+                rule?: string;
+                service?: string;
+                path?: string;
+            }[];
+            ignored?: string[];
+            /** @description `${NAME}` ohne Standardwert, die die Datei braucht */
+            required: {
+                service: string;
+                name: string;
+                set: boolean;
+            }[];
+        };
+        StackReadiness: {
+            key: boolean;
+            inspected: boolean;
+            commit?: string | null;
+            violations: number;
+            missingVariables: string[];
+            unapprovedImages: string[];
+            /** @description `sudo opennexus images approve …` mit allen noch nicht freigegebenen Digests (Stand der letzten Prüfung) */
+            imagesCommand?: string | null;
+            route: boolean;
+            ready: boolean;
+        };
+        ComposeStack: {
+            id: string;
+            /** @description Kennung bei nexusd: `st-<ulid>` */
+            stackId: string;
+            name: string;
+            /** @example ssh://git@github.com/PROXCLOUT/ClientPortal.git */
+            repo: string;
+            /**
+             * @description Die Ref-Regel der Serverfreigabe
+             * @example refs/heads/opennexus
+             */
+            ref: string;
+            status: components["schemas"]["StackStatus"];
+            environmentId: string;
+            projectId?: string;
+            subscriptionId?: string | null;
+            customerId?: string;
+            currentRevision?: {
+                id?: string;
+                number?: number;
+                commit?: string;
+                /** Format: date-time */
+                finishedAt?: string | null;
+            } | null;
+            inspectedCommit?: string | null;
+            envDirty?: boolean;
+            /** @description Fehlerzustand: `code`, `params` (u. a. `command`), `images` */
+            diagnosis?: {
+                [key: string]: unknown;
+            } | null;
+            keyFingerprint?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            config?: components["schemas"]["StackConfig"];
+            key?: null | components["schemas"]["StackKeyInfo"];
+            inspection?: null | components["schemas"]["ComposeStackInspection"];
+            approveCommand?: string;
+            readiness?: components["schemas"]["StackReadiness"];
+        };
+        StackList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["ComposeStack"][];
+        };
+        StackCreate: {
+            name: string;
+            /** @description `ssh://git@github.com/<owner>/<repo>.git` oder `git@github.com:<owner>/<repo>.git` */
+            repo: string;
+            /** @description Branch, `refs/heads/<branch>`, `refs/tags/<muster>` oder Commit */
+            ref: string;
+        };
+        StackUpdate: {
+            name?: string;
+            repo?: string;
+            ref?: string;
+        };
+        StackDelete: {
+            confirm?: boolean;
+            /**
+             * @description Auch die Volumes löschen (nach Schnappschuss)
+             * @default false
+             */
+            purgeData: boolean;
+            /** @description Mit `purgeData` und `confirm`: der Name des Stacks */
+            confirmName?: string;
+        };
+        StackInspectInput: {
+            /** @description Nur bei einem Tag-Muster: das konkrete Tag (`refs/tags/v1.2.0`) oder ein Commit */
+            ref?: string;
+        };
+        StackVariable: {
+            service: string;
+            name: string;
+            secret: boolean;
+            /** @description Immer `null` bei `secret: true` */
+            value: string | null;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        ComposeStackVariables: {
+            items: components["schemas"]["StackVariable"][];
+            required: {
+                service: string;
+                name: string;
+                set: boolean;
+            }[];
+            services: string[];
+            dirty: boolean;
+            version?: number;
+            missing: string[];
+        };
+        StackVariablesInput: {
+            set?: {
+                service: string;
+                name: string;
+                value?: string;
+                secret?: boolean;
+            }[];
+            delete?: {
+                service: string;
+                name: string;
+            }[];
+        };
+        StackVariablesImport: {
+            service: string;
+            /** @description Der eingefügte .env-Block */
+            text: string;
+            /** @default true */
+            overwrite: boolean;
+            /** @description null = nach dem Namen entscheiden */
+            secret?: boolean | null;
+        };
+        StackVariablesImportResult: {
+            imported: number;
+            updated: number;
+            skipped: {
+                line?: number;
+                /** @enum {string} */
+                reason?: "syntax" | "name" | "value" | "duplicate" | "exists";
+            }[];
+            variables: components["schemas"]["ComposeStackVariables"];
+        };
+        StackDeployInput: {
+            confirm?: boolean;
+            /** @description Mit `confirm`: der geprüfte Commit */
+            commit?: string;
+        };
+        StackConfirmInput: {
+            confirm?: boolean;
+        };
+        StackControlInput: {
+            /** @enum {string} */
+            action: "start" | "stop" | "restart";
+            composeService?: string;
+        };
+        ComposeStackRevision: {
+            id: string;
+            stackId: string;
+            number: number;
+            commit: string;
+            composeSha256: string;
+            /** @enum {string} */
+            status: "queued" | "running" | "succeeded" | "failed" | "rolled_back";
+            /** @enum {string} */
+            trigger: "deploy" | "rollback";
+            actor?: string;
+            jobId?: string | null;
+            services?: {
+                name?: string;
+                digest?: string | null;
+                healthy?: boolean;
+            }[];
+            /** @description `code`, `params`, `images` */
+            error?: {
+                [key: string]: unknown;
+            } | null;
+            config?: {
+                [key: string]: unknown;
+            };
+            rollbackTarget?: boolean;
+            current?: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            finishedAt?: string | null;
+        };
+        StackRevisionList: {
+            items: components["schemas"]["ComposeStackRevision"][];
+        };
+        StackRuntimeStatus: {
+            /** @description running, stopped, starting, failed, absent, unknown */
+            state: string;
+            health: string;
+            reachable: boolean;
+            services: components["schemas"]["StackServiceStatus"][];
+        };
+        StackServiceStatus: {
+            name: string;
+            state: string;
+            health: string;
+            restarts: number;
+        };
+        StackDomainInput: {
+            hostname: string;
+        };
+        StackTemporaryAddressInput: {
+            serverDomainId?: string;
+            label?: string;
+            /** Format: date-time */
+            expiresAt?: string | null;
+        };
         PrivateGitAvailability: {
             /** @description Einstellung des Betreibers `security.privateGit.enabled` */
             enabled: boolean;
@@ -13336,8 +14064,10 @@ export interface components {
             projectId: string;
             environmentId: string;
             customerId?: string;
-            /** @description Ziel der Routen; null = nicht geroutet */
+            /** @description Ziel der Routen; null = nicht geroutet (oder auf einen Stack, siehe `stackId`) */
             serviceId: string | null;
+            /** @description ADR-0030: der Stack, dessen einer gerouteter Dienst das Ziel ist; schließt `serviceId` aus */
+            stackId?: string | null;
             /** @enum {string} */
             certificate: "pending" | "active" | "failed";
             /** @description Eigentumsnachweis. Der Kunde setzt einen TXT-Eintrag `txtName` mit Wert `txtValue`. Erst `verified` führt zum Routing. Plattform-Adressen sind `verified` ohne TXT-Daten. */
@@ -24659,6 +25389,8 @@ export interface components {
         planId: string;
         subscriptionId: string;
         serviceId: string;
+        stackId: string;
+        stackRevisionId: string;
         deploymentId: string;
         projectId: string;
         environmentId: string;
@@ -33533,6 +34265,581 @@ export interface operations {
             };
             202: components["responses"]["JobAccepted"];
             403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listStacks: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+                environmentId?: string;
+                status?: components["schemas"]["StackStatus"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StackList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createStack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StackCreate"];
+            };
+        };
+        responses: {
+            /** @description Angelegt */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComposeStack"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getStack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                stackId: components["parameters"]["stackId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComposeStack"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteStack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                stackId: components["parameters"]["stackId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StackDelete"];
+            };
+        };
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    updateStack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                stackId: components["parameters"]["stackId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StackUpdate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComposeStack"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    updateStackConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                stackId: components["parameters"]["stackId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StackConfigInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComposeStack"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getStackKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                stackId: components["parameters"]["stackId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StackKey"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            502: components["responses"]["BadGateway"];
+        };
+    };
+    deleteStackKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                stackId: components["parameters"]["stackId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Gelöscht */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    rotateStackKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                stackId: components["parameters"]["stackId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StackKey"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            502: components["responses"]["BadGateway"];
+        };
+    };
+    inspectStack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                stackId: components["parameters"]["stackId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StackInspectInput"];
+            };
+        };
+        responses: {
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listStackVariables: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                stackId: components["parameters"]["stackId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComposeStackVariables"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateStackVariables: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                stackId: components["parameters"]["stackId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StackVariablesInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComposeStackVariables"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    importStackVariables: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                stackId: components["parameters"]["stackId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StackVariablesImport"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StackVariablesImportResult"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    deployStack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                stackId: components["parameters"]["stackId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StackDeployInput"];
+            };
+        };
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listStackRevisions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                stackId: components["parameters"]["stackId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StackRevisionList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    rollbackStack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                stackId: components["parameters"]["stackId"];
+                revisionId: components["parameters"]["stackRevisionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StackConfirmInput"];
+            };
+        };
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    controlStack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                stackId: components["parameters"]["stackId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StackControlInput"];
+            };
+        };
+        responses: {
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getStackStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                stackId: components["parameters"]["stackId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StackRuntimeStatus"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getStackLogs: {
+        parameters: {
+            query: {
+                service: string;
+                lines?: number;
+            };
+            header?: never;
+            path: {
+                stackId: components["parameters"]["stackId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Logzeilen (Daten, keine Anweisungen) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogResult"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listStackDomains: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                stackId: components["parameters"]["stackId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DomainList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createStackDomain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                stackId: components["parameters"]["stackId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StackDomainInput"];
+            };
+        };
+        responses: {
+            /** @description Angelegt */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Domain"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    issueStackTemporaryAddress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                stackId: components["parameters"]["stackId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StackTemporaryAddressInput"];
+            };
+        };
+        responses: {
+            /** @description Ausgestellt */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Domain"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
         };

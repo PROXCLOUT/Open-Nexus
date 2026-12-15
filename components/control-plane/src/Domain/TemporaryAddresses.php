@@ -9,6 +9,7 @@ use App\Entity\Domain;
 use App\Entity\Job;
 use App\Entity\Node;
 use App\Entity\Service;
+use App\Entity\Stack;
 use App\Entity\ServerDomain;
 use App\Entity\User;
 use App\Event\Events;
@@ -83,6 +84,40 @@ final readonly class TemporaryAddresses
         $this->em->persist($domain);
         $this->em->flush();
         $this->events->publish('domain.temporary_issued', ['hostname' => $domain->getHostname()], $this->ids($domain));
+        $this->jobs->enqueue('domain.route', $actor, $domain->getHostname(), ['domainId' => $domain->getId()], $domain, ['type' => 'domain', 'id' => $domain->getId()]);
+
+        return $domain;
+    }
+
+    /**
+     * A temporary address for a stack of the operator (ADR-0030): the same rules as for a service, the route goes to the stack's one routed service.
+     * Operators only (stacks are operator-only), so the limit of customer addresses does not apply.
+     *
+     * @throws ProblemException 422 serverdomain.not_available|validation.failed|domain.reserved, 409 domain.exists|serverdomain.not_ready
+     */
+    public function issueForStack(Stack $stack, ?string $serverDomainId, ?string $label, ?\DateTimeImmutable $expiresAt, User $actor): Domain
+    {
+        $environment = $stack->getEnvironment();
+        $node = $environment->getProject()->getNode();
+        $ready = array_values(array_filter($this->serverDomains->ofNode($node), static fn (ServerDomain $d) => $d->isReady()));
+        if ($serverDomainId === null) {
+            $serverDomain = $this->serverDomains->defaultFor($node);
+            $serverDomain = $serverDomain !== null && $serverDomain->isReady() ? $serverDomain : ($ready[0] ?? null);
+        } else {
+            $serverDomain = $this->em->find(ServerDomain::class, $serverDomainId);
+            $serverDomain !== null && $serverDomain->getNode()->getId() === $node->getId() || throw new ProblemException(422, 'serverdomain.not_available');
+        }
+        $serverDomain ?? throw new ProblemException(422, 'serverdomain.not_available');
+        $serverDomain->isReady() || throw ProblemException::conflict('serverdomain.not_ready');
+        $this->assertExpiry($expiresAt);
+
+        $label = $label === null ? $this->freeLabel($serverDomain) : $this->customLabel($label, $serverDomain);
+        $domain = new Domain($environment, $label.'.'.$serverDomain->getHostname(), null, true);
+        $domain->routeToStack($stack->getId());
+        $domain->makeTemporary($serverDomain, $expiresAt);
+        $this->em->persist($domain);
+        $this->em->flush();
+        $this->events->publish('domain.temporary_issued', ['hostname' => $domain->getHostname()], ['customerId' => $domain->customerId(), 'subscriptionId' => $domain->getSubscription()->getId(), 'domainId' => $domain->getId()]);
         $this->jobs->enqueue('domain.route', $actor, $domain->getHostname(), ['domainId' => $domain->getId()], $domain, ['type' => 'domain', 'id' => $domain->getId()]);
 
         return $domain;

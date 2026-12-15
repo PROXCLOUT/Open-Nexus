@@ -48,7 +48,7 @@ final readonly class DomainVerifier
             $domain->markVerified();
             $this->em->flush();
             $this->events->publish('domain.verified', ['hostname' => $domain->getHostname()], $this->ids($domain));
-            $domain->getService() === null || $this->jobs->enqueue('domain.route', $actor, $domain->getHostname(), ['domainId' => $domain->getId()], $domain, ['type' => 'domain', 'id' => $domain->getId()]);
+            $domain->getService() === null && $domain->getStackId() === null || $this->jobs->enqueue('domain.route', $actor, $domain->getHostname(), ['domainId' => $domain->getId()], $domain, ['type' => 'domain', 'id' => $domain->getId()]);
 
             return ['status' => 'verified', 'reason' => null];
         }

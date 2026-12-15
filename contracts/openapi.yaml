@@ -63,6 +63,7 @@ tags:
   - { name: Projects, description: 'Projekte = harte Isolationsgrenze, Platzierung auf einem Node, Ausgangssperre (ADR-0010)' }
   - { name: Environments, description: 'Umgebungen eines Projekts (Produktion, Staging, Vorschau); je eine eigene Zelle' }
   - { name: Services, description: 'Websites, Apps, Datenbanken, Katalogdienste einer Umgebung; Deployments, Logs, Umgebungsvariablen' }
+  - { name: Stacks, description: 'Eigene Compose-Stacks aus privaten GitHub-Repositories (ADR-0030, nur Betreiber, Modul `stacks`)' }
   - { name: Store, description: 'Signierter Katalog: App-Vorlagen (Einmalklick) und Erweiterungen' }
   - { name: Extensions, description: 'Installierte Erweiterungen je Projekt (Stufe 4, Form)' }
   - { name: Domains, description: 'Domains, Eigentumsnachweis, Routing auf Services' }
@@ -5464,6 +5465,337 @@ paths:
         '200': { description: 'Plan (ohne confirm): nichts wurde geändert', content: { application/json: { schema: { $ref: '#/components/schemas/PhpDefaultsPlan' } } } }
         '202': { $ref: '#/components/responses/JobAccepted' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /stacks:
+    get:
+      tags: [Stacks]
+      summary: 'Eigene Compose-Stacks auflisten'
+      description: >
+        ADR-0030, nur Betreiber (`stack.read`), Modul `stacks` (Standard aus: `404 module.disabled`). Filter `environmentId`, `status`; Suche `q` in Name und Repository; Sortierfelder `name`, `createdAt`, `status`.
+      operationId: listStacks
+      x-capability: stack.read
+      parameters: [ { $ref: '#/components/parameters/page' }, { $ref: '#/components/parameters/perPage' }, { $ref: '#/components/parameters/q' }, { $ref: '#/components/parameters/sort' }, { name: environmentId, in: query, schema: { type: string } }, { name: status, in: query, schema: { $ref: '#/components/schemas/StackStatus' } } ]
+      responses:
+        '200': { description: 'OK', content: { application/json: { schema: { $ref: '#/components/schemas/StackList' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /environments/{environmentId}/stacks:
+    parameters: [ { $ref: '#/components/parameters/environmentId' } ]
+    post:
+      tags: [Stacks]
+      summary: 'Stack anlegen und Deploy-Key erzeugen'
+      description: >
+        Legt einen Stack in der Umgebung an (nur Stufe `standard`, sonst `409 container.runtime_unsupported_tier`). `repo` ist `ssh://git@github.com/<owner>/<repo>.git` oder `git@github.com:<owner>/<repo>.git` (wird umgeschrieben; `422 stack.repo_invalid`). `ref` ist ein Branch (`opennexus`, `refs/heads/opennexus`), ein Tag-Muster (`refs/tags/v*`) oder ein Commit (40 Hex): genau eine Regel (`422 stack.ref_invalid`). nexusd erzeugt den Deploy-Key auf dem Server (`stack.key.create`); die Antwort enthält nur den öffentlichen Schlüssel. Als Nächstes: den Schlüssel bei GitHub eintragen (nur lesend), dann den Stack auf dem Server freigeben (`sudo opennexus stacks approve …`, Befehl in `approveCommand`), dann `POST /stacks/{stackId}/inspect`.
+      operationId: createStack
+      x-capability: stack.manage
+      x-reauth: true
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/StackCreate' } } } }
+      responses:
+        '201': { description: 'Angelegt', content: { application/json: { schema: { $ref: '#/components/schemas/ComposeStack' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /stacks/{stackId}:
+    parameters: [ { $ref: '#/components/parameters/stackId' } ]
+    get:
+      tags: [Stacks]
+      summary: 'Stack lesen'
+      description: >
+        Entscheidungen (`config`), Deploy-Key, letzte Prüfung (`inspection`: Commit, Dienste, Images mit Freigabe, Builds, Warnungen, Verstöße, Variablen die die Datei braucht) und `readiness` (was vor einem Ausrollen noch fehlt). Variablenwerte stehen nie darin.
+      operationId: getStack
+      x-capability: stack.read
+      responses:
+        '200': { description: 'OK', content: { application/json: { schema: { $ref: '#/components/schemas/ComposeStack' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Stacks]
+      summary: 'Name, Repository oder Ref ändern'
+      description: >
+        Ein anderes Repository oder eine andere Ref verwirft die letzte Prüfung; die Freigabe auf dem Server muss dazu passen (sonst `stack.not_approved`, `reason: repo_mismatch`).
+      operationId: updateStack
+      x-capability: stack.manage
+      x-reauth: true
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/StackUpdate' } } } }
+      responses:
+        '200': { description: 'OK', content: { application/json: { schema: { $ref: '#/components/schemas/ComposeStack' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    delete:
+      tags: [Stacks]
+      summary: 'Stack löschen (Plan, dann bestätigen)'
+      description: >
+        Ohne `confirm: true` der Plan. Mit `confirm: true` der Job `stacks.delete` (`202`): Routen weg, Instanzen und Netz weg, Deploy-Key auf dem Server gelöscht; die Domains bleiben ohne Route, **die Volumes bleiben** (abgehängt). `purgeData: true` löscht auch die Volumes (nach Schnappschuss) und verlangt zusätzlich `confirmName` mit dem Namen des Stacks (`422 stack.confirm_name`). Die Freigabe auf dem Server (`sudo opennexus stacks revoke`) und der Deploy-Key bei GitHub bleiben stehen und werden vom Betreiber entfernt.
+      operationId: deleteStack
+      x-capability: stack.manage
+      x-reauth: true
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/StackDelete' } } } }
+      responses:
+        '200': { $ref: '#/components/responses/PlanResponse' }
+        '202': { $ref: '#/components/responses/JobAccepted' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /stacks/{stackId}/config:
+    parameters: [ { $ref: '#/components/parameters/stackId' } ]
+    put:
+      tags: [Stacks]
+      summary: 'Entscheidungen des Betreibers ändern'
+      description: >
+        Grenzen je Dienst (`cpu` 1-64, `memoryMB` 64-262144, `diskGB` 1-16384), Größe je Volume (`sizeGB` 1-4096), der **eine** geroutete Dienst mit Port (`route`; `null` = keine Route), Ausgangsliste des Stacks (`egress`, `host:port`, genaue Namen, nie Port 25) und `buildHosts`. Jeder genannte Schlüssel ersetzt seinen Teil. Nach einer Prüfung nur Dienste und Volumes der Datei (`422 stack.config_invalid`). Eine geänderte Route wird sofort auf die Domains angewendet (Job `stacks.route`); Grenzen, Volumes und Ausgang gelten ab dem nächsten Ausrollen.
+      operationId: updateStackConfig
+      x-capability: stack.manage
+      x-reauth: true
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/StackConfigInput' } } } }
+      responses:
+        '200': { description: 'OK', content: { application/json: { schema: { $ref: '#/components/schemas/ComposeStack' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /stacks/{stackId}/key:
+    parameters: [ { $ref: '#/components/parameters/stackId' } ]
+    get:
+      tags: [Stacks]
+      summary: 'Deploy-Key und Stand der Serverfreigabe'
+      description: >
+        Der öffentliche Schlüssel (Ed25519, nur lesend) mit Fingerabdruck, der Link zu *Settings › Deploy keys* des Repositorys und der Stand der Freigabe auf dem Server (`approval.state`: `approved`, `pending`, `mismatch`, `insecure`, `unknown`) mit dem genauen Befehl `sudo opennexus stacks approve …`. Der private Teil verlässt den Server nie. **Reihenfolge:** erst den Schlüssel bei GitHub eintragen, dann freigeben (der Befehl liest den Fingerabdruck aus der Schlüsseldatei des Servers).
+      operationId: getStackKey
+      x-capability: stack.read
+      responses:
+        '200': { description: 'OK', content: { application/json: { schema: { $ref: '#/components/schemas/StackKey' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '502': { $ref: '#/components/responses/BadGateway' }
+    delete:
+      tags: [Stacks]
+      summary: 'Deploy-Key löschen'
+      description: >
+        Nur solange der Stack nie ausgerollt wurde (`409 stack.key_in_use`). Löscht den Schlüssel auf dem Server; bei GitHub entfernt ihn der Betreiber selbst.
+      operationId: deleteStackKey
+      x-capability: stack.manage
+      x-reauth: true
+      responses:
+        '204': { description: Gelöscht }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /stacks/{stackId}/key/rotate:
+    parameters: [ { $ref: '#/components/parameters/stackId' } ]
+    post:
+      tags: [Stacks]
+      summary: 'Deploy-Key erneuern'
+      description: >
+        Der erste Aufruf legt einen neuen Schlüssel an (`pending`; der alte gilt weiter): neuen öffentlichen Schlüssel bei GitHub eintragen, auf dem Server mit dem neuen Fingerabdruck erneut freigeben. Der zweite Aufruf macht ihn zum Schlüssel, nachdem nexusd mit einem Probe-Abruf geprüft hat, dass er funktioniert.
+      operationId: rotateStackKey
+      x-capability: stack.manage
+      x-reauth: true
+      responses:
+        '200': { description: 'OK', content: { application/json: { schema: { $ref: '#/components/schemas/StackKey' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '502': { $ref: '#/components/responses/BadGateway' }
+  /stacks/{stackId}/inspect:
+    parameters: [ { $ref: '#/components/parameters/stackId' } ]
+    post:
+      tags: [Stacks]
+      summary: 'Ref prüfen (stack.inspect)'
+      description: >
+        Job `stacks.inspect` (`202`): nexusd holt die Ref in einer Wegwerf-Instanz, löst sie zum Commit auf, liest die Compose-Datei streng und löst Image-Tags zu Digests auf. Ändert nichts. Das Ergebnis steht danach in `Stack.inspection`. Fehler am Job: `stack.not_approved` (Parameter `command`: der genaue Befehl für den Server), `stack.ref_not_allowed`, `stack.host_key_mismatch`, `stack.fetch_failed`, `stack.fetch_too_large`, `stack.key_missing`, `stack.not_configured`. `ref` ist nur für Tag-Muster nötig (ein konkretes Tag, `422 stack.ref_concrete_needed`).
+      operationId: inspectStack
+      x-capability: stack.manage
+      x-reauth: true
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/StackInspectInput' } } } }
+      responses:
+        '202': { $ref: '#/components/responses/JobAccepted' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /stacks/{stackId}/variables:
+    parameters: [ { $ref: '#/components/parameters/stackId' } ]
+    get:
+      tags: [Stacks]
+      summary: 'Variablen des Stacks'
+      description: >
+        Je Dienst, Werte nur für nicht geheime Variablen (`secret: true` hat nie einen Wert in der Antwort). `required` nennt die `${NAME}` ohne Standardwert, die die Compose-Datei braucht (Dienst, Name, `set`); `missing` die noch fehlenden als `dienst.NAME`. `dirty`: Variablen wurden seit dem letzten Ausrollen oder Neustart geändert, ein Neustart des Stacks wendet sie an.
+      operationId: listStackVariables
+      x-capability: stack.read
+      responses:
+        '200': { description: 'OK', content: { application/json: { schema: { $ref: '#/components/schemas/ComposeStackVariables' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Stacks]
+      summary: 'Variablen setzen und löschen'
+      description: >
+        `set` (Dienst, Name `^[A-Z_][A-Z0-9_]{0,63}$`, Wert bis 4096 Byte ohne Zeilenumbruch, `secret`) und `delete`. Ein Name, der nach Passwort, Schlüssel oder Token aussieht, ist ohne Angabe geheim. Ein geheimer Wert wird nie wieder angezeigt; ohne `value` lässt sich nur `secret: true` setzen. Der Wert reicht nur in `workload.deploy` und `workload.restart` bis nexusd; er steht nie in Ereignissen, Logs oder im Protokoll.
+      operationId: updateStackVariables
+      x-capability: stack.manage
+      x-reauth: true
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/StackVariablesInput' } } } }
+      responses:
+        '200': { description: 'OK', content: { application/json: { schema: { $ref: '#/components/schemas/ComposeStackVariables' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /stacks/{stackId}/variables/import:
+    parameters: [ { $ref: '#/components/parameters/stackId' } ]
+    post:
+      tags: [Stacks]
+      summary: 'Eingefügten .env-Block übernehmen'
+      description: >
+        Liest `KEY=VALUE`-Zeilen (`export`, Anführungszeichen, Kommentare) und setzt sie für einen Dienst. Die Antwort nennt Zeilen, die nicht übernommen wurden (`syntax`, `name`, `value`, `duplicate`), nie Werte. Dateien aus dem Repository sind nie eine Quelle.
+      operationId: importStackVariables
+      x-capability: stack.manage
+      x-reauth: true
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/StackVariablesImport' } } } }
+      responses:
+        '200': { description: 'OK', content: { application/json: { schema: { $ref: '#/components/schemas/StackVariablesImportResult' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /stacks/{stackId}/deploy:
+    parameters: [ { $ref: '#/components/parameters/stackId' } ]
+    post:
+      tags: [Stacks]
+      summary: 'Ausrollen (Plan, dann bestätigen)'
+      description: >
+        Verlangt eine Prüfung (`409 stack.not_inspected`) ohne Verstöße (`409 stack.has_violations`), den Deploy-Key, alle nötigen Variablen (`422 stack.variables_missing`, alle Namen auf einmal) und Platz im Kontingent (`409 limit.exceeded`). Ohne `confirm: true` der Plan. Mit `confirm: true` und dem `commit`, den der Betreiber gesehen hat (`409 stack.commit_changed`, sonst erneut prüfen) entsteht der Job `stacks.deploy` (`202`): `workload.deploy` mit `stack`, Bau läuft bei Bedarf über mehrere Aufrufe (Wiederholung mit Wartezeit), bei Fehlschlag stellt nexusd die alte Revision wieder her. Fehler am Job: `stack.image_not_approved` (Parameter `command`: `sudo opennexus images approve …` mit allen Digests), `stack.not_approved`, `stack.variables_missing`, `stack.build_failed`, `stack.rolled_back` u. a.
+      operationId: deployStack
+      x-capability: stack.manage
+      x-reauth: true
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/StackDeployInput' } } } }
+      responses:
+        '200': { $ref: '#/components/responses/PlanResponse' }
+        '202': { $ref: '#/components/responses/JobAccepted' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /stacks/{stackId}/revisions:
+    parameters: [ { $ref: '#/components/parameters/stackId' } ]
+    get:
+      tags: [Stacks]
+      summary: 'Revisionen (Verlauf)'
+      description: >
+        Jedes Ausrollen ist eine Revision (Commit, Hash der Compose-Datei, Entscheidungen, Ergebnis je Dienst, Fehler). `rollbackTarget`: eine der letzten drei erfolgreichen, ohne die laufende.
+      operationId: listStackRevisions
+      x-capability: stack.read
+      responses:
+        '200': { description: 'OK', content: { application/json: { schema: { $ref: '#/components/schemas/StackRevisionList' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /stacks/{stackId}/revisions/{revisionId}/rollback:
+    parameters: [ { $ref: '#/components/parameters/stackId' }, { $ref: '#/components/parameters/stackRevisionId' } ]
+    post:
+      tags: [Stacks]
+      summary: 'Auf eine frühere Revision zurückrollen (Plan, dann bestätigen)'
+      description: >
+        Deploy einer der drei gespeicherten Revisionen (gleiche Pipeline, kein Bau, wenn das Image noch da ist). **Daten werden nicht zurückgesetzt**; eine Migration der neuen Version kann sie verändert haben (der Plan sagt es). `409 stack.revision_not_restorable`.
+      operationId: rollbackStack
+      x-capability: stack.manage
+      x-reauth: true
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/StackConfirmInput' } } } }
+      responses:
+        '200': { $ref: '#/components/responses/PlanResponse' }
+        '202': { $ref: '#/components/responses/JobAccepted' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /stacks/{stackId}/control:
+    parameters: [ { $ref: '#/components/parameters/stackId' } ]
+    post:
+      tags: [Stacks]
+      summary: 'Starten, Stoppen, Neustarten (ganzer Stack oder ein Dienst)'
+      description: >
+        `action`: `start`, `stop`, `restart`; `composeService` nennt einen Dienst (ohne: der ganze Stack, Start in der Reihenfolge von `depends_on`, Stopp umgekehrt). Der Neustart des ganzen Stacks bringt geänderte Variablen mit (ohne neuen Bau). Job `stacks.control` (`202`).
+      operationId: controlStack
+      x-capability: stack.manage
+      x-reauth: true
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/StackControlInput' } } } }
+      responses:
+        '202': { $ref: '#/components/responses/JobAccepted' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /stacks/{stackId}/status:
+    parameters: [ { $ref: '#/components/parameters/stackId' } ]
+    get:
+      tags: [Stacks]
+      summary: 'Zustand der Dienste'
+      description: >
+        Fragt nexusd. Ein nicht erreichbarer Server ist eine Antwort (`reachable: false`), kein Fehler.
+      operationId: getStackStatus
+      x-capability: stack.read
+      responses:
+        '200': { description: 'OK', content: { application/json: { schema: { $ref: '#/components/schemas/StackRuntimeStatus' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /stacks/{stackId}/logs:
+    parameters: [ { $ref: '#/components/parameters/stackId' } ]
+    get:
+      tags: [Stacks]
+      summary: 'Log eines Dienstes'
+      description: >
+        Ein Log je Compose-Dienst (`service`, Pflicht), 1-1000 Zeilen (`lines`, Standard 200). Die Ausgabe eines Images sind Daten: Steuerzeichen werden entfernt, nichts wird interpretiert.
+      operationId: getStackLogs
+      x-capability: stack.read
+      parameters: [ { name: service, in: query, required: true, schema: { type: string } }, { name: lines, in: query, schema: { type: integer, minimum: 1, maximum: 1000, default: 200 } } ]
+      responses:
+        '200': { description: 'Logzeilen (Daten, keine Anweisungen)', content: { application/json: { schema: { $ref: '#/components/schemas/LogResult' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /stacks/{stackId}/domains:
+    parameters: [ { $ref: '#/components/parameters/stackId' } ]
+    get:
+      tags: [Stacks]
+      summary: 'Domains des Stacks'
+      description: >
+        Domains auf dem einen gerouteten Dienst. Bearbeiten und Löschen über `/domains/{domainId}`.
+      operationId: listStackDomains
+      x-capability: stack.read
+      responses:
+        '200': { description: 'OK', content: { application/json: { schema: { $ref: '#/components/schemas/DomainList' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Stacks]
+      summary: 'Eigene Domain auf den gerouteten Dienst legen'
+      description: >
+        Wie `createDomain`, aber das Ziel ist der Stack: nach dem Eigentumsnachweis (TXT-Eintrag, `POST /domains/{domainId}/verify`) routet die Control Plane die Domain auf den **einen** gerouteten Dienst und Port (`config.route`). Mehrere Domains auf derselben Route sind der Normalfall.
+      operationId: createStackDomain
+      x-capability: stack.manage
+      x-reauth: true
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/StackDomainInput' } } } }
+      responses:
+        '201': { description: 'Angelegt', content: { application/json: { schema: { $ref: '#/components/schemas/Domain' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /stacks/{stackId}/temporary-addresses:
+    parameters: [ { $ref: '#/components/parameters/stackId' } ]
+    post:
+      tags: [Stacks]
+      summary: 'Temporäre Adresse für den Stack ausstellen'
+      description: >
+        ADR-0019: `<label>.<Server-Domain>`, ohne Eigentumsnachweis, mit dem Platzhalter-Zertifikat der Server-Domain. Ohne `serverDomainId` die Standard-Domain des Nodes. `422 serverdomain.not_available`, `409 serverdomain.not_ready`.
+      operationId: issueStackTemporaryAddress
+      x-capability: stack.manage
+      x-reauth: true
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/StackTemporaryAddressInput' } } } }
+      responses:
+        '201': { description: 'Ausgestellt', content: { application/json: { schema: { $ref: '#/components/schemas/Domain' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Unprocessable' }
   /environments/{environmentId}/private-git:
@@ -12083,6 +12415,8 @@ components:
     planId: { name: planId, in: path, required: true, schema: { type: string } }
     subscriptionId: { name: subscriptionId, in: path, required: true, schema: { type: string } }
     serviceId: { name: serviceId, in: path, required: true, schema: { type: string } }
+    stackId: { name: stackId, in: path, required: true, schema: { type: string } }
+    stackRevisionId: { name: revisionId, in: path, required: true, schema: { type: string } }
     deploymentId: { name: deploymentId, in: path, required: true, schema: { type: string } }
     projectId: { name: projectId, in: path, required: true, schema: { type: string } }
     environmentId: { name: environmentId, in: path, required: true, schema: { type: string } }
@@ -12736,6 +13070,231 @@ components:
         code: { type: [string, 'null'], enum: [git.auth_failed, git.ref_not_found, git.host_key_mismatch, git.too_large, git.timeout, git.fetch_failed, null] }
         commit: { type: [string, 'null'], description: 'Der Commit, auf den der Branch oder Tag zeigt (nur bei `ok`)' }
         checkedAt: { type: string, format: date-time }
+    # ───────── Eigene Compose-Stacks (ADR-0030) ─────────
+    StackStatus: { type: string, enum: [draft, deploying, online, stopped, error, deleting], description: '`draft` = noch nie ausgerollt' }
+    StackConfig:
+      type: object
+      description: 'Entscheidungen des Betreibers (nexusd bekommt sie im Feld `stack` von `workload.deploy`)'
+      required: [services, volumes, route, egress, buildHosts]
+      properties:
+        services: { type: object, additionalProperties: { type: object, required: [cpu, memoryMB, diskGB], properties: { cpu: { type: integer, minimum: 1, maximum: 64 }, memoryMB: { type: integer, minimum: 64, maximum: 262144 }, diskGB: { type: integer, minimum: 1, maximum: 16384 } } }, description: 'Grenzen je Compose-Dienst' }
+        volumes: { type: object, additionalProperties: { type: object, required: [sizeGB], properties: { sizeGB: { type: integer, minimum: 1, maximum: 4096 } } } }
+        route: { type: [object, 'null'], description: 'Der eine geroutete Dienst mit seinem Port; alle Domains des Stacks zeigen darauf', properties: { service: { type: string }, port: { type: integer, minimum: 1, maximum: 65535 } } }
+        egress: { type: array, items: { type: string, example: 'smtp.example.com:587' }, description: 'Erlaubte Ziele des Stacks; DNS im Stack löst nur diese Namen auf (und die der Dienste untereinander)' }
+        buildHosts: { type: array, items: { type: string }, description: 'Zusätzliche Hosts (80/443) nur während eines Baus' }
+    StackConfigInput:
+      type: object
+      description: 'Jeder genannte Schlüssel ersetzt seinen Teil'
+      properties:
+        services: { type: object, additionalProperties: { type: object, required: [cpu, memoryMB], properties: { cpu: { type: integer }, memoryMB: { type: integer }, diskGB: { type: integer } } } }
+        volumes: { type: object, additionalProperties: { type: object, required: [sizeGB], properties: { sizeGB: { type: integer } } } }
+        route: { type: [object, 'null'], properties: { service: { type: string }, port: { type: integer } } }
+        egress: { type: array, items: { type: string } }
+        buildHosts: { type: array, items: { type: string } }
+    StackKeyInfo:
+      type: object
+      required: [publicKey, fingerprint]
+      properties:
+        publicKey: { type: string, description: '`ssh-ed25519 AAAA… opennexus-st-…`' }
+        fingerprint: { type: string, example: 'SHA256:…' }
+        pending: { type: [object, 'null'], description: 'Neuer Schlüssel einer laufenden Erneuerung', properties: { publicKey: { type: string }, fingerprint: { type: string } } }
+    StackApproval:
+      type: object
+      description: 'Stand der Freigabe in `/etc/opennexus/approved-stacks` auf dem Server (nur der Betreiber mit `sudo` ändert sie)'
+      required: [state, command]
+      properties:
+        state: { type: string, enum: [approved, pending, mismatch, insecure, unknown], description: '`mismatch`: Eintrag vorhanden, aber Repository, Ref oder Schlüssel weichen ab (`differs`); `insecure`: die Liste ist unbrauchbar, nichts ist freigegeben; `unknown`: der Server antwortet nicht' }
+        list: { type: [string, 'null'], enum: [ok, missing, insecure, null] }
+        command: { type: string, description: 'Der genaue Befehl für den Server, z. B. `sudo opennexus stacks approve st-… --repo ssh://git@github.com/o/r.git --ref refs/heads/opennexus`' }
+        differs: { type: array, items: { type: string, enum: [repo, ref, key] } }
+    StackKey:
+      allOf:
+        - $ref: '#/components/schemas/StackKeyInfo'
+        - type: object
+          required: [repo, ref, hostKeyFingerprint, approval]
+          properties:
+            repo: { type: string }
+            ref: { type: string }
+            hostKeyFingerprint: { type: string, description: 'Der gepinnte Ed25519-Host-Key von github.com' }
+            githubUrl: { type: [string, 'null'], description: 'Seite „Add deploy key“ des Repositorys' }
+            approval: { $ref: '#/components/schemas/StackApproval' }
+    ComposeStackInspection:
+      type: object
+      description: 'Ergebnis von „Ref prüfen“ (`stack.inspect`)'
+      required: [commit, composeSha256, services, volumes, images, builds, warnings, violations, required]
+      properties:
+        ref: { type: [string, 'null'] }
+        commit: { type: string }
+        composeSha256: { type: string }
+        at: { type: [string, 'null'], format: date-time }
+        services: { type: array, items: { type: object, required: [name], properties: { name: { type: string }, image: { type: [string, 'null'] }, build: { type: boolean }, ports: { type: array, items: { type: integer } }, webPort: { type: [integer, 'null'] }, volumes: { type: array, items: { type: string } }, dependsOn: { type: array, items: { type: string } }, hasHealthcheck: { type: boolean } } } }
+        volumes: { type: array, items: { type: object, properties: { name: { type: string }, sizeGB: { type: integer }, sizeSet: { type: boolean }, usedBy: { type: string } } } }
+        images: { type: array, items: { type: object, required: [service, ref, digest, approved, key], properties: { service: { type: string }, ref: { type: string }, digest: { type: string }, approved: { type: boolean }, key: { type: string, description: '`registry/name@sha256:…`, der Schlüssel der Freigabeliste des Servers' } } } }
+        builds: { type: array, items: { type: object, properties: { service: { type: string }, context: { type: string }, dockerfile: { type: string } } } }
+        warnings: { type: array, items: { type: string, description: '`env_file_in_repo`, `dotenv_in_repo`, `ignored_keys`' } }
+        violations: { type: array, items: { type: object, properties: { rule: { type: string }, service: { type: string }, path: { type: string } } } }
+        ignored: { type: array, items: { type: string } }
+        required: { type: array, items: { type: object, required: [service, name, set], properties: { service: { type: string }, name: { type: string }, set: { type: boolean } } }, description: '`${NAME}` ohne Standardwert, die die Datei braucht' }
+    StackReadiness:
+      type: object
+      required: [key, inspected, violations, missingVariables, unapprovedImages, route, ready]
+      properties:
+        key: { type: boolean }
+        inspected: { type: boolean }
+        commit: { type: [string, 'null'] }
+        violations: { type: integer }
+        missingVariables: { type: array, items: { type: string, example: 'app.DB_PASSWORD' } }
+        unapprovedImages: { type: array, items: { type: string } }
+        imagesCommand: { type: [string, 'null'], description: '`sudo opennexus images approve …` mit allen noch nicht freigegebenen Digests (Stand der letzten Prüfung)' }
+        route: { type: boolean }
+        ready: { type: boolean }
+    ComposeStack:
+      type: object
+      required: [id, stackId, name, repo, ref, status, environmentId, createdAt]
+      properties:
+        id: { type: string }
+        stackId: { type: string, description: 'Kennung bei nexusd: `st-<ulid>`' }
+        name: { type: string }
+        repo: { type: string, example: 'ssh://git@github.com/PROXCLOUT/ClientPortal.git' }
+        ref: { type: string, description: 'Die Ref-Regel der Serverfreigabe', example: 'refs/heads/opennexus' }
+        status: { $ref: '#/components/schemas/StackStatus' }
+        environmentId: { type: string }
+        projectId: { type: string }
+        subscriptionId: { type: [string, 'null'] }
+        customerId: { type: string }
+        currentRevision: { type: [object, 'null'], properties: { id: { type: string }, number: { type: integer }, commit: { type: string }, finishedAt: { type: [string, 'null'], format: date-time } } }
+        inspectedCommit: { type: [string, 'null'] }
+        envDirty: { type: boolean }
+        diagnosis: { type: [object, 'null'], additionalProperties: true, description: 'Fehlerzustand: `code`, `params` (u. a. `command`), `images`' }
+        keyFingerprint: { type: [string, 'null'] }
+        createdAt: { type: string, format: date-time }
+        config: { $ref: '#/components/schemas/StackConfig' }
+        key: { oneOf: [ { type: 'null' }, { $ref: '#/components/schemas/StackKeyInfo' } ] }
+        inspection: { oneOf: [ { type: 'null' }, { $ref: '#/components/schemas/ComposeStackInspection' } ] }
+        approveCommand: { type: string }
+        readiness: { $ref: '#/components/schemas/StackReadiness' }
+    StackList:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [items]
+          properties: { items: { type: array, items: { $ref: '#/components/schemas/ComposeStack' } } }
+    StackCreate:
+      type: object
+      required: [name, repo, ref]
+      properties:
+        name: { type: string, maxLength: 41 }
+        repo: { type: string, description: '`ssh://git@github.com/<owner>/<repo>.git` oder `git@github.com:<owner>/<repo>.git`' }
+        ref: { type: string, description: 'Branch, `refs/heads/<branch>`, `refs/tags/<muster>` oder Commit' }
+    StackUpdate:
+      type: object
+      properties: { name: { type: string }, repo: { type: string }, ref: { type: string } }
+    StackDelete:
+      type: object
+      properties:
+        confirm: { type: boolean }
+        purgeData: { type: boolean, default: false, description: 'Auch die Volumes löschen (nach Schnappschuss)' }
+        confirmName: { type: string, description: 'Mit `purgeData` und `confirm`: der Name des Stacks' }
+    StackInspectInput:
+      type: object
+      properties: { ref: { type: string, description: 'Nur bei einem Tag-Muster: das konkrete Tag (`refs/tags/v1.2.0`) oder ein Commit' } }
+    StackVariable:
+      type: object
+      required: [service, name, secret, value, updatedAt]
+      properties:
+        service: { type: string }
+        name: { type: string }
+        secret: { type: boolean }
+        value: { type: [string, 'null'], description: 'Immer `null` bei `secret: true`' }
+        updatedAt: { type: string, format: date-time }
+    ComposeStackVariables:
+      type: object
+      required: [items, required, services, dirty, missing]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/StackVariable' } }
+        required: { type: array, items: { type: object, required: [service, name, set], properties: { service: { type: string }, name: { type: string }, set: { type: boolean } } } }
+        services: { type: array, items: { type: string } }
+        dirty: { type: boolean }
+        version: { type: integer }
+        missing: { type: array, items: { type: string } }
+    StackVariablesInput:
+      type: object
+      properties:
+        set: { type: array, maxItems: 200, items: { type: object, required: [service, name], properties: { service: { type: string }, name: { type: string }, value: { type: string, maxLength: 4096 }, secret: { type: boolean } } } }
+        delete: { type: array, maxItems: 200, items: { type: object, required: [service, name], properties: { service: { type: string }, name: { type: string } } } }
+    StackVariablesImport:
+      type: object
+      required: [service, text]
+      properties:
+        service: { type: string }
+        text: { type: string, maxLength: 65536, description: 'Der eingefügte .env-Block' }
+        overwrite: { type: boolean, default: true }
+        secret: { type: [boolean, 'null'], description: 'null = nach dem Namen entscheiden' }
+    StackVariablesImportResult:
+      type: object
+      required: [imported, updated, skipped, variables]
+      properties:
+        imported: { type: integer }
+        updated: { type: integer }
+        skipped: { type: array, items: { type: object, properties: { line: { type: integer }, reason: { type: string, enum: [syntax, name, value, duplicate, exists] } } } }
+        variables: { $ref: '#/components/schemas/ComposeStackVariables' }
+    StackDeployInput:
+      type: object
+      properties:
+        confirm: { type: boolean }
+        commit: { type: string, minLength: 40, maxLength: 40, description: 'Mit `confirm`: der geprüfte Commit' }
+    StackConfirmInput:
+      type: object
+      properties: { confirm: { type: boolean } }
+    StackControlInput:
+      type: object
+      required: [action]
+      properties:
+        action: { type: string, enum: [start, stop, restart] }
+        composeService: { type: string }
+    ComposeStackRevision:
+      type: object
+      required: [id, stackId, number, commit, composeSha256, status, trigger, createdAt]
+      properties:
+        id: { type: string }
+        stackId: { type: string }
+        number: { type: integer }
+        commit: { type: string }
+        composeSha256: { type: string }
+        status: { type: string, enum: [queued, running, succeeded, failed, rolled_back] }
+        trigger: { type: string, enum: [deploy, rollback] }
+        actor: { type: string }
+        jobId: { type: [string, 'null'] }
+        services: { type: array, items: { type: object, properties: { name: { type: string }, digest: { type: [string, 'null'] }, healthy: { type: boolean } } } }
+        error: { type: [object, 'null'], additionalProperties: true, description: '`code`, `params`, `images`' }
+        config: { type: object, additionalProperties: true }
+        rollbackTarget: { type: boolean }
+        current: { type: boolean }
+        createdAt: { type: string, format: date-time }
+        finishedAt: { type: [string, 'null'], format: date-time }
+    StackRevisionList:
+      type: object
+      required: [items]
+      properties: { items: { type: array, items: { $ref: '#/components/schemas/ComposeStackRevision' } } }
+    StackRuntimeStatus:
+      type: object
+      required: [state, health, services, reachable]
+      properties:
+        state: { type: string, description: 'running, stopped, starting, failed, absent, unknown' }
+        health: { type: string }
+        reachable: { type: boolean }
+        services: { type: array, items: { $ref: '#/components/schemas/StackServiceStatus' } }
+    StackServiceStatus:
+      type: object
+      required: [name, state, health, restarts]
+      properties: { name: { type: string }, state: { type: string }, health: { type: string }, restarts: { type: integer } }
+    StackDomainInput:
+      type: object
+      required: [hostname]
+      properties: { hostname: { type: string } }
+    StackTemporaryAddressInput:
+      type: object
+      properties: { serverDomainId: { type: string }, label: { type: string }, expiresAt: { type: [string, 'null'], format: date-time } }
     PrivateGitAvailability:
       type: object
       required: [enabled, allowed]
@@ -13303,7 +13862,8 @@ components:
         projectId: { type: string }
         environmentId: { type: string }
         customerId: { type: string }
-        serviceId: { type: [string, 'null'], description: 'Ziel der Routen; null = nicht geroutet' }
+        serviceId: { type: [string, 'null'], description: 'Ziel der Routen; null = nicht geroutet (oder auf einen Stack, siehe `stackId`)' }
+        stackId: { type: [string, 'null'], description: 'ADR-0030: der Stack, dessen einer gerouteter Dienst das Ziel ist; schließt `serviceId` aus' }
         certificate: { type: string, enum: [pending, active, failed] }
         verification:
           type: object

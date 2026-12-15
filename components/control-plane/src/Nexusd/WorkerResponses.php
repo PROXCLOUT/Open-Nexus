@@ -49,9 +49,38 @@ final class WorkerResponses
             throw self::invalid();
         }
         $message = $error['message'] ?? '';
-        $data['error'] = ['code' => $code, 'message' => is_string($message) ? mb_substr(preg_replace('/[\x00-\x1f\x7f]/u', ' ', $message) ?? '', 0, 300) : ''];
+        $data['error'] = ['code' => $code, 'message' => is_string($message) ? mb_substr(preg_replace('/[\x00-\x1f\x7f]/u', ' ', $message) ?? '', 0, 300) : '', 'params' => self::params($error['params'] ?? null)];
 
         return $data;
+    }
+
+    /**
+     * The `params` of an error (stack errors name images and variables, never values): at most 16 entries with a short name, each a bounded
+     * string, a number, a boolean or a list of at most 64 bounded strings. Anything else is dropped.
+     *
+     * @return array<string, mixed>
+     */
+    private static function params(mixed $params): array
+    {
+        if (!is_array($params) || array_is_list($params) && $params !== []) {
+            return [];
+        }
+        $clean = static fn (string $v): string => mb_substr(preg_replace('/[\x00-\x1f\x7f]/u', ' ', $v) ?? '', 0, 500);
+        $out = [];
+        foreach (array_slice($params, 0, 16, true) as $key => $value) {
+            if (!is_string($key) || preg_match('/^[A-Za-z][A-Za-z0-9_]{0,31}$/', $key) !== 1) {
+                continue;
+            }
+            if (is_string($value)) {
+                $out[$key] = $clean($value);
+            } elseif (is_int($value) || is_bool($value)) {
+                $out[$key] = $value;
+            } elseif (is_array($value) && array_is_list($value) && count($value) <= 64 && array_filter($value, 'is_string') === $value) {
+                $out[$key] = array_map($clean, $value);
+            }
+        }
+
+        return $out;
     }
 
     /**
