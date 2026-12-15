@@ -18,6 +18,11 @@ export type SourceType = (typeof SOURCE_TYPES)[number]
 export const VISIBILITY = ['all', 'plans', 'operators'] as const
 export const MAX_SCRIPT_KB = 64
 export const NODE_VERSIONS = ['22', '24'] as const
+/** Debian 13 packages a template may ask for: the fixed platform allowlist (the Chromium libraries of Playwright); the same table as nexusd and `StoreItemStack.systemPackages` */
+export const SYSTEM_PACKAGES = [
+  'fonts-liberation', 'fonts-noto-color-emoji', 'libasound2t64', 'libatk-bridge2.0-0t64', 'libatk1.0-0t64', 'libatspi2.0-0t64', 'libcairo2', 'libcups2t64',
+  'libdrm2', 'libgbm1', 'libnspr4', 'libnss3', 'libpango-1.0-0', 'libxcomposite1', 'libxdamage1', 'libxfixes3', 'libxkbcommon0', 'libxrandr2',
+] as const
 export const PHP_VERSIONS = ['8.1', '8.2', '8.3', '8.4', '8.5'] as const
 export const PHP_EXTENSIONS = ['bcmath', 'curl', 'gd', 'intl', 'mbstring', 'mysqli', 'opcache', 'pdo_mysql', 'pdo_pgsql', 'pgsql', 'redis', 'sodium', 'xml', 'zip', 'imagick', 'apcu'] as const
 export const DB_ENGINES = ['mariadb', 'postgres'] as const
@@ -148,11 +153,15 @@ export function pricingBody(d: PricingDraft): S['StoreItemPricing'] | null {
 export interface StackDraft {
   enabled: boolean
   website: boolean; documentRoot: string; phpVersion: string; extensions: string[]; node: string; urlAs: string
+  /** A Node.js service instead of the PHP website (the two exclude each other): the install script builds its code, the platform starts it */
+  app: boolean; appNode: string; appStart: string; appPort: string; appHealth: string; appUrlAs: string
+  systemPackages: string[]
   database: boolean; engine: (typeof DB_ENGINES)[number]; minVersion: string; version: string; as: string; format: string
 }
 
 export const emptyStack = (): StackDraft => ({
   enabled: false, website: true, documentRoot: 'public', phpVersion: '8.4', extensions: [], node: '', urlAs: '',
+  app: false, appNode: '22', appStart: '', appPort: '', appHealth: '/', appUrlAs: '', systemPackages: [],
   database: true, engine: 'mariadb', minVersion: '', version: '', as: 'DATABASE_URL', format: DB_FORMATS.mariadb,
 })
 
@@ -161,8 +170,11 @@ export function stackDraft(st: S['StoreItemStack'] | null | undefined): StackDra
   if (!st) return d
   const web = st.website
   const db = st.requires?.[0]
+  const app = st.app
   return {
     enabled: true,
+    app: !!app, appNode: app?.node ?? '22', appStart: app?.startCommand ?? '', appPort: app?.port === undefined ? '' : String(app.port), appHealth: app?.healthPath ?? '/', appUrlAs: app?.urlAs ?? '',
+    systemPackages: [...(st.systemPackages ?? [])],
     website: !!web, documentRoot: web?.documentRoot ?? 'public', phpVersion: web?.php?.version ?? '8.4', extensions: [...(web?.php?.extensions ?? [])], node: web?.node ?? '', urlAs: web?.urlAs ?? '',
     database: !!db, engine: db?.engine ?? 'mariadb', minVersion: db?.minVersion ?? '', version: db?.version ?? '', as: db?.as ?? 'DATABASE_URL', format: db?.format ?? DB_FORMATS[db?.engine ?? 'mariadb'],
   }
@@ -171,8 +183,13 @@ export function stackDraft(st: S['StoreItemStack'] | null | undefined): StackDra
 /** The API shape; `null` removes the stack. */
 export function stackBody(d: StackDraft): S['StoreItemStack'] | null {
   if (!d.enabled) return null
+  const app = d.app ? {
+    app: { node: d.appNode as '22' | '24', startCommand: d.appStart.trim(), ...(d.appPort.trim() ? { port: Number(d.appPort) } : {}), healthPath: d.appHealth.trim() || '/', urlAs: d.appUrlAs.trim() || null },
+  } : {}
+  const packages = d.systemPackages.length > 0 ? { systemPackages: SYSTEM_PACKAGES.filter((p) => d.systemPackages.includes(p)) } : {}
   return {
-    website: d.website ? { documentRoot: d.documentRoot.trim() || '.', php: { version: d.phpVersion, extensions: [...d.extensions] }, ...(d.node ? { node: d.node as '22' | '24' } : {}), urlAs: d.urlAs.trim() || null } : null,
+    ...app, ...packages,
+    website: d.website && !d.app ? { documentRoot: d.documentRoot.trim() || '.', php: { version: d.phpVersion, extensions: [...d.extensions] }, ...(d.node ? { node: d.node as '22' | '24' } : {}), urlAs: d.urlAs.trim() || null } : null,
     requires: d.database ? [{ kind: 'database', engine: d.engine, minVersion: d.minVersion.trim() || null, version: d.version.trim() || null, as: d.as.trim(), format: d.format.trim() }] : [],
   }
 }
@@ -181,7 +198,16 @@ export function stackBody(d: StackDraft): S['StoreItemStack'] | null {
 export function stackProblems(d: StackDraft, inputKeys: string[]): string[] {
   if (!d.enabled) return []
   const out: string[] = []
-  if (!d.website && !d.database) out.push('empty')
+  if (!d.website && !d.database && !d.app) out.push('empty')
+  if (d.app) {
+    const words = d.appStart.trim().split(/ +/).filter(Boolean)
+    const sh = words[0] === 'sh'
+    const ok = sh ? words.length === 2 && /^\/srv\/project\/[A-Za-z0-9._/-]{1,200}\.sh$/.test(words[1]) && !words[1].includes('..') && !words[1].includes('//') : ['node', 'npm', 'npx'].includes(words[0] ?? '') && words.every((w) => /^[A-Za-z0-9._:/@=,+-]{1,200}$/.test(w))
+    if (!ok || d.appStart.length > 200) out.push('app_start')
+    if (d.appPort.trim() !== '' && !(Number.isInteger(Number(d.appPort)) && Number(d.appPort) >= 1024 && Number(d.appPort) <= 65535)) out.push('app_port')
+    if (!/^\/[A-Za-z0-9._~/%=+:@,?-]{0,199}$/.test(d.appHealth.trim() || '/')) out.push('app_health')
+    if (d.appUrlAs.trim() !== '' && !/^[A-Z][A-Z0-9_]{0,63}$/.test(d.appUrlAs.trim())) out.push('url_as')
+  }
   if (d.website && !/^(\.|[A-Za-z0-9][A-Za-z0-9._-]{0,63}(\/[A-Za-z0-9][A-Za-z0-9._-]{0,63}){0,9})$/.test(d.documentRoot.trim() || '.')) out.push('document_root')
   if (d.website && d.urlAs.trim() !== '' && !/^[A-Z][A-Z0-9_]{0,63}$/.test(d.urlAs.trim())) out.push('url_as')
   if (d.database) {

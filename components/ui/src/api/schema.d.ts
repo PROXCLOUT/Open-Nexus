@@ -13175,7 +13175,7 @@ export interface components {
                 [key: string]: unknown;
             } | null;
         };
-        /** @description Zugehörigkeit zu einem Stack einer Store-Vorlage (ADR-0018, Nachtrag). Nur vorhanden, wenn der Dienst Teil eines Stacks ist. Der Vorlagendienst ist die „App“ (`role: app`) und listet Website und Datenbank; Website und Datenbank, die mit ihm angelegt wurden, verweisen zurück (`role: website|database`, `members` leer). */
+        /** @description Zugehörigkeit zu einem Stack einer Store-Vorlage (ADR-0018, Nachtrag). Nur vorhanden, wenn der Dienst Teil eines Stacks ist. Der Vorlagendienst ist die „App“ (`role: app`) und listet Website und Datenbank; Website und Datenbank, die mit ihm angelegt wurden, verweisen zurück (`role: website|database`, `members` leer). Bringt die Vorlage eine Node.js-App (`StoreItemStack.app`), ist sie das Mitglied mit `role: website` und `kind: app` (der Web-Dienst der Vorlage); sie wird mit dem Vorlagendienst gelöscht. */
         ServiceStack: {
             /** @enum {string} */
             role: "app" | "website" | "database";
@@ -16189,10 +16189,38 @@ export interface components {
              */
             urlAs?: string | null;
         };
+        /** @description Der Node.js-Dienst (App Node, **nicht** PHP), den die Installation anlegt: `kind: app`, `runtime: node`, ohne eigene Quelle. Den Code baut das `install`-Skript der Vorlage in der Zelle (`/srv/project/...`); danach startet die Control Plane den Dienst (`workload.deploy` mit `source.stack`), und erst dann läuft das `healthcheck`-Skript. Beim Update läuft `update`, dann startet der Dienst neu, dann `healthcheck`. `PORT`, `PUBLIC_URL` und `TRUST_PROXY=1` setzt die Plattform (wie bei einem ZIP-Upload) und gewinnen gegen die Datei `.env` der Anwendung. Schließt `stack.website` aus (ein Webdienst je Vorlage); nur mit Quelle `script` und `scripts.install`. */
+        StoreItemStackApp: {
+            /**
+             * @description Standard 22. Node.js-Hauptversion: dieselbe Version baut das Skript (nexusd `prepare.node`) und führt den Dienst aus (nodejs.org-Tarball mit fester Prüfsumme; `nodejs.org:443` nötig, im Standard-Egress offen)
+             * @enum {string}
+             */
+            node?: "22" | "24";
+            /**
+             * @description Argumentliste in einer Zeichenkette, nie eine Shell-Zeile: `node <Skript>`, `npm …`, `npx …` oder **genau** `sh <absoluter Pfad unter /srv/project, endet auf .sh>` (kein `-c`, keine Option, kein weiteres Wort); `422 validation.failed` / `runtime.command_invalid` sonst. nexusd prüft erneut und verlangt, dass die Datei beim Start existiert
+             * @example sh /srv/project/app/opennexus/start.sh
+             */
+            startCommand: string;
+            /** @description Standard 3000. Anschluss, den die Plattform als `PORT` setzt (die Anwendung darf ihn nie fest eintragen) */
+            port?: number;
+            /**
+             * @description Standard `/`. Pfad der Gesundheitsprüfung nach dem Start (2xx/3xx)
+             * @example /api/health
+             */
+            healthPath?: string;
+            /**
+             * @description Wie bei der Website: Name einer Eingabe, die die Control Plane mit der Adresse des Dienstes füllt, wenn der Kunde sie leer lässt
+             * @example APP_URL
+             */
+            urlAs?: string | null;
+        };
         /** @description Stack einer Vorlage: zusätzliche Dienste, die die Installation in derselben Umgebung anlegt und verknüpft (ADR-0018, Nachtrag Stack). Plan, Bestätigung und ein Auftrag `stack.install` mit je einem Kindauftrag je Dienst; bei einem Fehlschlag werden die angelegten Dienste zurückgebaut und Store-Gebühren freigegeben. Grenzen des Abonnements werden schon im Plan geprüft. `requires` darf leer sein (nur eine Website). Bei einer Vorlage mit Quelle `binary` (zum Beispiel Lodestone mit seinem Dashboard) gilt: der Stack hat **nur** eine Website (`requires` leer, sonst `422 validation.failed`) und `scripts.install` ist Pflicht. Der Vorlagendienst selbst wird als Programm (`runtime: binary`) bereitgestellt. Reihenfolge der Kette: Website anlegen, dann `install` (danach `healthcheck`) in der Zelle der Website, dann das Programm; der Plan nennt die Schritte `plan.stack_website_create`, `plan.stack_address`, `plan.stack_script`, `plan.stack_binary`, `plan.stack_rollback`. Das Skript läuft nur bei der ersten Bereitstellung, nie bei einem erneuten Deployment des Programms. Die Adresse des Vorlagendienstes bleibt die des Programms (Port der Quelle), die Website hat ihre eigene automatische Adresse. */
         StoreItemStack: {
             website?: null | components["schemas"]["StoreItemStackWebsite"];
             requires?: components["schemas"]["StoreItemStackRequire"][];
+            app?: components["schemas"]["StoreItemStackApp"];
+            /** @description Debian-13-Pakete aus der **festen Plattform-Allowlist** (die Bibliotheken von Playwright-Chromium; Erweiterung nur durch eine geprüfte Codeänderung, nie durch Betreiber oder Vorlage; `422 stack.system_package_forbidden` sonst). nexusd installiert sie als root der Zelle vor dem `install`- und `update`-Skript (`prepare` von `store.script.run`), nie das Skript selbst. Die Zelle braucht dafür die Debian-Paketquellen (Standard-Egress genügt). */
+            systemPackages?: ("fonts-liberation" | "fonts-noto-color-emoji" | "libasound2t64" | "libatk-bridge2.0-0t64" | "libatk1.0-0t64" | "libatspi2.0-0t64" | "libcairo2" | "libcups2t64" | "libdrm2" | "libgbm1" | "libnspr4" | "libnss3" | "libpango-1.0-0" | "libxcomposite1" | "libxdamage1" | "libxfixes3" | "libxkbcommon0" | "libxrandr2")[];
         };
         /** @description Öffentlicher Port, den eine Vorlage anfordert (zum Beispiel Minecraft: `tcp` 25565) */
         StoreItemPort: {
@@ -21509,6 +21537,11 @@ export interface components {
             editorMaxKB: number;
             /** @default 100 */
             uploadLimitMB: number;
+            /**
+             * @description Höchstgröße eines hochgeladenen Archivs für Apps aus ZIP (`createServiceUpload`)
+             * @default 200
+             */
+            deployUploadLimitMB: number;
             /** @default 1024 */
             downloadLimitMB: number;
             /** @default 1024 */

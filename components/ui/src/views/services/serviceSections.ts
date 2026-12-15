@@ -9,7 +9,7 @@ export interface SectionSubject {
   runtime?: { kind?: string } | null
   catalog?: { catalogId?: string; image?: unknown } | null
   /** Stack membership (ADR-0018, stack addendum): the template service is the `app` and lists its members; a member points back */
-  stack?: { role?: string; appServiceId?: string; members?: { id: string; role: string }[] } | null
+  stack?: { role?: string; appServiceId?: string; members?: { id: string; role: string; kind?: string }[] } | null
 }
 
 /** The template service of a stack ("KIWI" as one application): it shows the tabs of its website and database */
@@ -31,8 +31,14 @@ export function isStackMember(s: SectionSubject | null | undefined): boolean {
 }
 
 /** The member of a stack app with this role, if it still exists */
-export function stackMember(s: SectionSubject | null | undefined, role: 'website' | 'database'): { id: string; role: string } | null {
+export function stackMember(s: SectionSubject | null | undefined, role: 'website' | 'database'): { id: string; role: string; kind?: string } | null {
   return isStackApp(s) ? (s?.stack?.members ?? []).find((m) => m.role === role) ?? null : null
+}
+
+/** The web member of a stack app has PHP settings only when it is a website: a store template can also bring a Node.js app (kind `app`) in that place */
+export function stackPhpMember(s: SectionSubject | null | undefined): { id: string; role: string; kind?: string } | null {
+  const m = stackMember(s, 'website')
+  return m && (m.kind === undefined || m.kind === 'website') ? m : null
 }
 
 /** A website that runs PHP (php-fpm): the only kind with PHP settings (version, extensions, php.ini, document root of a PHP app) */
@@ -49,7 +55,7 @@ export function hiddenServiceSections(s: SectionSubject | null | undefined): str
 
 /** Opt-in sections (`optIn` in `navContext.ts`) the loaded service offers */
 export function offeredServiceSections(s: SectionSubject | null | undefined): string[] {
-  if (isStackApp(s)) return [...(stackMember(s, 'website') ? ['php'] : []), ...(stackMember(s, 'database') ? ['database'] : [])]
+  if (isStackApp(s)) return [...(stackPhpMember(s) ? ['php'] : []), ...(stackMember(s, 'database') ? ['database'] : [])]
   return isPhpWebsite(s) ? ['php'] : []
 }
 
@@ -66,7 +72,7 @@ export function serviceTabs(s: SectionSubject | null | undefined, ctx: TabContex
       ...(technical && ctx.can('service.logs') && stackMember(s, 'website') ? ['logs'] : []),
       ...(technical && ctx.can('service.env.read') ? ['env'] : []),
       'domains',
-      ...(stackMember(s, 'website') && ctx.can('php.read') ? ['php'] : []),
+      ...(stackPhpMember(s) && ctx.can('php.read') ? ['php'] : []),
       ...(stackMember(s, 'database') ? ['database'] : []),
       'settings',
     ]
