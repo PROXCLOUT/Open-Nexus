@@ -227,7 +227,8 @@ final class ServiceController extends ApiController
         $withMembers = $members !== [] && Body::from($request)->optionalBool('deleteMembers') === true;
         $steps = ['plan.backup_before', ['plan.delete_service', ['name' => $service->getName()]]];
         foreach ($members as $m) {
-            $steps[] = $withMembers ? ['plan.delete_service', ['name' => $m['name']]] : ['plan.stack_member_kept', ['name' => $m['name']]];
+            // the Node.js app of a stack always goes with the service that built its code (`ServiceJobs::remove`); website and database stay unless asked
+            $steps[] = $withMembers || $m['kind'] === 'app' ? ['plan.delete_service', ['name' => $m['name']]] : ['plan.stack_member_kept', ['name' => $m['name']]];
         }
 
         return $this->planOrJob(
@@ -237,7 +238,7 @@ final class ServiceController extends ApiController
                 if ($withMembers) {
                     foreach ($members as $m) {
                         $member = $this->em->find(Service::class, $m['id']);
-                        if ($member !== null && $member->getStatus() !== 'deleting') {
+                        if ($member !== null && $member->getKind() !== 'app' && $member->getStatus() !== 'deleting') {
                             $member->setStatus('deleting');
                             $this->em->flush();
                             $this->job('service.delete', $user, $member);
@@ -456,7 +457,7 @@ final class ServiceController extends ApiController
     {
         $parentId = $service->getStackParentId();
         if ($parentId !== null) {
-            return ['role' => $service->getKind(), 'appServiceId' => $parentId, 'members' => []];
+            return ['role' => $service->getKind() === 'database' ? 'database' : 'website', 'appServiceId' => $parentId, 'members' => []]; // the web member is a website or the Node.js app of the stack: one role for the UI
         }
         $link = $service->getKind() === 'catalog' ? ($service->getSpec()['stack'] ?? null) : null;
         if (!is_array($link)) {

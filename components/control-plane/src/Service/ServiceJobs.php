@@ -249,6 +249,17 @@ final readonly class ServiceJobs implements JobAction
         $environment = $service->getEnvironment();
         $backup && $this->backups->take($environment, 'pre-delete: '.$service->getName(), 'manual', $job, 'backup', $service);
         $uninstall && $service->isScriptTemplate() && $this->uninstall($service, $job);
+        // the Node.js app of a stack runs the code the carrier's script built: without the carrier it has no purpose (and the uninstall script just took the code away)
+        $appId = $service->getKind() === 'catalog' ? ($service->getSpec()['stack']['appId'] ?? null) : null;
+        $app = is_string($appId) ? $this->em->find(Service::class, $appId) : null;
+        if ($app !== null && $app->getStackParentId() === $service->getId()) {
+            $addresses = $this->em->getRepository(Domain::class)->findBy(['service' => $app]);
+            $this->remove($app, $job, false, $step.':app', uninstall: false);
+            foreach ($addresses as $address) {
+                $address->kind() === 'custom' || $this->em->remove($address); // the automatic address goes with the app, an own domain stays
+            }
+            $this->em->flush();
+        }
         foreach ($this->em->getRepository(Domain::class)->findBy(['service' => $service]) as $domain) {
             $domain->routeTo(null); // domains stay, without a route
             $this->router->sync($domain, $job);

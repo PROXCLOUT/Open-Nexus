@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Store;
 
+use App\Store\Stack\StackSpec;
 use App\Api\ProblemException;
 use App\Audit\Audit;
 use App\Entity\Environment;
@@ -191,7 +192,7 @@ final readonly class StoreScripts
         $args = [
             'service' => null, 'itemId' => $itemId, 'version' => $version, 'phase' => $phase, 'script' => $script, 'scriptSha256' => hash('sha256', $script),
             'env' => $env === [] ? new \stdClass() : $env, 'secretKeys' => $secretKeys, 'timeoutSeconds' => (int) $content['timeoutSeconds'],
-        ];
+        ] + self::prepareArgs($content, $phase);
         $result = $this->log->step($job, 'script_'.$phase, 'store.script.run', $itemId.' '.$version.' · timeout '.(int) $content['timeoutSeconds'].' s', fn () => $this->runs->execute($job, 'testscript:'.$phase, $args, $this->runs->viaCell($environment, $cell)), $secretValues, fn (array $r) => $this->outcome($phase, $r, $secretValues));
 
         return $this->outcome($phase, $result, $secretValues);
@@ -221,7 +222,7 @@ final readonly class StoreScripts
         $args = [
             'service' => null, 'itemId' => $itemId, 'version' => $version, 'phase' => $phase, 'script' => $script, 'scriptSha256' => hash('sha256', $script),
             'env' => $env === [] ? new \stdClass() : $env, 'secretKeys' => $secretKeys, 'timeoutSeconds' => (int) $content['timeoutSeconds'],
-        ];
+        ] + self::prepareArgs($content, $phase);
         $result = $this->log->step($job, 'script_'.$phase, 'store.script.run', $itemId.' '.$version.' · timeout '.(int) $content['timeoutSeconds'].' s', fn () => $this->runs->execute($job, 'script:'.$phase, $args, $this->runs->via($service->getEnvironment())), $secretValues, fn (array $r) => $this->outcome($phase, $r, $secretValues));
         $run = $this->outcome($phase, $result, $secretValues);
         $this->audit->recordIds(
@@ -240,6 +241,20 @@ final readonly class StoreScripts
         }
 
         return $run;
+    }
+
+    /**
+     * What nexusd prepares in the cell before an install or update script (Node.js, allowlisted Debian packages of the stack), as the `prepare` argument.
+     *
+     * @param array<string, mixed> $content content of the version
+     *
+     * @return array{prepare?: array<string, mixed>}
+     */
+    private static function prepareArgs(array $content, string $phase): array
+    {
+        $prepare = in_array($phase, ['install', 'update'], true) ? StackSpec::prepare($content['stack'] ?? null) : null;
+
+        return $prepare === null ? [] : ['prepare' => $prepare];
     }
 
     /**

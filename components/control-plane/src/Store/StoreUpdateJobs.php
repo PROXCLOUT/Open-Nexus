@@ -12,6 +12,7 @@ use App\Entity\Service;
 use App\Job\JobAction;
 use App\Job\JobFailure;
 use App\Job\JobLog;
+use App\Service\DeployRunner;
 use Doctrine\ORM\EntityManagerInterface;
 
 /**
@@ -39,6 +40,7 @@ final readonly class StoreUpdateJobs implements JobAction
         private BackupTaker $backups,
         private JobLog $log,
         private Audit $audit,
+        private DeployRunner $runner,
     ) {
     }
 
@@ -86,6 +88,9 @@ final readonly class StoreUpdateJobs implements JobAction
                 continue;
             }
             $runs[] = $run;
+            if ($run['exitCode'] === 0 && $phase === 'update') {
+                $this->restartApp($service, $job); // the new code is in place: the app of the stack runs it before the health check looks
+            }
             if ($run['exitCode'] !== 0) {
                 $phase === 'update' && ($new['scripts']['healthcheck'] ?? null) !== null && $this->log->skip($job, 'script_healthcheck', 'update failed');
                 $job->setResult(['backupId' => $backup->getId(), 'fromVersion' => $from, 'toVersion' => $to, 'scriptRuns' => $runs]);
@@ -116,6 +121,17 @@ final readonly class StoreUpdateJobs implements JobAction
         $job->scrubPayload(self::PRIVATE);
 
         return ['serviceId' => $service->getId(), 'fromVersion' => $from, 'toVersion' => $to, 'backupId' => $backup->getId(), 'scriptRuns' => $runs];
+    }
+
+    /** The Node.js app of the stack (if any) restarts with its environment after the update script, before the health check. */
+    private function restartApp(Service $carrier, Job $job): void
+    {
+        $appId = $carrier->getSpec()['stack']['appId'] ?? null;
+        $app = is_string($appId) ? $this->em->find(Service::class, $appId) : null;
+        if ($app === null) {
+            return;
+        }
+        $this->log->step($job, 'app_restart', 'workload.restart', $app->getName(), fn () => $this->runner->restartWithEnv($app, $job));
     }
 
     public function failed(Job $job): void

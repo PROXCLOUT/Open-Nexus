@@ -41,7 +41,7 @@ final readonly class StackInstaller
      * @param array<string, mixed>                                                           $stack  `stack` of the version
      * @param array{kind: string, spec: array<string, mixed>, secrets: array<string, string>} $parsed the template service as `ServiceSpec::parse` made it
      *
-     * @return array{plan: list<array{string, array<string, scalar|null>}>, database: array<string, mixed>|null, website: array<string, mixed>|null, parsed: array<string, mixed>, carrier: string}
+     * @return array{plan: list<array{string, array<string, scalar|null>}>, database: array<string, mixed>|null, website: array<string, mixed>|null, app: array<string, mixed>|null, parsed: array<string, mixed>, carrier: string}
      *
      * @throws ProblemException 409 limit.exceeded|service.exists, 422 stack.database_incompatible
      */
@@ -71,18 +71,26 @@ final readonly class StackInstaller
             $steps[] = ['plan.stack_website_create', ['name' => $webName, 'documentRoot' => $stack['website']['documentRoot'], 'php' => $stack['website']['php']['version'], 'extensions' => implode(', ', $stack['website']['php']['extensions'])]];
             $steps[] = ['plan.stack_address', ['name' => $webName]];
         }
+        $app = null;
+        if (($stack['app'] ?? null) !== null) {
+            $appName = $this->free($taken, $name, '-app');
+            $app = ['name' => $appName, 'config' => $stack['app']];
+            $steps[] = ['plan.stack_app_create', ['name' => $appName, 'node' => $stack['app']['node'], 'port' => $stack['app']['port']]];
+            $steps[] = ['plan.stack_address', ['name' => $appName]];
+        }
+        ($stack['systemPackages'] ?? []) === [] || $steps[] = ['plan.stack_system_packages', ['packages' => implode(', ', $stack['systemPackages'])]];
         $steps[] = ['plan.stack_script', ['name' => $name]];
         isset($parsed['spec']['binary']) && $steps[] = ['plan.stack_binary', ['name' => $name]]; // a program: deployed as a workload after the script
         isset($parsed['spec']['port']) && $steps[] = ['plan.stack_program_address', ['name' => $name]]; // see start(): a service with its own port gets its own address
         $steps[] = ['plan.stack_rollback', []];
 
         // limits first: nothing is created, the customer reads a clear error in the plan (the carrier and the website are services, a new database counts on `maxDatabases`)
-        $this->usage->assertRoom($environment, 'maxServices', 1 + ($website === null ? 0 : 1));
+        $this->usage->assertRoom($environment, 'maxServices', 1 + ($website === null ? 0 : 1) + ($app === null ? 0 : 1));
         $database === null || $this->usage->assertRoom($environment, 'maxDatabases', 1);
         // the website's PHP settings go through the same rules as any new website (enabled version, extension allowlist)
         $website === null || $website['parsed'] = $this->websiteSpec($environment, $website['name'], $website['config']);
 
-        return ['plan' => $steps, 'database' => $database, 'website' => $website, 'parsed' => $parsed, 'carrier' => $name, 'reuse' => $reuse, 'require' => $require];
+        return ['plan' => $steps, 'database' => $database, 'website' => $website, 'app' => $app, 'parsed' => $parsed, 'carrier' => $name, 'reuse' => $reuse, 'require' => $require];
     }
 
     /**
@@ -110,16 +118,23 @@ final readonly class StackInstaller
             $websiteId = $web->getId();
             $created[] = $websiteId;
         }
+        $appId = null;
+        if (($prepared['app'] ?? null) !== null) { // the Node.js app of the stack: it is the web member (routing, address, members list), deployed after the install script
+            $this->em->persist($node = new Service($environment, $prepared['app']['name'], 'app', $this->appSpec($prepared['app']['config'])));
+            $this->em->persist($this->addresses->automatic($node));
+            $appId = $websiteId = $node->getId();
+            $created[] = $appId;
+        }
         $parsed = $prepared['parsed'];
         $this->em->persist($carrier = new Service($environment, $prepared['carrier'], $parsed['kind'], $parsed['spec']));
         foreach ($parsed['secrets'] as $input => $value) {
             $this->env->setManaged($carrier, EnvStore::catalogKey($input), $value, true);
         }
         $created[] = $carrier->getId();
-        foreach ([$db ?? null, $web ?? null] as $member) { // members created here (a reused database stays independent) point at the template service
+        foreach ([$db ?? null, $web ?? null, $node ?? null] as $member) { // members created here (a reused database stays independent) point at the template service
             $member?->setStackParentId($carrier->getId());
         }
-        $carrier->setSpec(['stack' => ['databaseId' => $databaseId, 'websiteId' => $websiteId, 'createdIds' => $created]] + $parsed['spec']);
+        $carrier->setSpec(['stack' => ['databaseId' => $databaseId, 'websiteId' => $websiteId, 'createdIds' => $created] + ($appId === null ? [] : ['appId' => $appId])] + $parsed['spec']);
         $this->em->flush(); // the website's address is stored first: the next automatic address must not pick the same label
         if ($carrier->routePort() !== null) { // a program with its own port (e.g. the Lodestone core API) is reached at an address of its own
             $this->em->persist($this->addresses->automatic($carrier));
@@ -128,8 +143,25 @@ final readonly class StackInstaller
 
         return $this->jobs->enqueue(
             'stack.install', $actor, $environment->cellId().'/'.$carrier->getWorkload(),
-            ['serviceId' => $carrier->getId(), 'databaseId' => $databaseId, 'websiteId' => $websiteId, 'createdIds' => $created], $environment, ['type' => 'service', 'id' => $carrier->getId()],
+            ['serviceId' => $carrier->getId(), 'databaseId' => $databaseId, 'websiteId' => $appId === null ? $websiteId : null, 'appId' => $appId, 'createdIds' => $created], $environment, ['type' => 'service', 'id' => $carrier->getId()],
         );
+    }
+
+    /**
+     * Spec of the stack app: runtime node, no source of its own (the template script builds the code in the cell), start command and port from the stack.
+     * Port, public address and TRUST_PROXY are the platform's, like for an uploaded app.
+     *
+     * @param array<string, mixed> $config `stack.app`
+     *
+     * @return array<string, mixed>
+     */
+    private function appSpec(array $config): array
+    {
+        return [
+            'runtime' => 'node', 'source' => ['type' => 'stack'], 'build' => 'auto', 'dockerfilePath' => 'Dockerfile', 'composeFile' => 'compose.yaml', 'port' => $config['port'],
+            'healthCheck' => ServiceSpec::healthCheck(['path' => $config['healthPath'], 'observeSeconds' => 15]), 'exclusiveVolume' => false,
+            'node' => ['version' => $config['node'], 'packageManager' => 'npm', 'installCommand' => null, 'buildCommand' => null, 'startCommand' => $config['startCommand'], 'requireLockfile' => false, 'workingDirectory' => '.', 'nodeEnv' => 'production'],
+        ];
     }
 
     /** @param array<string, mixed> $require */

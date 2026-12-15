@@ -316,6 +316,11 @@ final readonly class LocalStore
             }
         }
         ($kind === 'template' || ($content['stack'] ?? null) === null) || throw ProblemException::invalid('stack', 'only for a template');
+        if (($app = ($content['stack'] ?? null)['app'] ?? null) !== null) {
+            // the Node.js service of a stack is built in the cell by the template's own install script: source script, install required
+            ($content['source']['type'] ?? '') === 'script' || throw ProblemException::invalid('stack.app', 'only for source script');
+            isset($content['scripts']['install']) || throw ProblemException::invalid('scripts.install', 'required for stack.app');
+        }
         if (($content['source']['type'] ?? '') === 'binary') {
             // a program has no script of its own; scripts are allowed only to build the website of its stack (Lodestone dashboard): they run in the website cell
             // before the program is deployed. A database cannot be linked (the program gets no connection string).

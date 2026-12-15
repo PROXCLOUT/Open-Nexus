@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Store\Stack;
 
 use App\Api\ProblemException;
+use App\Hosting\Runtime\CommandLine;
 use App\Hosting\Runtime\RuntimeCatalog;
 use App\Service\DocumentRoot;
 
@@ -12,7 +13,12 @@ use App\Service\DocumentRoot;
  * The `stack` of a store template (ADR-0018, addendum "Stack"): the services the installation creates next to the template's own service and
  * how they are linked. Pure validation and small helpers, no database access.
  *
- * Shape (`StoreItemStack`): `{website: {documentRoot, php: {version, extensions}, node?, urlAs}|null, requires: [{kind: database, engine, minVersion, version, as, format}]}`
+ * Shape (`StoreItemStack`): `{website: {documentRoot, php: {version, extensions}, node?, urlAs}|null, requires: [{kind: database, engine, minVersion, version, as, format}],
+ * app?: {node, startCommand, port, healthPath, urlAs}, systemPackages?: [name]}`
+ *
+ * `app` is a Node.js service (not PHP) whose code the template's install script builds in the cell; it excludes `website`. `systemPackages` are
+ * Debian packages from the platform allowlist (the same table as nexusd `ops.SystemPackageAllowlist`) that nexusd installs as root before the
+ * template script runs; a template script never installs packages.
  */
 final class StackSpec
 {
@@ -29,13 +35,32 @@ final class StackSpec
     public const DEFAULT_VERSION = ['mariadb' => '11.8', 'postgres' => '17'];
     /** Node.js majors nexusd offers for build scripts of the website (`php.node` of `workload.deploy`, pinned releases) */
     public const NODE_VERSIONS = ['22', '24'];
+    /** Node.js majors of the stack app (nexusd `prepare.node`): the pinned tarballs, so that the install script and the app use the same release */
+    public const APP_NODE_VERSIONS = ['22', '24'];
+    public const APP_PORT_DEFAULT = 3000;
+    /** Where a start command of the stack app may point to: the project directory of the cell (nexusd `nodeapp.ValidateStackStart`) */
+    public const PROJECT_ROOT = '/srv/project';
+    /**
+     * Reviewed allowlist of Debian 13 (trixie) packages a template may ask for: exactly the libraries of Playwright's Chromium
+     * (`playwright install-deps chromium`, t64 names) plus two font packages. MUST equal nexusd `ops.SystemPackageAllowlist`; extending it is a
+     * reviewed change in both places, never a setting.
+     */
+    public const SYSTEM_PACKAGES = [
+        'fonts-liberation', 'fonts-noto-color-emoji', 'libasound2t64', 'libatk-bridge2.0-0t64', 'libatk1.0-0t64', 'libatspi2.0-0t64', 'libcairo2', 'libcups2t64',
+        'libdrm2', 'libgbm1', 'libnspr4', 'libnss3', 'libpango-1.0-0', 'libxcomposite1', 'libxdamage1', 'libxfixes3', 'libxkbcommon0', 'libxrandr2',
+    ];
+    /**
+     * Hosts the cell needs while nexusd prepares it (Debian archive for the packages, nodejs.org for the Node tarball). A real install runs in the
+     * default egress mode and needs nothing; a test run closes the cell first (`strict`) and adds these.
+     */
+    public const PREPARE_EGRESS = ['deb.debian.org:80', 'deb.debian.org:443', 'nodejs.org:443'];
     private const ENGINES = ['mariadb', 'postgres'];
     private const RESERVED = ['PATH', 'HOME', 'IFS', 'ENV', 'BASH_ENV', 'SHELL', 'USER', 'LOGNAME', 'PWD', 'OLDPWD', 'SHELLOPTS', 'PS4', 'CDPATH', 'GLOBIGNORE', 'LANG', 'LC_ALL'];
 
     /**
      * @param array<string, mixed>|null $raw
      *
-     * @return array{website: array<string, mixed>|null, requires: list<array<string, mixed>>}|null null: no stack
+     * @return array{website: array<string, mixed>|null, requires: list<array<string, mixed>>, app?: array<string, mixed>, systemPackages?: list<string>}|null null: no stack
      *
      * @throws ProblemException 422 validation.failed
      */
@@ -44,8 +69,11 @@ final class StackSpec
         if ($raw === null) {
             return null;
         }
-        array_diff(array_keys($raw), ['website', 'requires']) === [] || throw ProblemException::invalid('stack', 'only website and requires');
+        array_diff(array_keys($raw), ['website', 'requires', 'app', 'systemPackages']) === [] || throw ProblemException::invalid('stack', 'only website, requires, app and systemPackages');
         $website = isset($raw['website']) ? self::website(is_array($raw['website']) ? $raw['website'] : throw ProblemException::invalid('stack.website', 'object')) : null;
+        $app = isset($raw['app']) ? self::app(is_array($raw['app']) ? $raw['app'] : throw ProblemException::invalid('stack.app', 'object')) : null;
+        $app !== null && $website !== null && throw ProblemException::invalid('stack.app', 'not together with stack.website: a template has one web service');
+        $packages = self::systemPackages($raw['systemPackages'] ?? []);
         $list = $raw['requires'] ?? [];
         is_array($list) && array_is_list($list) && count($list) <= self::MAX_REQUIRES || throw ProblemException::invalid('stack.requires', 'list of at most '.self::MAX_REQUIRES.' entries');
         $requires = [];
@@ -56,10 +84,110 @@ final class StackSpec
             $keys[] = $require['as'];
             $requires[] = $require;
         }
-        $website === null && $requires === [] && throw ProblemException::invalid('stack', 'a website or at least one required service');
+        $website === null && $app === null && $requires === [] && throw ProblemException::invalid('stack', 'a website, an app or at least one required service');
         isset($website['urlAs']) && in_array($website['urlAs'], $keys, true) && throw ProblemException::invalid('stack.website.urlAs', 'different from the variables of the required services');
+        isset($app['urlAs']) && in_array($app['urlAs'], $keys, true) && throw ProblemException::invalid('stack.app.urlAs', 'different from the variables of the required services');
 
-        return ['website' => $website, 'requires' => $requires];
+        return ['website' => $website, 'requires' => $requires] + ($app === null ? [] : ['app' => $app]) + ($packages === [] ? [] : ['systemPackages' => $packages]);
+    }
+
+    /**
+     * The Node.js service of a stack: `{node, startCommand, port, healthPath, urlAs}`. The start command is an argument list in one string: a
+     * normal Node command (`node dist/server.js`, `npm start`) or `sh <absolute .sh path below /srv/project>` and nothing else (no `-c`, no
+     * option, no second word); nexusd checks it again. The script must exist when the app starts: the template's install script creates it.
+     *
+     * @param array<string, mixed> $a
+     *
+     * @return array<string, mixed>
+     */
+    private static function app(array $a): array
+    {
+        array_diff(array_keys($a), ['node', 'startCommand', 'port', 'healthPath', 'urlAs']) === [] || throw ProblemException::invalid('stack.app', 'only node, startCommand, port, healthPath and urlAs');
+        $node = $a['node'] ?? '22';
+        is_string($node) && in_array($node, self::APP_NODE_VERSIONS, true) || throw ProblemException::invalid('stack.app.node', 'one of: '.implode(', ', self::APP_NODE_VERSIONS));
+        $command = $a['startCommand'] ?? null;
+        is_string($command) && strlen($command) <= 200 || throw ProblemException::invalid('stack.app.startCommand', 'text up to 200 characters');
+        self::startArgv($command);
+        $port = $a['port'] ?? self::APP_PORT_DEFAULT;
+        is_int($port) && $port >= 1024 && $port <= 65535 || throw ProblemException::invalid('stack.app.port', 'number 1024-65535');
+        $health = $a['healthPath'] ?? '/';
+        is_string($health) && preg_match('#^/[A-Za-z0-9._~/%=+:@,?-]{0,199}$#', $health) === 1 || throw ProblemException::invalid('stack.app.healthPath', 'path starting with /');
+        $urlAs = $a['urlAs'] ?? null;
+        $urlAs === null || self::envName($urlAs) || throw ProblemException::invalid('stack.app.urlAs', 'environment variable name, upper case');
+
+        return ['node' => $node, 'startCommand' => $command, 'port' => $port, 'healthPath' => $health, 'urlAs' => $urlAs];
+    }
+
+    /**
+     * The start command as an argument list. Same rule as nexusd `nodeapp.ValidateStackStart`.
+     *
+     * @return non-empty-list<string>
+     *
+     * @throws ProblemException 422 validation.failed|runtime.command_invalid
+     */
+    public static function startArgv(string $command): array
+    {
+        $words = preg_split('/ +/', trim($command), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        if (($words[0] ?? '') !== 'sh') {
+            $argv = CommandLine::parse($command, 'stack.app.startCommand');
+            in_array($argv[0], ['node', 'npm', 'npx'], true) || throw ProblemException::invalid('stack.app.startCommand', 'node, npm, npx or sh <script>');
+
+            return $argv;
+        }
+        count($words) === 2 && preg_match('#^'.preg_quote(self::PROJECT_ROOT, '#').'/[A-Za-z0-9._/-]{1,200}\.sh$#', $words[1]) === 1 && !str_contains($words[1], '..') && !str_contains($words[1], '//')
+            || throw ProblemException::invalid('stack.app.startCommand', 'sh with exactly one absolute .sh path below '.self::PROJECT_ROOT.' (no options)');
+
+        return $words;
+    }
+
+    /**
+     * `node` field of `workload.deploy` for the stack app (kind app, runtime node, `source.stack`): nothing to install or build, the start command as a list.
+     *
+     * @param array<string, mixed> $node `node` of the stored service spec
+     *
+     * @return array<string, mixed>
+     */
+    public static function nodePayload(array $node): array
+    {
+        return [
+            'version' => $node['version'], 'packageManager' => 'npm', 'installCommand' => [], 'buildCommand' => null, 'startCommand' => self::startArgv((string) $node['startCommand']),
+            'requireLockfile' => false, 'workingDirectory' => '.', 'nodeEnv' => 'production',
+        ];
+    }
+
+    /**
+     * @param mixed $raw
+     *
+     * @return list<string> sorted, unique
+     */
+    private static function systemPackages(mixed $raw): array
+    {
+        is_array($raw) && array_is_list($raw) && count($raw) <= 32 || throw ProblemException::invalid('stack.systemPackages', 'list of package names');
+        $out = [];
+        foreach ($raw as $name) {
+            is_string($name) && in_array($name, self::SYSTEM_PACKAGES, true) || throw new ProblemException(422, 'stack.system_package_forbidden', ['package' => is_string($name) ? mb_substr($name, 0, 60) : '']);
+            $out[$name] = $name;
+        }
+        $list = array_values($out);
+        sort($list);
+
+        return $list;
+    }
+
+    /**
+     * What nexusd prepares in the cell before the install and update script runs (`prepare` of `store.script.run`), null when the stack asks for nothing.
+     *
+     * @param array<string, mixed>|null $stack
+     *
+     * @return array{node?: string, systemPackages?: list<string>}|null
+     */
+    public static function prepare(?array $stack): ?array
+    {
+        $out = [];
+        isset($stack['app']['node']) && $out['node'] = $stack['app']['node'];
+        ($stack['systemPackages'] ?? []) !== [] && $out['systemPackages'] = $stack['systemPackages'];
+
+        return $out === [] ? null : $out;
     }
 
     /** @param array<string, mixed> $w @return array<string, mixed> */

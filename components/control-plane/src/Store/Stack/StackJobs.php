@@ -13,6 +13,7 @@ use App\Job\JobFailure;
 use App\Job\JobLog;
 use App\Job\JobQueue;
 use App\Nexusd\NexusdException;
+use App\Service\DeployRunner;
 use App\Service\ServiceJobs;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\LoggerInterface;
@@ -31,6 +32,7 @@ final readonly class StackJobs implements JobAction
         private EntityManagerInterface $em,
         private JobQueue $jobs,
         private ServiceJobs $services,
+        private DeployRunner $runner,
         private StoreBilling $storeBilling,
         private LoggerInterface $logger,
         private JobLog $log,
@@ -49,7 +51,9 @@ final readonly class StackJobs implements JobAction
         $carrier->getEnvironment()->getStatus() === 'provisioning' && throw JobFailure::notReady();
 
         $created = $payload['createdIds'];
-        $order = array_values(array_filter([$payload['databaseId'], $payload['websiteId'], $carrier->getId()], static fn (?string $id) => $id !== null && in_array($id, $created, true)));
+        // the app of a stack follows the carrier: its code is built by the install script of the carrier, then the app starts and the health check runs
+        $appId = $payload['appId'] ?? null;
+        $order = array_values(array_filter([$payload['databaseId'], $payload['websiteId'], $carrier->getId(), $appId], static fn (?string $id) => $id !== null && in_array($id, $created, true)));
         $done = [];
         foreach ($order as $id) {
             $service = $this->em->find(Service::class, $id) ?? throw new JobFailure('service.not_found');
@@ -74,10 +78,13 @@ final readonly class StackJobs implements JobAction
                 $child->succeed();
                 $this->em->flush();
             }
+            if ($id === $appId) { // the app answered its own check at the deploy; now the template's health check, as for every install
+                $this->log->step($job, 'script_healthcheck', 'store.script.run', 'after the app start', fn () => $this->runner->stackHealthcheck($carrier, $job));
+            }
             $done[] = ['serviceId' => $id, 'kind' => $service->getKind(), 'jobId' => $child->getId()];
         }
 
-        return ['serviceId' => $carrier->getId(), 'databaseId' => $payload['databaseId'], 'websiteId' => $payload['websiteId'], 'steps' => $done];
+        return ['serviceId' => $carrier->getId(), 'databaseId' => $payload['databaseId'], 'websiteId' => $payload['websiteId'], 'steps' => $done] + ($appId === null ? [] : ['appId' => $appId]);
     }
 
     public function failed(Job $job): void

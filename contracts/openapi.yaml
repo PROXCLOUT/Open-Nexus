@@ -13180,7 +13180,7 @@ components:
         replacedBy: { type: [object, 'null'], additionalProperties: true }
     ServiceStack:
       type: object
-      description: 'Zugehörigkeit zu einem Stack einer Store-Vorlage (ADR-0018, Nachtrag). Nur vorhanden, wenn der Dienst Teil eines Stacks ist. Der Vorlagendienst ist die „App“ (`role: app`) und listet Website und Datenbank; Website und Datenbank, die mit ihm angelegt wurden, verweisen zurück (`role: website|database`, `members` leer).'
+      description: 'Zugehörigkeit zu einem Stack einer Store-Vorlage (ADR-0018, Nachtrag). Nur vorhanden, wenn der Dienst Teil eines Stacks ist. Der Vorlagendienst ist die „App“ (`role: app`) und listet Website und Datenbank; Website und Datenbank, die mit ihm angelegt wurden, verweisen zurück (`role: website|database`, `members` leer). Bringt die Vorlage eine Node.js-App (`StoreItemStack.app`), ist sie das Mitglied mit `role: website` und `kind: app` (der Web-Dienst der Vorlage); sie wird mit dem Vorlagendienst gelöscht.'
       required: [role, appServiceId, members]
       properties:
         role: { type: string, enum: [app, website, database] }
@@ -15555,6 +15555,20 @@ components:
         php: { type: object, properties: { version: { type: string, example: '8.4' }, extensions: { type: array, items: { type: string }, example: [imagick, intl, sodium, zip, pdo_mysql] } } }
         node: { type: [string, 'null'], enum: ['22', '24', null], description: 'Node.js-Hauptversion für Build-Skripte (`npm run build`): nexusd legt sie aus dem offiziellen nodejs.org-Tarball mit fester Prüfsumme auf den `PATH` der Zelle (`php.node` von `workload.deploy`); das Skript braucht dann `registry.npmjs.org:443` in `egress`' }
         urlAs: { type: [string, 'null'], example: APP_URL, description: 'Name einer Umgebungsvariable (meist eine Eingabe der Vorlage); lässt der Kunde sie leer, setzt die Control Plane dort die Adresse der Website (`https://…`)' }
+    StoreItemStackApp:
+      type: object
+      description: >
+        Der Node.js-Dienst (App Node, **nicht** PHP), den die Installation anlegt: `kind: app`, `runtime: node`, ohne eigene Quelle. Den Code baut das `install`-Skript der Vorlage
+        in der Zelle (`/srv/project/...`); danach startet die Control Plane den Dienst (`workload.deploy` mit `source.stack`), und erst dann läuft das `healthcheck`-Skript. Beim
+        Update läuft `update`, dann startet der Dienst neu, dann `healthcheck`. `PORT`, `PUBLIC_URL` und `TRUST_PROXY=1` setzt die Plattform (wie bei einem ZIP-Upload) und gewinnen
+        gegen die Datei `.env` der Anwendung. Schließt `stack.website` aus (ein Webdienst je Vorlage); nur mit Quelle `script` und `scripts.install`.
+      required: [startCommand]
+      properties:
+        node: { type: string, enum: ['22', '24'], description: 'Standard 22. Node.js-Hauptversion: dieselbe Version baut das Skript (nexusd `prepare.node`) und führt den Dienst aus (nodejs.org-Tarball mit fester Prüfsumme; `nodejs.org:443` nötig, im Standard-Egress offen)' }
+        startCommand: { type: string, maxLength: 200, example: 'sh /srv/project/app/opennexus/start.sh', description: 'Argumentliste in einer Zeichenkette, nie eine Shell-Zeile: `node <Skript>`, `npm …`, `npx …` oder **genau** `sh <absoluter Pfad unter /srv/project, endet auf .sh>` (kein `-c`, keine Option, kein weiteres Wort); `422 validation.failed` / `runtime.command_invalid` sonst. nexusd prüft erneut und verlangt, dass die Datei beim Start existiert' }
+        port: { type: integer, minimum: 1024, maximum: 65535, description: 'Standard 3000. Anschluss, den die Plattform als `PORT` setzt (die Anwendung darf ihn nie fest eintragen)' }
+        healthPath: { type: string, example: /api/health, description: 'Standard `/`. Pfad der Gesundheitsprüfung nach dem Start (2xx/3xx)' }
+        urlAs: { type: [string, 'null'], example: APP_URL, description: 'Wie bei der Website: Name einer Eingabe, die die Control Plane mit der Adresse des Dienstes füllt, wenn der Kunde sie leer lässt' }
     StoreItemStack:
       type: object
       description: >
@@ -15569,6 +15583,15 @@ components:
       properties:
         website: { oneOf: [ { type: 'null' }, { $ref: '#/components/schemas/StoreItemStackWebsite' } ] }
         requires: { type: array, maxItems: 3, items: { $ref: '#/components/schemas/StoreItemStackRequire' } }
+        app: { $ref: '#/components/schemas/StoreItemStackApp' }
+        systemPackages:
+          type: array
+          maxItems: 32
+          items: { type: string, enum: [fonts-liberation, fonts-noto-color-emoji, libasound2t64, libatk-bridge2.0-0t64, libatk1.0-0t64, libatspi2.0-0t64, libcairo2, libcups2t64, libdrm2, libgbm1, libnspr4, libnss3, libpango-1.0-0, libxcomposite1, libxdamage1, libxfixes3, libxkbcommon0, libxrandr2] }
+          description: >
+            Debian-13-Pakete aus der **festen Plattform-Allowlist** (die Bibliotheken von Playwright-Chromium; Erweiterung nur durch eine geprüfte Codeänderung, nie durch Betreiber
+            oder Vorlage; `422 stack.system_package_forbidden` sonst). nexusd installiert sie als root der Zelle vor dem `install`- und `update`-Skript (`prepare` von
+            `store.script.run`), nie das Skript selbst. Die Zelle braucht dafür die Debian-Paketquellen (Standard-Egress genügt).
     StoreItemPort:
       type: object
       description: 'Öffentlicher Port, den eine Vorlage anfordert (zum Beispiel Minecraft: `tcp` 25565)'

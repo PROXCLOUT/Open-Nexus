@@ -49,7 +49,7 @@ final class NexusdOps
             'workload.deploy' => $service + [
                 'label?' => 'label', 'kind' => 'enum:website|app|catalog', 'runtime' => 'str',
                 // `upload`: an archive staged by workload.upload.prepare (runtime node, then git and ref are absent)
-                'source' => ['git?' => 'str', 'ref?' => 'str', 'private?' => 'bool', 'upload?' => ['name' => 'str', 'sha256?' => 'str', 'limits?' => 'any'], '|null' => true],
+                'source' => ['git?' => 'str', 'ref?' => 'str', 'private?' => 'bool', 'upload?' => ['name' => 'str', 'sha256?' => 'str', 'limits?' => 'any'], 'stack?' => 'bool', '|null' => true],
                 'image' => ['name' => 'str', 'tag' => 'str', 'digest?' => 'str', '|null' => true],
                 'catalog' => ['id' => 'str', 'inputs' => 'map', '|null' => true],
                 'port' => 'int|null', 'env' => 'map',
@@ -184,8 +184,8 @@ final class NexusdOps
             'dbadmin.stop' => $service,
             'edge.pages.set' => ['pages' => 'map', 'branding' => ['productName' => 'str', 'accent' => 'str|null', 'logoSvg' => 'str|null'], 'panelUrl' => 'str|null'],
             'ssh.user.set' => ['cell' => 'cell', 'service' => 'svc|null', 'login' => 'any', 'username' => 'any', 'publicKeys' => 'any', 'passwordHash' => 'str|null', 'shell' => 'any', 'enabled' => 'any'],
-            'store.script.run' => ['cell' => 'cell', 'service' => 'svc|null', 'itemId' => 'any', 'version' => 'any', 'phase' => 'any', 'script' => 'any', 'scriptSha256' => 'any', 'env' => 'map', 'secretKeys' => 'list', 'timeoutSeconds' => 'any'],
-            'store.script.start' => ['cell' => 'cell', 'service' => 'svc|null', 'itemId' => 'any', 'version' => 'any', 'phase' => 'any', 'script' => 'any', 'scriptSha256' => 'any', 'env' => 'map', 'secretKeys' => 'list', 'timeoutSeconds' => 'any', 'runId' => 'any'],
+            'store.script.run' => ['cell' => 'cell', 'service' => 'svc|null', 'itemId' => 'any', 'version' => 'any', 'phase' => 'any', 'script' => 'any', 'scriptSha256' => 'any', 'env' => 'map', 'secretKeys' => 'list', 'timeoutSeconds' => 'any', 'prepare?' => 'any'],
+            'store.script.start' => ['cell' => 'cell', 'service' => 'svc|null', 'itemId' => 'any', 'version' => 'any', 'phase' => 'any', 'script' => 'any', 'scriptSha256' => 'any', 'env' => 'map', 'secretKeys' => 'list', 'timeoutSeconds' => 'any', 'runId' => 'any', 'prepare?' => 'any'],
             'store.script.status' => ['cell' => 'cell', 'runId' => 'any', 'env' => 'map', 'secretKeys' => 'list'],
             'store.script.cancel' => ['cell' => 'cell', 'runId' => 'any'],
             'ssh.user.delete' => ['cell' => 'cell', 'login' => 'any'],

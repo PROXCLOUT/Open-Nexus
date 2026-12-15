@@ -49,7 +49,7 @@ final readonly class EnvStore
             $existing[$var->getName()] = $var;
         }
         $changed = [];
-        if (ServiceSpec::isUpload($service)) { // PORT, PUBLIC_URL and TRUST_PROXY belong to the platform: a value of the customer would break the address or the TLS handling
+        if (ServiceSpec::hasPlatformEnv($service)) { // PORT, PUBLIC_URL and TRUST_PROXY belong to the platform: a value of the customer would break the address or the TLS handling
             foreach ([...array_column($set, 'key'), ...$unset] as $key) {
                 in_array($key, PublicUrl::INJECTED, true) && throw new ProblemException(422, 'env.platform_managed', ['key' => $key]);
             }
@@ -226,7 +226,7 @@ final readonly class EnvStore
                 }
             }
         }
-        if (ServiceSpec::isUpload($service)) { // set by the platform, shown read-only (`source: system`)
+        if (ServiceSpec::hasPlatformEnv($service)) { // set by the platform, shown read-only (`source: system`)
             foreach ($this->publicUrl->display($service) as $key => $value) {
                 $rows[$key] = ['key' => $key, 'value' => $value, 'secret' => false, 'source' => 'system', 'overrides' => isset($rows[$key]), 'missing' => false];
             }
@@ -312,7 +312,7 @@ final readonly class EnvStore
                 $env[$prefix.substr($key, 3)] = $value; // DB_HOST -> DB_<NAME>_HOST
             }
         }
-        if (ServiceSpec::isUpload($service)) {
+        if (ServiceSpec::hasPlatformEnv($service)) {
             unset($env['PORT']);
 
             return array_replace($env, $this->publicUrl->injected($service)); // the platform wins over every other source

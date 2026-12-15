@@ -21,6 +21,7 @@ use App\Nexusd\NexusdException;
 use App\Store\LocalStore;
 use App\Store\Store;
 use App\Store\Stack\StackEnv;
+use App\Store\Stack\StackSpec;
 use App\Store\StoreCatalog;
 use Doctrine\ORM\EntityManagerInterface;
 
@@ -158,7 +159,7 @@ final readonly class DeployRunner
     /** Remembers the address an uploaded app was started with (`PUBLIC_URL`), so that a later change of the primary address is noticed. */
     private function recordPublicUrl(Service $service): void
     {
-        if (ServiceSpec::isUpload($service)) {
+        if (ServiceSpec::hasPlatformEnv($service)) {
             $spec = $service->getSpec();
             $spec['appliedPublicUrl'] = $this->publicUrl->of($service);
             $service->setSpec($spec);
@@ -171,7 +172,7 @@ final readonly class DeployRunner
      */
     public function followAddress(Service $service, Job $job): void
     {
-        if (!ServiceSpec::isUpload($service) || $service->getCurrentDeploymentId() === null || $service->getStatus() !== 'online') {
+        if (!ServiceSpec::hasPlatformEnv($service) || $service->getCurrentDeploymentId() === null || $service->getStatus() !== 'online') {
             return;
         }
         $url = $this->publicUrl->of($service);
@@ -219,6 +220,10 @@ final readonly class DeployRunner
         }
         if (isset($spec['binary'])) { // an app of runtime binary, or a store template of source binary (a catalog service that runs a workload)
             return $this->binaryPayload($service, $spec) + $payload + ['env' => (object) $this->binaryEnv($service), 'healthCheck' => $this->nexusdCheck($service), 'exclusiveVolume' => (bool) ($spec['exclusiveVolume'] ?? false), 'policyExceptions' => []];
+        }
+        if (ServiceSpec::isStackApp($service)) { // the app of a store stack: its code was built in the cell by the template's install script
+            return ['runtime' => 'node', 'source' => ['stack' => true], 'node' => StackSpec::nodePayload($spec['node']), 'port' => $spec['port'], 'env' => (object) $this->env->forDeploy($service),
+                'healthCheck' => $this->nexusdCheck($service), 'exclusiveVolume' => false, 'policyExceptions' => []] + $payload;
         }
         if (ServiceSpec::isUpload($service)) { // a prebuilt Node.js app from an uploaded archive: runtime node, the archive named by the deployment ref
             $upload = UploadPackages::parseRef($ref) ?? throw new JobFailure('upload.not_found');
@@ -431,7 +436,7 @@ final readonly class DeployRunner
     private function deployScriptTemplate(Deployment $deployment, Service $service, Job $job, array $script): void
     {
         $content = $script['content'];
-        $this->runTemplateScripts($deployment, $service, $job, $script);
+        $this->runTemplateScripts($deployment, $service, $job, $script, healthcheck: ($content['stack']['app'] ?? null) === null);
         $deployment->recordHealth(['checkPath' => '-', 'observeSeconds' => 0, 'observedFor' => 0, 'restarts' => 0, 'status' => 'passing']);
         $deployment->finish('succeeded', null);
         $service->setStatus('online');
@@ -453,7 +458,51 @@ final readonly class DeployRunner
      *
      * @throws JobFailure
      */
-    private function runTemplateScripts(Deployment $deployment, Service $service, Job $job, array $script): void
+    private function runTemplateScripts(Deployment $deployment, Service $service, Job $job, array $script, bool $healthcheck = true): void
+    {
+        $content = $script['content'];
+        ['run' => $run, 'clean' => $clean] = $this->templateRunner($service, $job, $script);
+        $result = $run('install', (string) $content['scripts']['install']);
+        $healthy = (int) ($result['exitCode'] ?? 1) === 0;
+        // a stack with an app: the app is deployed after the install script (the code does not exist before), so the health check follows the start
+        if ($healthy && $healthcheck && ($content['scripts']['healthcheck'] ?? null) !== null) {
+            $healthy = (int) ($run('healthcheck', (string) $content['scripts']['healthcheck'])['exitCode'] ?? 1) === 0;
+        }
+        if (!$healthy) {
+            $this->fail($deployment, 'store.script_failed', ['phase' => 'install', 'exitCode' => (int) ($result['exitCode'] ?? 1), 'output' => self::tail($clean((string) ($result['stderr'] ?? '')), $clean((string) ($result['stdout'] ?? '')))]);
+
+            throw new JobFailure('store.script_failed', ['phase' => 'install', 'exitCode' => (int) ($result['exitCode'] ?? 1), 'output' => self::tail($clean((string) ($result['stderr'] ?? '')), $clean((string) ($result['stdout'] ?? '')))]);
+        }
+    }
+
+    /**
+     * The `healthcheck` script of a template whose stack has an app, after the app started (the stack job calls this once the app service is
+     * deployed). Nothing to do without a script.
+     *
+     * @throws JobFailure store.script_failed
+     */
+    public function stackHealthcheck(Service $carrier, Job $job): void
+    {
+        $script = $this->scriptTemplate($carrier);
+        if ($script === null || ($script['content']['scripts']['healthcheck'] ?? null) === null) {
+            return;
+        }
+        ['run' => $run, 'clean' => $clean] = $this->templateRunner($carrier, $job, $script);
+        $result = $run('healthcheck', (string) $script['content']['scripts']['healthcheck']);
+        if ((int) ($result['exitCode'] ?? 1) !== 0) {
+            throw new JobFailure('store.script_failed', ['phase' => 'healthcheck', 'exitCode' => (int) ($result['exitCode'] ?? 1), 'output' => self::tail($clean((string) ($result['stderr'] ?? '')), $clean((string) ($result['stdout'] ?? '')))]);
+        }
+    }
+
+    /**
+     * Environment of a template script (inputs, password inputs from the managed environment, the values of the stack) and the closure that runs one phase
+     * in the cell of the environment. `install` and `update` carry what nexusd prepares first (Node.js, allowlisted Debian packages of the stack).
+     *
+     * @param array{item: string, version: string, content: array<string, mixed>} $script
+     *
+     * @return array{run: \Closure(string, string): array<string, mixed>, clean: \Closure(string): string}
+     */
+    private function templateRunner(Service $service, Job $job, array $script): array
     {
         $content = $script['content'];
         $plain = $service->getSpec()['inputs'] ?? [];
@@ -479,11 +528,12 @@ final readonly class DeployRunner
         $env = $linked['env'] + $env;
         $secretKeys = [...$secretKeys, ...$linked['secretKeys']];
         $secretValues = [...$secretValues, ...$linked['secretValues']];
-        $run = function (string $phase, string $body) use ($service, $job, $content, $script, $env, $secretKeys, $secretValues): array {
+        $prepare = StackSpec::prepare($content['stack'] ?? null);
+        $run = function (string $phase, string $body) use ($service, $job, $content, $script, $env, $secretKeys, $secretValues, $prepare): array {
             $args = [
                 'service' => null, 'itemId' => $script['item'], 'version' => $script['version'], 'phase' => $phase, 'script' => $body, 'scriptSha256' => hash('sha256', $body),
                 'env' => $env === [] ? new \stdClass() : $env, 'secretKeys' => $secretKeys, 'timeoutSeconds' => (int) $content['timeoutSeconds'],
-            ];
+            ] + ($prepare !== null && in_array($phase, ['install', 'update'], true) ? ['prepare' => $prepare] : []);
 
             return $this->log->step($job, 'script_'.$phase, 'store.script.run', $script['item'].' '.$script['version'].' · timeout '.(int) $content['timeoutSeconds'].' s', fn () => $this->scriptRuns->execute($job, 'script:'.$phase, $args, $this->scriptRuns->via($service->getEnvironment())), $secretValues, static fn (array $r) => ['phase' => $phase, 'exitCode' => (int) ($r['exitCode'] ?? 1)] + $r);
         };
@@ -494,16 +544,8 @@ final readonly class DeployRunner
 
             return $text;
         };
-        $result = $run('install', (string) $content['scripts']['install']);
-        $healthy = (int) ($result['exitCode'] ?? 1) === 0;
-        if ($healthy && ($content['scripts']['healthcheck'] ?? null) !== null) {
-            $healthy = (int) ($run('healthcheck', (string) $content['scripts']['healthcheck'])['exitCode'] ?? 1) === 0;
-        }
-        if (!$healthy) {
-            $this->fail($deployment, 'store.script_failed', ['phase' => 'install', 'exitCode' => (int) ($result['exitCode'] ?? 1), 'output' => self::tail($clean((string) ($result['stderr'] ?? '')), $clean((string) ($result['stdout'] ?? '')))]);
 
-            throw new JobFailure('store.script_failed', ['phase' => 'install', 'exitCode' => (int) ($result['exitCode'] ?? 1), 'output' => self::tail($clean((string) ($result['stderr'] ?? '')), $clean((string) ($result['stdout'] ?? '')))]);
-        }
+        return ['run' => $run, 'clean' => $clean];
     }
 
     /** @return array<string, string> catalog inputs of type secret, taken from the managed environment */

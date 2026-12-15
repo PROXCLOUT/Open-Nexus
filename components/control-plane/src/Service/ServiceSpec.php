@@ -95,6 +95,21 @@ final class ServiceSpec
         return $service->getKind() === 'app' && ($service->getSpec()['source']['type'] ?? '') === 'upload';
     }
 
+    /**
+     * The Node.js app of a store template with a stack app (`stack.app`): its code is built in the cell by the template's install script, so
+     * it has no source of its own (`source.type` stack). Created by the stack installer only, never from a customer request.
+     */
+    public static function isStackApp(Service $service): bool
+    {
+        return $service->getKind() === 'app' && ($service->getSpec()['source']['type'] ?? '') === 'stack';
+    }
+
+    /** A Node.js app whose `PORT`, `PUBLIC_URL` and `TRUST_PROXY` the platform sets: an uploaded archive or the app of a store stack. */
+    public static function hasPlatformEnv(Service $service): bool
+    {
+        return self::isUpload($service) || self::isStackApp($service);
+    }
+
     /** @return array<string, mixed> */
     private static function app(Body $b, bool $keepsImage = false): array
     {

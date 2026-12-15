@@ -135,7 +135,7 @@ final class FakeHosting
         foreach ($args['secretKeys'] as $key) {
             $stdout = str_replace((string) ($env[$key] ?? "\0"), '***', $stdout);
         }
-        $this->scriptRuns[] = ['cell' => $args['cell'], 'service' => $args['service'] ?? null, 'itemId' => $args['itemId'], 'version' => $args['version'], 'phase' => $args['phase'], 'scriptSha256' => $args['scriptSha256'], 'envNames' => array_keys($env), 'timeoutSeconds' => $args['timeoutSeconds']];
+        $this->scriptRuns[] = ['cell' => $args['cell'], 'service' => $args['service'] ?? null, 'itemId' => $args['itemId'], 'version' => $args['version'], 'phase' => $args['phase'], 'scriptSha256' => $args['scriptSha256'], 'envNames' => array_keys($env), 'timeoutSeconds' => $args['timeoutSeconds'], 'prepare' => $args['prepare'] ?? null];
 
         return ['exitCode' => $failed ? 1 : 0, 'stdout' => $stdout, 'stderr' => $stderr, 'truncated' => false, 'timedOut' => false, 'durationMs' => 5, 'scriptPath' => "/opt/opennexus/store/{$args['itemId']}/{$args['version']}/{$args['phase']}.sh"];
     }

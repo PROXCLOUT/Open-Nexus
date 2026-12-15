@@ -206,8 +206,14 @@ final readonly class StoreItemJobs implements JobAction
             // a template with a stack: the clone gets what the install would create (database, PHP website with its extensions), before the network is closed (packages come from the mirrors)
             $linked = ($content['stack'] ?? null) === null ? null : $this->provisionStack($environment, $temporary, $content['stack'], $job);
             $secrets = [...$secrets, ...($linked['secretValues'] ?? [])];
-            $this->log->step($job, 'egress', 'cell.egress.set', 'strict · '.($content['egress'] === [] ? 'no targets' : implode(', ', $content['egress'])), fn () => $client->call('cell.egress.set', ['name' => $temporary, 'mode' => 'strict', 'allow' => $content['egress']], $job->step('egress')), $secrets);
+            // nexusd prepares the cell (Node.js, allowlisted packages) in the install run, with the network closed: its own sources are allowed for the test
+            $allow = StackSpec::prepare($content['stack'] ?? null) === null ? $content['egress'] : array_values(array_unique([...$content['egress'], ...StackSpec::PREPARE_EGRESS]));
+            $this->log->step($job, 'egress', 'cell.egress.set', 'strict · '.($allow === [] ? 'no targets' : implode(', ', $allow)), fn () => $client->call('cell.egress.set', ['name' => $temporary, 'mode' => 'strict', 'allow' => $allow], $job->step('egress')), $secrets);
             foreach (['install', 'healthcheck'] as $phase) {
+                if ($phase === 'healthcheck' && ($content['stack']['app'] ?? null) !== null) { // the app is not started in the throw-away clone: its health check would only fail
+                    ($content['scripts']['healthcheck'] ?? null) === null || $this->log->skip($job, 'script_healthcheck', 'the app of the stack does not run in a test run');
+                    continue;
+                }
                 $run = $this->scripts->runIn($environment, $temporary, $item->getId(), $row->getVersion(), $phase, $content, $inputs, $job, $linked);
                 if ($run === null) {
                     continue;
