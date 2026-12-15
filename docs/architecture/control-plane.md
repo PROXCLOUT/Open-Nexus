@@ -116,6 +116,7 @@ Fähigkeiten (`x-capability`; o Betreiber, O Inhaber, A Admin, D Entwickler, E R
 | `security.exceptions.manage`, `security.quarantine`, `security.quarantine.release`, `security.evidence.read` | ✓ | – | – | – | – | – |
 | `support.access.manage` (Freigaben des Abonnements verwalten) | ✓ | ✓ | ✓ | – | – | – |
 | `system.read`, `system.update`, `node.manage`, `audit.manage` | ✓ | – | – | – | – | – |
+| `stack.read` (eigene Compose-Stacks ansehen, ADR-0030), `stack.manage` (anlegen, ändern, ausrollen; unter den Betreiberrollen nur Administrator) | ✓ | – | – | – | – | – |
 | `waf.read` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `waf.manage` (Modus, Ausnahmen der eigenen Websites; ADR-0016) | ✓ | ✓ | ✓ | ✓ | – | – |
 | `waf.system.read`, `waf.system.manage` (WAF-Standards, eigene SecLang-Regeln) | ✓ | – | – | – | – | – |

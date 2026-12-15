@@ -91,7 +91,7 @@ Der Befehl im README (`sudo opennexus stacks approve <stackId> --repo ssh://git@
 ## 5. Was noch fehlt
 
 1. **Ein Host mit OCI-Unterstützung.** Stacks laufen als OCI-Instanzen (Incus 7.0.2, ADR-0028/0030). Der Ziel-VPS hat Debians Incus 6.0.4 **ohne OCI**; `host-setup` verweigert den Wechsel auf Zabbly-Incus auf einem Datenhost ohne Probe an einer Kopie. Bis dahin kann das Client Portal dort **nicht** laufen. Auch Docker Compose selbst gibt es nie (kein Daemon).
-2. **Das Stacks-Panel (P2).** Es fehlen: Stack anlegen (Kennung vergeben), Deploy-Key erzeugen und anzeigen, „Ref prüfen“, Image-Freigabe als Befehl zum Kopieren, Variablenspeicher mit Zuordnung zu Diensten, Route und Domains, Ressourcen je Dienst, Deploy und Rückfall. nexusd kann alles (Mock-Tests); die Control Plane hat keinen Weg dorthin.
+2. **Das Stacks-Panel (P2): seit 2026-12-15 gebaut** (Mock-getestet, [Handbuch](../../../handbuch/admin/eigene-compose-stacks.md)); die folgende Liste war der Stand davor und ist jetzt umgesetzt: Stack anlegen (Kennung vergeben), Deploy-Key erzeugen und anzeigen, „Ref prüfen“, Image-Freigabe als Befehl zum Kopieren, Variablenspeicher mit Zuordnung zu Diensten, Route und Domains, Ressourcen je Dienst, Deploy und Rückfall. nexusd kann alles (Mock-Tests); die Control Plane hat jetzt den Weg dorthin (auf einem echten Host nicht geprüft).
 3. **Freigaben auf dem Server** (einmalig, als root): `opennexus images approve` für die sechs Images (vier eigene, `postgres`, `redis`) mit den Digests, `opennexus stacks approve` wie oben.
 4. **Egress des Stacks** wie im README (inklusive der öffentlichen Login-Domain). Namen müssen exakt sein; `*.…`-Muster gibt es nicht.
 5. **Echter-Host-Tests, die nur dort gehen:**

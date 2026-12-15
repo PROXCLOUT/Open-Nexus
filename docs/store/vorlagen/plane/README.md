@@ -2,7 +2,7 @@
 
 Projektmanagement-Software [Plane](https://plane.so/self-hosted) (Community Edition, Version **v1.5.1**, Veröffentlichung 2026-11-25 laut Releases von `makeplane/plane`) als **Compose-Stack nach ADR-0030**. Dateien: `compose.yaml` (diese Vorlage). Es ist ein Betreiber-Stack, keine Store-Vorlage für Kunden.
 
-> **Ehrlicher Stand:** `compose.yaml` besteht den strengen Parser von nexusd ohne Verstoß (Test `TestPlaneComposePassesTheStrictParser`), mehr nicht. Plane **läuft heute nirgends**: Es braucht (1) einen Host mit OCI-Unterstützung und (2) das Stacks-Panel (P2), das es noch nicht gibt. Auf dem Ziel-VPS (Debian 13 mit Debians Incus 6.0.4, ohne OCI) ist beides nicht erfüllt, und `host-setup` verweigert den Wechsel auf Zabbly-Incus auf einem Datenhost ohne Probe an einer Kopie. Plane hat keine Installation ohne Docker; es gibt also keinen anderen Weg (kein Store-Skript, keine Node-App).
+> **Ehrlicher Stand:** `compose.yaml` besteht den strengen Parser von nexusd ohne Verstoß (Test `TestPlaneComposePassesTheStrictParser`), mehr nicht. Plane **läuft heute nirgends**: Es braucht (1) einen Host mit OCI-Unterstützung und (2) das Stacks-Panel (P2: seit 2026-12-15 gebaut und Mock-getestet, siehe [Eigene Compose-Stacks](../../../handbuch/admin/eigene-compose-stacks.md); auf einem echten Host nicht geprüft). Auf dem Ziel-VPS (Debian 13 mit Debians Incus 6.0.4, ohne OCI) ist beides nicht erfüllt, und `host-setup` verweigert den Wechsel auf Zabbly-Incus auf einem Datenhost ohne Probe an einer Kopie. Plane hat keine Installation ohne Docker; es gibt also keinen anderen Weg (kein Store-Skript, keine Node-App).
 
 ## Was an der offiziellen Compose-Datei geändert wurde
 
@@ -72,7 +72,7 @@ Telemetrie: Plane kann Messwerte (OTLP) senden. Welche Adresse und ob es abgesch
 Die Schritte sind der Ablauf aus ADR-0030; die Befehle stimmen mit `nexusd stacks` und `nexusd images` überein.
 
 1. **Repository:** `compose.yaml` aus diesem Ordner in ein eigenes, privates Git-Repository legen, **in die Wurzel** (nexusd liest nur `compose.yaml` aus der Wurzel), und dort einen Tag setzen (z. B. `plane-1.5.1`). Nur Repositories bei GitHub, Zugang per Deploy-Key.
-2. **Panel (P2, fehlt noch):** Stack anlegen, **Deploy-Key erzeugen**, den öffentlichen Schlüssel in GitHub unter *Settings → Deploy keys* eintragen (nur lesend).
+2. **Panel (Bereich „Stacks“):** Stack anlegen, **Deploy-Key erzeugen**, den öffentlichen Schlüssel in GitHub unter *Settings → Deploy keys* eintragen (nur lesend).
 3. **Auf dem Server (root), erst nach Schritt 2:** `sudo opennexus stacks approve st-<ulid> --repo ssh://git@github.com/<owner>/<repo>.git --ref refs/tags/plane-*` (Tag-Muster oder fester Commit; ein Zweig folgt jedem Push). Den Satz-Hash am Ende bestätigen.
 4. **Panel:** „Ref prüfen“ (`stack.inspect`): zeigt Commit, Verstöße (keine) und die Images mit Digest.
 5. **Images freigeben** (je Server, root): `sudo opennexus images approve '<registry/name@sha256:…>'` für alle 10 verschiedenen Images der Datei (`makeplane/plane-backend` ist einmal freizugeben, es dient den drei Diensten `api`, `worker` und `beat-worker`).
