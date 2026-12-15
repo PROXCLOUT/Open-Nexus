@@ -68,6 +68,7 @@ RELAY_PORT=7720           # Loopback-Port des Relays (7710 gehoert nexusd; Rever
 EDGE_CADDY=""             # Pfad zum gebauten, SIGNIERTEN Edge-Caddy (components/edge-caddy: out/caddy); daneben caddy.entry.json(.sig)
 EDGE_CADDY_PUBKEY=""      # oeffentlicher Store-Schluessel (PEM), mit dem der Eintrag signiert wurde (Pflicht zu --edge-caddy)
 CLOUDFLARED_VERSION=""    # optional: cloudflared auf diese Version festhalten (B-13)
+INCUS_SOURCE_GIVEN=0      # 1 = --incus-source ausdruecklich angegeben (sonst folgt ein Zabbly-Host seiner Quelle, z. B. bei install.sh-Updates)
 INCUS_SOURCE=debian       # debian (Standard, Debians Incus 6.0.x) | zabbly (nur auf ausdruecklichen Wunsch, ADR-0028)
 ALLOW_INCUS_UPGRADE=0     # Umstieg/Versionswechsel eines Incus MIT Instanzen erlauben (nie auf Produktions-/Echtdaten-Hosts)
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -227,7 +228,7 @@ while [ $# -gt 0 ]; do
     --edge-caddy-pubkey) EDGE_CADDY_PUBKEY="${2:?--edge-caddy-pubkey braucht eine PEM-Datei}"; shift ;;
     --cloudflared-version) CLOUDFLARED_VERSION="${2:?--cloudflared-version braucht eine Version}"; shift ;;
     --swap-gb) SWAP_GB="${2:?--swap-gb braucht eine Zahl}"; shift ;;
-    --incus-source) INCUS_SOURCE="${2:?--incus-source braucht debian oder zabbly}"; shift ;;
+    --incus-source) INCUS_SOURCE="${2:?--incus-source braucht debian oder zabbly}"; INCUS_SOURCE_GIVEN=1; shift ;;
     --allow-incus-upgrade) ALLOW_INCUS_UPGRADE=1 ;;
     --worker) WORKER=1 ;;
     --worker-from) WORKER_FROM="${2:?--worker-from braucht eine oder mehrere IP-Adressen}"; shift ;;
@@ -307,10 +308,14 @@ incus_source_guard() {
   local cur marker
   cur="$(incus_pkg_version)"
   if [ "$INCUS_SOURCE" = debian ]; then
-    if incus_is_zabbly_ver "$cur" || [ -e "$APT_PREFS" ]; then
+    if { incus_is_zabbly_ver "$cur" || [ -e "$APT_PREFS" ]; } && [ "$INCUS_SOURCE_GIVEN" = 0 ]; then
+      # Updates (install.sh, Panel) geben keine Quelle an: ein Zabbly-Host bleibt bei Zabbly, nie ein stiller Downgrade-Versuch
+      note "Incus kommt auf diesem Host aus Zabbly (${cur:-Pin $APT_PREFS}): bleibt so (--incus-source zabbly angenommen)"
+      INCUS_SOURCE=zabbly
+    elif incus_is_zabbly_ver "$cur" || [ -e "$APT_PREFS" ]; then
       die "Dieser Host nutzt Incus aus Zabbly (${cur:-Pin $APT_PREFS}). Zurueck zu Debians Incus 6.0.x ist ein Downgrade der Datenbank und wird NICHT unterstuetzt. Mit --incus-source zabbly weitermachen."
     fi
-    return 0
+    [ "$INCUS_SOURCE" = zabbly ] || return 0   # angenommenes Zabbly: dieselben Pruefungen wie bei ausdruecklicher Angabe
   fi
   [[ "$ZABBLY_CHANNEL" =~ ^lts-[0-9]+\.[0-9]+$ ]] || die "ZABBLY_CHANNEL='$ZABBLY_CHANNEL': nur ein LTS-Kanal (lts-X.Y) ist zulaessig, nicht der laufende Kanal 'stable'."
   [[ "$ZABBLY_INCUS_VERSION" =~ ^[0-9]+:[0-9]+\.[0-9]+(\.[0-9]+)?-debian[0-9]+-[0-9]{12}$ ]] || die "ZABBLY_INCUS_VERSION='$ZABBLY_INCUS_VERSION' ist keine exakte Zabbly-Paketversion (z. B. 1:7.0.2-debian13-202611302340)."

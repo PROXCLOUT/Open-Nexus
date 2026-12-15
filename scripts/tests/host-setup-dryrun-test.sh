@@ -88,7 +88,8 @@ load() {
   have() { return 1; }
   STATE_DIR="$T/state"; CONF_DIR="$T/conf"; INCUS_DATA_DIR="$T/incus"; APT_PREFS="$T/prefs"
   incus_pkg_version() { printf '%s' "${FAKE_VER:-}"; }
-  ALLOW_INCUS_UPGRADE=0; INCUS_SOURCE=zabbly; FAKE_VER=""
+  ALLOW_INCUS_UPGRADE=0; INCUS_SOURCE=zabbly; INCUS_SOURCE_GIVEN=1; FAKE_VER=""
+  note() { printf '    %s\n' "$*"; }
 }
 fresh() { rm -rf "$T/state" "$T/conf" "$T/incus" "$T/prefs"; mkdir -p "$T/state" "$T/conf" "$T/incus/containers" "$T/incus/virtual-machines"; }
 # expect_guard <name> <rc 0|1> <meldungsmuster|-> ; setzt vorher in der Unterschale: Zustand
@@ -100,6 +101,8 @@ expect() { # expect <name> <erwartet 0|1> <muster> -- <befehle...>
 expect "Standard debian, frischer Host: erlaubt"                  0 -        -- 'INCUS_SOURCE=debian'
 expect "debian auf Zabbly-Host: verweigert (kein Downgrade)"       1 'Downgrade' -- 'INCUS_SOURCE=debian; FAKE_VER=1:7.0.2-debian13-202611302340'
 expect "debian mit vorhandenem Zabbly-Pin: verweigert"            1 'Downgrade' -- 'INCUS_SOURCE=debian; : >"$APT_PREFS"'
+expect "ohne --incus-source auf Zabbly-Host: bleibt Zabbly (Update)" 0 'bleibt so' -- 'INCUS_SOURCE=debian; INCUS_SOURCE_GIVEN=0; FAKE_VER=1:7.0.2-debian13-202611302340'
+expect "ohne --incus-source, Zabbly-Pin, neue Version: Upgrade-Schranke" 1 'allow-incus-upgrade' -- 'INCUS_SOURCE=debian; INCUS_SOURCE_GIVEN=0; FAKE_VER=1:7.0.1-debian13-202610010000; : >"$APT_PREFS"; : >"$INCUS_DATA_DIR/containers/x"'
 expect "zabbly, frischer Host ohne Incus: erlaubt"                0 -        -- ':'
 expect "zabbly, Marke real-data: IMMER verweigert"                1 'real-data' -- 'touch "$STATE_DIR/real-data"'
 expect "zabbly, Marke production: verweigert"                     1 'production' -- 'touch "$CONF_DIR/production"'
