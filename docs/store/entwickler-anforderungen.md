@@ -6,7 +6,7 @@ Kurzfassung für Entwicklerteams, deren Software auf einem OpenNexus-Server lauf
 
 - **Kein Traefik, kein eigener Reverse-Proxy, kein Let's Encrypt in der App.** Domains, TLS-Zertifikate, HTTP/3 und WAF macht der Edge von OpenNexus. Eure App spricht **nur HTTP auf einem internen Port**. TLS endet vor der App: Die App muss `X-Forwarded-Proto: https` vertrauen (Nextcloud: `overwriteprotocol` = `https`, `trusted_proxies` setzen).
 - **Kein Docker-Daemon, kein `/var/run/docker.sock`.** Nichts, was Container startet oder den Socket braucht (Traefik, Portainer, Watchtower), läuft hier.
-- **Kein root zur Laufzeit, kein `sudo`, kein `apt`** in Skripten. Was an Systempaketen fehlt, meldet ihr uns.
+- **Kein root zur Laufzeit, kein `sudo`, kein `apt`** in Skripten. Was an Systempaketen fehlt, meldet ihr uns (nur Pakete aus der festen Plattform-Liste, siehe unten).
 - **Port 25 ausgehend ist gesperrt.** Mails über einen SMTP-Relay (Port 587/465) mit Zugangsdaten.
 - **Ausgehendes Netz nur auf Freigabe.** Liefert uns **jede** Adresse, die die App erreicht (`host:port`): Paketquellen, APIs, Lizenzserver, SMTP.
 
@@ -50,6 +50,10 @@ Ausführliches Beispiel: [KIWI-Anleitung](kiwi-entwickler-anleitung.md), Abschni
 - **`PORT`**: der eingestellte Anschluss, nie fest eintragen.
 - **`PUBLIC_URL`**: `https://<Hauptadresse>`; wird Ihre eigene Domain später die Hauptadresse, folgt der Wert und die App startet neu.
 - **`TRUST_PROXY=1`**: TLS endet am Rand des Systems, die App sieht HTTP; sie muss dem Proxy vertrauen (Express: `app.set('trust proxy', 1)`).
+
+### Node-App mit eigenen Skripten (Store-Vorlage)
+
+Wollt ihr die App selbst in der Zelle bauen (npm ci, npm run build, Browser-Download), geht das als **Store-Vorlage mit App-Dienst**: euer Ordner `opennexus/` mit `install.sh`, `update.sh`, `uninstall.sh`, `healthcheck.sh` und einer `start.sh` als Startbefehl (`sh /srv/project/app/opennexus/start.sh`; nur diese Form mit `sh`, ohne Optionen, ein absoluter Pfad unter `/srv/project`). Das Skript baut, der Betreiber-Eintrag startet den Dienst; `PORT`, `PUBLIC_URL` und `TRUST_PROXY=1` setzt OpenNexus. Systembibliotheken (zum Beispiel für Chromium) kommen aus einer **festen Liste der Plattform**, die der Eintrag wählt, nie aus eurem Skript; fehlt euch ein Paket, meldet es uns. Ausführlich am Beispiel: [WWWAnalyzer](wwwanalyzer-rueckmeldung.md); Betreiberseite: [Store-Vorlagen mit Stack](../handbuch/admin/store-stack-vorlagen.md). Das Standard-Netz der Zelle erlaubt 80/443 zu jeder öffentlichen Adresse, **andere Ports** (Monitore, SMTP 587) nur mit Freigabe je `host:port`.
 
 ### Privates GitHub-Repository
 

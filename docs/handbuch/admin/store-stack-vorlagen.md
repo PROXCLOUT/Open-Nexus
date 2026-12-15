@@ -6,7 +6,7 @@ Wie eine Vorlage im Store die Datenbank und die Website selbst anlegt und verkn�
 
 ## Worum geht es?
 
-Viele Anwendungen brauchen mehr als ein Skript: eine Datenbank, eine PHP-Website mit dem richtigen Startverzeichnis und die Zugangsdaten dazwischen. Ohne Stack müsste der Kunde das alles von Hand anlegen und die Verbindung abtippen. Mit einem **Stack** erledigt OpenNexus das in einem Zug:
+Viele Anwendungen brauchen mehr als ein Skript: eine Datenbank, eine PHP-Website mit dem richtigen Startverzeichnis (oder eine Node.js-App) und die Zugangsdaten dazwischen. Ohne Stack müsste der Kunde das alles von Hand anlegen und die Verbindung abtippen. Mit einem **Stack** erledigt OpenNexus das in einem Zug:
 
 1. Der Kunde wählt die Vorlage, trägt nur seine Angaben ein (zum Beispiel GitHub-Token, Administrator) und sieht **einen Plan** mit jedem Dienst, der angelegt wird.
 2. Nach der Bestätigung legt OpenNexus die Datenbank (oder nutzt eine vorhandene passende) und die Website mit temporärer Adresse an.
@@ -19,6 +19,8 @@ Viele Anwendungen brauchen mehr als ein Skript: eine Datenbank, eine PHP-Website
 | Feld | Bedeutung |
 |---|---|
 | Website anlegen | PHP-Website mit Startverzeichnis (zum Beispiel `public`), PHP-Version (muss beim Betreiber freigegeben sein) und PHP-Erweiterungen (zum Beispiel `imagick`). |
+| App (Node.js) anlegen | Ein Node.js-Dienst statt der PHP-Website (beides zusammen geht nicht): Node-Version 22 oder 24, Startbefehl, Port, Pfad der Gesundheitsprüfung und optional eine Variable für die Adresse. Siehe unten „Vorlage mit Node.js-App“. |
+| Systempakete | Kästchen aus der **festen Plattform-Liste** (die Bibliotheken für Chromium). Siehe unten. |
 | Variable für die Adresse | Name einer Eingabe der Vorlage (zum Beispiel `APP_URL`). Lässt der Kunde sie leer, trägt OpenNexus die Adresse der neuen Website ein. |
 | Datenbank anlegen | Engine (MariaDB oder PostgreSQL), Mindestversion, Version der neuen Datenbank. |
 | Variable für die Verbindung | Name der Umgebungsvariable des Skripts (zum Beispiel `DATABASE_URL`). **Darf keine Eingabe der Vorlage sein**: der Kunde tippt sie nie ein. |
@@ -40,7 +42,28 @@ Ein Stack gehört zur Version: eine Änderung nach der Veröffentlichung erzeugt
 - **Hilfslinks:** Im Reiter Eingaben kann jede Eingabe bis zu 5 Links tragen (Beschriftung bis 80 Zeichen, nur `https`), zum Beispiel „Token erzeugen“. Sie erscheinen unter dem Feld und öffnen in einem neuen Tab.
 - **Versteckte Felder** (`hidden`, nur mit Standardwert): Kunde und installierender Betreiber sehen weder Feld noch Wert; der Server nimmt immer den gespeicherten Wert, ein gesendeter Wert wird ignoriert.
 - **`DATABASE_URL` ist nie ein Eingabefeld.** Die Verbindungszeichenfolge baut OpenNexus aus der Datenbank des Stacks, auch wenn der Kunde eine vorhandene Datenbank wählt. Ältere Vorlagen mit `DATABASE_URL` als Eingabe brauchen eine neue Version mit Stack.
-- **Node.js:** Im Reiter Stack (Website) lässt sich Node.js 22 oder 24 für Build-Skripte wählen. Dann `registry.npmjs.org:443` in die Netzfreigaben eintragen.
+- **Node.js:** Im Reiter Stack (Website) lässt sich Node.js 22 oder 24 für Build-Skripte wählen. Dann `registry.npmjs.org:443` in die Netzfreigaben eintragen. Soll Node.js nicht nur bauen, sondern die Anwendung **ausführen**, nehmen Sie statt der PHP-Website die **Node.js-App** (siehe unten).
+
+## Vorlage mit Node.js-App
+
+Beispiel: [WWWAnalyzer](../../store/wwwanalyzer-rueckmeldung.md) (Datei `components/control-plane/fixtures/store/wwwanalyzer.opennexus-store.json`, über „Vorlage importieren“).
+
+- **Ablauf der Installation:** Datenbank (falls der Stack eine hat) → Vorlagendienst: nexusd bereitet die Zelle vor (Node.js, Systempakete), dann läuft das **Installationsskript** und baut den Code in der Zelle (zum Beispiel nach `/srv/project/app`) → der App-Dienst `<name>-app` mit temporärer Adresse wird gestartet → das **Gesundheits-Skript** läuft. Schlägt etwas fehl, werden alle angelegten Dienste zurückgebaut. **Update:** Update-Skript, **Neustart** des App-Dienstes, Gesundheits-Skript.
+- **Startbefehl:** `node <Skript>`, `npm …`, `npx …` oder **genau** `sh /srv/project/<Pfad>.sh` (absolut, endet auf `.sh`, kein weiteres Wort, nie `-c`). Die Datei muss nach dem Installationsskript existieren, sonst bricht der Start mit Dateinamen ab.
+- **Port und Umgebung:** `PORT`, `PUBLIC_URL` und `TRUST_PROXY=1` setzt die Plattform und sie gewinnen gegen Dateien der Anwendung (zum Beispiel `.env`). Die **Eingaben** der Vorlage erreichen nur die Skripte, nicht den laufenden Dienst; die Anwendung bekommt sie über das, was das Skript schreibt.
+- **Adresse:** Der App-Dienst bekommt die temporäre Adresse; eigene Domains, die der Kunde am Vorlagendienst verbindet, gehen ebenfalls an die App. Löscht der Kunde den Vorlagendienst, wird die App mit gelöscht (sie hätte ohne den Code keinen Zweck).
+- **Der Testlauf** startet die App **nicht** (Wegwerf-Kopie ohne Dienst): `install` läuft, `healthcheck` wird übersprungen.
+- **Nicht gemessen:** auf einem echten Host nie gelaufen.
+
+## Systempakete (feste Plattform-Liste)
+
+Manche Programme brauchen Systembibliotheken, die ein Skript nicht installieren kann (es läuft ohne `sudo`). Dafür gibt es `systemPackages`: Sie wählen im Reiter Stack Kästchen aus einer **festen, geprüften Liste** (heute die 18 Debian-13-Pakete für Playwright-Chromium: `libnss3 libnspr4 libatk1.0-0t64 libatk-bridge2.0-0t64 libcups2t64 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libpango-1.0-0 libcairo2 libasound2t64 libatspi2.0-0t64 fonts-liberation fonts-noto-color-emoji`). nexusd installiert sie als root **vor** dem Installations- und dem Update-Skript. Weitere Pakete gibt es nicht per Einstellung: das ist eine geprüfte Änderung an OpenNexus (Liste in `contracts/nexusd-ops.md`, „Vorbereitung der Zelle“). Die Versionen sind die des Debian-Archivs der Zelle, nicht angeheftet. Die Zelle braucht dafür Zugriff auf die Debian-Paketquellen und `nodejs.org:443` (im Standard-Netz offen).
+
+## Netz (Egress) einer Vorlage
+
+- **Standard-Netz** (`default`, so laufen Zellen im Betrieb): ausgehend TCP 80 und 443 zu **jeder öffentlichen Adresse**, DNS, nichts zu privaten Bereichen (`10/8`, `172.16/12`, `192.168/16`, `169.254/16`, `100.64/10`, `127/8`), Port 25 nie. Ein Scanner oder Crawler (WWWAnalyzer) braucht deshalb **keine** Liste und kein Sonderrecht, und er kann das interne Netz des Servers nicht erreichen.
+- Was darüber hinausgeht (Uptime-Monitore auf andere TCP-Ports, SMTP auf Port 587), trägt der Betreiber je `host:port` als Freigabe der Umgebung ein. Eine freie Port-Wahl durch den Kunden gibt es nicht.
+- Die Liste `egress` im Eintrag zählt dort, wo das Netz auf `strict` steht, zum Beispiel im **Testlauf**; sie ist außerdem die Auskunft an den Betreiber, was die Installation erreicht (GitHub, npm, Playwright-CDN).
 
 ## Neue Versionen und Updates (Store-Updates)
 
