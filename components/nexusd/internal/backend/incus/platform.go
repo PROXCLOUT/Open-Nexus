@@ -234,8 +234,16 @@ func (b *Backend) PlatformCellStatus(ctx context.Context, a ops.PlatformCellStat
 // refreshEdgeDropIn brings the drop-in of Debian's Caddy of an edge provisioned by an older nexusd up to date and restarts
 // Caddy when it changed (the provisioning itself runs only once). The built edge Caddy has its own unit.
 func (b *Backend) refreshEdgeDropIn(ctx context.Context) error {
-	if b.CaddyBinary != "" {
-		return nil
+	if b.CaddyBinary != "" { // the signed build has its own unit, no drop-in; an older edge is upgraded to it (once)
+		changed, err := b.upgradeEdgeCaddy(ctx)
+		if err != nil || !changed {
+			return err
+		}
+		// the new build knows the modules the stored wishes may need (DNS-01, WAF): apply them again
+		if err := b.applyTLS(ctx); err != nil {
+			return err
+		}
+		return b.applyWafStored(ctx)
 	}
 	if cur, err := b.readFile(ctx, edgeName, edgeDropIn); err == nil && string(cur) == edgeDropInBody {
 		return nil

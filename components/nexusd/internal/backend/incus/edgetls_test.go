@@ -509,6 +509,9 @@ func TestReconcileRepairsAnEdgeThatLostTheKeyFirst(t *testing.T) {
 			}
 			e.cm.mu.Unlock()
 		}
+		if argv[0] == "/usr/bin/sha256sum" { // the signed Caddy is installed: no upgrade
+			return 0, e.b.CaddyEntry.SHA256 + "  " + argv[2] + "\n"
+		}
 		return 0, ""
 	}
 	if err := e.b.ReconcileEdge(ctx); err != nil {

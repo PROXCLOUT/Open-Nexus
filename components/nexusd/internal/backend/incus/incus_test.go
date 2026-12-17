@@ -163,6 +163,9 @@ func TestPlatformEdgeEnsure(t *testing.T) {
 			}
 			return 1, ""
 		}
+		if argv[0] == "/usr/bin/sha256sum" { // the signed Caddy is installed: no upgrade
+			return 0, b.CaddyEntry.SHA256 + "  " + argv[2] + "\n"
+		}
 		return 0, ""
 	}
 	// the Caddy admin API answers once the edge is provisioned
@@ -203,7 +206,7 @@ func TestPlatformEdgeEnsure(t *testing.T) {
 	ready = true
 	n := len(m.execs)
 	res, err = b.PlatformCellEnsure(ctx, edgeArgs)
-	if err != nil || res.Changed || len(m.execs) != n+1 { // exactly the marker test
+	if err != nil || res.Changed || len(m.execs) != n+2 { // exactly the marker test and the Caddy hash check
 		t.Fatalf("not idempotent: %+v %v (%d new execs)", res, err, len(m.execs)-n)
 	}
 	if res, err := b.PlatformCellEnsure(ctx, ops.PlatformCellEnsureArgs{Role: "ssh", Version: "1", Image: dg}); err != nil {
