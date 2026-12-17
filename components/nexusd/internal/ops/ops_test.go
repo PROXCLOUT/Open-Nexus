@@ -138,7 +138,7 @@ func TestEveryOpHasASpec(t *testing.T) {
 		"malware.quarantine.delete") // security operations (ADR-0016)
 	want = append(want, "wp.inventory", "wp.update", "wp.maintenance", "wp.hardening", "wp.admin.reset_password", "wp.search_replace") // WordPress toolkit (WP-CLI)
 	want = append(want, "edge.pages.set")                                                                                              // default pages of the edge
-	want = append(want, "edge.route.set", "edge.cert.status", "edge.cert.renew", "edge.cert.delete", "edge.acme.set")                  // certificates and ACME of the edge
+	want = append(want, "edge.route.set", "edge.cert.status", "edge.cert.renew", "edge.cert.delete", "edge.acme.set", "edge.acme.dns01.set")                  // certificates and ACME of the edge
 	want = append(want, "php.config.set")                                                                                              // PHP settings and graceful FPM reload
 	want = append(want, "runtime.install")                                                                                             // PHP or Node.js runtime into the cell
 	want = append(want, "backup.restic.init", "backup.restic.backup", "backup.restic.check", "backup.restic.restore", "backup.restic.forget",

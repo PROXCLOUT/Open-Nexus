@@ -7,7 +7,7 @@ import (
 )
 
 // Edge certificates and ACME (contracts/nexusd-ops.md, "Edge (Caddy in p-edge)"): edge.route.set, edge.cert.status,
-// edge.cert.renew, edge.cert.delete, edge.acme.set. edge.cert.custom.set is not implemented by any backend yet.
+// edge.cert.renew, edge.cert.delete, edge.acme.set, edge.acme.dns01.set. edge.cert.custom.set is not implemented by any backend yet.
 // The Cloudflare API token and the ACME account key are secrets: they are only ever decoded here and written by the
 // backend into a 0600 file; no event, error or result repeats them.
 
@@ -170,7 +170,7 @@ type EdgeAcmeSetArgs struct {
 	Email           string    `json:"email"`
 	Staging         bool      `json:"staging"`
 	AccountKeyPEM   string    `json:"accountKeyPem,omitempty"`
-	DNS01           EdgeDNS01 `json:"dns01"`
+	DNS01           *EdgeDNS01 `json:"dns01,omitempty"` // omitted: the stored provider and token stay; {provider:null} removes them
 	RenewBeforeDays int       `json:"renewBeforeDays"`
 }
 
@@ -185,23 +185,45 @@ func (a EdgeAcmeSetArgs) Validate() error {
 	if a.AccountKeyPEM != "" && !validKeyPEM(a.AccountKeyPEM) {
 		return invalid("accountKeyPem must be a PEM private key")
 	}
+	if a.DNS01 != nil {
+		return a.DNS01.validate("dns01.")
+	}
+	return nil
+}
+
+// validate checks a provider and token pair; the token is checked for shape, never echoed. field names it in errors.
+func (d EdgeDNS01) validate(field string) error {
 	switch {
-	case a.DNS01.Provider == nil:
-		if a.DNS01.APIToken != "" {
-			return invalid("dns01.apiToken without a provider")
+	case d.Provider == nil:
+		if d.APIToken != "" {
+			return invalid("%sapiToken without a provider", field)
 		}
-	case *a.DNS01.Provider == "cloudflare":
-		if a.DNS01.APIToken != "" && !edgeCFToken.MatchString(a.DNS01.APIToken) {
-			return invalid("invalid dns01.apiToken")
+	case *d.Provider == "cloudflare":
+		if d.APIToken != "" && !edgeCFToken.MatchString(d.APIToken) {
+			return invalid("invalid %sapiToken", field)
 		}
-	case *a.DNS01.Provider == "pdns":
-		if a.DNS01.APIToken != "" {
+	case *d.Provider == "pdns":
+		if d.APIToken != "" {
 			return invalid("the pdns provider takes no apiToken (it uses the local key of p-dns)")
 		}
 	default:
-		return invalid("dns01.provider must be cloudflare, pdns or null")
+		return invalid("%sprovider must be cloudflare, pdns or null", field)
 	}
 	return nil
+}
+
+// EdgeAcmeDNS01SetArgs are the arguments of edge.acme.dns01.set: only the DNS-01 provider of the existing ACME state.
+type EdgeAcmeDNS01SetArgs struct {
+	Provider *string `json:"provider"` // cloudflare | null
+	APIToken string  `json:"apiToken,omitempty"`
+}
+
+// Validate refuses pdns (the edge Caddy has no PowerDNS module) and malformed tokens.
+func (a EdgeAcmeDNS01SetArgs) Validate() error {
+	if a.Provider != nil && *a.Provider == "pdns" {
+		return invalid("dns01.provider pdns is not available on this edge")
+	}
+	return EdgeDNS01(a).validate("")
 }
 
 // EdgeAcmeSetResult is the result of edge.acme.set.
@@ -221,6 +243,7 @@ func init() {
 	def[EdgeCertRenewArgs]("edge.cert.renew", Spec{Resource: func(a any) (string, string) { return certRes(a.(EdgeCertRenewArgs).Host) }})
 	def[EdgeCertDeleteArgs]("edge.cert.delete", Spec{Resource: func(a any) (string, string) { return certRes(a.(EdgeCertDeleteArgs).Host) }})
 	def[EdgeAcmeSetArgs]("edge.acme.set", Spec{Resource: func(any) (string, string) { return "edge_acme", "" }})
+	def[EdgeAcmeDNS01SetArgs]("edge.acme.dns01.set", Spec{Resource: func(any) (string, string) { return "edge_acme", "" }})
 	readOnly["edge.cert.status"] = true
 }
 

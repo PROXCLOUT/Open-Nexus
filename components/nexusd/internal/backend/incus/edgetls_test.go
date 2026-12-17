@@ -57,7 +57,7 @@ func newEdge(t *testing.T) *edgeEnv {
 func (e *edgeEnv) acme(t *testing.T, staging bool) {
 	t.Helper()
 	_, err := e.b.EdgeAcmeSet(context.Background(), ops.EdgeAcmeSetArgs{Email: "ops@example.com", Staging: staging, RenewBeforeDays: 30,
-		DNS01: ops.EdgeDNS01{Provider: ptr("cloudflare"), APIToken: cfToken}})
+		DNS01: &ops.EdgeDNS01{Provider: ptr("cloudflare"), APIToken: cfToken}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -75,7 +75,7 @@ func (e *edgeEnv) putCert(host string, staging bool, notBefore, notAfter time.Ti
 func TestAcmeSetKeepsTheSecretsOutOfCaddyAndLogs(t *testing.T) {
 	e := newEdge(t)
 	ctx := context.Background()
-	res, err := e.b.EdgeAcmeSet(ctx, ops.EdgeAcmeSetArgs{Email: "ops@example.com", RenewBeforeDays: 30, DNS01: ops.EdgeDNS01{Provider: ptr("cloudflare"), APIToken: cfToken}})
+	res, err := e.b.EdgeAcmeSet(ctx, ops.EdgeAcmeSetArgs{Email: "ops@example.com", RenewBeforeDays: 30, DNS01: &ops.EdgeDNS01{Provider: ptr("cloudflare"), APIToken: cfToken}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -114,7 +114,7 @@ func TestAcmeSetKeepsTheSecretsOutOfCaddyAndLogs(t *testing.T) {
 		}
 	}
 	// a second call without a token keeps the stored one; the account key stays
-	res2, err := e.b.EdgeAcmeSet(ctx, ops.EdgeAcmeSetArgs{Email: "ops@example.com", RenewBeforeDays: 20, DNS01: ops.EdgeDNS01{Provider: ptr("cloudflare")}})
+	res2, err := e.b.EdgeAcmeSet(ctx, ops.EdgeAcmeSetArgs{Email: "ops@example.com", RenewBeforeDays: 20, DNS01: &ops.EdgeDNS01{Provider: ptr("cloudflare")}})
 	if err != nil || res2.AccountKeyFingerprint != res.AccountKeyFingerprint {
 		t.Fatalf("second set: %v %+v", err, res2)
 	}
@@ -126,15 +126,15 @@ func TestAcmeSetKeepsTheSecretsOutOfCaddyAndLogs(t *testing.T) {
 func TestAcmeSetRefusals(t *testing.T) {
 	e := newEdge(t)
 	ctx := context.Background()
-	if _, err := e.b.EdgeAcmeSet(ctx, ops.EdgeAcmeSetArgs{Email: "ops@example.com", RenewBeforeDays: 30, DNS01: ops.EdgeDNS01{Provider: ptr("cloudflare")}}); err == nil || err.(*ops.Error).Code != ops.CodeArgsInvalid {
+	if _, err := e.b.EdgeAcmeSet(ctx, ops.EdgeAcmeSetArgs{Email: "ops@example.com", RenewBeforeDays: 30, DNS01: &ops.EdgeDNS01{Provider: ptr("cloudflare")}}); err == nil || err.(*ops.Error).Code != ops.CodeArgsInvalid {
 		t.Errorf("no token the first time: %v", err)
 	}
-	if _, err := e.b.EdgeAcmeSet(ctx, ops.EdgeAcmeSetArgs{Email: "ops@example.com", RenewBeforeDays: 30, DNS01: ops.EdgeDNS01{Provider: ptr("pdns")}}); err == nil || err.(*ops.Error).Code != ops.CodeBackend {
+	if _, err := e.b.EdgeAcmeSet(ctx, ops.EdgeAcmeSetArgs{Email: "ops@example.com", RenewBeforeDays: 30, DNS01: &ops.EdgeDNS01{Provider: ptr("pdns")}}); err == nil || err.(*ops.Error).Code != ops.CodeBackend {
 		t.Errorf("pdns has no module in this edge: %v", err)
 	}
 	e.modules = "tls.issuance.acme\n" // Debian's Caddy
 	e.b.forgetModules()
-	if _, err := e.b.EdgeAcmeSet(ctx, ops.EdgeAcmeSetArgs{Email: "ops@example.com", RenewBeforeDays: 30, DNS01: ops.EdgeDNS01{Provider: ptr("cloudflare"), APIToken: cfToken}}); err == nil || !strings.Contains(err.Error(), "no Cloudflare DNS module") {
+	if _, err := e.b.EdgeAcmeSet(ctx, ops.EdgeAcmeSetArgs{Email: "ops@example.com", RenewBeforeDays: 30, DNS01: &ops.EdgeDNS01{Provider: ptr("cloudflare"), APIToken: cfToken}}); err == nil || !strings.Contains(err.Error(), "no Cloudflare DNS module") {
 		t.Errorf("an edge without the module: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(e.b.NodeDir, acmeFile)); err == nil {
@@ -522,5 +522,72 @@ func TestReconcileRepairsAnEdgeThatLostTheKeyFirst(t *testing.T) {
 	}
 	if got, _ := e.b.loadAcme(); got.AccountKeyPEM != "" {
 		t.Error("state still holds the key")
+	}
+}
+
+// edge.acme.set without dns01 keeps the stored provider and token; an explicit null removes them.
+func TestAcmeSetOmittedDNS01KeepsTheToken(t *testing.T) {
+	e := newEdge(t)
+	ctx := context.Background()
+	e.acme(t, false)
+	if _, err := e.b.EdgeAcmeSet(ctx, ops.EdgeAcmeSetArgs{Email: "ops@example.com", RenewBeforeDays: 30}); err != nil {
+		t.Fatal(err)
+	}
+	if s, _ := e.b.loadAcme(); s.Provider != "cloudflare" || s.CloudflareToken != cfToken {
+		t.Error("an omitted dns01 must keep provider and token")
+	}
+	if _, err := e.b.EdgeAcmeSet(ctx, ops.EdgeAcmeSetArgs{Email: "ops@example.com", RenewBeforeDays: 30, DNS01: &ops.EdgeDNS01{}}); err != nil {
+		t.Fatal(err)
+	}
+	if s, _ := e.b.loadAcme(); s.Provider != "" || s.CloudflareToken != "" {
+		t.Error("dns01 {provider:null} must remove the provider")
+	}
+}
+
+func TestAcmeDNS01Set(t *testing.T) {
+	e := newEdge(t)
+	ctx := context.Background()
+	if _, err := e.b.EdgeAcmeDNS01Set(ctx, ops.EdgeAcmeDNS01SetArgs{Provider: ptr("cloudflare"), APIToken: cfToken}); err == nil || err.(*ops.Error).Code != ops.CodeACMENotConfigured {
+		t.Fatalf("without an ACME account: %v", err)
+	}
+	if _, err := e.b.EdgeAcmeSet(ctx, ops.EdgeAcmeSetArgs{Email: "ops@example.com", RenewBeforeDays: 25}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.b.EdgeAcmeDNS01Set(ctx, ops.EdgeAcmeDNS01SetArgs{Provider: ptr("cloudflare")}); err == nil || err.(*ops.Error).Code != ops.CodeArgsInvalid {
+		t.Errorf("no token the first time: %v", err)
+	}
+	if _, err := e.b.EdgeAcmeDNS01Set(ctx, ops.EdgeAcmeDNS01SetArgs{Provider: ptr("cloudflare"), APIToken: cfToken}); err != nil {
+		t.Fatal(err)
+	}
+	s, _ := e.b.loadAcme()
+	if s.Provider != "cloudflare" || s.CloudflareToken != cfToken || s.Email != "ops@example.com" || s.RenewBeforeDays != 25 {
+		t.Errorf("only the provider may change: %+v", s.Provider)
+	}
+	if env := string(e.m.files[edgeName+"\x00"+edgeEnvFile]); !strings.Contains(env, `NEXUS_CLOUDFLARE_API_TOKEN="`+cfToken+`"`) {
+		t.Errorf("environment file of the edge: %q", env)
+	}
+	// the same provider and token again: no restart of Caddy, no admin API call
+	nExec, nCalls := len(e.m.execs), len(e.calls)
+	if _, err := e.b.EdgeAcmeDNS01Set(ctx, ops.EdgeAcmeDNS01SetArgs{Provider: ptr("cloudflare"), APIToken: cfToken}); err != nil {
+		t.Fatal(err)
+	}
+	if len(e.m.execs) != nExec || len(e.calls) != nCalls {
+		t.Error("an unchanged provider must not touch the edge")
+	}
+	for _, x := range e.m.execs {
+		if strings.Contains(strings.Join(x, " "), cfToken) {
+			t.Errorf("token in an exec argv: %v", x)
+		}
+	}
+	if _, err := e.b.EdgeAcmeDNS01Set(ctx, ops.EdgeAcmeDNS01SetArgs{}); err != nil {
+		t.Fatal(err)
+	}
+	if s, _ := e.b.loadAcme(); s.Provider != "" || s.CloudflareToken != "" {
+		t.Error("provider null must remove the provider")
+	}
+	e.modules = "tls.issuance.acme\n"
+	e.b.forgetModules()
+	if _, err := e.b.EdgeAcmeDNS01Set(ctx, ops.EdgeAcmeDNS01SetArgs{Provider: ptr("cloudflare"), APIToken: cfToken}); err == nil || strings.Contains(err.Error(), cfToken) || !strings.Contains(err.Error(), "no Cloudflare DNS module") {
+		t.Errorf("an edge without the module: %v", err)
 	}
 }

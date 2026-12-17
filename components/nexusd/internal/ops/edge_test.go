@@ -78,6 +78,20 @@ func TestEdgeCertAndAcmeArguments(t *testing.T) {
 	decodeBad(t, "edge.acme.set", `{"email":"not an address","staging":false,"dns01":{"provider":null},"renewBeforeDays":30}`)
 	decodeBad(t, "edge.acme.set", `{"email":"ops@example.com","staging":false,"dns01":{"provider":null},"renewBeforeDays":0}`)
 	decodeBad(t, "edge.acme.set", `{"email":"ops@example.com","staging":false,"dns01":{"provider":null},"renewBeforeDays":61}`)
+	// omitted dns01 keeps the stored provider; an explicit null removes it
+	decodeOK(t, "edge.acme.set", `{"email":"ops@example.com","staging":false,"renewBeforeDays":30}`)
+	// edge.acme.dns01.set: only the provider of the existing ACME state
+	decodeOK(t, "edge.acme.dns01.set", `{"provider":"cloudflare","apiToken":`+tok+`}`)
+	decodeOK(t, "edge.acme.dns01.set", `{"provider":"cloudflare"}`)
+	decodeOK(t, "edge.acme.dns01.set", `{"provider":null}`)
+	decodeBad(t, "edge.acme.dns01.set", `{"provider":"pdns"}`)
+	decodeBad(t, "edge.acme.dns01.set", `{"provider":"route53"}`)
+	decodeBad(t, "edge.acme.dns01.set", `{"provider":null,"apiToken":`+tok+`}`)
+	decodeBad(t, "edge.acme.dns01.set", `{"provider":"cloudflare","apiToken":"short"}`)
+	decodeBad(t, "edge.acme.dns01.set", `{"provider":"cloudflare","apiToken":"cfut_0123456789abcdefghij\"; X=1"}`)
+	if ReadOnly("edge.acme.dns01.set") {
+		t.Error("edge.acme.dns01.set changes state")
+	}
 	// the account key goes into a quoted line of an environment file: only the canonical PEM passes
 	good := `-----BEGIN PRIVATE KEY-----\nMIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQg\n-----END PRIVATE KEY-----\n`
 	decodeOK(t, "edge.acme.set", acme(`"accountKeyPem":"`+good+`",`, `{"provider":null}`))

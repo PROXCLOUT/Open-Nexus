@@ -222,6 +222,7 @@ var seedArgs = map[string][]string{
 	"edge.cert.delete": {`{"host":"*.apps.example.com"}`},
 	"edge.acme.set": {`{"email":"ops@example.com","staging":false,"dns01":{"provider":"cloudflare","apiToken":"cfut_0123456789abcdefghijklmnopqrstuvwxyz"},"renewBeforeDays":30}`,
 		`{"email":"ops@example.com","staging":true,"accountKeyPem":"-----BEGIN PRIVATE KEY-----\nMIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQg\n-----END PRIVATE KEY-----\n","dns01":{"provider":null},"renewBeforeDays":20}`},
+	"edge.acme.dns01.set": {`{"provider":"cloudflare","apiToken":"cfut_0123456789abcdefghijklmnopqrstuvwxyz"}`, `{"provider":null}`},
 	"waf.config.set": {wafSeed, `{"sites":[],"crsVersion":"4.8.0","anomalyThreshold":{"inbound":5,"outbound":4},"bodyLimits":{"requestKb":128,"uploadMb":16},"customRules":[],"validateOnly":true,"dryRun":{"secLang":"","paranoia":2,"includeCrs":true,"samples":[{"method":"GET","path":"/a?x=%27%20or%201%3D1","headers":{"Host":"a.example.com"},"body":""}]}}`},
 	"ips.config.set": {`{"engine":"crowdsec","scenarios":[{"id":"sshd","enabled":true,"maxRetry":5,"findTimeSeconds":600,"banDurationSeconds":3600}],"banDurationSeconds":3600,"allowlist":["10.0.0.1","192.0.2.0/24"],"communityBlocklist":true,"shareSignals":false,"console":{"enrollmentKey":"abcdefghij0123456789","enabled":true},"protectedServices":["web","ssh"]}`,
 		`{"engine":"fail2ban","scenarios":[],"banDurationSeconds":600,"allowlist":["127.0.0.1"],"communityBlocklist":false,"shareSignals":false,"console":null,"protectedServices":[]}`},

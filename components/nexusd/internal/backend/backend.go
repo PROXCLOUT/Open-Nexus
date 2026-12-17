@@ -187,6 +187,7 @@ type Backend interface {
 	EdgeCertRenew(context.Context, ops.EdgeCertRenewArgs) (ops.EdgeCertRenewResult, error)
 	EdgeCertDelete(context.Context, ops.EdgeCertDeleteArgs) (ops.Empty, error)
 	EdgeAcmeSet(context.Context, ops.EdgeAcmeSetArgs) (ops.EdgeAcmeSetResult, error)
+	EdgeAcmeDNS01Set(context.Context, ops.EdgeAcmeDNS01SetArgs) (ops.Empty, error)
 	PhpConfigSet(context.Context, ops.PhpConfigSetArgs) (ops.PhpConfigSetResult, error)
 	RuntimeInstall(context.Context, ops.RuntimeInstallArgs) (ops.RuntimeInstallResult, error)
 	SSHUserSet(context.Context, ops.SSHUserSetArgs) (ops.SSHUserSetResult, error)

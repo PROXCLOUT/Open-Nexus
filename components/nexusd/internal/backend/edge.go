@@ -32,3 +32,8 @@ func (Unsupported) EdgeCertDelete(context.Context, ops.EdgeCertDeleteArgs) (ops.
 func (Unsupported) EdgeAcmeSet(context.Context, ops.EdgeAcmeSetArgs) (ops.EdgeAcmeSetResult, error) {
 	return ops.EdgeAcmeSetResult{}, unsupported("edge.acme.set")
 }
+
+// EdgeAcmeDNS01Set is not implemented.
+func (Unsupported) EdgeAcmeDNS01Set(context.Context, ops.EdgeAcmeDNS01SetArgs) (ops.Empty, error) {
+	return ops.Empty{}, unsupported("edge.acme.dns01.set")
+}

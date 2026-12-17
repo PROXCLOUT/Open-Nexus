@@ -101,6 +101,7 @@ func FuzzArgs_dns_zone_set(f *testing.F) { fuzzOp(f, "dns.zone.set") }
 func FuzzArgs_dns_zone_status(f *testing.F) { fuzzOp(f, "dns.zone.status") }
 
 func FuzzArgs_edge_acme_set(f *testing.F) { fuzzOp(f, "edge.acme.set") }
+func FuzzArgs_edge_acme_dns01_set(f *testing.F) { fuzzOp(f, "edge.acme.dns01.set") }
 
 func FuzzArgs_edge_cert_delete(f *testing.F) { fuzzOp(f, "edge.cert.delete") }
 
