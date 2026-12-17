@@ -64,6 +64,8 @@ Was der Installer dafür tut: `edge.acme.set` (E-Mail, Produktion oder Staging) 
 | `--panel-port <port>` | Nur `direct`. Das Panel läuft **nur** auf `https://panel.<domain>:<port>` (Standard **4200**), nicht auf 443. 80/443 bleiben für Kundenseiten. |
 | `--acme-staging` | Nur `direct`. Let's-Encrypt-**Staging**-CA (zum Testen; der Browser vertraut dem Zertifikat nicht). Standard: Produktion. |
 | `--tunnel-token-file <datei>` | Nur `tunnel`. Datei mit dem Cloudflare-Tunnel-Token. **Nie als Argument** (Prozessliste, Shell-Verlauf); `--tunnel-token`/`--token` weist der Installer ab. Ohne Datei bleibt `cloudflared` inaktiv, bis das Token im Panel eingetragen ist. |
+| `--server-domain-token-file <datei>` | Cloudflare-API-Token (Zone › DNS › Edit) in einer Datei, die `root` gehört und Modus `0600` oder strenger hat. Der Installer legt damit die Standard-Server-Domain an (`apps.<domain>`, Platzhalter-Eintrag und -Zertifikat), sodass Dienste unter `<dienst>-<projekt>.apps.<domain>` laufen. Das Token geht nur über die Standardeingabe in die Panel-Zelle, **nie als Argument**. Ohne die Option ändert sich nichts (auch bei Updates). Siehe [Server-Domains](../handbuch/admin/server-domains.md#bei-der-installation-anlegen). |
+| `--server-domain <name>` | Nur mit `--server-domain-token-file`: anderer Name als `apps.<domain>` (genau eine Ebene unter `--domain`). |
 | `--approval-listen <h:p>` `--approval-origin <https-url>` | Freigabeseite von nexusd (zweite Signatur, [ADR-0017](../decisions/adr-0017-pruefpunkt-1-entscheidungen.md)); beide zusammen. Siehe [hetzner.md](hetzner.md), Abschnitt 5 und 7. |
 | `--version <X.Y.Z>` | Bestimmte Version statt „latest“. |
 | `--yes`, `-y` | Keine Rückfragen (nötig bei `curl … \| bash`). |
