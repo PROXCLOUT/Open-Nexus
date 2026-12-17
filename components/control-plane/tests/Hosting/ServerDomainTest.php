@@ -100,12 +100,34 @@ final class ServerDomainTest extends HostingTestCase
 
         $this->dns()->records['_opennexus-challenge.apps.example.com'] = [$domain['verification']['txtValue']];
         $this->api('POST', '/server-domains/'.$domain['id'].'/check', $this->operator);
-        $ready = $this->api('GET', '/server-domains/'.$domain['id'], $this->operator);
-        self::assertSame('ready', $ready['status'], json_encode($ready));
-        self::assertSame('issued', $ready['certificate']['status']);
-        self::assertSame(['*.apps.example.com'], array_keys($this->nexusd->hosting->certs));
-        self::assertSame('dns-01', $this->nexusd->hosting->certs['*.apps.example.com']['challenge']);
-        self::assertContains('server_domain.connected', array_column($this->items('/notifications', $this->operator), 'key'));
+        // the proof is there, but without a Cloudflare API provider the edge has no DNS-01 access: a clear error, no certificate
+        $failed = $this->api('GET', '/server-domains/'.$domain['id'], $this->operator);
+        self::assertSame(['error', 'serverdomain.dns01_provider_missing'], [$failed['status'], $failed['lastErrorCode']], json_encode($failed));
+        self::assertNotContains('edge.route.set', $this->nexusd->log);
+        self::assertSame([], $this->nexusd->hosting->certs);
+    }
+
+    public function testConnectSetsTheDns01ProviderAtTheEdgeBeforeTheWildcardCertificate(): void
+    {
+        $domain = $this->connected();
+        self::assertSame('ready', $domain['status'], json_encode($domain));
+        $dns01 = array_search('edge.acme.dns01.set', $this->nexusd->log, true);
+        $route = array_search('edge.route.set', $this->nexusd->log, true);
+        self::assertIsInt($dns01);
+        self::assertLessThan($route, $dns01, 'the provider first, then the certificate');
+        self::assertSame(['provider' => 'cloudflare', 'apiToken' => 'cf-secret-token-1234'], $this->nexusd->args[$dns01], 'the decrypted token goes to nexusd only');
+        $job = $this->em->getRepository(\App\Entity\Job::class)->findOneBy(['type' => 'serverdomain.connect']);
+        self::assertStringNotContainsString('cf-secret-token-1234', json_encode([$job->getLog(), $job->getResult(), $job->getPayload()]));
+    }
+
+    public function testCheckOfADomainInErrorRunsTheConnectAgain(): void
+    {
+        $this->nexusd->failures['edge.acme.dns01.set'] = new \App\Nexusd\NexusdException('args.invalid', 400);
+        $domain = $this->connected();
+        self::assertSame('error', $domain['status'], json_encode($domain));
+        unset($this->nexusd->failures['edge.acme.dns01.set']);
+        $this->api('POST', '/server-domains/'.$domain['id'].'/check', $this->operator);
+        self::assertSame('ready', $this->api('GET', '/server-domains/'.$domain['id'], $this->operator)['status'], 'Prüfen retries a failed connect');
     }
 
     public function testBehindTheTunnelTheDomainIsReadyWithoutAnEdgeCertificateAndPointsAtTheTunnel(): void

@@ -1177,6 +1177,7 @@
 "serverdomain.disconnecting": "The server domain is being disconnected."
 "serverdomain.verification_failed": "We could not confirm control over {hostname}. Please check the TXT record."
 "serverdomain.dns_failed": "The wildcard record for {hostname} could not be set at the DNS provider."
+"serverdomain.dns01_provider_missing": "The wildcard certificate for {hostname} needs a DNS provider with API access (Cloudflare). Connect the domain through a Cloudflare provider with an API token."
 "serverdomain.certificate_failed": "The wildcard certificate could not be issued."
 "serverdomain.record_missing": "The wildcard record is missing in DNS."
 "domain.not_temporary": "This address is not a temporary address."

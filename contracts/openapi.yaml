@@ -15809,7 +15809,7 @@ components:
           type: object
           description: 'Platzhalter-Zertifikat `*.<hostname>` laut Edge'
           properties: { status: { type: string, enum: [none, pending, issued, renewing, failed, expired] }, notAfter: { type: [string, 'null'], format: date-time }, checkedAt: { type: [string, 'null'], format: date-time }, code: { type: [string, 'null'] } }
-        lastErrorCode: { type: [string, 'null'], description: 'z. B. `serverdomain.verification_failed`, `serverdomain.dns_failed`, `serverdomain.certificate_failed`, `serverdomain.record_missing`' }
+        lastErrorCode: { type: [string, 'null'], description: 'z. B. `serverdomain.verification_failed`, `serverdomain.dns_failed`, `serverdomain.dns01_provider_missing`, `serverdomain.certificate_failed`, `serverdomain.record_missing`' }
         temporaryAddresses: { type: integer, description: 'Anzahl temporärer Adressen unterhalb' }
         exampleAddress: { type: string, example: blue-fox-4f2a.apps.example.com }
         checkedAt: { type: [string, 'null'], format: date-time }

@@ -16647,7 +16647,7 @@ export interface components {
                 checkedAt?: string | null;
                 code?: string | null;
             };
-            /** @description z. B. `serverdomain.verification_failed`, `serverdomain.dns_failed`, `serverdomain.certificate_failed`, `serverdomain.record_missing` */
+            /** @description z. B. `serverdomain.verification_failed`, `serverdomain.dns_failed`, `serverdomain.dns01_provider_missing`, `serverdomain.certificate_failed`, `serverdomain.record_missing` */
             lastErrorCode?: string | null;
             /** @description Anzahl temporärer Adressen unterhalb */
             temporaryAddresses?: number;

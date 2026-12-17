@@ -163,6 +163,7 @@
   "serverdomain.disconnecting": "El dominio se está desconectando.",
   "serverdomain.verification_failed": "No pudimos confirmar el control de {hostname}. Compruebe el registro TXT.",
   "serverdomain.dns_failed": "No se pudo crear el registro comodín de {hostname} en el proveedor DNS.",
+  "serverdomain.dns01_provider_missing": "El certificado comodín de {hostname} necesita un proveedor DNS con acceso API (Cloudflare). Conecte el dominio mediante un proveedor Cloudflare con token de API.",
   "serverdomain.certificate_failed": "No se pudo emitir el certificado comodín.",
   "serverdomain.record_missing": "Falta el registro comodín en el DNS.",
   "domain.not_temporary": "Esta dirección no es una dirección temporal.",

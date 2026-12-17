@@ -82,4 +82,22 @@ final class ServerDomainBootstrapCommandTest extends HostingTestCase
         self::assertCount(0, $this->em->getRepository(ServerDomain::class)->findAll());
         self::assertCount(0, $this->em->getRepository(DnsProvider::class)->findAll());
     }
+
+    public function testAnExistingDomainInErrorGetsANewConnectJob(): void
+    {
+        $this->nexusd->failures['edge.acme.dns01.set'] = new \App\Nexusd\NexusdException('args.invalid', 400);
+        [$code, $out] = $this->bootstrap('apps.nexus.localhost');
+        self::assertSame(0, $code, $out);
+        $this->em->clear();
+        self::assertSame('error', $this->em->getRepository(ServerDomain::class)->findOneBy([])->getStatus());
+
+        unset($this->nexusd->failures['edge.acme.dns01.set']);
+        [$code, $out] = $this->bootstrap('apps.nexus.localhost');
+        self::assertSame(0, $code, $out);
+        self::assertStringContainsString('läuft erneut', $out);
+        $this->em->clear();
+        self::assertSame('ready', $this->em->getRepository(ServerDomain::class)->findOneBy([])->getStatus());
+        self::assertCount(2, $this->em->getRepository(Job::class)->findBy(['type' => 'serverdomain.connect']));
+        self::assertCount(1, $this->em->getRepository(DnsProvider::class)->findAll());
+    }
 }

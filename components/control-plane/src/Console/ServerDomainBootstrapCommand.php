@@ -8,6 +8,7 @@ use App\Api\ProblemException;
 use App\Audit\Audit;
 use App\Domain\ServerDomains;
 use App\Entity\DnsProvider;
+use App\Entity\Job;
 use App\Entity\ServerDomain;
 use App\Hosting\Dns\DnsBackend;
 use App\Hosting\HostingErrors;
@@ -64,6 +65,13 @@ final readonly class ServerDomainBootstrapCommand
         $hostname = mb_strtolower(rtrim(trim($hostname), '.'));
         $existing = $this->em->getRepository(ServerDomain::class)->findOneBy(['hostname' => $hostname]);
         if ($existing !== null) {
+            if ($existing->getStatus() === 'error' || (!$existing->isReady() && !$this->connectPending($existing))) {
+                // a failed (or never started) connect is tried again: every step of the job is idempotent
+                $this->jobs->enqueue('serverdomain.connect', JobQueue::SYSTEM, $existing->getHostname(), ['serverDomainId' => $existing->getId()], null, ['type' => 'server_domain', 'id' => $existing->getId()]);
+                $io->writeln("Die Domain {$hostname} war nicht verbunden (Status: {$existing->getStatus()}). Der Verbindungsauftrag läuft erneut.");
+
+                return 0;
+            }
             $io->writeln("Die Domain {$hostname} ist schon verbunden (Status: {$existing->getStatus()}). Nichts zu tun.");
 
             return 0;
@@ -100,6 +108,18 @@ final readonly class ServerDomainBootstrapCommand
         $io->success("Server-Domain {$hostname} wird verbunden (Platzhalter-Eintrag und -Zertifikat, dauert wenige Minuten).");
 
         return 0;
+    }
+
+    /** Is a connect job queued or running for the domain? (a waiting `verifying` domain is continued by the reconcile run) */
+    private function connectPending(ServerDomain $domain): bool
+    {
+        foreach ($this->em->getRepository(Job::class)->findBy(['type' => 'serverdomain.connect', 'status' => ['queued', 'running']]) as $job) {
+            if (($job->getPayload()['serverDomainId'] ?? null) === $domain->getId()) {
+                return true;
+            }
+        }
+
+        return $domain->getStatus() === 'verifying';
     }
 
     /** The installer's Cloudflare provider: reused when it exists, else created with the token encrypted and verified like the API does. */

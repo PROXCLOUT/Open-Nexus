@@ -163,6 +163,7 @@
   "serverdomain.disconnecting": "Le domaine est en cours de déconnexion.",
   "serverdomain.verification_failed": "Nous n’avons pas pu confirmer le contrôle de {hostname}. Veuillez vérifier l’enregistrement TXT.",
   "serverdomain.dns_failed": "L’enregistrement générique pour {hostname} n’a pas pu être créé chez le fournisseur DNS.",
+  "serverdomain.dns01_provider_missing": "Le certificat générique de {hostname} nécessite un fournisseur DNS avec accès API (Cloudflare). Connectez le domaine via un fournisseur Cloudflare avec jeton API.",
   "serverdomain.certificate_failed": "Le certificat générique n’a pas pu être émis.",
   "serverdomain.record_missing": "L’enregistrement générique est absent du DNS.",
   "domain.not_temporary": "Cette adresse n’est pas une adresse temporaire.",

@@ -129,8 +129,8 @@ final class ServerDomainController extends ApiController
     public function check(string $serverDomainId, #[CurrentUser] User $user): JsonResponse
     {
         $domain = $this->access->load(ServerDomain::class, $serverDomainId);
-        // a domain still waiting for its proof is looked at again by the connect job
-        $type = in_array($domain->getStatus(), ['pending', 'verifying'], true) ? 'serverdomain.connect' : 'serverdomain.check';
+        // a domain still waiting for its proof, or in error (a failed connect, a lost certificate), runs the idempotent connect job again
+        $type = in_array($domain->getStatus(), ['pending', 'verifying', 'error'], true) ? 'serverdomain.connect' : 'serverdomain.check';
 
         return $this->accepted($this->jobs->enqueue($type, $user, $domain->getHostname(), ['serverDomainId' => $domain->getId()], null, ['type' => 'server_domain', 'id' => $domain->getId()]));
     }

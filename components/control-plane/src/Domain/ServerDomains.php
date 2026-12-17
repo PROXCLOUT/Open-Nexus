@@ -217,6 +217,7 @@ final readonly class ServerDomains
                 $this->becomeReady($domain);
             }
         } else {
+            $this->ensureDns01($domain, $job);
             $this->requestCertificate($domain, $job);
             $this->refreshCertificate($domain, $now);
         }
@@ -410,6 +411,23 @@ final readonly class ServerDomains
         if ($was !== 'ready') {
             $this->events->publish('server_domain.connected', ['hostname' => $domain->getHostname(), 'node' => $domain->getNode()->getName()], ['nodeId' => $domain->getNode()->getId()], 'server_domain.connected:'.$domain->getId());
         }
+    }
+
+    /**
+     * The wildcard certificate is issued by DNS-01: the edge needs the provider's API token (`edge.acme.dns01.set`, the token only
+     * travels to nexusd). Without a Cloudflare API provider (TXT proof, manual, PowerDNS) the edge cannot answer the challenge.
+     *
+     * @throws JobFailure serverdomain.dns01_provider_missing
+     */
+    private function ensureDns01(ServerDomain $domain, Job $job): void
+    {
+        $provider = $this->provider($domain->getDnsProviderId());
+        if ($provider === null || $provider->getType() !== 'cloudflare' || $provider->getApiToken() === null || $provider->getApiToken() === '') {
+            throw new JobFailure('serverdomain.dns01_provider_missing', ['hostname' => $domain->getHostname()]);
+        }
+        $this->platform->call($domain->getNode(), 'edge.acme.dns01.set', [
+            'provider' => 'cloudflare', 'apiToken' => $this->secrets->decrypt($provider->getApiToken()),
+        ], $job->step('acme.dns01'));
     }
 
     /** `edge.route.set` without a service reserves the certificate: the wildcard is requested by DNS-01 */

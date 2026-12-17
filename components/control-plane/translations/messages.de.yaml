@@ -1177,6 +1177,7 @@
 "serverdomain.disconnecting": "Die Server-Domain wird gerade getrennt."
 "serverdomain.verification_failed": "Wir konnten die Kontrolle über {hostname} nicht bestätigen. Bitte prüfen Sie den TXT-Eintrag."
 "serverdomain.dns_failed": "Der Platzhalter-Eintrag für {hostname} konnte beim DNS-Anbieter nicht gesetzt werden."
+"serverdomain.dns01_provider_missing": "Für das Platzhalter-Zertifikat von {hostname} fehlt ein DNS-Anbieter mit API-Zugriff (Cloudflare). Verbinden Sie die Domain über einen Cloudflare-Anbieter mit API-Token."
 "serverdomain.certificate_failed": "Das Platzhalter-Zertifikat konnte nicht ausgestellt werden."
 "serverdomain.record_missing": "Der Platzhalter-Eintrag fehlt im DNS."
 "domain.not_temporary": "Diese Adresse ist keine temporäre Adresse."
