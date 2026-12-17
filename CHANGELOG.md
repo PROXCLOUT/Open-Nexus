@@ -7,6 +7,15 @@ Versionierung geplant nach [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+### Server-Domain im Direktbetrieb: DNS-01-Anbieter wird gesetzt (2026-12-17)
+
+- **Behoben: Server-Domain `apps.<domain>` blieb im Direktbetrieb auf „Fehler“ (`args.invalid`), Zertifikat „noch keins“.** Ursache: Die Edge kannte keinen DNS-01-Anbieter (`DNS-01 needs a DNS provider`), und der Installer setzte bei **jedem** Lauf `dns01: {provider: null}` zurück.
+- **Neu: nexusd-Operation `edge.acme.dns01.set`** `{provider: "cloudflare"|null, apiToken?}` ändert nur den DNS-01-Anbieter des bestehenden ACME-Zustands (ohne Konto `acme.not_configured`; gleiche Werte = kein Neustart von Caddy; Token nie in Fehlern, Ereignissen oder Logs).
+- **Geändert: `edge.acme.set` ohne `dns01` behält Anbieter und Token**; nur ausdrückliches `{provider: null}` entfernt sie. `install-panel.sh` sendet `dns01` nicht mehr, ein Update löscht den Anbieter also nicht.
+- **Geändert: `serverdomain.connect` setzt den Anbieter vor dem Platzhalter-Zertifikat** (Schritt `acme.dns01`, Token aus dem Cloudflare-Anbieter der Domain). Ohne Cloudflare-API-Anbieter (TXT-Nachweis, manuell) scheitert der Auftrag klar mit `serverdomain.dns01_provider_missing` (de/en/fr/es).
+- **Geändert: Erneut versuchen.** „Prüfen“ einer Domain im Zustand „Fehler“ startet den Verbindungsauftrag neu; `nexus:server-domain:bootstrap` stellt für eine bestehende Domain im Zustand „Fehler“ (oder ohne laufenden Auftrag) den Verbindungsauftrag erneut ein, statt nur „schon verbunden“ zu melden.
+- **Nicht gemessen:** auf einem echten Host mit Cloudflare und Let's Encrypt (Mock-getestet).
+
 ### Standard-Server-Domain bei der Installation, eine Ebene unter der Basisdomain (2026-12-17)
 
 - **Geändert: Server-Domain darf eine Ebene unter der Basisdomain liegen** (`apps.<basis>`): vorher lehnte das Panel jeden Namen unter der Basisdomain mit `domain.reserved` ab. Bedingungen: nicht der Panel-Host, kein Projekt mit diesem Kurznamen (`409 serverdomain.slug_in_use`), keine Adresse auf oder unter dem Namen (`409 serverdomain.namespace_in_use`). Danach lehnen Anlegen und Umbenennen eines Projekts den Kurznamen ab (`409 project.slug_reserved`). Tiefere Namen bleiben reserviert. Neue Fehlercodes in de, en, fr, es.

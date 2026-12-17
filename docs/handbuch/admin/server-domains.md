@@ -55,7 +55,7 @@ Die Datei muss `root` gehören und Modus `0600` oder strenger haben, sonst brich
 
 ## Gesundheitsprüfung
 
-**Prüfen** liest, ob der Platzhalter-Eintrag im DNS antwortet und ob das Zertifikat gültig ist. Fehlt etwas, wechselt die Domain auf **Fehler** und Sie bekommen eine Meldung; sobald es behoben ist, wird sie von selbst wieder **Bereit**. Die Prüfung läuft auch regelmäßig im Hintergrund.
+**Prüfen** startet bei einer Domain im Zustand **Fehler** den Verbindungsauftrag erneut (jeder Schritt ist wiederholbar); sonst liest es, ob der Platzhalter-Eintrag im DNS antwortet und ob das Zertifikat gültig ist. Fehlt etwas, wechselt die Domain auf **Fehler** und Sie bekommen eine Meldung; sobald es behoben ist, wird sie von selbst wieder **Bereit**. Die Prüfung läuft auch regelmäßig im Hintergrund.
 
 ## Trennen
 
@@ -64,6 +64,10 @@ Die Datei muss `root` gehören und Modus `0600` oder strenger haben, sonst brich
 ## Alte Adressen (Umstieg)
 
 Bestehende Services behalten ihre bisherige Plattformadresse. Gibt es auf dem Server keine bereite Server-Domain, bekommen neue Services weiterhin die alte Form. Wer umsteigen möchte, stellt eine temporäre Adresse aus; die alte kann danach entfernt werden.
+
+## Platzhalter-Zertifikat braucht einen Cloudflare-Anbieter
+
+Im Direktbetrieb (öffentliche IP) bestellt der Server das Platzhalter-Zertifikat über die DNS-Bestätigung (DNS-01). Dafür gibt das System das API-Token des Cloudflare-Anbieters der Domain an die Edge weiter (nur an nexusd, nie in Protokollen). Ist die Domain **manuell** oder über einen anderen Anbieter verbunden, scheitert das Verbinden mit der Meldung, dass ein DNS-Anbieter mit API-Zugriff (Cloudflare) fehlt. Legen Sie dann die Domain neu mit einem Cloudflare-Anbieter an. Ein Update des Panels (`install-panel.sh`) setzt den DNS-Anbieter der Edge nicht mehr zurück.
 
 ## Entwicklungs-Host mit Cloudflare Tunnel
 
