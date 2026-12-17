@@ -7,6 +7,12 @@ Versionierung geplant nach [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+### Edge-Caddy wird auch auf bestehenden Hosts eingespielt (2026-12-17)
+
+- **Behoben: `edge.acme.dns01.set` und Platzhalter-Zertifikate scheiterten auf bestehenden Hosts** mit „this edge Caddy has no Cloudflare DNS module“, weil `p-edge` noch Debians `/usr/bin/caddy` (2.6, ohne Cloudflare-DNS, Coraza-WAF, hybriden Schlüsselaustausch) lief: der signierte Caddy wurde nur bei der Erstbereitstellung eingespielt.
+- **Neu: nexusd gleicht den Edge-Caddy ab** (bei `platform.cell.ensure {role: edge}` und `edge.acme.*`): SHA-256 von `/usr/local/bin/caddy` in `p-edge` gegen den signierten Eintrag. Gleich = kein Neustart. Sonst: Signatur prüfen, Datei umbenennen statt überschreiben, Speicher und gespeicherte Konfiguration (`autosave.json`) von Debians Pfaden in die des Edge-Caddys **kopieren** (Zertifikate, ACME-Konto und Panel-Zertifikat bleiben), Edge-Einheit statt Debian-Einheit und altem Drop-in, Neustart, danach gespeicherte TLS-/WAF-Wünsche erneut anwenden. Umgebungsdatei mit Token/Konto-Schlüssel bleibt unberührt. Scheitert der Neustart, werden Einheit, Drop-in und Binärdatei zurückgesetzt und der alte Caddy läuft weiter. Log: `edge caddy upgraded` (alter/neuer Hash). Spätere Releases mit neuem Edge-Caddy aktualisieren ebenso. Docs: `docs/betrieb/installation.md`.
+- **Nicht gemessen:** auf einem echten Host (Mock-getestet).
+
 ### WWWAnalyzer-Vorlage 1.0.1 (2026-12-17)
 
 - **Geändert:** Skripte aus `PROXCLOUT/WWWAnalyzer` (`opennexus/`, Stand `549a05b`): Build ohne alte `tsbuildinfo`, Build-Fehler im Protokoll, Healthcheck wartet bis 90 s. Port des App-Dienstes jetzt **8888** (wie die `.env` der App). Hinweis: Die Skripte eines Store-Eintrags sind eine Kopie; Änderungen im Repository wirken erst mit einem neuen Import (neue Version) und Veröffentlichen.
