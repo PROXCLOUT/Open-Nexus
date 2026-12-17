@@ -131,5 +131,33 @@ RT="$(mktemp -d)"; mkdir -p "$RT/releases/v1" "$RT/releases/v2"; ln -s "$RT/rele
 if [ "$(readlink "$RT/current")" = "$RT/releases/v1" ] && grep -q 'RESTORED' "$RT/out"; then ok "on_exit: current zurueck auf das vorherige Release + Meldung"; else fail "on_exit: $(readlink "$RT/current") / $(cat "$RT/out")"; fi
 rm -rf "$RT"
 
+echo "== Standard-Server-Domain (--server-domain-token-file)"
+SDT="$(mktemp -d)"; install -m 600 /dev/null "$SDT/cf-token"; printf 'cf-geheim-1234\n' >"$SDT/cf-token"
+expect_out "Plan: Bootstrap mit apps.<domain>, Token ueber die Standardeingabe" 'nexus:server-domain:bootstrap apps\.example\.com --token-stdin +< '"$SDT"'/cf-token' "${D[@]}" --server-domain-token-file "$SDT/cf-token"
+expect_out "eigener Name per --server-domain"   'bootstrap dienste\.example\.com --token-stdin'                  "${D[@]}" --server-domain-token-file "$SDT/cf-token" --server-domain dienste.example.com
+reject_out "Token steht nie im Plan"            'cf-geheim-1234'                                                  "${D[@]}" --server-domain-token-file "$SDT/cf-token"
+reject_out "ohne die Option: kein Bootstrap"    'server-domain'                                                   "${D[@]}"
+expect_fail "--server-domain braucht die Datei" "${D[@]}" --server-domain apps.example.com
+expect_fail "Token als Argument verboten"       "${D[@]}" --server-domain-token abc
+expect_fail "Name muss gueltig sein"            "${D[@]}" --server-domain-token-file "$SDT/cf-token" --server-domain 'Apps_X'
+expect_fail "--join kennt die Option nicht"     bash "$INST" --join /nonexistent --server-domain-token-file "$SDT/cf-token" --dry-run
+chmod 644 "$SDT/cf-token"
+expect_out "Modus 644: abgelehnt (deutsche Meldung)" 'Modus 0600 oder strenger'                                    "${D[@]}" --server-domain-token-file "$SDT/cf-token"
+chmod 640 "$SDT/cf-token"
+expect_fail "Modus 640: abgelehnt"              "${D[@]}" --server-domain-token-file "$SDT/cf-token"
+chmod 400 "$SDT/cf-token"
+expect_out "Modus 400 ist streng genug"        'bootstrap apps\.example\.com'                                    "${D[@]}" --server-domain-token-file "$SDT/cf-token"
+ln -s "$SDT/cf-token" "$SDT/link"
+expect_out "Link statt Datei: abgelehnt"        'keine normale Datei'                                              "${D[@]}" --server-domain-token-file "$SDT/link"
+: >"$SDT/leer"; chmod 600 "$SDT/leer"
+expect_fail "leere Datei: abgelehnt"            "${D[@]}" --server-domain-token-file "$SDT/leer"
+# Reihenfolge und Weitergabe im Skript: nach der Gesundheitspruefung, Eingabe per Umleitung, nie als Argument
+for pat in 'nexus:server-domain:bootstrap "\$SD_HOST" --token-stdin --no-interaction <"\$SD_TOKEN_FILE"' 'stat -c %a "\$SD_TOKEN_FILE"' 'stat -c %u "\$SD_TOKEN_FILE"'; do
+  if grep -qE -- "$pat" "$INST"; then ok "install.sh: $pat"; else fail "install.sh: Muster fehlt: $pat"; fi
+done
+h="$(grep -n '^step "Gesundheitspruefung"' "$INST" | cut -d: -f1)"; b="$(grep -n 'incus exec p-panel -- nexus-console nexus:server-domain:bootstrap "\$SD_HOST"' "$INST" | cut -d: -f1)"
+if [ -n "$h" ] && [ -n "$b" ] && [ "$h" -lt "$b" ]; then ok "Bootstrap nach der Gesundheitspruefung"; else fail "Bootstrap muss nach der Gesundheitspruefung laufen ($h/$b)"; fi
+rm -rf "$SDT"
+
 echo
 if [ "$FAIL" = 0 ]; then echo "ALLE $N PRUEFUNGEN GRUEN"; else echo "$FAIL von $N FEHLGESCHLAGEN"; exit 1; fi

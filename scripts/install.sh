@@ -24,6 +24,11 @@
 #   --panel-port <port>       nur direct: Panel NUR auf https://panel.<domain>:<port> (Standard 4200; 80/443 gehoeren den Kundenseiten)
 #   --acme-staging            nur direct: Let's-Encrypt-Staging-CA (Test; das Zertifikat ist nicht vertraut)
 #   --tunnel-token-file <f>   Datei mit dem Cloudflare-Tunnel-Token (NIE als Argument; die Datei wird nicht veraendert)
+#   --server-domain-token-file <f>  Datei mit einem Cloudflare-API-Token (Zone > DNS > Edit): legt die Standard-Server-Domain an (Platzhalter-
+#                             Eintrag und -Zertifikat), damit Dienste automatisch unter <dienst>-<projekt>.apps.<domain> laufen. Die Datei muss
+#                             root gehoeren und 0600 oder strenger sein; das Token geht nur ueber die Standardeingabe in die Panel-Zelle. Ohne
+#                             die Option aendert sich nichts (auch bei Updates). Auch auf einem schon installierten Panel nachholbar.
+#   --server-domain <host>    nur mit --server-domain-token-file: Name der Server-Domain (Standard: apps.<domain>; genau eine Ebene unter <domain>)
 #   --approval-listen <h:p> --approval-origin <https-url>   Freigabeseite von nexusd (zweite Signatur, ADR-0017)
 #   --join <datei>            EINZIGER Beitrittsweg (ADR-0029): diesen Server als Worker an eine bestehende Control Plane anschliessen. Die
 #                             Beitrittsdatei (eine Zeile nxjoin1.…) erzeugt das Panel unter "Server verbinden"; Datei ablegen (chmod 600), dann
@@ -73,6 +78,7 @@ MIN_DISK_GB=20
 DOMAIN=""; EMAIL=""; INGRESS=direct; TOKEN_FILE=""; YES=0; DRY=0; UNINSTALL=0; PURGE=0; DOWNLOAD_ONLY=0
 APPROVAL_LISTEN=""; APPROVAL_ORIGIN=""; VERSION=""; LANG_OPT=""; PANEL_PORT=""; ACME_STAGING=0
 JOIN_FILE=""; JOIN=0; DOMAIN_GIVEN=0
+SD_TOKEN_FILE=""; SD_HOST=""
 
 # --------------------------------------------------------------------------
 # Ausgabe (Deutsch, Englisch wenn LANG nicht de*)
@@ -90,7 +96,7 @@ have() { command -v "$1" >/dev/null 2>&1; }
 run() { printf '    + %s\n' "$*"; [ "$DRY" = 1 ] || "$@"; }
 plan() { printf '    + %s\n' "$*"; }
 
-usage() { if [ -f "$0" ]; then sed -n "2,32p" "$0" | sed "s/^# \{0,1\}//"; else echo "OpenNexus installer: --domain <d> --email <e> [--ingress direct|tunnel] [--tunnel-token-file f] [--yes] [--dry-run] [--uninstall]"; fi; }
+usage() { if [ -f "$0" ]; then sed -n "2,42p" "$0" | sed "s/^# \{0,1\}//"; else echo "OpenNexus installer: --domain <d> --email <e> [--ingress direct|tunnel] [--tunnel-token-file f] [--yes] [--dry-run] [--uninstall]"; fi; }
 
 L=de
 # --lang vorab auswerten, damit auch Optionsfehler in der gewaehlten Sprache erscheinen
@@ -105,6 +111,8 @@ while [ $# -gt 0 ]; do
     --panel-port) PANEL_PORT="${2:?--panel-port braucht eine Portnummer / needs a port number}"; shift ;;
     --acme-staging) ACME_STAGING=1 ;;
     --tunnel-token-file) TOKEN_FILE="${2:?--tunnel-token-file braucht eine Datei / needs a file}"; shift ;;
+    --server-domain-token-file) SD_TOKEN_FILE="${2:?--server-domain-token-file braucht eine Datei / needs a file}"; shift ;;
+    --server-domain) SD_HOST="${2:?--server-domain braucht einen Namen / needs a name}"; shift ;;
     --allow-host-shell) echo "Hinweis: --allow-host-shell wird ignoriert (System-Terminal entfernt)." >&2 ;;
     --approval-listen) APPROVAL_LISTEN="${2:?}"; shift ;;
     --approval-origin) APPROVAL_ORIGIN="${2:?}"; shift ;;
@@ -117,6 +125,7 @@ while [ $# -gt 0 ]; do
     --uninstall) UNINSTALL=1 ;;
     --purge-data) PURGE=1 ;;
     --join-token|--join=*) die "Das Token steht in der Beitrittsdatei und gehoert nie auf die Befehlszeile: --join <datei>." "The token is in the join file and never belongs on the command line: --join <file>." ;;
+    --server-domain-token|--cloudflare-token) die "Ein Token gehoert nie auf die Befehlszeile (Prozessliste, Shell-Verlauf): --server-domain-token-file <datei> verwenden." "A token never belongs on the command line (process list, shell history): use --server-domain-token-file <file>." ;;
     --tunnel-token|--token) die "Ein Token gehoert nie auf die Befehlszeile (Prozessliste, Shell-Verlauf): --tunnel-token-file <datei> verwenden." "A token never belongs on the command line (process list, shell history): use --tunnel-token-file <file>." ;;
     -h|--help) usage; exit 0 ;;
     *) usage >&2; die "Unbekannte Option: $1" "Unknown option: $1" ;;
@@ -129,7 +138,7 @@ done
 # --------------------------------------------------------------------------
 if [ "$JOIN" = 1 ]; then
   [ "$UNINSTALL" = 0 ] || die "--join und --uninstall schliessen sich aus." "--join and --uninstall exclude each other."
-  { [ "$DOMAIN_GIVEN" = 0 ] && [ -z "$EMAIL" ] && [ -z "$TOKEN_FILE" ] && [ -z "$PANEL_PORT" ] && [ "$ACME_STAGING" = 0 ]; } \
+  { [ "$DOMAIN_GIVEN" = 0 ] && [ -z "$EMAIL" ] && [ -z "$TOKEN_FILE" ] && [ -z "$PANEL_PORT" ] && [ "$ACME_STAGING" = 0 ] && [ -z "$SD_TOKEN_FILE" ] && [ -z "$SD_HOST" ]; } \
     || die "--join (Worker) kennt weder --domain, --email, --ingress/--panel-port/--acme-staging noch --tunnel-token-file: das gehoert zum Hauptserver." "--join (worker) has no --domain, --email, --ingress/--panel-port/--acme-staging or --tunnel-token-file: those belong to the main server."
   [ "$INGRESS" = direct ] || die "--join kennt nur den Direktbetrieb (ein Worker hat keinen Tunnel)." "--join knows direct ingress only (a worker has no tunnel)."
   [ -n "$JOIN_FILE" ] || die "--join braucht die Beitrittsdatei." "--join needs the join file."
@@ -169,6 +178,17 @@ if [ "$UNINSTALL" = 0 ] && [ "$JOIN" = 0 ]; then
     if [ "$DRY" = 0 ] || [ -e "$TOKEN_FILE" ]; then
       [ -f "$TOKEN_FILE" ] && [ -s "$TOKEN_FILE" ] || die "Tunnel-Token-Datei fehlt oder ist leer: $TOKEN_FILE" "tunnel token file missing or empty: $TOKEN_FILE"
       [ -z "$(find "$TOKEN_FILE" -perm /077 2>/dev/null)" ] || warn "Die Token-Datei ist fuer andere lesbar: chmod 600 $TOKEN_FILE" "The token file is readable by others: chmod 600 $TOKEN_FILE"
+    fi
+  fi
+  if [ -n "$SD_HOST" ] && [ -z "$SD_TOKEN_FILE" ]; then die "--server-domain braucht --server-domain-token-file." "--server-domain needs --server-domain-token-file."; fi
+  if [ -n "$SD_TOKEN_FILE" ]; then
+    [ -n "$SD_HOST" ] || SD_HOST="apps.$DOMAIN"
+    [[ "$SD_HOST" =~ ^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$ ]] || die "--server-domain: Kleinbuchstaben, Ziffern, Bindestriche, Punkte erwartet" "--server-domain: lowercase letters, digits, hyphens and dots expected"
+    if [ "$DRY" = 0 ] || [ -e "$SD_TOKEN_FILE" ]; then
+      { [ -f "$SD_TOKEN_FILE" ] && [ ! -L "$SD_TOKEN_FILE" ] && [ -s "$SD_TOKEN_FILE" ]; } || die "Die Token-Datei fehlt, ist leer oder keine normale Datei (kein Link): $SD_TOKEN_FILE" "The token file is missing, empty or not a regular file (no link): $SD_TOKEN_FILE"
+      sd_mode="$(stat -c %a "$SD_TOKEN_FILE")"; sd_owner="$(stat -c %u "$SD_TOKEN_FILE")"
+      { [ $(( 8#$sd_mode & 8#177 )) -eq 0 ] && [ "$sd_mode" != 0 ]; } || die "Die Token-Datei muss Modus 0600 oder strenger haben (ist $sd_mode): chmod 600 $SD_TOKEN_FILE" "The token file must have mode 0600 or stricter (is $sd_mode): chmod 600 $SD_TOKEN_FILE"
+      { [ "$sd_owner" = 0 ] || { [ "$DRY" = 1 ] && [ "$(id -u)" != 0 ]; }; } || die "Die Token-Datei muss root gehoeren: chown root:root $SD_TOKEN_FILE" "The token file must be owned by root: chown root:root $SD_TOKEN_FILE"
     fi
   fi
   { [ -z "$APPROVAL_LISTEN" ] && [ -z "$APPROVAL_ORIGIN" ]; } || { [ -n "$APPROVAL_LISTEN" ] && [ -n "$APPROVAL_ORIGIN" ]; } || die "--approval-listen und --approval-origin gehoeren zusammen" "--approval-listen and --approval-origin go together"
@@ -609,6 +629,24 @@ else
   done
   [ "$ok" = 1 ] || warn "Das Panel antwortet noch nicht: incus exec p-panel -- journalctl -u php8.4-fpm -u caddy -u opennexus-worker -n 50" "The panel does not answer yet: incus exec p-panel -- journalctl -u php8.4-fpm -u caddy -u opennexus-worker -n 50"
   have opennexus-status && { opennexus-status || true; }
+fi
+
+# --------------------------------------------------------------------------
+# 9b. Standard-Server-Domain (nur mit --server-domain-token-file; Token ueber die Standardeingabe, nie Argument/Umgebung)
+# --------------------------------------------------------------------------
+if [ -n "$SD_TOKEN_FILE" ]; then
+  step "Standard-Server-Domain $SD_HOST" "Default server domain $SD_HOST"
+  if [ "$DRY" = 1 ]; then
+    plan "incus exec p-panel -- nexus-console nexus:server-domain:bootstrap $SD_HOST --token-stdin   < $SD_TOKEN_FILE"
+    plan "$(t "Cloudflare-Anbieter (Token verschluesselt), Server-Domain $SD_HOST als Standard, Job serverdomain.connect (Platzhalter *.$SD_HOST)" "Cloudflare provider (token encrypted), server domain $SD_HOST as default, job serverdomain.connect (wildcard *.$SD_HOST)")"
+  else
+    printf '    + incus exec p-panel -- nexus-console nexus:server-domain:bootstrap %s --token-stdin < <Token-Datei>\n' "$SD_HOST"
+    if incus exec p-panel -- nexus-console nexus:server-domain:bootstrap "$SD_HOST" --token-stdin --no-interaction <"$SD_TOKEN_FILE"; then
+      note "Server-Domain $SD_HOST wird verbunden; Dienste bekommen Adressen wie <dienst>-<projekt>.$SD_HOST. Stand im Panel: Einstellungen > Server > Domains." "Server domain $SD_HOST is being connected; services get addresses like <service>-<project>.$SD_HOST. Status in the panel: Settings > Servers > Domains."
+    else
+      warn "Die Server-Domain $SD_HOST konnte nicht angelegt werden (Meldung oben). Die Installation ist fertig; spaeter im Panel verbinden (Einstellungen > Server > Domains) oder den Installer mit --server-domain-token-file erneut ausfuehren." "The server domain $SD_HOST could not be created (message above). The installation is done; connect it later in the panel (Settings > Servers > Domains) or run the installer again with --server-domain-token-file."
+    fi
+  fi
 fi
 
 # --------------------------------------------------------------------------
