@@ -7,6 +7,10 @@ Versionierung geplant nach [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+### WWWAnalyzer-Vorlage 1.0.1 (2026-12-17)
+
+- **Geändert:** Skripte aus `PROXCLOUT/WWWAnalyzer` (`opennexus/`, Stand `549a05b`): Build ohne alte `tsbuildinfo`, Build-Fehler im Protokoll, Healthcheck wartet bis 90 s. Port des App-Dienstes jetzt **8888** (wie die `.env` der App). Hinweis: Die Skripte eines Store-Eintrags sind eine Kopie; Änderungen im Repository wirken erst mit einem neuen Import (neue Version) und Veröffentlichen.
+
 ### Server-Domain im Direktbetrieb: DNS-01-Anbieter wird gesetzt (2026-12-17)
 
 - **Behoben: Server-Domain `apps.<domain>` blieb im Direktbetrieb auf „Fehler“ (`args.invalid`), Zertifikat „noch keins“.** Ursache: Die Edge kannte keinen DNS-01-Anbieter (`DNS-01 needs a DNS provider`), und der Installer setzte bei **jedem** Lauf `dns01: {provider: null}` zurück.
