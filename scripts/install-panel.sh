@@ -552,11 +552,12 @@ else
     # Direkt (oeffentliche IP): erst das ACME-Konto, dann die Route: route.set bestellt bei vorhandenem Konto selbst das
     # Zertifikat (HTTP-01 auf Port 80; edgetls.go autoCert). Die Edge bedient panel.<domain> nur auf dem eigenen Port
     # (Server nexus-panel-tls) und weist es auf :443 und im Klartext auf :80 ab.
+    # Ohne dns01: ein spaeter gesetzter DNS-01-Anbieter (edge.acme.dns01.set) bleibt bei jedem Lauf erhalten.
     [ -n "$ACME_EMAIL" ] || ACME_EMAIL="$OPERATOR_EMAIL"
     if [ -z "$ACME_EMAIL" ]; then
       note "WARNUNG: keine --acme-email/--operator-email: kein ACME-Konto, kein Zertifikat (spaeter edge.acme.set)"
     else
-      acme_args="$(jq -cn --arg e "$ACME_EMAIL" --argjson s "$([ "$ACME_STAGING" = 1 ] && echo true || echo false)" '{email: $e, staging: $s, dns01: {provider: null}, renewBeforeDays: 30}')"
+      acme_args="$(jq -cn --arg e "$ACME_EMAIL" --argjson s "$([ "$ACME_STAGING" = 1 ] && echo true || echo false)" '{email: $e, staging: $s, renewBeforeDays: 30}')"
       printf '    + nexusd edge.acme.set %s\n' "$acme_args"
       [ "$DRY_RUN" = 1 ] || nexusd_call edge.acme.set "$acme_args" >/dev/null || die "edge.acme.set fehlgeschlagen"
     fi

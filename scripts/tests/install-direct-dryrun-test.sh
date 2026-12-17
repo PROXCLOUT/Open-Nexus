@@ -90,6 +90,8 @@ done
 # die Reihenfolge: ACME-Konto VOR route.set (sonst bestellt route.set kein Zertifikat)
 a="$(grep -n 'nexusd_call edge.acme.set' "$IP" | head -1 | cut -d: -f1)"; r="$(grep -n 'nexusd_call route.set' "$IP" | head -1 | cut -d: -f1)"
 if [ -n "$a" ] && [ -n "$r" ] && [ "$a" -lt "$r" ]; then ok "edge.acme.set vor route.set"; else fail "edge.acme.set muss vor route.set stehen"; fi
+# edge.acme.set ohne dns01: ein spaeter gesetzter DNS-01-Anbieter ueberlebt jeden Installer-Lauf
+if grep -n "acme_args=" "$IP" | grep -q 'dns01'; then fail "edge.acme.set darf dns01 nicht senden (loescht den DNS-01-Anbieter)"; else ok "edge.acme.set ohne dns01"; fi
 
 echo "== Zusammenfuehren der Weiterleitungen (jq wie im Skript)"
 if command -v jq >/dev/null; then
