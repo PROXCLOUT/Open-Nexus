@@ -130,7 +130,8 @@ final class FakeHosting
         foreach ($env as $key => $value) {
             $stdout .= "{$key}={$value}\n";
         }
-        $failed = preg_match('/^exit\s+[1-9][0-9]*\s*$/m', (string) $args['script']) === 1;
+        // test scripts fail with a bare `exit N` line; real scripts (with a shebang, e.g. fixtures) are not interpreted: they succeed
+        $failed = !str_starts_with((string) $args['script'], '#!') && preg_match('/^exit\s+[1-9][0-9]*\s*$/m', (string) $args['script']) === 1;
         $stderr = $failed ? "[fake] script exited with a non-zero status\n" : '';
         foreach ($args['secretKeys'] as $key) {
             $stdout = str_replace((string) ($env[$key] ?? "\0"), '***', $stdout);
