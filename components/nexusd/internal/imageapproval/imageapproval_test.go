@@ -38,7 +38,7 @@ func TestLoadAndMatch(t *testing.T) {
 		{"docker.io/library/nginx", dg, true},
 		{"nginx", dg, true},
 		{"registry.gitlab.com/example/app", "sha256:" + strings.Repeat("b", 64), false}, // tag moved
-		{"registry.gitlab.com/other/app", dg, false},                                              // same digest, other name
+		{"registry.gitlab.com/other/app", dg, false},                                    // same digest, other name
 		{"nginx", "", false},
 	} {
 		if got := l.Approved(c.name, c.digest); got != c.ok {

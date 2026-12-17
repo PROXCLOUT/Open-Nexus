@@ -109,7 +109,7 @@ var edgeStorageMigration = [][2]string{
 
 // edgeCaddyHash is the sha256 of the Caddy binary installed in the edge ("" when missing).
 func (b *Backend) edgeCaddyHash(ctx context.Context) string {
-	r, err := b.exec(ctx, edgeName, []string{"/usr/bin/sha256sum", "--", edgeCaddyBin}, execOpts{})
+	r, err := b.exec(ctx, edgeName, []string{usrBin + "sha256sum", "--", edgeCaddyBin}, execOpts{})
 	if err != nil || r.Code != 0 {
 		return ""
 	}

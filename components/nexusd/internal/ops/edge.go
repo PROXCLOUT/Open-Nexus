@@ -167,11 +167,11 @@ type EdgeDNS01 struct {
 
 // EdgeAcmeSetArgs are the arguments of edge.acme.set.
 type EdgeAcmeSetArgs struct {
-	Email           string    `json:"email"`
-	Staging         bool      `json:"staging"`
-	AccountKeyPEM   string    `json:"accountKeyPem,omitempty"`
+	Email           string     `json:"email"`
+	Staging         bool       `json:"staging"`
+	AccountKeyPEM   string     `json:"accountKeyPem,omitempty"`
 	DNS01           *EdgeDNS01 `json:"dns01,omitempty"` // omitted: the stored provider and token stay; {provider:null} removes them
-	RenewBeforeDays int       `json:"renewBeforeDays"`
+	RenewBeforeDays int        `json:"renewBeforeDays"`
 }
 
 // Validate checks the account and the provider; secrets are checked for shape, never echoed.
