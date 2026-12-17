@@ -20,6 +20,8 @@
 # TODO Bundle-Entwickler (4): core:health (Exit 0 = Datenbank, Schema, CoreOptions in Ordnung) für den Healthcheck. Heute: PDO + Dateien.
 # TODO Bundle-Entwickler (5): Flex-Recipe, das das Bundle registriert und die Mindestkonfiguration anlegt (siehe register_bundle).
 # TODO Bundle-Entwickler (6): core:build, das core:npm-install + npm install + npm run build in einem Schritt macht (mit Exit-Code).
+# TODO Bundle-Entwickler (7): CoreInstallCommand::execute() gibt im Erfolgsfall "return true" zurück (= Exit-Code 1) und im Fehlerfall
+#   "return false"; richtig: return Command::SUCCESS bzw. Command::FAILURE. Heute: das Skript prüft core_option und JWT-Schlüssel selbst.
 set -eu
 
 : "${GITHUB_TOKEN:?GITHUB_TOKEN fehlt}"
@@ -409,7 +411,14 @@ echo ($p["host"] ?? "127.0.0.1"), "\n", (string)($p["port"] ?? 3306), "\n", ltri
 	fi
 	has_cmd core:install || die "Das Bundle hat kein Kommando core:install (vorhanden: $(printf '%s' "$CORE_CMDS" | tr '\n' ' ')). Rückfrage an das KIWI-Team"
 	echo "==> core:install"
-	php bin/console core:install --no-ansi || die "core:install fehlgeschlagen (Datenbank/Schema/CoreOptions)"
+	# OpenNexus: core:install endet im Bundle (CoreInstallCommand) mit "return true" statt Command::SUCCESS, also mit Exit-Code 1,
+	# auch wenn alles geklappt hat. Daher das Ergebnis selbst prüfen: Tabelle core_option vorhanden und JWT-Schlüssel erzeugt.
+	if ! php bin/console core:install --no-ansi; then
+		_rc=0; db_probe >/dev/null || _rc=$?
+		[ "$_rc" -eq 0 ] && [ -f config/jwt/private.pem ] && [ -f config/jwt/public.pem ] \
+			|| die "core:install fehlgeschlagen (Datenbank/Schema/CoreOptions)"
+		echo "Hinweis: core:install meldet Exit-Code ungleich 0, Datenbank (core_option) und JWT-Schlüssel sind aber vorhanden: weiter"
+	fi
 	core_optional core:base-install php bin/console core:base-install --no-ansi
 else
 	# Update-Pfad innerhalb Re-Install: Schema nachziehen ohne CoreOptions zu duplizieren

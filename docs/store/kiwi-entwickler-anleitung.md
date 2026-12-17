@@ -203,6 +203,7 @@ Die Website-Zelle bekommt Node.js jetzt über den Stack: `stack.website.node = "
 | 4 | `core:health` | Exit 0 = Datenbank, Schema und CoreOptions in Ordnung; für unseren Healthcheck statt Dateien und PDO. |
 | 5 | Flex-Recipe oder Bundle-Konfiguration | Registriert das Bundle und legt Mindestkonfiguration an (doctrine, security, lexik_jwt, nelmio_cors, Routen). Heute tragen wir die Klasse in `config/bundles.php` ein und hoffen, dass `core:base-install` den Rest anlegt. |
 | 6 | `core:build` | `core:npm-install` + `npm install` + `npm run build` in einem Schritt mit Exit-Code. |
+| 7 | `core:install` gibt einen richtigen Exit-Code zurück | `CoreInstallCommand::execute()` endet heute mit `return true;` (PHP macht daraus Exit-Code 1, also „Fehler“) und im Fehlerfall mit `return false;` (0, also „Erfolg“). Richtig: `return Command::SUCCESS;` bzw. `return Command::FAILURE;`. Heute prüft das Skript nach einem Exit-Code ungleich 0 selbst, ob `core_option` und die JWT-Schlüssel da sind. |
 
 Annahmen, bitte bestätigen: Die Kommandos liegen im Namensraum `core`, die Bundle-Klasse in `src/*Bundle.php`, und das Bundle läuft in einem leeren `symfony/skeleton` (ohne weiteres Zutun außer Schritt 4).
 
@@ -223,3 +224,7 @@ KIWI installiert jetzt durch. Zwei Fehler lagen bei OpenNexus und sind behoben (
 1. **Weiterleitung auf `http://`:** `/core/dashboard` leitet auf `http://…/core/dashboard/` um. KIWI läuft hinter dem OpenNexus-Proxy (TLS endet dort), Symfony kennt das Protokoll deshalb nur aus `X-Forwarded-Proto`. Bitte `framework.trusted_proxies` (z. B. über `TRUSTED_PROXIES=REMOTE_ADDR` bzw. die private Adresse des Proxys) und `trusted_headers` mit `x-forwarded-proto`, `x-forwarded-host` und `x-forwarded-for` setzen. Sonst entstehen http-Links, Weiterleitungen und Cookies ohne `Secure`.
 2. **`/core/login` antwortet mit 500:** `Cache key "page_core/login" contains reserved characters "{}()/\@:"`. Der Seiten-Cache verwendet den Pfad ungefiltert als Schlüssel. Bitte den Schlüssel bereinigen, z. B. `'page_'.hash('xxh128', $path)`.
 3. **`/` antwortet mit Status 500**, die Seite selbst zeigt aber „403 – Seite nicht veröffentlicht“. Eine nicht veröffentlichte Seite sollte mit 403 oder 404 antworten, nicht mit 500. Sonst meldet unser Monitoring die Website als gestört.
+
+### 8.8 Exit-Code von `core:install` (2026-12-17)
+
+Auf dem echten Host (Bundle `dev-main a68a9f6`) brach die Installation nach `core:install` ab, obwohl Schema, CoreOptions und JWT-Schlüssel angelegt waren. Die Meldung `1007 Can't create database` ist dabei nur ein Hinweis, nicht die Ursache. Die Ursache steht in `src/Command/CoreInstallCommand.php`: Nach dem JWT-Schritt steht `return true;` (im Fehlerfall `return false;`). Bei einer Methode mit Rückgabetyp `int` wird `true` zu 1, also zu „fehlgeschlagen“. Der Code danach („2. Schritt abgeschlossen!“, `return Command::SUCCESS;`) wird nie erreicht. Bitte ändern: `return Command::SUCCESS;` bzw. `return Command::FAILURE;`. Bis dahin prüft unser Skript das Ergebnis selbst (Wunsch 7 in 8.6).
