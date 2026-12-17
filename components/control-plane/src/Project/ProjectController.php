@@ -53,6 +53,7 @@ final class ProjectController extends ApiController
         private readonly Capacity $capacity,
         private readonly Nodes $nodes,
         private readonly \App\System\SingleOwner $singleOwner,
+        private readonly \App\Domain\ServerDomains $serverDomains,
     ) {
     }
 
@@ -124,6 +125,7 @@ final class ProjectController extends ApiController
         $slug = $body->optionalString('slug', 2, 41) ?? $project->getSlug();
         if ($slug !== $project->getSlug()) {
             preg_match(Projects::SLUG_PATTERN, $slug) === 1 || throw ProblemException::invalid('slug', Projects::SLUG_PATTERN);
+            $this->serverDomains->assertSlugAllowed($slug);
             $this->em->getRepository(Project::class)->findOneBy(['subscription' => $project->getSubscription(), 'slug' => $slug]) !== null && throw ProblemException::conflict('project.exists');
         }
         $overrides = $body->has('limitOverrides') ? Limits::parseOverrides($body->object('limitOverrides')) : $project->getLimitOverrides();

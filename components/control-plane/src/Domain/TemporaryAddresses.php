@@ -15,6 +15,7 @@ use App\Entity\User;
 use App\Event\Events;
 use App\Job\JobQueue;
 use App\Nexusd\Cells;
+use App\Project\Projects;
 use App\Nexusd\NexusdException;
 use App\Security\Access;
 use App\Subscription\Usage;
@@ -131,7 +132,7 @@ final readonly class TemporaryAddresses
         if ($serverDomain === null) {
             return new Domain($environment, $this->hostnames->platformAddress($service), $service, true);
         }
-        $domain = new Domain($environment, $this->freeLabel($serverDomain).'.'.$serverDomain->getHostname(), $service, true);
+        $domain = new Domain($environment, $this->automaticLabel($service, $serverDomain).'.'.$serverDomain->getHostname(), $service, true);
         $domain->makeTemporary($serverDomain, null, true);
 
         return $domain;
@@ -162,7 +163,7 @@ final readonly class TemporaryAddresses
                     continue 2;
                 }
             }
-            $domain = new Domain($service->getEnvironment(), $this->freeLabel($serverDomain).'.'.$serverDomain->getHostname(), $service, true);
+            $domain = new Domain($service->getEnvironment(), $this->automaticLabel($service, $serverDomain).'.'.$serverDomain->getHostname(), $service, true);
             $domain->makeTemporary($serverDomain, null, true);
             $this->em->persist($domain);
             $this->em->flush();
@@ -266,6 +267,29 @@ final readonly class TemporaryAddresses
         }
         $now = new \DateTimeImmutable();
         ($expiresAt <= $now || $expiresAt > $now->modify('+'.self::MAX_DAYS.' days')) && throw ProblemException::invalid('expiresAt', 'in the future, at most '.self::MAX_DAYS.' days');
+    }
+
+    /**
+     * The label of an automatic address: ONE label `<service>-<project>` (`<service>-<environment>-<project>` outside production), so the
+     * single wildcard certificate of the server domain covers it and no certificate of its own (Certificate Transparency, rate limits) is
+     * needed. Taken, reserved, invalid or longer than 63 characters: shortened plus the last 6 characters of the service id.
+     */
+    public function automaticLabel(Service $service, ServerDomain $serverDomain): string
+    {
+        $environment = $service->getEnvironment();
+        $parts = [$service->getName(), ...($environment->isProduction() ? [] : [Projects::slugify($environment->getName(), 20)]), $environment->getProject()->getSlug()];
+        $label = mb_strtolower(implode('-', $parts));
+        $free = fn (string $l) => preg_match('/^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/', $l) === 1 && !str_starts_with($l, 'xn--') && !NameGenerator::isReserved($l) && $this->isFree($l.'.'.$serverDomain->getHostname());
+        if ($free($label)) {
+            return $label;
+        }
+        $suffix = '-'.strtolower(substr($service->getId(), -6));
+        $short = rtrim(substr($label, 0, 63 - strlen($suffix)), '-').$suffix;
+        if ($free($short)) {
+            return $short;
+        }
+
+        return $this->freeLabel($serverDomain);
     }
 
     private function freeLabel(ServerDomain $serverDomain): string

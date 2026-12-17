@@ -128,7 +128,7 @@ final class ServerDomainTest extends HostingTestCase
         $written = $this->lookup->written['example.com'][0];
         self::assertSame(['*.apps.example.com', 'CNAME', ['edge.nexus.localhost']], [$written['name'], $written['type'], $written['records']]);
         self::assertSame(['type' => 'CNAME', 'value' => 'edge.nexus.localhost'], $domain['dnsTarget']);
-        self::assertSame('blue-fox-4f2a.apps.example.com', $domain['exampleAddress']);
+        self::assertSame('web-myproject.apps.example.com', $domain['exampleAddress']);
     }
 
     public function testRejectedProviderTokenFailsTheConnect(): void
@@ -369,7 +369,7 @@ final class ServerDomainTest extends HostingTestCase
         $auto = array_values(array_filter($domains, static fn (Domain $d) => $d->isTemporary()));
         self::assertCount(2, $auto, 'the earlier service was backfilled, the new one got its address at creation');
         $auto = array_values(array_filter($auto, static fn (Domain $d) => $d->getService()?->getName() === 'shop'));
-        self::assertMatchesRegularExpression('/^[a-z]+-[a-z]+-[0-9a-f]{4}\.apps\.example\.com$/', $auto[0]->getHostname(), 'the default (first) server domain');
+        self::assertSame('shop-alpha.apps.example.com', $auto[0]->getHostname(), 'one label <service>-<project> on the default (first) server domain');
         self::assertTrue($auto[0]->isAutoIssued());
         self::assertTrue($auto[0]->isVerified());
         self::assertNull($auto[0]->getExpiresAt());
@@ -443,5 +443,92 @@ final class ServerDomainTest extends HostingTestCase
         $domain->startRename('shop.alpha.example', 0, true);
         $domain->applyRename('shop.alpha.example', false, null);
         self::assertSame(['custom', null, null], [$domain->kind(), $domain->getServerDomainId(), $domain->getExpiresAt()]);
+    }
+
+    public function testAServerDomainMayBeExactlyOneLabelBelowTheBaseDomainOnly(): void
+    {
+        $this->api('POST', $this->nodeBase(), $this->operator, ['hostname' => 'nexus.localhost', 'confirm' => true]); // the base domain itself
+        $this->assertProblem(422, 'domain.reserved');
+        $this->api('POST', $this->nodeBase(), $this->operator, ['hostname' => 'a.b.nexus.localhost', 'confirm' => true]); // deeper
+        $this->assertProblem(422, 'domain.reserved');
+        $this->api('POST', $this->nodeBase(), $this->operator, ['hostname' => 'web.alpha.nexus.localhost', 'confirm' => true]);
+        $this->assertProblem(422, 'domain.reserved');
+
+        $domain = $this->connected('apps.nexus.localhost', ['zone' => 'nexus.localhost']);
+        self::assertSame('ready', $domain['status'], json_encode($domain));
+        $this->api('POST', $this->nodeBase(), $this->operator, ['hostname' => 'apps.nexus.localhost', 'confirm' => true]);
+        $this->assertProblem(409, 'serverdomain.exists');
+        // customers still cannot take anything below the base domain or the server domain
+        $this->api('POST', '/environments/'.$this->environment->getId().'/domains', $this->owner, ['hostname' => 'apps.nexus.localhost']);
+        $this->assertProblem(422, 'domain.reserved');
+    }
+
+    public function testTheLabelOfAProjectSlugCannotBecomeAServerDomain(): void
+    {
+        $this->api('POST', $this->nodeBase(), $this->operator, ['hostname' => 'alpha.nexus.localhost', 'confirm' => true]); // the project `alpha` has addresses <svc>.alpha.<base>
+        $this->assertProblem(409, 'serverdomain.slug_in_use');
+        self::assertCount(0, $this->em->getRepository(ServerDomain::class)->findAll());
+    }
+
+    public function testAnExistingHostnameAtOrBelowTheNameBlocksTheServerDomain(): void
+    {
+        $service = $this->deployedService();
+        $this->em->persist(new Domain($this->managed($service->getEnvironment()), 'web.shop.nexus.localhost', $this->managed($service), true));
+        $this->em->flush();
+        $this->api('POST', $this->nodeBase(), $this->operator, ['hostname' => 'shop.nexus.localhost', 'confirm' => true]);
+        $this->assertProblem(409, 'serverdomain.namespace_in_use');
+
+        $this->em->persist(new Domain($this->managed($service->getEnvironment()), 'docs.nexus.localhost', $this->managed($service), true));
+        $this->em->flush();
+        $this->api('POST', $this->nodeBase(), $this->operator, ['hostname' => 'docs.nexus.localhost', 'confirm' => true]);
+        $this->assertProblem(409, 'serverdomain.namespace_in_use');
+    }
+
+    public function testProjectsCannotTakeTheLabelOfAServerDomainAsSlug(): void
+    {
+        $this->connected('apps.nexus.localhost', ['zone' => 'nexus.localhost']);
+        $path = '/subscriptions/'.$this->subscription->getId().'/projects';
+        $this->api('POST', $path, $this->owner, ['name' => 'Apps', 'slug' => 'apps']);
+        $this->assertProblem(409, 'project.slug_reserved');
+        $this->api('PATCH', '/projects/'.$this->environment->getProject()->getId(), $this->owner, ['slug' => 'apps']);
+        $this->assertProblem(409, 'project.slug_reserved');
+        // a generated slug skips the name
+        $job = $this->api('POST', $path, $this->owner, ['name' => 'Apps']);
+        self::assertSame(202, $this->statusCode(), json_encode($job));
+        self::assertSame('apps-2', $this->api('GET', '/projects/'.$job['resource']['id'], $this->owner)['slug']);
+    }
+
+    public function testHostnamePolicyKnowsTheOneLabelBelowTheBaseDomain(): void
+    {
+        $policy = new \App\Domain\HostnamePolicy('example.com', 'https://panel.example.com:4200');
+        self::assertSame('apps', $policy->serverDomainLabel('apps.example.com'));
+        self::assertSame('apps', $policy->serverDomainLabel('APPS.example.com.'));
+        foreach (['example.com', 'panel.example.com', 'a.apps.example.com', 'apps.example.org', 'notexample.com'] as $no) {
+            self::assertNull($policy->serverDomainLabel($no), $no);
+        }
+    }
+
+    public function testAutomaticAddressesAreOneLabelAndFallBackToTheServiceIdWhenTakenOrTooLong(): void
+    {
+        $taken = $this->deployedService('web');
+        $this->connected('apps.example.com'); // the connect job backfills the existing service
+        $address = fn (\App\Entity\Service $s) => array_values(array_filter($this->em->getRepository(Domain::class)->findBy(['service' => $s->getId()]), static fn (Domain $d) => $d->isTemporary()))[0]->getHostname();
+        self::assertSame('web-alpha.apps.example.com', $address($taken));
+
+        $addresses = static::getContainer()->get(TemporaryAddresses::class);
+        $serverDomain = $this->em->getRepository(ServerDomain::class)->findOneBy(['hostname' => 'apps.example.com']);
+        $second = $this->deployedService('web2');
+        $label = $addresses->automaticLabel($this->em->find(\App\Entity\Service::class, $second->getId()), $serverDomain);
+        self::assertSame('web2-alpha', $label);
+        $this->em->persist(new Domain($this->managed($second->getEnvironment()), 'web2-alpha.apps.example.com', $this->managed($second), true));
+        $this->em->flush();
+        $label = $addresses->automaticLabel($this->em->find(\App\Entity\Service::class, $second->getId()), $serverDomain);
+        self::assertSame('web2-alpha-'.strtolower(substr($second->getId(), -6)), $label, 'taken: shortened form plus the end of the service id');
+
+        $long = $this->deployedService(str_repeat('a', 60));
+        $label = $addresses->automaticLabel($this->em->find(\App\Entity\Service::class, $long->getId()), $serverDomain);
+        self::assertLessThanOrEqual(63, strlen($label));
+        self::assertMatchesRegularExpression('/^a+-[0-9a-z]{6}$/', $label);
+        self::assertStringEndsWith(strtolower(substr($long->getId(), -6)), $label);
     }
 }

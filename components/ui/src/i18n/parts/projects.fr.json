@@ -319,6 +319,7 @@
   "extension.revoked": "Cette extension a été révoquée et ne peut pas être utilisée.",
   "project.not_found": "Le projet est introuvable.",
   "project.exists": "Ce nom court est déjà utilisé dans l'abonnement.",
+  "project.slug_reserved": "Ce slug est réservé à un domaine serveur.",
   "project.not_ready": "Le projet n'est pas encore prêt.",
   "project.same_node": "Le projet est déjà sur ce serveur.",
   "project.not_pending_deletion": "Le projet n'est pas marqué pour suppression.",

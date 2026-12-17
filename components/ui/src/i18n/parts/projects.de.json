@@ -319,6 +319,7 @@
   "extension.revoked": "Diese Erweiterung wurde widerrufen und kann nicht verwendet werden.",
   "project.not_found": "Das Projekt wurde nicht gefunden.",
   "project.exists": "Dieser Kurzname ist im Abo schon vergeben.",
+  "project.slug_reserved": "Dieser Kurzname ist für eine Server-Domain reserviert.",
   "project.not_ready": "Das Projekt ist noch nicht bereit.",
   "project.same_node": "Das Projekt liegt schon auf diesem Server.",
   "project.not_pending_deletion": "Das Projekt ist nicht zum Löschen markiert.",

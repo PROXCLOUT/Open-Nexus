@@ -155,6 +155,8 @@
   "temporary.left.expired": "expirée",
   "serverdomain.not_found": "Ce domaine de serveur n’existe pas.",
   "serverdomain.exists": "Ce domaine est déjà connecté à un serveur ou chevauche un domaine connecté.",
+  "serverdomain.slug_in_use": "Le nom {slug} est le slug d'un projet. Un domaine serveur directement sous le domaine de base ne peut pas l'utiliser.",
+  "serverdomain.namespace_in_use": "Des adresses existent déjà sur ou sous {hostname}. Le domaine ne peut être connecté qu'une fois celles-ci supprimées.",
   "serverdomain.not_ready": "Le domaine du serveur n’est pas encore prêt.",
   "serverdomain.not_available": "Ce domaine n’est pas disponible pour ce service.",
   "serverdomain.default_required": "Vous remplacez un domaine par défaut en en définissant un autre comme domaine par défaut.",

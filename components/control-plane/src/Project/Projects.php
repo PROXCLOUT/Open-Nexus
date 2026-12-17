@@ -23,7 +23,7 @@ final readonly class Projects
     public const SLUG_PATTERN = '/^[a-z][a-z0-9-]{0,39}[a-z0-9]$/';
     private const TRANSLITERATE = ['ä' => 'ae', 'ö' => 'oe', 'ü' => 'ue', 'ß' => 'ss', 'é' => 'e', 'è' => 'e', 'à' => 'a', 'ç' => 'c', 'ñ' => 'n'];
 
-    public function __construct(private EntityManagerInterface $em, private Nodes $nodes, private JobQueue $jobs, private \App\Subscription\Usage $usage)
+    public function __construct(private EntityManagerInterface $em, private Nodes $nodes, private JobQueue $jobs, private \App\Subscription\Usage $usage, private \App\Domain\ServerDomains $serverDomains)
     {
     }
 
@@ -46,6 +46,7 @@ final readonly class Projects
 
         if ($slug !== null) {
             preg_match(self::SLUG_PATTERN, $slug) === 1 || throw ProblemException::invalid('slug', self::SLUG_PATTERN);
+            $this->serverDomains->assertSlugAllowed($slug);
             $this->taken($subscription, $slug) && throw ProblemException::conflict('project.exists');
         } else {
             $slug = $this->freeSlug($subscription, self::slugify($name));
@@ -82,6 +83,7 @@ final readonly class Projects
 
     private function taken(Subscription $subscription, string $slug): bool
     {
-        return $this->em->getRepository(Project::class)->findOneBy(['subscription' => $subscription, 'slug' => $slug]) !== null;
+        return $this->em->getRepository(Project::class)->findOneBy(['subscription' => $subscription, 'slug' => $slug]) !== null
+            || $this->serverDomains->slugReserved($slug); // a generated slug skips a name a server domain owns
     }
 }

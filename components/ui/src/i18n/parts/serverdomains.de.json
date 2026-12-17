@@ -155,6 +155,8 @@
   "temporary.left.expired": "abgelaufen",
   "serverdomain.not_found": "Diese Server-Domain gibt es nicht.",
   "serverdomain.exists": "Diese Domain ist schon mit einem Server verbunden oder überschneidet sich mit einer verbundenen Domain.",
+  "serverdomain.slug_in_use": "Der Name {slug} ist ein Projekt-Kurzname. Eine Server-Domain direkt unter der Basisdomain darf ihn nicht tragen.",
+  "serverdomain.namespace_in_use": "Unter {hostname} gibt es schon Adressen. Die Domain kann erst verbunden werden, wenn sie frei sind.",
   "serverdomain.not_ready": "Die Server-Domain ist noch nicht bereit.",
   "serverdomain.not_available": "Diese Domain steht für diesen Dienst nicht zur Verfügung.",
   "serverdomain.default_required": "Eine Standard-Domain ersetzen Sie, indem Sie eine andere zum Standard machen.",

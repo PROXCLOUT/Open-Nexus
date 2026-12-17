@@ -2744,7 +2744,10 @@ paths:
         `_opennexus-challenge.<hostname>` (bis zu 7 Tage, der Abgleich läuft weiter); (2) Platzhalter-Eintrag `*.<hostname>` auf das Ziel des Nodes
         (`dnsTarget`: A/AAAA/CNAME, hinter dem Tunnel ein CNAME), beim Anbieter automatisch, sonst vom Betreiber; (3) Platzhalter-Zertifikat `*.<hostname>`
         per DNS-01. Danach `ready` und Ereignis `server_domain.connected`. Es gilt **eine** Ebene: `<name>.<hostname>` (Cloudflare Universal SSL und ein
-        Platzhalter decken nur ein Label). Die erste Domain eines Nodes wird sein Standard. `409 serverdomain.exists`, `422 domain.reserved`.
+        Platzhalter decken nur ein Label); automatische Adressen heißen `<dienst>-<projekt>.<hostname>`. Die Domain darf genau **eine** Ebene unter der
+        Basisdomain liegen (`apps.<basis>`), alles andere darunter ist reserviert; dann darf kein Projekt dieses Label als Kurzname haben
+        (`409 serverdomain.slug_in_use`) und es darf keine Adresse auf oder unter dem Namen geben (`409 serverdomain.namespace_in_use`); danach lehnen
+        Projekte diesen Kurzname ab (`409 project.slug_reserved`). Die erste Domain eines Nodes wird sein Standard. `409 serverdomain.exists`, `422 domain.reserved`.
       operationId: connectServerDomain
       x-capability: node.manage
       requestBody:

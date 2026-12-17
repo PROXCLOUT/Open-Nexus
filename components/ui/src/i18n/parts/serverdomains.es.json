@@ -155,6 +155,8 @@
   "temporary.left.expired": "caducada",
   "serverdomain.not_found": "Este dominio de servidor no existe.",
   "serverdomain.exists": "Este dominio ya está conectado a un servidor o se solapa con uno conectado.",
+  "serverdomain.slug_in_use": "El nombre {slug} es el slug de un proyecto. Un dominio de servidor justo debajo del dominio base no puede usarlo.",
+  "serverdomain.namespace_in_use": "Ya existen direcciones en {hostname} o por debajo. El dominio solo se puede conectar cuando ya no existan.",
   "serverdomain.not_ready": "El dominio del servidor aún no está listo.",
   "serverdomain.not_available": "Este dominio no está disponible para este servicio.",
   "serverdomain.default_required": "Un dominio predeterminado se sustituye estableciendo otro como predeterminado.",

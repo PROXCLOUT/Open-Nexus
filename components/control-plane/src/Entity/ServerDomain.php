@@ -225,7 +225,7 @@ class ServerDomain
             'certificate' => $this->certificate,
             'lastErrorCode' => $this->lastErrorCode,
             'temporaryAddresses' => $addresses,
-            'exampleAddress' => 'blue-fox-4f2a.'.$this->hostname,
+            'exampleAddress' => 'web-myproject.'.$this->hostname,
             'checkedAt' => Wire::iso($this->checkedAt),
             'createdAt' => Wire::iso($this->createdAt),
         ];

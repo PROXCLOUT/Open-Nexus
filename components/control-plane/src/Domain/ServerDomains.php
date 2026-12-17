@@ -10,6 +10,7 @@ use App\Entity\DnsProvider;
 use App\Entity\Domain;
 use App\Entity\Job;
 use App\Entity\Node;
+use App\Entity\Project;
 use App\Entity\ServerDomain;
 use App\Event\Events;
 use App\Hosting\Dns\ExternalDns;
@@ -53,7 +54,12 @@ final readonly class ServerDomains
     {
         $hostname = mb_strtolower(rtrim(trim($hostname), '.'));
         preg_match(self::HOSTNAME, $hostname) === 1 || throw ProblemException::invalid('hostname', 'valid DNS name');
-        $this->policy->isReserved($hostname) && throw new ProblemException(422, 'domain.reserved');
+        if ($this->policy->isReserved($hostname)) {
+            // the one exception: exactly one label below the base domain (`apps.<base>`), see assertOwnNamespace()
+            $label = $this->policy->serverDomainLabel($hostname);
+            $label === null && throw new ProblemException(422, 'domain.reserved');
+            $this->assertOwnNamespace($hostname, $label);
+        }
         $this->em->getRepository(ServerDomain::class)->findOneBy(['hostname' => $hostname]) !== null && throw ProblemException::conflict('serverdomain.exists');
         $this->em->getRepository(Domain::class)->findOneBy(['hostname' => $hostname]) !== null && throw ProblemException::conflict('domain.exists');
         foreach ($this->all() as $other) {
@@ -61,6 +67,35 @@ final readonly class ServerDomains
         }
 
         return $hostname;
+    }
+
+    /**
+     * A server domain directly below the base domain takes over that whole name: platform addresses are `<service>.<project>.<base>`, so
+     * no project may use the label as slug, and no hostname may exist at or below the name (namespace ownership).
+     *
+     * @throws ProblemException 409 serverdomain.slug_in_use|serverdomain.namespace_in_use
+     */
+    private function assertOwnNamespace(string $hostname, string $label): void
+    {
+        $this->em->getRepository(Project::class)->findOneBy(['slug' => $label]) !== null && throw ProblemException::conflict('serverdomain.slug_in_use', ['slug' => $label]);
+        $used = $this->em->createQuery('SELECT COUNT(d.id) FROM '.Domain::class.' d WHERE d.hostname = :host OR d.hostname LIKE :below')
+            ->setParameter('host', $hostname)->setParameter('below', '%.'.$hostname)->getSingleScalarResult();
+        (int) $used > 0 && throw ProblemException::conflict('serverdomain.namespace_in_use', ['hostname' => $hostname]);
+    }
+
+    /**
+     * Is the slug taken by a server domain directly below the base domain? Then a project must not use it.
+     *
+     * @throws ProblemException 409 project.slug_reserved
+     */
+    public function assertSlugAllowed(string $slug): void
+    {
+        $this->slugReserved($slug) && throw ProblemException::conflict('project.slug_reserved', ['slug' => $slug]);
+    }
+
+    public function slugReserved(string $slug): bool
+    {
+        return $this->em->getRepository(ServerDomain::class)->findOneBy(['hostname' => $this->policy->slugNamespace($slug)]) !== null;
     }
 
     public function provider(?string $id): ?DnsProvider

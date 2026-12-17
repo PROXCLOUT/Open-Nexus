@@ -155,6 +155,8 @@
   "temporary.left.expired": "expired",
   "serverdomain.not_found": "This server domain does not exist.",
   "serverdomain.exists": "This domain is already connected to a server or overlaps with a connected domain.",
+  "serverdomain.slug_in_use": "The name {slug} is a project slug. A server domain directly below the base domain must not use it.",
+  "serverdomain.namespace_in_use": "Addresses already exist at or below {hostname}. The domain can only be connected once they are gone.",
   "serverdomain.not_ready": "The server domain is not ready yet.",
   "serverdomain.not_available": "This domain is not available for this service.",
   "serverdomain.default_required": "You replace a default domain by making another one the default.",

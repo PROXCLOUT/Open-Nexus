@@ -42,7 +42,7 @@ const domain = ref<S['ServerDomain']>()
 const hostname = computed(() => normalizeHostname(form.hostname))
 const problem = computed(() => hostnameProblem(hostname.value))
 const hostError = computed(() => (touched.value && problem.value ? t(`serverdomains.err.${problem.value}`) : ''))
-const example = computed(() => `blue-fox-4f2a.${hostname.value || 'apps.example.com'}`)
+const example = computed(() => `web-myproject.${hostname.value || 'apps.example.com'}`)
 
 // providers
 const providers = ref<S['DnsProvider'][]>([])
