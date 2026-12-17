@@ -47,7 +47,7 @@ const example = computed(() => `blue-fox-4f2a.${hostname.value || 'apps.example.
 // providers
 const providers = ref<S['DnsProvider'][]>([])
 const creating = ref(false)
-const newProvider = reactive({ name: '', type: 'cloudflare', apiToken: '' })
+const newProvider = reactive({ name: '', type: 'cloudflare', apiToken: '', accountId: '' })
 const providerError = ref('')
 const providerBusy = ref(false)
 const options = computed<Option[]>(() => [
@@ -62,12 +62,13 @@ async function createProvider() {
   providerBusy.value = true
   providerError.value = ''
   try {
-    const created = await unwrap(api.POST('/dns/providers', { body: { name: newProvider.name.trim(), type: newProvider.type as S['DnsProviderInput']['type'], apiToken: newProvider.apiToken, isDefault: false } }))
+    const created = await unwrap(api.POST('/dns/providers', { body: { name: newProvider.name.trim(), type: newProvider.type as S['DnsProviderInput']['type'], apiToken: newProvider.apiToken, accountId: newProvider.type === 'cloudflare' ? newProvider.accountId.trim() || null : null, isDefault: false } }))
     await loadProviders()
     form.provider = created.id
     creating.value = false
     newProvider.name = ''
     newProvider.apiToken = ''
+    newProvider.accountId = ''
   } catch (e) { providerError.value = errorMessage(e) } finally { providerBusy.value = false }
 }
 
@@ -211,6 +212,7 @@ const manualRecord = computed(() => !!domain.value && domain.value.dnsProviderId
     <TextField v-model="newProvider.name" :label="t('serverdomains.provider_name')" :hint="t('serverdomains.provider_name_hint')" :example="t('serverdomains.provider_name_example')" required />
     <SelectField v-model="newProvider.type" :label="t('serverdomains.provider_type')" :options="[{ value: 'cloudflare', label: 'Cloudflare' }, { value: 'hetzner', label: 'Hetzner DNS' }]" :hint="t('serverdomains.provider_type_hint')" />
     <TextField v-model="newProvider.apiToken" type="password" autocomplete="off" :label="t('serverdomains.provider_token')" :hint="t('serverdomains.provider_token_hint')" :help="t('serverdomains.provider_token_help')" required />
+    <TextField v-if="newProvider.type === 'cloudflare'" v-model="newProvider.accountId" mono :label="t('form.dnsProvider.accountId.label')" :hint="t('form.dnsProvider.accountId.hint')" :help="t('form.dnsProvider.accountId.help')" :example="t('form.dnsProvider.accountId.example')" />
   </FormDialog>
 </template>
 
