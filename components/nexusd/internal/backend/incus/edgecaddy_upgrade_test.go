@@ -131,3 +131,66 @@ func TestFailedEdgeCaddyUpgradeRestoresTheOldSetup(t *testing.T) {
 		t.Errorf("restore must drop the new binary: %s", all)
 	}
 }
+
+// The update restarts nexusd but does not ensure the existing edge again: the start reconcile brings the signed build.
+func TestReconcileEdgeAtStartUpgradesDebianCaddy(t *testing.T) {
+	var b0 *Backend
+	debian := false
+	m, b := upgradeFixture(t, func() string {
+		if debian {
+			return ""
+		}
+		return b0.CaddyEntry.SHA256
+	})
+	b0 = b
+	if _, err := b.PlatformCellEnsure(context.Background(), edgeArgs); err != nil { // the edge exists (signed hash: no upgrade yet)
+		t.Fatal(err)
+	}
+	debian = true
+	n := len(m.execs)
+	if err := b.ReconcileEdge(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	all := joinExecs(m.execs[n:])
+	if !strings.Contains(all, "/usr/bin/mv -f -- "+edgeCaddyBin+".new "+edgeCaddyBin) || !strings.Contains(all, "/usr/bin/systemctl restart caddy") {
+		t.Errorf("the start reconcile must upgrade the edge Caddy:\n%s", all)
+	}
+}
+
+// The module check of edge.acme.dns01.set must come after the upgrade (else it refuses what the upgrade provides).
+func TestDNS01SetUpgradesBeforeTheModuleCheck(t *testing.T) {
+	var b0 *Backend
+	debian := false
+	m, b := upgradeFixture(t, func() string {
+		if debian {
+			return ""
+		}
+		return b0.CaddyEntry.SHA256
+	})
+	b0 = b
+	if _, err := b.PlatformCellEnsure(context.Background(), edgeArgs); err != nil { // the edge exists (signed hash: no upgrade yet)
+		t.Fatal(err)
+	}
+	debian = true
+	if _, err := b.EdgeAcmeSet(context.Background(), ops.EdgeAcmeSetArgs{Email: "ops@example.com", RenewBeforeDays: 30}); err != nil {
+		t.Fatal(err)
+	}
+	n := len(m.execs) // the mock still reports Debian's Caddy: dns01.set itself must upgrade
+	cf := "cloudflare"
+	_, _ = b.EdgeAcmeDNS01Set(context.Background(), ops.EdgeAcmeDNS01SetArgs{Provider: &cf, APIToken: "abcdefghijklmnopqrstuvwxyz0123456789ABCD"})
+	all := joinExecs(m.execs[n:])
+	if !strings.Contains(all, "/usr/bin/mv -f -- "+edgeCaddyBin+".new "+edgeCaddyBin) {
+		t.Errorf("the upgrade must run before the module check:\n%s", all)
+	}
+	if strings.Contains(all, "abcdefghijklmnopqrstuvwxyz0123456789ABCD") {
+		t.Error("no token in argv")
+	}
+}
+
+func joinExecs(x [][]string) string {
+	lines := make([]string, 0, len(x))
+	for _, a := range x {
+		lines = append(lines, strings.Join(a, " "))
+	}
+	return strings.Join(lines, "\n")
+}

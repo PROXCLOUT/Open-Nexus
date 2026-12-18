@@ -289,6 +289,9 @@ func (b *Backend) EdgeAcmeSet(ctx context.Context, a ops.EdgeAcmeSetArgs) (ops.E
 		}
 	}
 	if b.edgeRunning(ctx) {
+		if err := b.upgradeEdgeForModules(ctx); err != nil {
+			return ops.EdgeAcmeSetResult{}, err
+		}
 		if next.Provider == "cloudflare" && !b.edgeModule(ctx, "dns.providers.cloudflare") {
 			return ops.EdgeAcmeSetResult{}, ops.Errorf(ops.CodeBackend, "this edge Caddy has no Cloudflare DNS module (build components/edge-caddy and start nexusd with --edge-caddy-binary)")
 		}
@@ -326,6 +329,9 @@ func (b *Backend) EdgeAcmeDNS01Set(ctx context.Context, a ops.EdgeAcmeDNS01SetAr
 		return ops.Empty{}, nil
 	}
 	if b.edgeRunning(ctx) {
+		if err := b.upgradeEdgeForModules(ctx); err != nil {
+			return ops.Empty{}, err
+		}
 		if next.Provider == "cloudflare" && !b.edgeModule(ctx, "dns.providers.cloudflare") {
 			return ops.Empty{}, ops.Errorf(ops.CodeBackend, "this edge Caddy has no Cloudflare DNS module (build components/edge-caddy and start nexusd with --edge-caddy-binary)")
 		}
@@ -338,6 +344,15 @@ func (b *Backend) EdgeAcmeDNS01Set(ctx context.Context, a ops.EdgeAcmeDNS01SetAr
 		return ops.Empty{}, ops.Errorf(ops.CodeBackend, "store acme settings: %v", err)
 	}
 	return ops.Empty{}, nil
+}
+
+// upgradeEdgeForModules brings the signed edge Caddy into an edge that still runs an older one before a module is
+// checked: otherwise the check would refuse what the upgrade provides (DNS-01, WAF).
+func (b *Backend) upgradeEdgeForModules(ctx context.Context) error {
+	if b.CaddyBinary == "" {
+		return nil
+	}
+	return b.refreshEdgeDropIn(ctx)
 }
 
 // envUnion carries the secrets of both states: the environment for the moment between them (switchAcme).
@@ -490,6 +505,9 @@ func (b *Backend) EdgeRouteSet(ctx context.Context, a ops.EdgeRouteSetArgs) (ops
 		return ops.Route{}, ops.Errorf(ops.CodeChallengeUnavailable, "HTTP-01 needs a public port 80; behind the tunnel use DNS-01")
 	}
 	if challenge == "dns-01" {
+		if err := b.upgradeEdgeForModules(ctx); err != nil {
+			return ops.Route{}, err
+		}
 		if acme.Provider == "" {
 			return ops.Route{}, ops.Errorf(ops.CodeArgsInvalid, "DNS-01 needs a DNS provider (edge.acme.set dns01.provider)")
 		}

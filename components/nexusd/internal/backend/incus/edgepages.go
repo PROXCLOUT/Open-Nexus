@@ -3,6 +3,7 @@ package incus
 import (
 	"context"
 	"encoding/json"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"time"
@@ -129,6 +130,14 @@ func (b *Backend) ReconcileEdge(ctx context.Context) error {
 	// wait behind a call to the admin API
 	if err := b.migrateGeneratedAccountKey(ctx); err != nil {
 		return err
+	}
+	// an edge provisioned by an older nexusd still runs Debian's Caddy: bring the signed build in at start (the update
+	// restarts nexusd; nothing else would trigger it on a host whose panel is only updated). A failed upgrade restored the
+	// old Caddy: the edge keeps serving, the rest of the reconcile runs.
+	if b.CaddyBinary != "" {
+		if err := b.refreshEdgeDropIn(ctx); err != nil {
+			slog.Warn("edge caddy upgrade at start failed", "error", ops.Scrub(err.Error()))
+		}
 	}
 	if err := b.caddy.EnsureDenyFrom(ctx, []string{b.Subnet.Masked().String()}); err != nil {
 		return err

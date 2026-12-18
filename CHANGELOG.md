@@ -7,6 +7,10 @@ Versionierung geplant nach [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+### Edge-Caddy-Upgrade auch ohne neue Einrichtung (2026-12-18)
+
+- **Behoben:** In v0.1.30 lief das Upgrade auf den signierten Edge-Caddy nur bei `platform.cell.ensure` oder einer Änderung des ACME-Kontos. Ein Update eines bestehenden Panels löst beides nicht aus, und `edge.acme.dns01.set` prüfte das Cloudflare-Modul **vor** dem Upgrade (`backend.error`). Jetzt bringt nexusd den signierten Caddy beim Start (das Update startet nexusd neu) und vor jeder Modulprüfung (DNS-01, Wildcard-Zertifikat, WAF). Ein gescheitertes Upgrade beim Start wird protokolliert, die Edge läuft mit dem alten Caddy weiter.
+
 ### Edge-Caddy wird auch auf bestehenden Hosts eingespielt (2026-12-17)
 
 - **Behoben: `edge.acme.dns01.set` und Platzhalter-Zertifikate scheiterten auf bestehenden Hosts** mit „this edge Caddy has no Cloudflare DNS module“, weil `p-edge` noch Debians `/usr/bin/caddy` (2.6, ohne Cloudflare-DNS, Coraza-WAF, hybriden Schlüsselaustausch) lief: der signierte Caddy wurde nur bei der Erstbereitstellung eingespielt.

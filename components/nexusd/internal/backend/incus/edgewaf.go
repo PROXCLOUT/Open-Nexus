@@ -91,6 +91,9 @@ func (b *Backend) WafConfigSet(ctx context.Context, a ops.WafConfigSetArgs) (ops
 	if !b.edgeRunning(ctx) {
 		return fail("the edge cell is not running")
 	}
+	if err := b.upgradeEdgeForModules(ctx); err != nil {
+		return fail("the edge Caddy could not be upgraded to the signed build")
+	}
 	if !b.edgeModule(ctx, wafModuleName) {
 		return fail("this edge Caddy has no Coraza module (build components/edge-caddy and start nexusd with --edge-caddy-binary)")
 	}
