@@ -278,8 +278,16 @@ build_assets() {
 		command -v node >/dev/null 2>&1 && node -e 'const [a,b]=process.versions.node.split(".").map(Number); process.exit(a>22||(a===22&&b>=18)?0:1)' \
 			|| die "Node.js 22.18 oder neuer nötig (Encore): Stack der Vorlage prüfen"
 		echo "==> npm install + build"
-		npm install || die "npm install fehlgeschlagen: registry.npmjs.org:443 freigeben"
-		npm install sass-loader sass --save-dev 2>/dev/null || true
+		# OpenNexus: npm 10 stürzt nach core:base-install/core:npm-install (Peer-Konflikte, halbes node_modules) manchmal ab
+		# ("Cannot read properties of null (reading 'edgesOut')"). Zweiter Versuch mit frischem node_modules und
+		# --legacy-peer-deps; scheitert auch der, steht die echte npm-Meldung im Protokoll (nicht pauschal "Netzwerk").
+		if ! npm install --no-audit --no-fund; then
+			echo "Hinweis: npm install fehlgeschlagen, zweiter Versuch mit frischem node_modules und --legacy-peer-deps"
+			rm -rf node_modules package-lock.json
+			npm install --no-audit --no-fund --legacy-peer-deps \
+				|| die "npm install fehlgeschlagen (Meldung oben; bei ECONNREFUSED/ETIMEDOUT/ENOTFOUND: registry.npmjs.org:443 freigeben)"
+		fi
+		npm install sass-loader sass --save-dev --no-audit --no-fund --legacy-peer-deps 2>/dev/null || true
 		npm run build || die "npm run build fehlgeschlagen"
 	elif [ "${BUILD_ASSETS:-0}" = "1" ]; then
 		die "BUILD_ASSETS=1 gesetzt, aber npm/node fehlt in der Zelle"
