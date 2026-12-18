@@ -47,6 +47,9 @@ final readonly class StackEnv
             $out['secretValues'][] = $out['env'][$require['as']];
             $out['secretValues'][] = $password; // the bare password is redacted too
         }
+        if (isset($stack['app']['port'])) {
+            $out['env']['PORT'] = (string) $stack['app']['port']; // the port the platform starts the app with: healthcheck and scripts see the same one
+        }
         $urlAs = $stack['website']['urlAs'] ?? $stack['app']['urlAs'] ?? null;
         if (is_string($urlAs) && ($env[$urlAs] ?? '') === '' && isset($link['websiteId']) && ($url = $this->address($link['websiteId'])) !== null) {
             $out['env'][$urlAs] = $url;

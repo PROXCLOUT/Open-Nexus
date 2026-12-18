@@ -65,9 +65,13 @@ func (b *Backend) filesRoot(ctx context.Context, base ops.FilesBase) (string, er
 		if m.Image != nil || m.Stack != nil { // a container service has no files in the cell (ADR-0028: no filesRoot for services)
 			return "", ops.Errorf(ops.CodeOpInvalid, "service '%s' is a container service: it has no files in the cell", *base.Service)
 		}
-		if m.Kind == "website" {
+		switch {
+		case m.Kind == "website":
 			root = projectRoot + "/www"
-		} else {
+		case m.StackApp || m.Runtime == "node" && !b.test(ctx, base.Cell, "-d", projectRoot+"/.releases/"+*base.Service):
+			// the node app of a store template stack runs from the project directory (source.stack, no releases);
+			// apps deployed before the flag existed are recognised by the missing releases directory
+		default:
 			root = projectRoot + "/.releases/" + *base.Service + "/current"
 		}
 	}

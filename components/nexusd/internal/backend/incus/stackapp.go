@@ -105,7 +105,7 @@ func (b *Backend) deployStackNode(ctx context.Context, in instance, a ops.Deploy
 		}
 		return ops.DeployResult{Revision: rev, Outcome: "rolled_back", Verified: false, ObservedFor: observed}, nil
 	}
-	m := svcMeta{Kind: "app", Runtime: "node", Label: a.Label, Port: port, Revision: rev, Units: []string{unit}, HealthPath: hc.Path, HealthCode: hc.ExpectedStatus,
+	m := svcMeta{Kind: "app", Runtime: "node", StackApp: true, Label: a.Label, Port: port, Revision: rev, Units: []string{unit}, HealthPath: hc.Path, HealthCode: hc.ExpectedStatus,
 		StartedAt: time.Now().UTC().Format(time.RFC3339)}
 	if err := b.saveMeta(ctx, cell, svc, m); err != nil {
 		return ops.DeployResult{}, err

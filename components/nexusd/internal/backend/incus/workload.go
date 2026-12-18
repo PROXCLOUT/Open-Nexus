@@ -74,6 +74,7 @@ type svcMeta struct {
 	DocRoot    string                `json:"documentRoot,omitempty"` // start directory of a website below www ("" = www itself)
 	Image      *imageMeta            `json:"image,omitempty"`        // runtime image: the instance and declaration of the container service (ocisvc.go)
 	Stack      *stackMeta            `json:"stack,omitempty"`        // runtime compose with stack: the instances of an operator stack (stackdeploy.go)
+	StackApp   bool                  `json:"stackApp,omitempty"`     // node app of a store template stack: its code is the project directory (source.stack)
 }
 
 func (b *Backend) meta(in instance, service string) (svcMeta, bool) {

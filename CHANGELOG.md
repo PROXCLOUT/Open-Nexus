@@ -7,6 +7,11 @@ Versionierung geplant nach [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+### Store-Apps: Dateien und Port (2026-12-18)
+
+- **Behoben: Dateiverwaltung eines App-Dienstes aus einer Store-Vorlage** (`stack.app`, z. B. WWWAnalyzer) zeigte „Datei nicht gefunden“: nexusd suchte die Dateien unter `/srv/project/.releases/<dienst>/current`, eine Stack-App läuft aber direkt aus `/srv/project`. Jetzt ist das Projektverzeichnis die Wurzel (neue Kennzeichnung `stackApp`; schon laufende Apps werden am fehlenden Release-Ordner erkannt).
+- **Neu: Skripte einer Vorlage mit `stack.app` bekommen `PORT`** (der Port, mit dem die Plattform die App startet). Healthcheck und App sehen damit immer denselben Port, auch wenn die `.env` der App einen anderen nennt.
+
 ### Edge-Caddy-Upgrade auch ohne neue Einrichtung (2026-12-18)
 
 - **Behoben:** In v0.1.30 lief das Upgrade auf den signierten Edge-Caddy nur bei `platform.cell.ensure` oder einer Änderung des ACME-Kontos. Ein Update eines bestehenden Panels löst beides nicht aus, und `edge.acme.dns01.set` prüfte das Cloudflare-Modul **vor** dem Upgrade (`backend.error`). Jetzt bringt nexusd den signierten Caddy beim Start (das Update startet nexusd neu) und vor jeder Modulprüfung (DNS-01, Wildcard-Zertifikat, WAF). Ein gescheitertes Upgrade beim Start wird protokolliert, die Edge läuft mit dem alten Caddy weiter.

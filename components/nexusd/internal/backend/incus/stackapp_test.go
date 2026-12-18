@@ -91,3 +91,28 @@ func TestStackAppDeployRefusesAMissingStartFile(t *testing.T) {
 		t.Fatalf("a missing start file must fail with a clear error: %v", err)
 	}
 }
+
+// The node app of a template stack has no releases: its files are the project directory (the file manager would else
+// open the missing /srv/project/.releases/<svc>/current: "Datei nicht gefunden").
+func TestStackAppFilesRootIsTheProjectDirectory(t *testing.T) {
+	m, b := newMock(t)
+	createCell(t, b, cellA)
+	status := 200
+	b.healthURL = healthServer(t, &status)
+	m.exec = nodeExec{}.fn
+	if _, err := b.WorkloadDeploy(context.Background(), stackAppArgs([]string{"sh", "/srv/project/app/opennexus/start.sh"})); err != nil {
+		t.Fatal(err)
+	}
+	inner := m.exec
+	m.exec = func(argv []string) (int, string) {
+		if argv[0] == "/usr/bin/realpath" {
+			return 0, argv[len(argv)-1] + "\n"
+		}
+		return inner(argv)
+	}
+	svc := svcA
+	root, err := b.filesRoot(context.Background(), ops.FilesBase{Cell: cellA, Service: &svc})
+	if err != nil || root != "/srv/project" {
+		t.Errorf("files root must be the project directory: %q %v", root, err)
+	}
+}

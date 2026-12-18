@@ -304,5 +304,8 @@ final class StackAppTest extends ApiTestCase
         $deployed = $this->nexusd->services[$this->environment->cellId()][$services['analyzer-app']->getWorkload()]['args'];
         self::assertSame(['sh', '/srv/project/app/opennexus/start.sh'], $deployed['node']['startCommand']);
         self::assertSame('/api/health', $deployed['healthCheck']['path']);
+        foreach ($this->nexusd->hosting->scriptEnvs as $env) {
+            self::assertSame('8888', $env['PORT'] ?? null); // install and healthcheck see the port the app is started with
+        }
     }
 }
